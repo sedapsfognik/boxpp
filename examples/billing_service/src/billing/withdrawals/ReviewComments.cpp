@@ -57,26 +57,27 @@ std::optional<std::string> textField(const nlohmann::json& node) noexcept
   return std::nullopt;
 }
 
-Outcome<std::optional<ReviewComment>>
+boxpp::Outcome<std::optional<ReviewComment>>
 commentOf(const std::optional<std::uint64_t>& tgManagerId, const std::string& text, const nlohmann::json& canonical) noexcept
 {
-  return Outcome<std::optional<ReviewComment>>::of(expectValid(ReviewCommentValidator::create(ReviewComment::Fields{
-                                                                 .tg_manager_id = tgManagerId,
-                                                                 .text          = text,
-                                                                 .canonical     = textOf(canonical),
-                                                               }),
-                                                               "ReviewComment"));
+  return boxpp::Outcome<std::optional<ReviewComment>>::of(expectValid(ReviewCommentValidator::create(ReviewComment::Fields{
+                                                                        .tg_manager_id = tgManagerId,
+                                                                        .text          = text,
+                                                                        .canonical     = textOf(canonical),
+                                                                      }),
+                                                                      "ReviewComment"));
 }
 
-Outcome<std::optional<ReviewComment>> notAString() noexcept
+boxpp::Outcome<std::optional<ReviewComment>> notAString() noexcept
 {
   // TODO(billing): review — changed from today: a comment whose `text` isn't a string threw a JSON
   // type_error (a 500); here it is a 400. Today: WithdrawalAPI.cpp:173, 186.
-  return Outcome<std::optional<ReviewComment>>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "comment text is not a string"));
+  return boxpp::Outcome<std::optional<ReviewComment>>::fail(
+    badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "comment text is not a string"));
 }
 
 // An object with an `entries` array (WithdrawalAPI.cpp:155-183).
-Outcome<std::optional<ReviewComment>> commentOfEntries(const nlohmann::json& entries, const std::string& operation) noexcept
+boxpp::Outcome<std::optional<ReviewComment>> commentOfEntries(const nlohmann::json& entries, const std::string& operation) noexcept
 {
   nlohmann::json kept    = entries;
   nlohmann::json* latest = nullptr;
@@ -94,7 +95,7 @@ Outcome<std::optional<ReviewComment>> commentOfEntries(const nlohmann::json& ent
   }
   if (!latest)
   {
-    return Outcome<std::optional<ReviewComment>>::of(std::nullopt);
+    return boxpp::Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   }
   const std::optional<std::string> text = textField(*latest);
   if (!text)
@@ -173,12 +174,12 @@ std::optional<std::uint64_t> tgManagerIdOfJson(const std::string& json) noexcept
   return tgManagerIdOf(value);
 }
 
-Outcome<std::optional<ReviewComment>> parseManagerComment(const std::string& json, const std::string& operation) noexcept
+boxpp::Outcome<std::optional<ReviewComment>> parseManagerComment(const std::string& json, const std::string& operation) noexcept
 {
   const nlohmann::json node = nlohmann::json::parse(json, nullptr, false);
   if (node.is_discarded())
   {
-    return Outcome<std::optional<ReviewComment>>::of(std::nullopt);
+    return boxpp::Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   }
   if (const std::string* text = node.get_ptr<const std::string*>())
   {
@@ -188,7 +189,7 @@ Outcome<std::optional<ReviewComment>> parseManagerComment(const std::string& jso
   }
   if (!node.is_object())
   {
-    return Outcome<std::optional<ReviewComment>>::of(std::nullopt);
+    return boxpp::Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   }
   const nlohmann::json::const_iterator entries = node.find("entries");
   if (entries != node.end() && entries->is_array())

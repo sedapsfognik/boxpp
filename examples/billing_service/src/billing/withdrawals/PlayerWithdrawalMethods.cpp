@@ -16,15 +16,15 @@
 namespace billing::withdrawals
 {
 
-Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
+boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
     std::nullopt);
   if (!newestFirst.ok())
   {
-    return Outcome<std::vector<WithdrawalMethod>>::fail(*newestFirst.failure);
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*newestFirst.failure);
   }
   std::vector<PaymentTransactionData> rows = *newestFirst.value;
   std::sort(rows.begin(),
@@ -42,10 +42,10 @@ Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const
     {
       continue;
     }
-    const Outcome<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
+    const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
     if (!method.ok())
     {
-      return Outcome<std::vector<WithdrawalMethod>>::fail(*method.failure);
+      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*method.failure);
     }
     if (*method.value)
     {
@@ -55,24 +55,24 @@ Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const
   return mandatoryMethods(rows, dataByMethod, moneyConfig);
 }
 
-Outcome<std::vector<WithdrawalMethod>>
+boxpp::Outcome<std::vector<WithdrawalMethod>>
 loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> deposits =
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> deposits =
     tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!deposits.ok())
   {
-    return Outcome<std::vector<WithdrawalMethod>>::fail(*deposits.failure);
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*deposits.failure);
   }
-  const Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
+  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
   if (!methods.ok())
   {
-    return Outcome<std::vector<WithdrawalMethod>>::fail(*methods.failure);
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*methods.failure);
   }
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)
   {
-    return Outcome<std::vector<WithdrawalMethod>>::of({});
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::vector<WithdrawalMethod>{});
   }
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
     .money_type_id = moneyConfig.money_type_id(),
@@ -81,7 +81,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
   });
   if (!funds.model)
   {
-    return Outcome<std::vector<WithdrawalMethod>>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
   // TODO(billing): today the deposits are filtered by the method's owner, not the row's player; the two
   // are the same player but for the Test webhook's hard-coded method. Today: WithdrawalAPI.cpp:2731-2735.
@@ -113,11 +113,11 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     });
     if (!made.model)
     {
-      return Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
+      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
     }
     offered.push_back(*made.model);
   }
-  return Outcome<std::vector<WithdrawalMethod>>::of(std::move(offered));
+  return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(offered));
 }
 
 } // namespace billing::withdrawals

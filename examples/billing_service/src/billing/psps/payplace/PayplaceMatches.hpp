@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
 #include "generated/cpp/models/account/KycPersonalData.hpp"
 #include "generated/cpp/models/psps/PayplaceInvoiceAttributes.hpp"
@@ -9,6 +8,8 @@
 
 #include <optional>
 #include <vector>
+
+#include <boxpp/service/Outcome.hpp>
 
 #include <string_view>
 
@@ -25,7 +26,7 @@ namespace billing::psps::payplace
 /// Internal (DepositInsufficientData, "internal error") without KYC data, as today.
 /// TODO(billing): boost::to_lower_copy leaves Cyrillic as is, so a case-only difference in a Ukrainian name
 /// is a mismatch (bug B28); kept.
-Outcome<PayplaceMatch> personMatch(const std::optional<KycPersonalData>& kyc, std::string_view callbackName, std::string_view callbackTaxId) noexcept;
+boxpp::Outcome<PayplaceMatch> personMatch(const std::optional<KycPersonalData>& kyc, std::string_view callbackName, std::string_view callbackTaxId) noexcept;
 
 /// The paid card's mask against the player's verified cards (checkCardDataMatch, PlayerData.cpp:2496-2578).
 PayplaceMatch cardMatch(const PayplaceInvoiceAttributes& attributes, const std::vector<KycCardData>& verifiedCards) noexcept;

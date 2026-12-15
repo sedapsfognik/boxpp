@@ -3,10 +3,7 @@
 #include "billing/psps/payplace/PayplaceGateway.hpp"
 #include "billing/psps/payplace/PayplaceIntegration.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::payplace
 {
@@ -17,18 +14,18 @@ namespace billing::psps::payplace
 class PayplaceIbanIntegration : public PayplaceIntegration
 {
 public:
-  explicit PayplaceIbanIntegration(billing::Billing& billing) noexcept;
+  explicit PayplaceIbanIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's PayplacePp::requestDeposit (PayplaceGateway::requestDeposit).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's PayplacePp::requestWithdrawal (PayplaceGateway::requestWithdrawal).
-  Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
   /// Today's PayplacePp::approveDepositByPrm (PayplaceGateway::approveDepositByPrm).
-  Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept override;
+  boxpp::Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept override;
 
 private:
   PayplaceGateway gateway_;

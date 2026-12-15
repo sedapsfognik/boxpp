@@ -1,14 +1,12 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/psps/fourbill/FourBillGateway.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::psps::fourbill
 {
@@ -20,6 +18,6 @@ namespace billing::psps::fourbill
 /// currency), or its own failure row (DepositCurrencyConversionFailed,
 /// DepositLinkGenerationByPaymentProviderFailed). Where today's code throws, the failure is
 /// internal(DepositPreparationFailed) and nothing is written here: the core writes its row.
-Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& gateway, const DepositContext& context) noexcept;
+boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const FourBillGateway& gateway, const DepositContext& context) noexcept;
 
 } // namespace billing::psps::fourbill

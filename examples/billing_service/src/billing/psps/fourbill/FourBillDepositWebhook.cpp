@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillDepositWebhook.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
@@ -25,7 +25,7 @@ namespace
 
 // The checks today's method makes on the payment's latest row (Pix.cpp:407-426), here made twice: before
 // asking 4bill, and again on the locked row.
-std::optional<BillingFailure> refusedLatestRow(const std::optional<PaymentTransactionData>& latest,
+std::optional<boxpp::Failure> refusedLatestRow(const std::optional<PaymentTransactionData>& latest,
                                                const std::optional<PaymentTransactionData>& link,
                                                const boxpp::Uuid& transactionUuid) noexcept
 {
@@ -47,7 +47,7 @@ std::optional<BillingFailure> refusedLatestRow(const std::optional<PaymentTransa
 }
 
 // The payer's data a deposit's find answer must carry (Pix.cpp:487-501, MP.cpp:499-527).
-std::optional<BillingFailure> missingPayerData(const FourBillFoundTransaction& found, bool mercadoPago) noexcept
+std::optional<boxpp::Failure> missingPayerData(const FourBillFoundTransaction& found, bool mercadoPago) noexcept
 {
   if (!found.payer())
   {
@@ -81,35 +81,35 @@ std::optional<BillingFailure> missingPayerData(const FourBillFoundTransaction& f
 
 // Today's depositCurrencyConversionFail in the webhook (Pix.cpp:508-541): DepositCurrencyConversionFailed with
 // the funds that didn't convert, no request, the error as the response; no balance effect. Then a 500.
-Outcome<std::optional<BillingFailure>> conversionFailed(BillingTx& tx,
-                                                        const Billing& billing,
-                                                        const PaymentTransactionData& latest,
-                                                        billing_api::MoneyType moneyType,
-                                                        billing_api::Currency currency,
-                                                        std::int64_t cents,
-                                                        const std::string& pspTransactionId,
-                                                        const std::string& errorText) noexcept
+boxpp::Outcome<std::optional<boxpp::Failure>> conversionFailed(BillingTx& tx,
+                                                               const BillingService& billing,
+                                                               const PaymentTransactionData& latest,
+                                                               billing_api::MoneyType moneyType,
+                                                               billing_api::Currency currency,
+                                                               std::int64_t cents,
+                                                               const std::string& pspTransactionId,
+                                                               const std::string& errorText) noexcept
 {
-  const Outcome<NewPaymentTransactionData> row = nextRow(latest,
-                                                         billing_api::TransactionType::DepositCurrencyConversionFailed,
-                                                         moneyType,
-                                                         currency,
-                                                         cents,
-                                                         0,
-                                                         std::nullopt,
-                                                         pspTransactionId,
-                                                         std::nullopt,
-                                                         errorText);
+  const boxpp::Outcome<NewPaymentTransactionData> row = nextRow(latest,
+                                                                billing_api::TransactionType::DepositCurrencyConversionFailed,
+                                                                moneyType,
+                                                                currency,
+                                                                cents,
+                                                                0,
+                                                                std::nullopt,
+                                                                pspTransactionId,
+                                                                std::nullopt,
+                                                                errorText);
   if (!row.ok())
   {
-    return Outcome<std::optional<BillingFailure>>::fail(*row.failure);
+    return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
-  const Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value);
   if (!stored.ok())
   {
-    return Outcome<std::optional<BillingFailure>>::fail(*stored.failure);
+    return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);
   }
-  return Outcome<std::optional<BillingFailure>>::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
+  return boxpp::Outcome<std::optional<boxpp::Failure>>::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
 }
 
 payments::LedgerEffect effectOf(billing_api::TransactionType type) noexcept
@@ -127,13 +127,13 @@ payments::LedgerEffect effectOf(billing_api::TransactionType type) noexcept
 
 // The new row on the locked payment, its posting and the player's notification (Pix.cpp:543-596 and the
 // handler's DepositAPI.cpp:1431-1466). The value is the failure to answer once this is committed.
-Outcome<std::optional<BillingFailure>> recordStatus(BillingTx& tx,
-                                                    Billing& billing,
-                                                    const PaymentTransactionData& latest,
-                                                    const std::optional<PaymentTransactionData>& link,
-                                                    billing_api::TransactionType type,
-                                                    const FourBillFoundTransaction& found,
-                                                    const std::string& findText) noexcept
+boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
+                                                           BillingService& billing,
+                                                           const PaymentTransactionData& latest,
+                                                           const std::optional<PaymentTransactionData>& link,
+                                                           billing_api::TransactionType type,
+                                                           const FourBillFoundTransaction& found,
+                                                           const std::string& findText) noexcept
 {
   const std::string pspTransactionId              = std::to_string(found.id().value_or(0));
   const std::int64_t paidCents                    = found.amount().value_or(0);
@@ -143,54 +143,49 @@ Outcome<std::optional<BillingFailure>> recordStatus(BillingTx& tx,
     // TODO(billing): today an unknown currency is Currency::Invalid, whose conversion fails: a
     // DepositCurrencyConversionFailed row in that invalid currency, then a 500 (Pix.cpp:545-557). A row can't
     // hold an invalid currency, so here only the 500.
-    return Outcome<std::optional<BillingFailure>>::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed,
-                                                               "to base currency funds: unknown currency '" + found.amount_currency().value_or("") + "'"));
+    return boxpp::Outcome<std::optional<boxpp::Failure>>::of(
+      internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed,
+               "to base currency funds: unknown currency '" + found.amount_currency().value_or("") + "'"));
   }
-  const Outcome<std::int64_t> paidBase = billing.exchange().toBase(paidCents, *paid);
+  const boxpp::Outcome<std::int64_t> paidBase = billing.exchange().toBase(paidCents, *paid);
   if (!paidBase.ok())
   {
     return conversionFailed(
-      tx, billing, latest, billing_api::MoneyType::RealMoney, *paid, paidCents, pspTransactionId, "to base currency funds: " + paidBase.failure->description());
+      tx, billing, latest, billing_api::MoneyType::RealMoney, *paid, paidCents, pspTransactionId, "to base currency funds: " + paidBase.failure->message());
   }
   // TODO(billing): the link's fee (in the provider's currency) is labelled with the latest row's money config:
   // after a Pending nudge the latest row is in the base currency, so a BRL fee is taken as USD (bug 7); kept.
   // Without a link row the fee is 0 (today's NULL sub-select). Today: Pix.cpp:559-568, MP.cpp:590-599.
-  const std::int64_t linkFee          = link ? link->fee().value() : 0;
-  const Outcome<std::int64_t> feeBase = billing.exchange().toBase(linkFee, latest.currency_id());
+  const std::int64_t linkFee                 = link ? link->fee().value() : 0;
+  const boxpp::Outcome<std::int64_t> feeBase = billing.exchange().toBase(linkFee, latest.currency_id());
   if (!feeBase.ok())
   {
-    return conversionFailed(tx,
-                            billing,
-                            latest,
-                            latest.money_type_id(),
-                            latest.currency_id(),
-                            linkFee,
-                            pspTransactionId,
-                            "to base currency funds: " + feeBase.failure->description());
+    return conversionFailed(
+      tx, billing, latest, latest.money_type_id(), latest.currency_id(), linkFee, pspTransactionId, "to base currency funds: " + feeBase.failure->message());
   }
   const std::optional<std::int64_t> credit = depositCredit(*paidBase.value, *feeBase.value);
   if (!credit)
   {
-    return Outcome<std::optional<BillingFailure>>::fail(internal("4bill's paid amount less the fee overflows"));
+    return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(internal("4bill's paid amount less the fee overflows"));
   }
-  const Outcome<NewPaymentTransactionData> row = nextRow(latest,
-                                                         type,
-                                                         billing_api::MoneyType::RealMoney,
-                                                         billing.settings().base_currency(),
-                                                         *credit,
-                                                         *feeBase.value,
-                                                         std::nullopt,
-                                                         pspTransactionId,
-                                                         nudgeText(latest.uuid()),
-                                                         findText);
+  const boxpp::Outcome<NewPaymentTransactionData> row = nextRow(latest,
+                                                                type,
+                                                                billing_api::MoneyType::RealMoney,
+                                                                billing.serviceSettings().base_currency(),
+                                                                *credit,
+                                                                *feeBase.value,
+                                                                std::nullopt,
+                                                                pspTransactionId,
+                                                                nudgeText(latest.uuid()),
+                                                                findText);
   if (!row.ok())
   {
-    return Outcome<std::optional<BillingFailure>>::fail(*row.failure);
+    return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
-  const Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value, effectOf(type));
+  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value, effectOf(type));
   if (!stored.ok())
   {
-    return Outcome<std::optional<BillingFailure>>::fail(*stored.failure);
+    return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);
   }
   // Today's handler notifies an approval (with the bonuses) and a decline, with the delta.
   // TODO(billing): the notification also carried document_id, which notifyBalanceUpdated drops
@@ -202,20 +197,20 @@ Outcome<std::optional<BillingFailure>> recordStatus(BillingTx& tx,
   {
     const billing_api::UpdateBalanceReason reason =
       approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp;
-    if (const std::optional<BillingFailure> notified = notifyPlayer(tx, billing, *stored.value, reason, baseDelta(billing, *credit), approved))
+    if (const std::optional<boxpp::Failure> notified = notifyPlayer(tx, billing, *stored.value, reason, baseDelta(billing, *credit), approved))
     {
-      return Outcome<std::optional<BillingFailure>>::fail(*notified);
+      return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*notified);
     }
   }
-  return Outcome<std::optional<BillingFailure>>::of(std::optional<BillingFailure>());
+  return boxpp::Outcome<std::optional<boxpp::Failure>>::of(std::optional<boxpp::Failure>());
 }
 
 } // namespace
 
-std::optional<BillingFailure> recordDepositStatus(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept
+std::optional<boxpp::Failure> recordDepositStatus(BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
   // The handler's lookup and FourBillFactory (DepositAPI.cpp:1402-1416).
-  const Outcome<std::optional<PaymentTransactionData>> latest = latestRowOf(billing, transactionUuid);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = latestRowOf(billing, transactionUuid);
   if (!latest.ok())
   {
     return latest.failure;
@@ -224,20 +219,20 @@ std::optional<BillingFailure> recordDepositStatus(Billing& billing, const boxpp:
   {
     return badRequest("no transaction with uuid found: " + transactionUuid.value());
   }
-  const Outcome<std::shared_ptr<FourBillGateway>> gateway = gatewayForPayment(billing, (*latest.value)->psp_id());
+  const boxpp::Outcome<std::shared_ptr<FourBillGateway>> gateway = gatewayForPayment(billing, (*latest.value)->psp_id());
   if (!gateway.ok())
   {
     return gateway.failure;
   }
   const bool mercadoPago = (*gateway.value)->method() == billing_api::PspId::FourBillMercadoPago;
 
-  const Outcome<std::optional<PaymentTransactionData>> link =
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> link =
     billing.storage().latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
   if (!link.ok())
   {
     return link.failure;
   }
-  if (const std::optional<BillingFailure> refused = refusedLatestRow(*latest.value, *link.value, transactionUuid))
+  if (const std::optional<boxpp::Failure> refused = refusedLatestRow(*latest.value, *link.value, transactionUuid))
   {
     return refused;
   }
@@ -249,35 +244,35 @@ std::optional<BillingFailure> recordDepositStatus(Billing& billing, const boxpp:
   {
     return badRequest(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, "No 'response' field is provided in find response");
   }
-  const FourBillFoundTransaction& found               = *answer->response();
-  const Outcome<billing_api::TransactionType> rowType = depositRowType(found.status().value_or(0));
+  const FourBillFoundTransaction& found                      = *answer->response();
+  const boxpp::Outcome<billing_api::TransactionType> rowType = depositRowType(found.status().value_or(0));
   if (!rowType.ok())
   {
     return rowType.failure;
   }
-  if (const std::optional<BillingFailure> missing = missingPayerData(found, mercadoPago))
+  if (const std::optional<boxpp::Failure> missing = missingPayerData(found, mercadoPago))
   {
     return missing;
   }
   const std::string findText = answerToWire(jsonOf<FourBillFindResponse, FourBillFindResponseValidator>(*answer));
 
-  const Outcome<std::optional<BillingFailure>> written = billing.storage().write<std::optional<BillingFailure>>(
-    [&](BillingTx& tx) -> Outcome<std::optional<BillingFailure>>
+  const boxpp::Outcome<std::optional<boxpp::Failure>> written = billing.storage().write<std::optional<boxpp::Failure>>(
+    [&](BillingTx& tx) -> boxpp::Outcome<std::optional<boxpp::Failure>>
     {
-      const Outcome<std::optional<PaymentTransactionData>> locked = tx.latestRowLocked(transactionUuid);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> locked = tx.latestRowLocked(transactionUuid);
       if (!locked.ok())
       {
-        return Outcome<std::optional<BillingFailure>>::fail(*locked.failure);
+        return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*locked.failure);
       }
-      const Outcome<std::optional<PaymentTransactionData>> lockedLink =
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> lockedLink =
         tx.latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
       if (!lockedLink.ok())
       {
-        return Outcome<std::optional<BillingFailure>>::fail(*lockedLink.failure);
+        return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*lockedLink.failure);
       }
-      if (const std::optional<BillingFailure> refused = refusedLatestRow(*locked.value, *lockedLink.value, transactionUuid))
+      if (const std::optional<boxpp::Failure> refused = refusedLatestRow(*locked.value, *lockedLink.value, transactionUuid))
       {
-        return Outcome<std::optional<BillingFailure>>::fail(*refused);
+        return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*refused);
       }
       return recordStatus(tx, billing, **locked.value, *lockedLink.value, *rowType.value, found, findText);
     });

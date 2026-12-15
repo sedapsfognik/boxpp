@@ -4,10 +4,7 @@
 
 #include <memory>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing_api
 {
@@ -27,31 +24,31 @@ namespace billing::psps::payplay
 class PayplayIntegration : public billing::PspIntegration
 {
 public:
-  explicit PayplayIntegration(billing::Billing& billing) noexcept;
+  explicit PayplayIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's PayplayPp::requestDeposit (PayplayPp.cpp:78-252).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's PayplayPp::requestWithdrawal (PayplayPp.cpp:663-825), inside the approval's transaction.
-  Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /payplay/deposit_webhook (today's AccountAPI::processPayplayDepositWebhook): the body parsed with
   /// its keys in the order received, its `transaction` there, signed with the deposit key.
-  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// POST /payplay/withdrawal_webhook: the same, signed with the withdrawal key.
-  std::optional<BillingFailure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's PayplayPp::processDepositWebhook: the top-up's row for the deposit its external_order_id names.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   /// Today's PayplayPp::processWithdrawalWebhook: the payout's row for the withdrawal its external_id names.
-  std::optional<BillingFailure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  billing::Billing& billing_;
+  BillingService& billing_;
   /// Null when billing has no Payplay settings: every payment is then refused.
   std::shared_ptr<billing_api::PayplayApiApiClient> api_;
 };

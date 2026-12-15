@@ -43,10 +43,10 @@ PostingAnswer postLocked(BillingTx& tx, const LedgerPort& ledger, const LedgerPo
     spdlog::error(
       "[billing] the ledger refused {} of {}: {}", billing_api::toStringStd(posting.call()), posting.transaction_uuid().value(), answer.error().value_or(""));
   }
-  const std::optional<BillingFailure> marked = tx.markLedgerPosting(posting.id(), statusOf(answer.verdict()), answer.error());
+  const std::optional<boxpp::Failure> marked = tx.markLedgerPosting(posting.id(), statusOf(answer.verdict()), answer.error());
   if (marked)
   {
-    spdlog::error("[billing] can't record the ledger's answer to posting {}: {}", posting.id().value(), marked->description());
+    spdlog::error("[billing] can't record the ledger's answer to posting {}: {}", posting.id().value(), marked->message());
   }
   return answer;
 }
@@ -55,39 +55,39 @@ PostingAnswer postLocked(BillingTx& tx, const LedgerPort& ledger, const LedgerPo
 
 PostingAnswer deliver(const BillingStorage& storage, const LedgerPort& ledger, const billing_api::OutboxRowId& id) noexcept
 {
-  const Outcome<PostingAnswer> delivered = storage.write<PostingAnswer>(
-    [&ledger, &id](BillingTx& tx) -> Outcome<PostingAnswer>
+  const boxpp::Outcome<PostingAnswer> delivered = storage.write<PostingAnswer>(
+    [&ledger, &id](BillingTx& tx) -> boxpp::Outcome<PostingAnswer>
     {
-      const Outcome<std::optional<LedgerPostingData>> posting = tx.ledgerPostingLocked(id);
+      const boxpp::Outcome<std::optional<LedgerPostingData>> posting = tx.ledgerPostingLocked(id);
       if (!posting.ok())
       {
-        return Outcome<PostingAnswer>::fail(*posting.failure);
+        return boxpp::Outcome<PostingAnswer>::fail(*posting.failure);
       }
       if (!*posting.value || (*posting.value)->status() != billing_api::OutboxStatus::Pending)
       {
         // Delivered by another worker meanwhile.
-        return Outcome<PostingAnswer>::of(expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
-                                                        .verdict = billing_api::PostingVerdict::Posted,
-                                                        .result  = std::nullopt,
-                                                        .error   = std::nullopt,
-                                                      }),
-                                                      "PostingAnswer"));
+        return boxpp::Outcome<PostingAnswer>::of(expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
+                                                               .verdict = billing_api::PostingVerdict::Posted,
+                                                               .result  = std::nullopt,
+                                                               .error   = std::nullopt,
+                                                             }),
+                                                             "PostingAnswer"));
       }
-      return Outcome<PostingAnswer>::of(postLocked(tx, ledger, **posting.value));
+      return boxpp::Outcome<PostingAnswer>::of(postLocked(tx, ledger, **posting.value));
     });
   if (!delivered.ok())
   {
-    return unavailableAnswer(delivered.failure->description());
+    return unavailableAnswer(delivered.failure->message());
   }
   return *delivered.value;
 }
 
 PostingAnswer deliverFor(const BillingStorage& storage, const LedgerPort& ledger, const boxpp::Uuid& transactionUuid) noexcept
 {
-  const Outcome<std::vector<billing_api::OutboxRowId>> ids = storage.pendingLedgerPostingIds(transactionUuid);
+  const boxpp::Outcome<std::vector<billing_api::OutboxRowId>> ids = storage.pendingLedgerPostingIds(transactionUuid);
   if (!ids.ok())
   {
-    return unavailableAnswer(ids.failure->description());
+    return unavailableAnswer(ids.failure->message());
   }
   for (const billing_api::OutboxRowId& id : *ids.value)
   {
@@ -105,15 +105,16 @@ PostingAnswer deliverFor(const BillingStorage& storage, const LedgerPort& ledger
                      "PostingAnswer");
 }
 
-Outcome<std::uint32_t> deliverPending(const BillingStorage& storage, const LedgerPort& ledger, std::uint32_t limit, const RefusalHandler& onRefused) noexcept
+boxpp::Outcome<std::uint32_t>
+deliverPending(const BillingStorage& storage, const LedgerPort& ledger, std::uint32_t limit, const RefusalHandler& onRefused) noexcept
 {
   return storage.write<std::uint32_t>(
-    [&ledger, limit, &onRefused](BillingTx& tx) -> Outcome<std::uint32_t>
+    [&ledger, limit, &onRefused](BillingTx& tx) -> boxpp::Outcome<std::uint32_t>
     {
-      const Outcome<std::vector<LedgerPostingData>> pending = tx.pendingLedgerPostings(limit);
+      const boxpp::Outcome<std::vector<LedgerPostingData>> pending = tx.pendingLedgerPostings(limit);
       if (!pending.ok())
       {
-        return Outcome<std::uint32_t>::fail(*pending.failure);
+        return boxpp::Outcome<std::uint32_t>::fail(*pending.failure);
       }
       std::uint32_t posted = 0;
       for (const LedgerPostingData& posting : *pending.value)
@@ -125,13 +126,13 @@ Outcome<std::uint32_t> deliverPending(const BillingStorage& storage, const Ledge
         }
         if (answer.verdict() == billing_api::PostingVerdict::Refused && onRefused)
         {
-          if (const std::optional<BillingFailure> handled = onRefused(tx, posting, answer))
+          if (const std::optional<boxpp::Failure> handled = onRefused(tx, posting, answer))
           {
-            return Outcome<std::uint32_t>::fail(*handled);
+            return boxpp::Outcome<std::uint32_t>::fail(*handled);
           }
         }
       }
-      return Outcome<std::uint32_t>::of(posted);
+      return boxpp::Outcome<std::uint32_t>::of(posted);
     });
 }
 

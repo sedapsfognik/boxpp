@@ -1,10 +1,8 @@
 #pragma once
 
-#include "billing/app/Billing.hpp"
-#include "billing/core/Outcome.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
-#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
@@ -14,7 +12,10 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
 #include <boxpp/types/Uuid.hpp>
+
+class BillingService;
 
 namespace billing::withdrawals
 {
@@ -23,32 +24,32 @@ namespace billing::withdrawals
 
 /// A request a limit refused: a WithdrawalRequestedByPlayerFailed row under a new uuid (no money moves),
 /// the request as `storedRequest` and the refusal as its response (today's WithdrawalAPI.cpp:736-765).
-Outcome<PaymentTransactionData> recordLimitFailure(const Billing& billing,
-                                                   const billing_api::PlayerId& player,
-                                                   const MoneyConfig& moneyConfig,
-                                                   std::int64_t amount,
-                                                   billing_api::PspId psp,
-                                                   const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                   const std::string& storedRequest,
-                                                   const std::string& description) noexcept;
+boxpp::Outcome<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
+                                                          const billing_api::PlayerId& player,
+                                                          const MoneyConfig& moneyConfig,
+                                                          std::int64_t amount,
+                                                          billing_api::PspId psp,
+                                                          const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                          const std::string& storedRequest,
+                                                          const std::string& description) noexcept;
 
 /// A request: the WithdrawalRequestedByPlayer row under `uuid`, its WithdrawalRequested posting (the
 /// amount from available to pending; the ledger refuses it when the player hasn't the money) and the
 /// notice when there is one, in one transaction (today's WithdrawalAPI.cpp:774-798).
-Outcome<PaymentTransactionData> recordRequest(const Billing& billing,
-                                              const boxpp::Uuid& uuid,
-                                              const billing_api::PlayerId& player,
-                                              const MoneyConfig& moneyConfig,
-                                              std::int64_t amount,
-                                              billing_api::PspId psp,
-                                              const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                              const std::string& storedRequest,
-                                              const std::optional<BalanceUpdated::Fields>& notice) noexcept;
+boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billing,
+                                                     const boxpp::Uuid& uuid,
+                                                     const billing_api::PlayerId& player,
+                                                     const MoneyConfig& moneyConfig,
+                                                     std::int64_t amount,
+                                                     billing_api::PspId psp,
+                                                     const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                     const std::string& storedRequest,
+                                                     const std::optional<BalanceUpdated::Fields>& notice) noexcept;
 
 /// Delivers a committed request's posting. When the ledger refuses it (not enough money) the request is
 /// closed with WithdrawalRequestedByPlayerFailed on its uuid and the answer is today's for "not enough
 /// money" (Internal; today a 500 from BalanceController::withdrawalRequestByPlayer, thrown before any row
 /// was written). Nothing when the ledger took it or is unavailable.
-std::optional<BillingFailure> settleRequest(const Billing& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
+std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
 
 } // namespace billing::withdrawals

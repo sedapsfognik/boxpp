@@ -18,7 +18,7 @@ namespace
 
 constexpr std::int32_t found = 302;
 
-BillingFailure preparationFailed(const std::string& detail) noexcept
+boxpp::Failure preparationFailed(const std::string& detail) noexcept
 {
   // TODO(billing): today's text is the exception's "UnityFinance deposit preparation error", with the detail
   // in its data (UnityFinancePp.cpp:513-522); the detail is in the text here.
@@ -42,15 +42,15 @@ std::string processBody(const std::map<std::string, std::string>& fields, const 
   return body;
 }
 
-Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,
-                                                 const UnityFinanceSettings& settings,
-                                                 const std::map<std::string, std::string>& fields) noexcept
+boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,
+                                                        const UnityFinanceSettings& settings,
+                                                        const std::map<std::string, std::string>& fields) noexcept
 {
   // TODO(billing): today's boundary is a function-local static read once per process (bug 11); here it is
   // the settings' each time.
   if (!transport)
   {
-    return Outcome<UnityFinanceRedirect>::fail(preparationFailed("no HTTP transport"));
+    return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("no HTTP transport"));
   }
   const std::string& boundary = settings.request_boundary();
   // TODO(billing): today certificates are not verified and redirects not followed (UnityFinancePp.cpp:462-465,
@@ -67,26 +67,26 @@ Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::Ht
   };
   if (response.statusCode == 0)
   {
-    return Outcome<UnityFinanceRedirect>::fail(preparationFailed("no answer: " + response.body));
+    return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("no answer: " + response.body));
   }
   if (response.statusCode != found)
   {
     // TODO(billing): today's text names the reason phrase too, which the transport doesn't give.
-    return Outcome<UnityFinanceRedirect>::fail(
+    return boxpp::Outcome<UnityFinanceRedirect>::fail(
       preparationFailed("response code: '" + std::to_string(response.statusCode) + "', reason: '', response body: '" + response.body + "'"));
   }
   const std::string* const location = boxpp::valueAt(headers, std::string("location"));
   if (location == nullptr)
   {
-    return Outcome<UnityFinanceRedirect>::fail(preparationFailed("missing or invalid 'location' header! response code: '" +
-                                                                 std::to_string(response.statusCode) + "', reason: '', response body: '" + response.body +
-                                                                 "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
+    return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("missing or invalid 'location' header! response code: '" +
+                                                                        std::to_string(response.statusCode) + "', reason: '', response body: '" +
+                                                                        response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
   }
-  return Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create(UnityFinanceRedirect::Fields{
-                                                         .location = *location,
-                                                         .answer   = dumped(answer),
-                                                       }),
-                                                       "UnityFinanceRedirect"));
+  return boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create(UnityFinanceRedirect::Fields{
+                                                                .location = *location,
+                                                                .answer   = dumped(answer),
+                                                              }),
+                                                              "UnityFinanceRedirect"));
 }
 
 } // namespace billing::psps::unityfinance

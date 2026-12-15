@@ -1,6 +1,6 @@
 #include "billing/psps/test/TestIntegration.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
@@ -33,47 +33,47 @@ std::string moneyText(billing_api::Currency currency, std::int64_t cents) noexce
 
 /// The deposit's next row, in its own transaction, as today's guards around each row
 /// (TestsPspAPI.cpp:51-139): the requested money, no payment method, no status check.
-std::optional<BillingFailure>
-appendDepositRow(Billing& billing, const DepositContext& context, billing_api::TransactionType type, const std::optional<std::string>& response) noexcept
+std::optional<boxpp::Failure>
+appendDepositRow(BillingService& billing, const DepositContext& context, billing_api::TransactionType type, const std::optional<std::string>& response) noexcept
 {
-  const Funds& funds                           = context.request().funds();
-  const Outcome<NewPaymentTransactionData> row = testRow(context.transaction_uuid(),
-                                                         context.profile().player_id(),
-                                                         type,
-                                                         funds.money_type_id(),
-                                                         funds.currency_id(),
-                                                         funds.amount().value(),
-                                                         std::nullopt,
-                                                         std::nullopt,
-                                                         std::nullopt,
-                                                         response);
+  const Funds& funds                                  = context.request().funds();
+  const boxpp::Outcome<NewPaymentTransactionData> row = testRow(context.transaction_uuid(),
+                                                                context.profile().player_id(),
+                                                                type,
+                                                                funds.money_type_id(),
+                                                                funds.currency_id(),
+                                                                funds.amount().value(),
+                                                                std::nullopt,
+                                                                std::nullopt,
+                                                                std::nullopt,
+                                                                response);
   if (!row.ok())
   {
     return row.failure;
   }
   const NewPaymentTransactionData& newRow = *row.value;
   return billing.storage().writeStatus(
-    [&billing, &newRow](BillingTx& tx) -> std::optional<BillingFailure>
+    [&billing, &newRow](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return payments::record(tx, billing.settings(), newRow).failure;
+      return payments::record(tx, billing.serviceSettings(), newRow).failure;
     });
 }
 
 /// WithdrawalRequestDeclinedByPaymentProvider (reason WithdrawalRequestDeclineByPp: the original amount back
 /// to available) with `response`, inside the approval's transaction.
-std::optional<BillingFailure>
+std::optional<boxpp::Failure>
 recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& response) noexcept
 {
-  const Outcome<NewPaymentTransactionData> row = testRow(original.uuid(),
-                                                         original.player_id(),
-                                                         billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
-                                                         original.money_type_id(),
-                                                         original.currency_id(),
-                                                         original.amount().value(),
-                                                         std::nullopt,
-                                                         std::nullopt,
-                                                         std::nullopt,
-                                                         response);
+  const boxpp::Outcome<NewPaymentTransactionData> row = testRow(original.uuid(),
+                                                                original.player_id(),
+                                                                billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
+                                                                original.money_type_id(),
+                                                                original.currency_id(),
+                                                                original.amount().value(),
+                                                                std::nullopt,
+                                                                std::nullopt,
+                                                                std::nullopt,
+                                                                response);
   if (!row.ok())
   {
     return row.failure;
@@ -90,7 +90,7 @@ recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTran
 
 } // namespace
 
-TestIntegration::TestIntegration(Billing& billing) noexcept : billing_(billing)
+TestIntegration::TestIntegration(BillingService& billing) noexcept : billing_(billing)
 {
 }
 
@@ -99,18 +99,18 @@ billing_api::PspId TestIntegration::psp() const noexcept
   return billing_api::PspId::Test;
 }
 
-Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   const DepositRequest& request = context.request();
   if (request.fail_funds_conversion().value_or(false))
   {
     const std::string text = "failed to convert funds: " + moneyText(request.funds().currency_id(), request.funds().amount().value());
-    if (const std::optional<BillingFailure> failed =
+    if (const std::optional<boxpp::Failure> failed =
           appendDepositRow(billing_, context, billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed, text))
     {
-      return Outcome<DepositStarted>::fail(*failed);
+      return boxpp::Outcome<DepositStarted>::fail(*failed);
     }
-    return Outcome<DepositStarted>::fail(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
+    return boxpp::Outcome<DepositStarted>::fail(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
   if (request.fail_deposit_preparation().value_or(false))
   {
@@ -118,26 +118,26 @@ Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositContext& co
     // DepositLinkGenerationByPaymentProviderFailed row itself (no request text) and answers code 4; here it
     // answers DepositPreparationFailed and the core writes that row (with the request kept, as for a
     // throwing provider), so the row's request column differs. Today: TestsPspAPI.cpp:79-110.
-    return Outcome<DepositStarted>::fail(
+    return boxpp::Outcome<DepositStarted>::fail(
       billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed due to fail_deposit_preparation flag"));
   }
-  if (const std::optional<BillingFailure> failed =
+  if (const std::optional<boxpp::Failure> failed =
         appendDepositRow(billing_, context, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider, std::nullopt))
   {
-    return Outcome<DepositStarted>::fail(*failed);
+    return boxpp::Outcome<DepositStarted>::fail(*failed);
   }
   // TODO(billing): the Test provider's "payment page" is the platform's site, hard-coded as today.
   // Today: TestsPspAPI.cpp:141.
   const std::optional<billing_api::Url> url = billing_api::Url::create(std::string("https://pokercasta.com")).value;
-  return Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
-                                                   .transaction_uuid = context.transaction_uuid(),
-                                                   .url              = url,
-                                                   .transaction_id   = context.requested_row_id(),
-                                                 }),
-                                                 "DepositStarted"));
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+                                                          .transaction_uuid = context.transaction_uuid(),
+                                                          .url              = url,
+                                                          .transaction_id   = context.requested_row_id(),
+                                                        }),
+                                                        "DepositStarted"));
 }
 
-Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   const PaymentTransactionData& original = context.original_row();
   // TODO(billing): review — changed from today: the flags came from the approve request's body; here they
@@ -148,52 +148,52 @@ Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const Withd
     // the whole approval, as today's commitImmediately = false does: it is never stored. The code is a
     // DepositErrorCode in a withdrawal, as today. Today: TestsPspAPI.cpp:155-176.
     const std::string text = "failed to convert funds: " + moneyText(original.currency_id(), original.amount().value());
-    if (const std::optional<BillingFailure> failed = recordDeclined(tx, billing_.settings(), original, text))
+    if (const std::optional<boxpp::Failure> failed = recordDeclined(tx, billing_.serviceSettings(), original, text))
     {
-      return Outcome<PspAnswer>::fail(*failed);
+      return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
-    return Outcome<PspAnswer>::fail(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
+    return boxpp::Outcome<PspAnswer>::fail(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
   if (context.fail_withdrawal_preparation().value_or(false))
   {
     // TODO(billing): rolled back with the approval like the one above. Today: TestsPspAPI.cpp:180-202.
-    if (const std::optional<BillingFailure> failed = recordDeclined(tx, billing_.settings(), original, "failed due to fail_withdrawal_preparation flag"))
+    if (const std::optional<boxpp::Failure> failed = recordDeclined(tx, billing_.serviceSettings(), original, "failed due to fail_withdrawal_preparation flag"))
     {
-      return Outcome<PspAnswer>::fail(*failed);
+      return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
-    return Outcome<PspAnswer>::fail(billing::internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed,
-                                                      "test payment provider responded: failed due to fail_withdrawal_preparation flag"));
+    return boxpp::Outcome<PspAnswer>::fail(billing::internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed,
+                                                             "test payment provider responded: failed due to fail_withdrawal_preparation flag"));
   }
-  const Outcome<NewPaymentTransactionData> row = testRow(original.uuid(),
-                                                         original.player_id(),
-                                                         billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                         original.money_type_id(),
-                                                         original.currency_id(),
-                                                         original.amount().value(),
-                                                         std::nullopt,
-                                                         std::nullopt,
-                                                         std::nullopt,
-                                                         std::string("test payment provider: withdrawal preparation successful"));
+  const boxpp::Outcome<NewPaymentTransactionData> row = testRow(original.uuid(),
+                                                                original.player_id(),
+                                                                billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                                                                original.money_type_id(),
+                                                                original.currency_id(),
+                                                                original.amount().value(),
+                                                                std::nullopt,
+                                                                std::nullopt,
+                                                                std::nullopt,
+                                                                std::string("test payment provider: withdrawal preparation successful"));
   if (!row.ok())
   {
-    return Outcome<PspAnswer>::fail(*row.failure);
+    return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
-  const Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
   if (!recorded.ok())
   {
-    return Outcome<PspAnswer>::fail(*recorded.failure);
+    return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
   }
   const nlohmann::json answer = {
     {"id", recorded.value->id().value()},
     {"uuid", recorded.value->uuid().value()},
   };
-  return Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
-                                              .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
-                                            }),
-                                            "PspAnswer"));
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+                                                     .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
+                                                   }),
+                                                   "PspAnswer"));
 }
 
-std::optional<BillingFailure> TestIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::Failure> TestIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
   // The body boxpp validated before the handler took only the request: the same model, the same 400 text.
   const boxpp::CreateResult<TestDepositWebhook> body = modelOfJson<TestDepositWebhook, TestDepositWebhookValidator>(request.body());
@@ -204,7 +204,7 @@ std::optional<BillingFailure> TestIntegration::depositWebhook(const boxpp::HttpR
   return recordDepositCallback(billing_, *body.model);
 }
 
-std::optional<BillingFailure> TestIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::Failure> TestIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::CreateResult<TestWithdrawalWebhook> body = modelOfJson<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(request.body());
   if (!body.model)

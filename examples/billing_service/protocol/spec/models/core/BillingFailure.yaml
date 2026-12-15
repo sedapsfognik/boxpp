@@ -1,9 +1,0 @@
-name: BillingFailure
-type: object
-description: >
-  Why an operation didn't happen: how it answers, today's error code by name (a DepositErrorCode or a
-  WithdrawalErrorCode; absent where today's answer had none) and the words today's code sent.
-properties:
-  kind: BillingFailureKind
-  code: optional<string> # DepositErrorCode / WithdrawalErrorCode name
-  description: string

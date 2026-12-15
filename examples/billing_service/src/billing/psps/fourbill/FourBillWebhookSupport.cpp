@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillWebhookSupport.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
@@ -16,7 +16,7 @@
 namespace billing::psps::fourbill
 {
 
-Outcome<std::optional<PaymentTransactionData>> latestRowOf(const Billing& billing, const boxpp::Uuid& transactionUuid) noexcept
+boxpp::Outcome<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
   return billing.storage().latestRow(transactionUuid);
 }
@@ -38,7 +38,7 @@ std::optional<billing_api::Currency> currencyOf(const std::optional<std::string>
   return boxpp::fromString<billing_api::Currency>(*code);
 }
 
-std::optional<FundsOrZero> baseDelta(const Billing& billing, std::int64_t cents) noexcept
+std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t cents) noexcept
 {
   const std::optional<billing_api::CentsOrZero> amount = payments::centsOrZero(cents);
   if (!amount)
@@ -47,14 +47,14 @@ std::optional<FundsOrZero> baseDelta(const Billing& billing, std::int64_t cents)
   }
   return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
                        .money_type_id = billing_api::MoneyType::RealMoney,
-                       .currency_id   = billing.settings().base_currency(),
+                       .currency_id   = billing.serviceSettings().base_currency(),
                        .amount        = *amount,
                      }),
                      "FundsOrZero");
 }
 
-std::optional<BillingFailure> notifyPlayer(BillingTx& tx,
-                                           const Billing& billing,
+std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx,
+                                           const BillingService& billing,
                                            const PaymentTransactionData& row,
                                            billing_api::UpdateBalanceReason reason,
                                            const std::optional<FundsOrZero>& delta,
@@ -74,7 +74,7 @@ std::optional<BillingFailure> notifyPlayer(BillingTx& tx,
                                                     .bonuses_updated   = bonusesUpdated,
                                                   }),
                                                   "BalanceUpdated");
-  return events::balanceUpdated(tx, billing.settings(), notification);
+  return events::balanceUpdated(tx, billing.serviceSettings(), notification);
 }
 
 } // namespace billing::psps::fourbill

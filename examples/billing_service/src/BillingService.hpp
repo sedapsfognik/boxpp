@@ -1,0 +1,197 @@
+#pragma once
+
+// Billing's business logic: every operation the service can do, one entry point.
+//
+// The spec generates BillingServiceBase (generated/cpp/service/BillingService/BillingServiceBase.hpp):
+// the declared resources (three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ
+// connection) and the routes. This class derives from it and holds everything billing works with as
+// members: its own settings (config/billing.json), the storage, the ledger, account_service, the exchange
+// rates, the HTTP transport every client shares and the providers' integrations. main() constructs it.
+//
+// A handler (src/<Endpoint>.cpp) gets it as its first parameter, `BillingService& service`, calls one
+// method and answers the result (`return Result::of(service.requestDeposit(query->player_id(), *body));`).
+// The methods hand the request to billing's code (src/billing/: deposits/, withdrawals/, psps/, …), which
+// takes this service for what it needs, and answer a boxpp::Outcome whose failure kind is the status the
+// endpoint answers with today (answered(), below). They are defined by area: BillingService.cpp (the
+// members, the lifetime, health), BillingServiceDeposits.cpp, BillingServiceWithdrawals.cpp,
+// BillingServiceTransactions.cpp, BillingServiceCatalog.cpp, BillingServiceWebhooks.cpp,
+// BillingServiceJobs.cpp (the chron jobs).
+
+#include "billing/ledger/LedgerPort.hpp"
+#include "billing/money/Exchange.hpp"
+#include "billing/players/PlayerDirectory.hpp"
+#include "billing/psps/PspIntegration.hpp"
+#include "billing/storage/BillingStorage.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "generated/cpp/models/BillingHealth.hpp"
+#include "generated/cpp/models/CardMasks.hpp"
+#include "generated/cpp/models/CardValidated.hpp"
+#include "generated/cpp/models/CashierPsps.hpp"
+#include "generated/cpp/models/DepositStarted.hpp"
+#include "generated/cpp/models/ExchangeRateAnswer.hpp"
+#include "generated/cpp/models/GlobalLimits.hpp"
+#include "generated/cpp/models/NetDeposit.hpp"
+#include "generated/cpp/models/PaymentAccounts.hpp"
+#include "generated/cpp/models/PspAnswer.hpp"
+#include "generated/cpp/models/PspRef.hpp"
+#include "generated/cpp/models/PspsInfo.hpp"
+#include "generated/cpp/models/ReceiptRef.hpp"
+#include "generated/cpp/models/TerminalDecision.hpp"
+#include "generated/cpp/models/TransactionPage.hpp"
+#include "generated/cpp/models/TransactionReport.hpp"
+#include "generated/cpp/models/TransactionView.hpp"
+#include "generated/cpp/models/WithdrawalHints.hpp"
+#include "generated/cpp/models/WithdrawalStarted.hpp"
+#include "generated/cpp/models/WithdrawalsStarted.hpp"
+#include "generated/cpp/models/requests/CardValidation.hpp"
+#include "generated/cpp/models/requests/DepositApproveByPrm.hpp"
+#include "generated/cpp/models/requests/DepositRequest.hpp"
+#include "generated/cpp/models/requests/ExchangeRateQuery.hpp"
+#include "generated/cpp/models/requests/NetDepositQuery.hpp"
+#include "generated/cpp/models/requests/PspCreate.hpp"
+#include "generated/cpp/models/requests/PspUpdate.hpp"
+#include "generated/cpp/models/requests/TransactionSearch.hpp"
+#include "generated/cpp/models/requests/WithdrawalApprove.hpp"
+#include "generated/cpp/models/requests/WithdrawalCancelByPlayer.hpp"
+#include "generated/cpp/models/requests/WithdrawalDecision.hpp"
+#include "generated/cpp/models/requests/WithdrawalHintsRequest.hpp"
+#include "generated/cpp/models/requests/WithdrawalRequest.hpp"
+#include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
+#include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
+#include "generated/cpp/models/settings/BillingSettings.hpp"
+#include "generated/cpp/service/BillingService/BillingServiceBase.hpp"
+#include "generated/cpp/settings/Settings.hpp"
+#include "generated/cpp/types/FiscalReceiptId.hpp"
+#include "generated/cpp/types/PlayerId.hpp"
+
+#include <map>
+#include <memory>
+#include <optional>
+
+#include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/http/HttpRequest.hpp>
+#include <boxpp/types/Uuid.hpp>
+
+class BillingService final : public BillingServiceBase
+{
+public:
+  /// `billing` is billing's own settings (config/billing.json, read by main()).
+  /// TODO(billing): stage 2 moves them into the spec's `settings:`, and serviceSettings() into the base.
+  BillingService(Settings::CPtr settings, BillingSettings billing) noexcept;
+  BillingService(const BillingService&)            = delete;
+  BillingService& operator=(const BillingService&) = delete;
+  ~BillingService() noexcept override;
+
+  // --- What billing's code works with ------------------------------------------------------------
+
+  /// Billing's settings: rates, limits, where the ledger and account_service are, each provider's credentials.
+  const BillingSettings& serviceSettings() const noexcept;
+  /// The only door to billing's data (on the `billing` pool).
+  const billing::BillingStorage& storage() const noexcept;
+  const billing::ledger::LedgerPort& ledger() const noexcept;
+  const billing::PlayerDirectory& players() const noexcept;
+  billing::money::Exchange& exchange() noexcept;
+  /// The transport every client shares (one pool of kept-alive connections); a provider wraps it in its
+  /// signing transport.
+  const std::shared_ptr<boxpp::HttpTransport>& transport() const noexcept;
+  /// The provider's integration; nullptr for a provider billing has none for (1-4, retired before it).
+  billing::PspIntegration* integration(billing_api::PspId psp) const noexcept;
+
+  // --- The player's (public server) --------------------------------------------------------------
+
+  boxpp::Outcome<BillingHealth> health() noexcept;
+  /// BillingServiceDeposits.cpp
+  boxpp::Outcome<DepositStarted> requestDeposit(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
+  boxpp::Outcome<CashierPsps> cashierPsps(const billing_api::PlayerId& player) noexcept;
+  boxpp::Outcome<NetDeposit> netDeposit(const NetDepositQuery& query) noexcept;
+  /// BillingServiceTransactions.cpp
+  boxpp::Outcome<TransactionView> transaction(const boxpp::Uuid& uuid) noexcept;
+  boxpp::Outcome<TransactionPage> transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
+  boxpp::Outcome<TransactionReport> formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
+  boxpp::Outcome<ReceiptRef> receiptId(const boxpp::Uuid& uuid) noexcept;
+  boxpp::Outcome<CardMasks> cardMasks(const billing_api::PlayerId& player) noexcept;
+  boxpp::Outcome<PaymentAccounts> paymentAccounts(const billing_api::PlayerId& player) noexcept;
+  boxpp::Outcome<CardValidated> validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept;
+  /// BillingServiceCatalog.cpp
+  boxpp::Outcome<ExchangeRateAnswer> exchangeRate(const ExchangeRateQuery& query) noexcept;
+  boxpp::Outcome<GlobalLimits> globalLimits() noexcept;
+  /// BillingServiceWithdrawals.cpp
+  boxpp::Outcome<WithdrawalStarted> requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept;
+  boxpp::Outcome<WithdrawalsStarted> requestWithdrawalLegacy(const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept;
+  boxpp::Outcome<WithdrawalHints> withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept;
+  boxpp::Outcome<void> cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept;
+
+  // --- Staff and services (admin server) ---------------------------------------------------------
+
+  /// BillingServiceDeposits.cpp
+  boxpp::Outcome<void> approveDepositByPrm(const DepositApproveByPrm& approval) noexcept;
+  boxpp::Outcome<DepositStarted> requestDepositByStaff(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
+  /// BillingServiceCatalog.cpp
+  boxpp::Outcome<PspRef> addPsp(const PspCreate& psp) noexcept;
+  boxpp::Outcome<PspRef> updatePsp(const PspUpdate& update) noexcept;
+  boxpp::Outcome<PspsInfo> pspsInfo() noexcept;
+  /// BillingServiceTransactions.cpp
+  boxpp::Outcome<void> setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept;
+  /// BillingServiceWithdrawals.cpp
+  boxpp::Outcome<PspAnswer> riskReview(const WithdrawalRiskReview& review) noexcept;
+  boxpp::Outcome<PspAnswer> approveWithdrawal(const WithdrawalApprove& approval) noexcept;
+  boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const WithdrawalApprove& approval) noexcept;
+  boxpp::Outcome<TerminalDecision> declineWithdrawal(const WithdrawalDecision& decision) noexcept;
+  boxpp::Outcome<void> cancelWithdrawalByPrm(const WithdrawalDecision& decision) noexcept;
+
+  // --- The providers' webhooks (callbacks server; Test's and Internal's on admin) ----------------
+
+  /// BillingServiceWebhooks.cpp: the integration of `psp` receives the request as received (its signature
+  /// first, then the webhook). No integration for `psp` is a bug in the handler (503).
+  boxpp::Outcome<void> depositWebhook(billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept;
+  boxpp::Outcome<void> withdrawalWebhook(billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept;
+
+  // --- The chron jobs (BillingServiceJobs.cpp) ---------------------------------------------------
+
+  /// chron/ledger_outbox: the ledger postings not delivered yet.
+  boxpp::Outcome<void> deliverLedgerOutbox() noexcept;
+  /// chron/event_outbox: billing's events not published yet, on `events`.
+  boxpp::Outcome<void> publishEventOutbox() noexcept;
+  /// chron/payplace_preauth: Payplace's card holds.
+  boxpp::Outcome<void> payplacePreauth() noexcept;
+
+protected:
+  bool onInit() noexcept override;
+  void onShutdown() noexcept override;
+
+private:
+  /// How an endpoint answers a failure today (account_service's statuses, which the port keeps): a fold
+  /// turns the failure's kind into the kind boxpp answers with that status (boxpp::failureStatus), its
+  /// message and code unchanged.
+  using Fold = boxpp::Failure (*)(const boxpp::Failure& failure);
+
+  /// 400 or 503, most endpoints: BadRequest, NotFound and BadGateway answer 400 (BadRequest); Unavailable
+  /// and Internal 503 (Unavailable).
+  static boxpp::Failure as400Or503(const boxpp::Failure& failure) noexcept;
+  /// The withdrawal approvals: as as400Or503(), but BadGateway (the provider's payout failed) answers 502.
+  static boxpp::Failure as400Or502Or503(const boxpp::Failure& failure) noexcept;
+  /// NotFound answers 404, every other kind 503.
+  static boxpp::Failure as404Or503(const boxpp::Failure& failure) noexcept;
+  /// Every kind answers 503.
+  static boxpp::Failure as503(const boxpp::Failure& failure) noexcept;
+  /// Every kind answers 400.
+  static boxpp::Failure as400(const boxpp::Failure& failure) noexcept;
+
+  /// The outcome, its failure folded.
+  template<typename T>
+  static boxpp::Outcome<T> answered(const boxpp::Outcome<T>& outcome, Fold fold) noexcept;
+  /// An operation with no value (std::nullopt: done) as an Outcome<void>, its failure folded.
+  static boxpp::Outcome<void> answered(const std::optional<boxpp::Failure>& failed, Fold fold) noexcept;
+
+  BillingSettings settings_;
+  billing::BillingStorage storage_;
+  std::shared_ptr<boxpp::HttpTransport> transport_;
+  billing::ledger::LedgerPort ledger_;
+  billing::PlayerDirectory players_;
+  billing::money::Exchange exchange_;
+  std::map<billing_api::PspId, std::unique_ptr<billing::PspIntegration>> integrations_;
+};
+
+#include "BillingService.tpp"

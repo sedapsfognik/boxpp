@@ -14,25 +14,25 @@
 namespace billing::deposits
 {
 
-Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
-                                                const BillingSettings& settings,
-                                                const billing_api::PlayerId& player,
-                                                const DepositRequest& request,
-                                                const BillingPlayerProfile& profile,
-                                                const LimitCheckAnswer& account,
-                                                std::chrono::system_clock::time_point now) noexcept
+boxpp::Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
+                                                       const BillingSettings& settings,
+                                                       const billing_api::PlayerId& player,
+                                                       const DepositRequest& request,
+                                                       const BillingPlayerProfile& profile,
+                                                       const LimitCheckAnswer& account,
+                                                       std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& requested                           = request.funds();
-  const Outcome<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
+  const Funds& requested                                  = request.funds();
+  const boxpp::Outcome<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
   if (!hints.ok())
   {
-    return Outcome<DepositLimitVerdict>::fail(*hints.failure);
+    return boxpp::Outcome<DepositLimitVerdict>::fail(*hints.failure);
   }
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const Outcome<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, transactions::depositTypes(), std::nullopt);
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, transactions::depositTypes(), std::nullopt);
   if (!rows.ok())
   {
-    return Outcome<DepositLimitVerdict>::fail(*rows.failure);
+    return boxpp::Outcome<DepositLimitVerdict>::fail(*rows.failure);
   }
   const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
                                                      .money_type_id = requested.money_type_id(),
@@ -43,11 +43,11 @@ Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
   const GlobalLimitUsageData weekly  = globalLimitUsage(*rows.value, moneyConfig, now - windowLength(billing_api::GlobalLimitWindow::Weekly));
   const GlobalLimitUsageData monthly = globalLimitUsage(*rows.value, moneyConfig, now - windowLength(billing_api::GlobalLimitWindow::Monthly));
   const std::int64_t amount          = requested.amount().value();
-  return Outcome<DepositLimitVerdict>::of(decideDepositLimits(amount,
-                                                              accountLimit(account),
-                                                              trafficMinimumLimit(profile.min_deposit(), requested),
-                                                              pspLimit(*hints.value, amount),
-                                                              globalDepositLimit(settings.global_deposit_limits(), daily, weekly, monthly, amount)));
+  return boxpp::Outcome<DepositLimitVerdict>::of(decideDepositLimits(amount,
+                                                                     accountLimit(account),
+                                                                     trafficMinimumLimit(profile.min_deposit(), requested),
+                                                                     pspLimit(*hints.value, amount),
+                                                                     globalDepositLimit(settings.global_deposit_limits(), daily, weekly, monthly, amount)));
 }
 
 } // namespace billing::deposits

@@ -37,7 +37,7 @@ Only these, each with a "review — changed from today" TODO:
   with `tx.latestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
   callbacks sees the first one's row. The rest of the idempotency rule (a duplicate success answers 400,
   what counts as final) is kept as today.
-- **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a BillingFailure.
+- **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a `boxpp::Failure`.
 - **Full card numbers in logs or stored rows**: mask them (first 6 + last 4) where today's code stores
   or logs a PAN.
 
@@ -84,29 +84,30 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
 | Its request/response/webhook models | `protocol/spec/models/psps/<dir>/<Name>….yaml` (every model name starts with the provider's name: model names are global) |
 | Its enums (statuses, methods) | `protocol/spec/enums/psps/<dir>/<Name>….yaml` |
 | Its settings | `protocol/spec/models/psps/<dir>/<Name>Settings.yaml` (the exact name `PspSettings.yaml` expects) |
-| Its integration (the flows dispatch to it) | `src/billing/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::psps::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(billing::Billing& billing) noexcept` |
+| Its integration (the flows dispatch to it) | `src/billing/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::psps::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(BillingService& billing) noexcept` |
 | Its webhooks and their signature checks | members of its integration (see "Webhooks" below); the steps they call (recording the row, parsing) in `src/billing/psps/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
 | Its signing transport | `src/billing/psps/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
 | Its status mapping, signature, amount helpers | one file each under `src/billing/psps/<dir>/` |
 | Its webhook handlers | `src/HttpCallbacks<Method><Path>.cpp` (the names below), one line each |
 | Its tests | `tests/<Name>Test.cpp` (gtest; pure functions: signatures with the old tests' vectors, status maps, amounts) |
 
-A handler only adapts: it calls the provider's function and answers. A webhook handler takes only the
-request as received and hands it to the provider's integration, found by its PspId
-(`src/glue/ReceiveWebhook`), which checks the signature over the exact bytes before the webhook reads
+A handler only adapts: it calls one method of the service (`BillingService& service`, its first
+parameter) and answers `Result::of(…)`. A webhook handler takes only the request as received and hands it
+to the service's `depositWebhook` / `withdrawalWebhook` with the provider's PspId; the service finds the
+provider's integration, which checks the signature over the exact bytes before the webhook reads
 anything:
 
 ```cpp
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostKvitumDepositWebhook.hpp"
 
+#include "BillingService.hpp"
 #include "generated/cpp/enums/PspId.hpp"
-#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /kvitum/deposit_webhook on `callbacks` (today's POST /public/kvitum/deposit_webhook): …
 
-BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
+BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)
 {
-  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::Kvitum, request);
+  return Result::of(service.depositWebhook(billing_api::PspId::Kvitum, request));
 }
 ```
 
@@ -123,14 +124,14 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 
 | Need | Use |
 | --- | --- |
-| Return a value or a failure | `billing::Outcome<T>` (`billing/core/Outcome.hpp`); `std::optional<BillingFailure>` when there is no value |
-| Make a BillingFailure | `billing/core/Failures.hpp`: `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `badRequest(text)`, `notFound`, `unavailable`, `pspFailed`, `internal(…)` |
+| Return a value or a failure | `boxpp::Outcome<T>` (`<boxpp/service/Outcome.hpp>`); `std::optional<boxpp::Failure>` when there is no value (the service's method answers it as an `Outcome<void>`) |
+| Make a `boxpp::Failure` | `billing/core/Failures.hpp`: boxpp's builders (`badRequest(text)`, `notFound`, `unavailable`, `badGateway` for a provider's failed payout, `internal(text)`) and billing's with today's error code, `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `internal(code, text)` |
 | Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`billing/core/ExpectValid.hpp`) |
 | A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
-| The app | `billing::Billing& billing` (`billing/app/Billing.hpp`): `settings()`, `storage()`, `ledger()`, `players()`, `exchange()`, `transport()`, `integration(provider)`; in a handler `billing_service::app()` |
+| The service | `BillingService& billing` (`src/BillingService.hpp`), the one object that holds everything: `serviceSettings()`, `storage()`, `ledger()`, `players()`, `exchange()`, `transport()`, `integration(provider)`. A handler gets it as `service` and calls one of its methods; there is no global |
 | Read data | `billing.storage()` (`billing/storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.kycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
-| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> billing::Outcome<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`billing/storage/BillingTx.hpp`): the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the outboxes and the catalog's writes |
-| Append a status row | `billing/payments/Recorder.hpp`: `payments::record(tx, billing.settings(), newRow, effect)`: the row, its event and its ledger posting, all in `tx` |
+| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::Outcome<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`billing/storage/BillingTx.hpp`): the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the outboxes and the catalog's writes |
+| Append a status row | `billing/payments/Recorder.hpp`: `payments::record(tx, billing.serviceSettings(), newRow, effect)`: the row, its event and its ledger posting, all in `tx` |
 | Build a row | `billing/payments/Rows.hpp`: `nextRowFields(previous, type)` then change fields, `newRow(fields)`; `cents()`, `centsOrZero()`, `payload(text)`, `pspTxId(text)` |
 | The balance effect of a row | `billing/ledger/LedgerRequests.hpp`: `depositApproved(row, cents)`, `withdrawalRequested(row, total)`, `withdrawalPaid(row, total, fee, tax)`, `withdrawalReturned(row, total, reason)`, `withdrawalWithheld(row, cents, reason)`, passed to `record()` as the effect: `[](const PaymentTransactionData& row) { return billing::ledger::depositApproved(row, row.amount().value()); }` |
 | Post it after the commit | `billing::ledger::deliverFor(billing.storage(), billing.ledger(), uuid)` right after the `write` succeeds (chron/ledger_outbox retries what the ledger didn't take) |
@@ -160,14 +161,14 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
   in its own `storage().write`, and answers `DepositStarted`. Where today's provider **throws** (the core
   then writes `DepositLinkGenerationByPaymentProviderFailed` with the exception's text and answers 500
   `DepositPreparationFailed`), the provider returns `internal(DepositErrorCode::DepositPreparationFailed,
-  text)` and writes nothing: the core writes that row. Any other BillingFailure is passed on as is (the
+  text)` and writes nothing: the core writes that row. Any other failure is passed on as is (the
   provider wrote its row). Today's 500s with `DepositCurrencyConversionFailed` are `internal(…)` too; the
   rest are `badRequest(…)`.
 - **requestWithdrawal** (`PspIntegration::requestWithdrawal(tx, WithdrawalContext)`): runs inside the
   approval's transaction (the `WithdrawalApprovedByPrm` row is `context.approval_row`). The provider
-  appends its rows with `payments::record(tx, …)`; a BillingFailure rolls the whole approval back (today's
+  appends its rows with `payments::record(tx, …)`; a failure rolls the whole approval back (today's
   behaviour). Its `PspAnswer` is what today's approve endpoint answered. A failed payout is
-  `pspFailed(text)` (502).
+  `badGateway(text)` (502).
 - **approveDepositByPrm** (Payplace): inside the core's transaction, which has locked the payment.
 - **Webhooks** are members of the integration. `PspIntegration::receiveDepositWebhook(request)` /
   `receiveWithdrawalWebhook(request)` (not virtual) run the direction's signature check,

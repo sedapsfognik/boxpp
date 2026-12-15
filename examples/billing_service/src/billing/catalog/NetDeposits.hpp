@@ -1,16 +1,14 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/NetDeposit.hpp"
 #include "generated/cpp/models/requests/NetDepositQuery.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <vector>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::catalog
 {
@@ -21,6 +19,6 @@ namespace billing::catalog
 NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept;
 
 /// Today's GET /public/deposit/net (requestNetDeposit, GE:1282-1326).
-Outcome<NetDeposit> netDeposit(Billing& billing, const NetDepositQuery& query) noexcept;
+boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQuery& query) noexcept;
 
 } // namespace billing::catalog

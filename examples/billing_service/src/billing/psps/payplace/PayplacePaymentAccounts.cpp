@@ -31,7 +31,7 @@ bool onlyDigits(std::string_view text) noexcept
 }
 
 /// Today's savePaymentMethod(player, provider, "", account) (PspMysqlImpl.cpp:171-204).
-std::optional<BillingFailure> saveAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const std::string& account) noexcept
+std::optional<boxpp::Failure> saveAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const std::string& account) noexcept
 {
   const std::optional<billing_api::PaymentAccount> paymentAccount = billing_api::PaymentAccount::create(account).value;
   if (!paymentAccount)
@@ -50,11 +50,11 @@ std::optional<BillingFailure> saveAccount(BillingTx& tx, billing_api::PspId psp,
     spdlog::error("[payplace] player {}: payment method not saved: {}", player.value(), method.error.value_or(""));
     return std::nullopt;
   }
-  const Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
+  const boxpp::Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   return saved.ok() ? std::nullopt : saved.failure;
 }
 
-std::optional<BillingFailure> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   const std::optional<std::string> rawMask =
     attributes.payload() && attributes.payload()->payment_card() ? attributes.payload()->payment_card()->mask() : std::nullopt;
@@ -69,12 +69,12 @@ std::optional<BillingFailure> saveCard(BillingTx& tx, const billing_api::PlayerI
     spdlog::error("[payplace] failed to normalize card mask for player: {}", player.value());
     return std::nullopt;
   }
-  if (const std::optional<BillingFailure> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
+  if (const std::optional<boxpp::Failure> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
   {
     return failed;
   }
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
+  const boxpp::Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
     return cards.failure;
@@ -94,7 +94,7 @@ std::optional<BillingFailure> saveCard(BillingTx& tx, const billing_api::PlayerI
   return std::nullopt;
 }
 
-std::optional<BillingFailure> saveIban(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (!attributes.payload())
   {
@@ -116,13 +116,13 @@ std::optional<BillingFailure> saveIban(BillingTx& tx, const billing_api::PlayerI
     return std::nullopt;
   }
   // The full IBAN, so a withdrawal matches it exactly; billing masks it wherever it shows it (PayplacePp.cpp:903-905).
-  if (const std::optional<BillingFailure> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
+  if (const std::optional<boxpp::Failure> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
   {
     return failed;
   }
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
-  const std::string ibanMask                    = maskedIban(iban);
-  const Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
+  const std::string ibanMask                           = maskedIban(iban);
+  const boxpp::Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
     return cards.failure;
@@ -141,7 +141,7 @@ std::optional<BillingFailure> saveIban(BillingTx& tx, const billing_api::PlayerI
 
 } // namespace
 
-std::optional<BillingFailure>
+std::optional<boxpp::Failure>
 saveApprovedAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (psp == billing_api::PspId::PayplaceCard)

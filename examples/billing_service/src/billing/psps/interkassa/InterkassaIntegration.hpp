@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/psps/PspIntegration.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PspId.hpp"
@@ -11,10 +10,9 @@
 
 #include <memory>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing_api
 {
@@ -33,7 +31,7 @@ namespace billing::psps::interkassa
 class InterkassaIntegration : public billing::PspIntegration
 {
 public:
-  explicit InterkassaIntegration(billing::Billing& billing) noexcept;
+  explicit InterkassaIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
@@ -42,25 +40,25 @@ public:
   /// action. A failed conversion writes DepositCurrencyConversionFailed and answers Internal
   /// DepositCurrencyConversionFailed; what today's code throws answers Internal DepositPreparationFailed
   /// without a row (the core writes it).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's requestWithdrawal (InterkassaP2PPp.cpp:408-608), inside the approval's transaction: the payout
   /// POST, the GET by paymentNo that always follows, and today's decision (payoutDecision). Accepted: the
   /// WithdrawalRequestApprovedByPaymentProvider row (no balance effect; the money stays pending) and
-  /// {"withdrawal_info": <the GET's answer>}. Declined: PspFailed "interkassa responded: …", which rolls
+  /// {"withdrawal_info": <the GET's answer>}. Declined: BadGateway "interkassa responded: …", which rolls
   /// the approval back, as today.
-  Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /interkassa/deposit_webhook (today's DepositAPI.cpp:1243-1314, InterkassaP2PPp.cpp:222-240): the
   /// form decoded as today (decodedBodyForm), its `ik_sign` checked over every received field.
-  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's InterkassaP2PPp::processDepositWebhook: the form's notification, the row for the deposit its
   /// ik_pm_no names.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  billing::Billing& billing_;
+  BillingService& billing_;
   std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApi_;
 };
 

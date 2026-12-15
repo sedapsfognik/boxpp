@@ -24,7 +24,7 @@ const std::string terminalEnvelope = R"({"entries":[],"stage":"risk_manager_revi
 
 bool allowed(TransactionType newType, std::optional<TransactionType> previous)
 {
-  const billing::Outcome<bool> answer = isTransitionAllowed(newType, previous, std::nullopt);
+  const boxpp::Outcome<bool> answer = isTransitionAllowed(newType, previous, std::nullopt);
   return answer.value.value_or(false);
 }
 
@@ -107,11 +107,11 @@ TEST(TransitionsTest, DepositChain)
 TEST(TransitionsTest, TypesWithoutARuleAreRefused)
 {
   // Kept bug B24: today's switch has no rule for these and throws.
-  const billing::Outcome<bool> expired =
+  const boxpp::Outcome<bool> expired =
     isTransitionAllowed(TransactionType::WithdrawalWebhookExpiredByPaymentProvider, TransactionType::WithdrawalRequestApprovedByPaymentProvider, std::nullopt);
   ASSERT_FALSE(expired.ok());
   EXPECT_EQ(expired.failure->code(), std::optional<std::string>("IncorrectNewTransactionTypeId"));
-  EXPECT_EQ(expired.failure->description(), "incorrect new transaction type id: 55");
+  EXPECT_EQ(expired.failure->message(), "incorrect new transaction type id: 55");
   EXPECT_FALSE(
     isTransitionAllowed(TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed, TransactionType::WithdrawalApprovedByPrm, std::nullopt).ok());
 }
@@ -119,11 +119,11 @@ TEST(TransitionsTest, TypesWithoutARuleAreRefused)
 TEST(TransitionsTest, CheckOnTheLatestRow)
 {
   EXPECT_FALSE(checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalRequestedByPlayer)).has_value());
-  const std::optional<BillingFailure> twice = checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalApprovedByPrm));
+  const std::optional<boxpp::Failure> twice = checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalApprovedByPrm));
   ASSERT_TRUE(twice.has_value());
   EXPECT_EQ(twice->code(), std::optional<std::string>("IncorrectPreviousTransactionTypeId"));
-  EXPECT_EQ(twice->description(), "inappropriate previous transaction type state id: 11");
-  const std::optional<BillingFailure> none = checkTransition(TransactionType::WithdrawalCancelledByPlayer, std::nullopt);
+  EXPECT_EQ(twice->message(), "inappropriate previous transaction type state id: 11");
+  const std::optional<boxpp::Failure> none = checkTransition(TransactionType::WithdrawalCancelledByPlayer, std::nullopt);
   ASSERT_TRUE(none.has_value());
-  EXPECT_EQ(none->description(), "inappropriate previous transaction type state id: 0");
+  EXPECT_EQ(none->message(), "inappropriate previous transaction type state id: 0");
 }

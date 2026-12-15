@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
 #include "generated/cpp/models/storage/NewPaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
@@ -12,6 +11,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::payments
 {
@@ -26,7 +27,7 @@ namespace billing::payments
 NewPaymentTransactionData::Fields nextRowFields(const PaymentTransactionData& previous, billing_api::TransactionType type) noexcept;
 
 /// The row the fields make, or Internal when they break the model (a bug).
-Outcome<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept;
+boxpp::Outcome<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept;
 
 /// Strong values from raw ones, for the fields above: std::nullopt when the type refuses the value.
 std::optional<billing_api::Cents> cents(std::int64_t value) noexcept;

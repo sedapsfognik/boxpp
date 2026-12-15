@@ -45,18 +45,18 @@ std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::st
   return billing_api::ManagerComment::create(std::string(boxpp::slice(*text, 0, 4096))).value;
 }
 
-Outcome<PaymentTransactionData>
+boxpp::Outcome<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept
 {
-  const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
   return payments::record(tx, settings, *row.value, effect);
 }
 
-std::optional<BillingFailure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept
+std::optional<boxpp::Failure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept
 {
   const boxpp::CreateResult<BalanceUpdated> made = BalanceUpdatedValidator::create(event);
   if (!made.model)

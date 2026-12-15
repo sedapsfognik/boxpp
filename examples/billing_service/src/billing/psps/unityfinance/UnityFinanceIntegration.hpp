@@ -1,15 +1,13 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/psps/PspIntegration.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::psps::unityfinance
 {
@@ -22,7 +20,7 @@ namespace billing::psps::unityfinance
 class UnityFinanceIntegration : public billing::PspIntegration
 {
 public:
-  explicit UnityFinanceIntegration(billing::Billing& billing) noexcept;
+  explicit UnityFinanceIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
@@ -31,18 +29,18 @@ public:
   /// player to. A failed conversion writes DepositCurrencyConversionFailed and answers Internal
   /// DepositCurrencyConversionFailed; what today's code throws answers Internal DepositPreparationFailed
   /// without a row (the core writes it).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /unityfinance/deposit_webhook (DepositAPI.cpp:1482-1553): the form decoded as today
   /// (decodedBodyForm), `ik_sign` checked over every received `ik_` field with the configured key.
-  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's UnityFinancePp::processDepositWebhook (UnityFinancePp.cpp:209-444): the row the notification's
   /// status records for the deposit its ik_pm_no names.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  billing::Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::unityfinance

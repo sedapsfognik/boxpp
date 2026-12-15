@@ -1,6 +1,6 @@
 #include "billing/catalog/PspAdmin.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/storage/BillingTx.hpp"
@@ -44,73 +44,73 @@ PspInfo infoOf(const PspData& psp, const PspHintsData& hints) noexcept
 
 } // namespace
 
-Outcome<PspRef> addPsp(Billing& billing, const PspCreate& psp) noexcept
+boxpp::Outcome<PspRef> addPsp(BillingService& billing, const PspCreate& psp) noexcept
 {
   return billing.storage().write<PspRef>(
-    [&psp](BillingTx& tx) -> Outcome<PspRef>
+    [&psp](BillingTx& tx) -> boxpp::Outcome<PspRef>
     {
-      const Outcome<std::optional<PspData>> existing = tx.psp(psp.id());
+      const boxpp::Outcome<std::optional<PspData>> existing = tx.psp(psp.id());
       if (!existing.ok())
       {
-        return Outcome<PspRef>::fail(*existing.failure);
+        return boxpp::Outcome<PspRef>::fail(*existing.failure);
       }
       if (*existing.value)
       {
-        return Outcome<PspRef>::fail(badRequest("payment provider " + billing_api::toStringStd(psp.id()) + " already exists"));
+        return boxpp::Outcome<PspRef>::fail(badRequest("payment provider " + billing_api::toStringStd(psp.id()) + " already exists"));
       }
-      if (const std::optional<BillingFailure> added = tx.addPsp(psp))
+      if (const std::optional<boxpp::Failure> added = tx.addPsp(psp))
       {
-        return Outcome<PspRef>::fail(*added);
+        return boxpp::Outcome<PspRef>::fail(*added);
       }
-      return Outcome<PspRef>::of(refOf(psp.id()));
+      return boxpp::Outcome<PspRef>::of(refOf(psp.id()));
     });
 }
 
-Outcome<PspRef> updatePsp(Billing& billing, const PspUpdate& update) noexcept
+boxpp::Outcome<PspRef> updatePsp(BillingService& billing, const PspUpdate& update) noexcept
 {
   return billing.storage().write<PspRef>(
-    [&update](BillingTx& tx) -> Outcome<PspRef>
+    [&update](BillingTx& tx) -> boxpp::Outcome<PspRef>
     {
-      const Outcome<std::optional<PspData>> existing = tx.psp(update.id());
+      const boxpp::Outcome<std::optional<PspData>> existing = tx.psp(update.id());
       if (!existing.ok())
       {
-        return Outcome<PspRef>::fail(*existing.failure);
+        return boxpp::Outcome<PspRef>::fail(*existing.failure);
       }
-      const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(update.id());
+      const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(update.id());
       if (!hints.ok())
       {
-        return Outcome<PspRef>::fail(*hints.failure);
+        return boxpp::Outcome<PspRef>::fail(*hints.failure);
       }
       // Today's read joins the provider with its hints rows: no row, or no hints row, is "no such payment provider"
       // (UpdatePspErrorCode::InvalidPsp, GE:97-104). TODO(billing): that enum isn't
       // billing's; the 400 carries no code.
       if (!*existing.value || hints.value->empty())
       {
-        return Outcome<PspRef>::fail(badRequest("no such payment provider"));
+        return boxpp::Outcome<PspRef>::fail(badRequest("no such payment provider"));
       }
       if ((*existing.value)->archived_at())
       {
-        return Outcome<PspRef>::fail(internal("Unable to update archived payment provider"));
+        return boxpp::Outcome<PspRef>::fail(internal("Unable to update archived payment provider"));
       }
-      if (const std::optional<BillingFailure> updated = tx.updatePsp(update))
+      if (const std::optional<boxpp::Failure> updated = tx.updatePsp(update))
       {
-        return Outcome<PspRef>::fail(*updated);
+        return boxpp::Outcome<PspRef>::fail(*updated);
       }
       // TODO(billing): review — changed from today: today the answer is the new row's new id (bug B12); here the id
       // stays the provider's.
-      return Outcome<PspRef>::of(refOf(update.id()));
+      return boxpp::Outcome<PspRef>::of(refOf(update.id()));
     });
 }
 
-Outcome<PspsInfo> pspsInfo(Billing& billing) noexcept
+boxpp::Outcome<PspsInfo> pspsInfo(BillingService& billing) noexcept
 {
   return billing.storage().read<PspsInfo>(
-    [](BillingTx& tx) -> Outcome<PspsInfo>
+    [](BillingTx& tx) -> boxpp::Outcome<PspsInfo>
     {
-      const Outcome<std::vector<PspData>> catalog = tx.psps();
+      const boxpp::Outcome<std::vector<PspData>> catalog = tx.psps();
       if (!catalog.ok())
       {
-        return Outcome<PspsInfo>::fail(*catalog.failure);
+        return boxpp::Outcome<PspsInfo>::fail(*catalog.failure);
       }
       std::vector<PspInfo> items;
       for (const PspData& psp : *catalog.value)
@@ -119,17 +119,17 @@ Outcome<PspsInfo> pspsInfo(Billing& billing) noexcept
         {
           continue;
         }
-        const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp.id());
+        const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp.id());
         if (!hints.ok())
         {
-          return Outcome<PspsInfo>::fail(*hints.failure);
+          return boxpp::Outcome<PspsInfo>::fail(*hints.failure);
         }
         for (const PspHintsData& row : *hints.value)
         {
           items.push_back(infoOf(psp, row));
         }
       }
-      return Outcome<PspsInfo>::of(expectValid(PspsInfoValidator::create(PspsInfo::Fields{.psps_info = items}), "PspsInfo"));
+      return boxpp::Outcome<PspsInfo>::of(expectValid(PspsInfoValidator::create(PspsInfo::Fields{.psps_info = items}), "PspsInfo"));
     });
 }
 

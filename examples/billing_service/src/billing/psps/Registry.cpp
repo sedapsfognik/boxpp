@@ -20,7 +20,7 @@
 namespace billing::psps
 {
 
-std::map<billing_api::PspId, std::unique_ptr<PspIntegration>> allIntegrations(Billing& billing) noexcept
+std::map<billing_api::PspId, std::unique_ptr<PspIntegration>> allIntegrations(BillingService& billing) noexcept
 {
   std::map<billing_api::PspId, std::unique_ptr<PspIntegration>> integrations;
   integrations.emplace(billing_api::PspId::InterKassa, std::make_unique<interkassa::InterkassaIntegration>(billing));

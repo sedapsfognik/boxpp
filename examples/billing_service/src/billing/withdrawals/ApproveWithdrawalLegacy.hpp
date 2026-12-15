@@ -1,9 +1,11 @@
 #pragma once
 
-#include "billing/app/Billing.hpp"
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
 #include "generated/cpp/models/requests/WithdrawalApprove.hpp"
+
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::withdrawals
 {
@@ -12,6 +14,6 @@ namespace billing::withdrawals
 /// the approval row has no fee, the payout is built from the original row alone (no requisites), the
 /// approver's IP goes to the provider, and only InterKassa, Test and InternalCrypto are served (InternalCrypto
 /// only records the approval). No BalanceUpdated notice, as today.
-Outcome<PspAnswer> approveWithdrawalLegacy(const Billing& billing, const WithdrawalApprove& request) noexcept;
+boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const BillingService& billing, const WithdrawalApprove& request) noexcept;
 
 } // namespace billing::withdrawals

@@ -1,6 +1,6 @@
 #include "billing/cashier/Cashier.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/cashier/CashierHints.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
@@ -25,12 +25,13 @@ namespace
 
 // The provider's fixed deposit fee as the cashier shows it: in the provider's currency, converted to the base
 // currency when the entry's currency is the base one, unconverted when the conversion fails (GE:242-245).
-FundsOrZero depositFeeOf(Billing& billing, const PspData& psp, billing_api::Currency entryCurrency) noexcept
+FundsOrZero depositFeeOf(BillingService& billing, const PspData& psp, billing_api::Currency entryCurrency) noexcept
 {
-  const std::int64_t cents              = psp.deposit_fee_cents().value();
-  const billing_api::Currency base      = billing.exchange().baseCurrency();
-  const Outcome<std::int64_t> converted = entryCurrency == base ? billing.exchange().toBase(cents, psp.currency_id()) : Outcome<std::int64_t>::of(cents);
-  const bool inBase                     = entryCurrency == base && converted.ok();
+  const std::int64_t cents         = psp.deposit_fee_cents().value();
+  const billing_api::Currency base = billing.exchange().baseCurrency();
+  const boxpp::Outcome<std::int64_t> converted =
+    entryCurrency == base ? billing.exchange().toBase(cents, psp.currency_id()) : boxpp::Outcome<std::int64_t>::of(cents);
+  const bool inBase = entryCurrency == base && converted.ok();
   return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
                        .money_type_id = billing_api::MoneyType::RealMoney,
                        .currency_id   = inBase ? base : psp.currency_id(),
@@ -58,35 +59,35 @@ std::map<billing_api::Currency, std::uint64_t> finishedWithdrawalsByCurrency(con
 
 } // namespace
 
-Outcome<CashierPsps> cashierPsps(Billing& billing, const billing_api::PlayerId& player) noexcept
+boxpp::Outcome<CashierPsps> cashierPsps(BillingService& billing, const billing_api::PlayerId& player) noexcept
 {
-  const Outcome<BillingPlayerProfile> profile = billing.players().profile(player);
+  const boxpp::Outcome<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
-    return Outcome<CashierPsps>::fail(*profile.failure);
+    return boxpp::Outcome<CashierPsps>::fail(*profile.failure);
   }
   // TODO(account_service): today the player's main balance must exist and be real money, else 500
   // MainPlayerBalanceNotFound (GE:164-169); the profile doesn't say, so it isn't checked.
   if (!profile.value->traffic_country_id())
   {
-    return Outcome<CashierPsps>::fail(internal("No traffic country id found for player " + std::to_string(player.value())));
+    return boxpp::Outcome<CashierPsps>::fail(internal("No traffic country id found for player " + std::to_string(player.value())));
   }
-  const billing_api::CountryId country             = *profile.value->traffic_country_id();
-  const Outcome<std::vector<PspHintsData>> visible = billing.storage().visibleHints(country, player);
+  const billing_api::CountryId country                    = *profile.value->traffic_country_id();
+  const boxpp::Outcome<std::vector<PspHintsData>> visible = billing.storage().visibleHints(country, player);
   if (!visible.ok())
   {
-    return Outcome<CashierPsps>::fail(*visible.failure);
+    return boxpp::Outcome<CashierPsps>::fail(*visible.failure);
   }
-  const Outcome<std::vector<PspData>> catalog = billing.storage().psps();
+  const boxpp::Outcome<std::vector<PspData>> catalog = billing.storage().psps();
   if (!catalog.ok())
   {
-    return Outcome<CashierPsps>::fail(*catalog.failure);
+    return boxpp::Outcome<CashierPsps>::fail(*catalog.failure);
   }
-  const Outcome<std::vector<PaymentTransactionData>> withdrawals =
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> withdrawals =
     billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!withdrawals.ok())
   {
-    return Outcome<CashierPsps>::fail(*withdrawals.failure);
+    return boxpp::Outcome<CashierPsps>::fail(*withdrawals.failure);
   }
   std::map<billing_api::PspId, const PspData*> byId;
   for (const PspData& psp : *catalog.value)
@@ -106,7 +107,7 @@ Outcome<CashierPsps> cashierPsps(Billing& billing, const billing_api::PlayerId& 
     const PspData* const* const psp = boxpp::valueAt(byId, hints.psp_id());
     if (!psp)
     {
-      return Outcome<CashierPsps>::fail(internal("hints row of an unknown provider " + billing_api::toStringStd(hints.psp_id())));
+      return boxpp::Outcome<CashierPsps>::fail(internal("hints row of an unknown provider " + billing_api::toStringStd(hints.psp_id())));
     }
     const std::uint64_t* const done = boxpp::valueAt(finished, hints.currency_id());
     entries.push_back(cashierPsp(**psp,
@@ -115,9 +116,9 @@ Outcome<CashierPsps> cashierPsps(Billing& billing, const billing_api::PlayerId& 
                                  profile.value->deposit_limit_remaining()->value(),
                                  done ? *done : 0,
                                  depositFeeOf(billing, **psp, hints.currency_id()),
-                                 billing.settings().max_deposit_hints()));
+                                 billing.serviceSettings().max_deposit_hints()));
   }
-  return Outcome<CashierPsps>::of(expectValid(CashierPspsValidator::create(CashierPsps::Fields{.psps = entries}), "CashierPsps"));
+  return boxpp::Outcome<CashierPsps>::of(expectValid(CashierPspsValidator::create(CashierPsps::Fields{.psps = entries}), "CashierPsps"));
 }
 
 } // namespace billing::cashier

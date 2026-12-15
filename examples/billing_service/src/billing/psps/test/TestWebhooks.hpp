@@ -1,15 +1,12 @@
 #pragma once
 
-#include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/models/requests/TestDepositWebhook.hpp"
 #include "generated/cpp/models/requests/TestWithdrawalWebhook.hpp"
 
 #include <optional>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::test
 {
@@ -19,9 +16,9 @@ namespace billing::psps::test
 // and posts it.
 
 /// A deposit's approval, decline or queueing, the payment found by its row id.
-std::optional<BillingFailure> recordDepositCallback(Billing& billing, const TestDepositWebhook& body) noexcept;
+std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, const TestDepositWebhook& body) noexcept;
 
 /// A withdrawal's payout, decline or queueing, the payment found by its uuid.
-std::optional<BillingFailure> recordWithdrawalCallback(Billing& billing, const TestWithdrawalWebhook& body) noexcept;
+std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, const TestWithdrawalWebhook& body) noexcept;
 
 } // namespace billing::psps::test

@@ -18,9 +18,17 @@ through its generated client.
 - `protocol/spec/` — billing's spec; `clients/` holds the services billing calls as specs (each provider's
   API, account_service's, the exchange-rate API); the ledger's spec is imported at configure time
   (`cmake/BillingProtocol.cmake`).
-- `src/*.cpp` — one handler per endpoint, a few lines each; `src/glue/` the lifetime, the answers and the webhooks' dispatch.
-- `src/billing/` — the business logic: `core/`, `storage/` (the storage: `BillingStorage` + `BillingTx`), `payments/`,
-  `ledger/`, `events/`, `money/`, `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
+- `src/BillingService.hpp` (+ `BillingService*.cpp` by area) — the service class over the generated
+  `BillingServiceBase`: the one entry point to the business logic and the owner of everything billing works
+  with (its settings, the storage, the ledger, account_service, the exchange rates, the providers'
+  integrations), built in its constructor; `main.cpp` constructs it. One method per operation, answering
+  a `boxpp::Outcome` whose failure kind is the status the endpoint answers today (`answered()` and the
+  `as400Or503`… folds). No globals.
+- `src/Http*.cpp`, `src/Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,
+  `return Result::of(…)`.
+- `src/billing/` — what the service holds and calls (taking `BillingService&` for what it needs): `core/`,
+  `storage/` (the storage: `BillingStorage` + `BillingTx`), `payments/`, `ledger/`, `events/`, `money/`,
+  `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
 
 ## Building
@@ -56,8 +64,9 @@ composed spec).
 - **Every webhook checks its provider's signature over the request as received** (the `request`
   parameter), before it reads anything else. Webhooks and their signature checks are members of the
   provider's integration (`PspIntegration`'s `checkDepositSignature` / `depositWebhook` and the
-  withdrawal pair); the handler calls `receiveDepositWebhook` / `receiveWithdrawalWebhook` through
-  `src/glue/ReceiveWebhook`, which runs the check first.
+  withdrawal pair); the handler calls the service's `depositWebhook` / `withdrawalWebhook`, which finds
+  the integration and calls its `receiveDepositWebhook` / `receiveWithdrawalWebhook`, which runs the check
+  first.
 - **`TODO(billing):` marks every known bug and every deliberate change from account_service**, with the
   old code's file:line. Keep the list true: fixing one removes its marker.
 - boxpp's rules apply in full (`../../CLAUDE.md`, `.claude/rules/`): no throw, no crash, models not

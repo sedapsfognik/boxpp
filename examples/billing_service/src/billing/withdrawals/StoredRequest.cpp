@@ -35,17 +35,17 @@ std::optional<Strong> strongAt(const nlohmann::json& request, const std::string&
 }
 
 // Today's form: the raw V2 body with "X-Real-Ip" and the resolved "iban" and "card_number".
-Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionData& original, const std::string& stored) noexcept
+boxpp::Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionData& original, const std::string& stored) noexcept
 {
   const nlohmann::json request = nlohmann::json::parse(stored, nullptr, false);
   if (request.is_discarded() || !request.is_object())
   {
-    return Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request is not JSON"));
+    return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request is not JSON"));
   }
   const std::optional<billing_api::PositiveCents> amount = billing_api::PositiveCents::create(original.amount().value()).value;
   if (!amount)
   {
-    return Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
+    return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
   }
   const boxpp::CreateResult<Funds> funds = FundsValidator::create(Funds::Fields{
     .money_type_id = original.money_type_id(),
@@ -54,7 +54,7 @@ Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionData& ori
   });
   if (!funds.model)
   {
-    return Outcome<WithdrawalRequest>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
+    return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(WithdrawalRequest::Fields{
     .funds             = *funds.model,
@@ -72,9 +72,9 @@ Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionData& ori
   });
   if (!made.model)
   {
-    return Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request: " + made.error.value_or("")));
+    return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request: " + made.error.value_or("")));
   }
-  return Outcome<WithdrawalRequest>::of(*made.model);
+  return boxpp::Outcome<WithdrawalRequest>::of(*made.model);
 }
 
 } // namespace
@@ -84,17 +84,17 @@ std::string storedRequestJson(const WithdrawalRequest& request) noexcept
   return jsonOf<WithdrawalRequest, WithdrawalRequestValidator>(request);
 }
 
-Outcome<WithdrawalRequest> requestOfRow(const PaymentTransactionData& original) noexcept
+boxpp::Outcome<WithdrawalRequest> requestOfRow(const PaymentTransactionData& original) noexcept
 {
   if (!original.request_to_psp() || original.request_to_psp()->value().empty())
   {
-    return Outcome<WithdrawalRequest>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_psp' data"));
+    return boxpp::Outcome<WithdrawalRequest>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_psp' data"));
   }
   const std::string& stored                          = original.request_to_psp()->value();
   const boxpp::CreateResult<WithdrawalRequest> model = modelOfJson<WithdrawalRequest, WithdrawalRequestValidator>(stored);
   if (model.model)
   {
-    return Outcome<WithdrawalRequest>::of(*model.model);
+    return boxpp::Outcome<WithdrawalRequest>::of(*model.model);
   }
   return requestOfTodaysForm(original, stored);
 }

@@ -1,13 +1,15 @@
 #pragma once
 
-#include "billing/app/Billing.hpp"
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <optional>
+
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::withdrawals
 {
@@ -20,12 +22,12 @@ namespace billing::withdrawals
 /// and writes the BalanceUpdated notice with today's reason for that provider. A failure rolls the whole
 /// approval back, the provider's rows included, as today; the caller delivers the postings after its
 /// commit. The Test provider's flags come from the approval's body.
-Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                              const Billing& billing,
-                                              const PaymentTransactionData& approval,
-                                              const PaymentTransactionData& original,
-                                              const WithdrawalRequest& request,
-                                              const std::optional<bool>& failFundsConversion,
-                                              const std::optional<bool>& failWithdrawalPreparation) noexcept;
+boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
+                                                     const BillingService& billing,
+                                                     const PaymentTransactionData& approval,
+                                                     const PaymentTransactionData& original,
+                                                     const WithdrawalRequest& request,
+                                                     const std::optional<bool>& failFundsConversion,
+                                                     const std::optional<bool>& failWithdrawalPreparation) noexcept;
 
 } // namespace billing::withdrawals

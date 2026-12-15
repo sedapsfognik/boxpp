@@ -1,7 +1,6 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
-#include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhook.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhookData.hpp"
 #include "generated/cpp/types/PspTxId.hpp"
@@ -9,10 +8,9 @@
 #include <optional>
 #include <string>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::psps::p2pay
 {
@@ -22,10 +20,10 @@ namespace billing::psps::p2pay
 // P2PayIntegration checks the signature over `data` before anything below runs.
 
 /// The body as the webhook's envelope: a BadRequest when it isn't JSON, Internal when it doesn't read as one.
-Outcome<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept;
+boxpp::Outcome<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept;
 
 /// The envelope's signed `data` text, parsed: Internal when it doesn't read as one.
-Outcome<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& webhook) noexcept;
+boxpp::Outcome<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& webhook) noexcept;
 
 /// In one transaction with the payment locked: the payment by P2Pay's id (`searchRequestId`), the duplicate
 /// check, and the row `status` records: DepositWebhookApprovedByPaymentProvider (credits the stored amount
@@ -33,7 +31,7 @@ Outcome<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& webhook
 /// DepositWebhookDeclinedByPaymentProvider, with the player's BalanceUpdated event for an approval or a
 /// decline; `requestBody`, as nlohmann writes it back, is the row's answer. The ledger posting is delivered
 /// after the commit. std::nullopt: answered 200.
-std::optional<BillingFailure>
-recordDepositCallback(Billing& billing, const billing_api::PspTxId& searchRequestId, const std::string& status, const std::string& requestBody) noexcept;
+std::optional<boxpp::Failure>
+recordDepositCallback(BillingService& billing, const billing_api::PspTxId& searchRequestId, const std::string& status, const std::string& requestBody) noexcept;
 
 } // namespace billing::psps::p2pay

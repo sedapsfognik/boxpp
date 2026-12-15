@@ -219,20 +219,20 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
   return *least;
 }
 
-Outcome<std::optional<std::string>> refusalText(const DepositLimitVerdict& decided, const Funds& requested) noexcept
+boxpp::Outcome<std::optional<std::string>> refusalText(const DepositLimitVerdict& decided, const Funds& requested) noexcept
 {
   if (decided.allowed().value() >= requested.amount().value())
   {
-    return Outcome<std::optional<std::string>>::of(std::nullopt);
+    return boxpp::Outcome<std::optional<std::string>>::of(std::nullopt);
   }
   if (!decided.crossed_limit())
   {
-    return Outcome<std::optional<std::string>>::fail(internal("Funds::toString -> incorrect funds currency: Invalid"));
+    return boxpp::Outcome<std::optional<std::string>>::fail(internal("Funds::toString -> incorrect funds currency: Invalid"));
   }
   const std::string text = "request failed due to deposit limit[" + billing_api::toStringStd(decided.result()) + " -> " +
                            fundsText(requested.currency_id(), decided.crossed_limit()->value()) +
                            "], requested: " + std::to_string(requested.amount().value()) + ", allowed: " + std::to_string(decided.allowed().value());
-  return Outcome<std::optional<std::string>>::of(std::optional<std::string>(text));
+  return boxpp::Outcome<std::optional<std::string>>::of(std::optional<std::string>(text));
 }
 
 } // namespace billing::deposits

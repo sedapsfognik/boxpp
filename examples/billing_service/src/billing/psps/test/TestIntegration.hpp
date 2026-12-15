@@ -2,10 +2,7 @@
 
 #include "billing/psps/PspIntegration.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::test
 {
@@ -17,25 +14,25 @@ namespace billing::psps::test
 class TestIntegration : public PspIntegration
 {
 public:
-  explicit TestIntegration(Billing& billing) noexcept;
+  explicit TestIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's prepareTestsPspDeposit (TestsPspAPI.cpp:41-142).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's prepareTestsPspWithdrawal (TestsPspAPI.cpp:144-253), as
   /// finalizeWithdrawalApproval calls it (commitImmediately = false: its rows go with the approval).
-  Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /test/deposit_webhook: the body as a TestDepositWebhook, then TestWebhooks' recordDepositCallback.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   /// POST /test/withdrawal_webhook: the body as a TestWithdrawalWebhook, then recordWithdrawalCallback.
-  std::optional<BillingFailure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::test

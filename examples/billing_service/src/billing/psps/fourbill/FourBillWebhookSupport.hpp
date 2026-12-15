@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/Currency.hpp"
 #include "generated/cpp/enums/PspId.hpp"
@@ -11,12 +10,10 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
 #include <boxpp/types/Uuid.hpp>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::fourbill
 {
@@ -26,7 +23,7 @@ namespace billing::psps::fourbill
 
 /// The payment's latest row, read without a lock (the checks made before asking 4bill; the write repeats
 /// them on the locked row). std::nullopt for an unknown uuid.
-Outcome<std::optional<PaymentTransactionData>> latestRowOf(const Billing& billing, const boxpp::Uuid& transactionUuid) noexcept;
+boxpp::Outcome<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept;
 
 /// The request column of a webhook's row: today's synthetic body {"transaction_uuid": "<uuid>"}.
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept;
@@ -35,12 +32,12 @@ std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept;
 std::optional<billing_api::Currency> currencyOf(const std::optional<std::string>& code) noexcept;
 
 /// `cents` in the base currency as a notification's delta; std::nullopt when negative.
-std::optional<FundsOrZero> baseDelta(const Billing& billing, std::int64_t cents) noexcept;
+std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t cents) noexcept;
 
 /// The player's BalanceUpdated notification for a webhook's row (today's notifyBalanceUpdated in the
 /// handlers, after their commit; here in the row's transaction).
-std::optional<BillingFailure> notifyPlayer(BillingTx& tx,
-                                           const Billing& billing,
+std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx,
+                                           const BillingService& billing,
                                            const PaymentTransactionData& row,
                                            billing_api::UpdateBalanceReason reason,
                                            const std::optional<FundsOrZero>& delta,

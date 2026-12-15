@@ -1,5 +1,6 @@
 #include "billing/withdrawals/CancelByPlayer.hpp"
 
+#include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/storage/BillingTx.hpp"
@@ -10,8 +11,8 @@
 namespace billing::withdrawals
 {
 
-std::optional<BillingFailure>
-cancelWithdrawalByPlayer(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
+std::optional<boxpp::Failure>
+cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
 {
   // TODO(billing): review — changed from today: the player's id comes from the path (the gateway
   // authenticated the player). Today the JWT named the player.
@@ -21,13 +22,13 @@ cancelWithdrawalByPlayer(const Billing& billing, const billing_api::PlayerId& pl
   const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
   // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
   // payment's row lock (cancelWithdrawal locks it), which also serialises replicas.
-  const Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
-    [&billing, &player, &uuid](BillingTx& tx) -> Outcome<PaymentTransactionData>
+  const boxpp::Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
+    [&billing, &player, &uuid](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const Outcome<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
+      const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
       if (!rows.ok())
       {
-        return Outcome<PaymentTransactionData>::fail(*rows.failure);
+        return boxpp::Outcome<PaymentTransactionData>::fail(*rows.failure);
       }
       const PaymentTransactionData* latest = nullptr;
       for (const PaymentTransactionData& row : *rows.value)
@@ -39,17 +40,17 @@ cancelWithdrawalByPlayer(const Billing& billing, const billing_api::PlayerId& pl
       }
       if (!latest)
       {
-        return Outcome<PaymentTransactionData>::fail(
+        return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
       if (latest->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
       {
-        return Outcome<PaymentTransactionData>::fail(
+        return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
                      "inappropriate previous transaction type state id: " + std::to_string(billing_api::toInt(latest->type_id()))));
       }
       return cancelWithdrawal(tx,
-                              billing.settings(),
+                              billing.serviceSettings(),
                               latest->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPlayer,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,

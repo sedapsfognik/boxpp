@@ -51,7 +51,7 @@ std::optional<Strong> optionalText(const Field& field, bool& broken)
 }
 
 template<typename Row>
-Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
+boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
 {
   bool broken = false;
   const std::optional<billing_api::PaymentTransactionRowId> id =
@@ -78,7 +78,7 @@ Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   if (broken || !id || !uuid.value || !player || !type || !moneyType || !currency || !amount || !fee || !countryTax || !psp ||
       (!row.resolutionId.is_null() && !resolution) || (!row.playerPaymentMethodId.is_null() && !paymentMethod))
   {
-    return Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<PaymentTransactionData> made = PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
     .id                       = *id,
@@ -102,13 +102,13 @@ Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
-  return Outcome<PaymentTransactionData>::of(*made.model);
+  return boxpp::Outcome<PaymentTransactionData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<LedgerPostingData> ledgerPostingOf(const Row& row)
+boxpp::Outcome<LedgerPostingData> ledgerPostingOf(const Row& row)
 {
   const std::optional<billing_api::OutboxRowId> id      = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
   const boxpp::ValueResult<boxpp::Uuid> uuid            = boxpp::Uuid::create(std::string(row.transactionUuid.value()));
@@ -121,7 +121,7 @@ Outcome<LedgerPostingData> ledgerPostingOf(const Row& row)
     row.postedAt.is_null() ? std::nullopt : std::optional<std::chrono::system_clock::time_point>(row.postedAt.value());
   if (!id || !uuid.value || !call || !body || !status || !attempts)
   {
-    return Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<LedgerPostingData> made = LedgerPostingDataValidator::create(LedgerPostingData::Fields{
     .id               = *id,
@@ -136,13 +136,13 @@ Outcome<LedgerPostingData> ledgerPostingOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
-  return Outcome<LedgerPostingData>::of(*made.model);
+  return boxpp::Outcome<LedgerPostingData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<EventOutboxData> eventOutboxOf(const Row& row)
+boxpp::Outcome<EventOutboxData> eventOutboxOf(const Row& row)
 {
   const std::optional<billing_api::OutboxRowId> id      = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
   const std::optional<billing_api::ExternalRefId> key   = strongFromColumn<billing_api::ExternalRefId>(std::string(row.routingKey.value()));
@@ -151,7 +151,7 @@ Outcome<EventOutboxData> eventOutboxOf(const Row& row)
   const std::optional<billing_api::Attempts> attempts   = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
   if (!id || !key || !body || !status || !attempts)
   {
-    return Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<EventOutboxData> made = EventOutboxDataValidator::create(EventOutboxData::Fields{
     .id          = *id,
@@ -164,13 +164,13 @@ Outcome<EventOutboxData> eventOutboxOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
-  return Outcome<EventOutboxData>::of(*made.model);
+  return boxpp::Outcome<EventOutboxData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<PspData> pspOf(const Row& row)
+boxpp::Outcome<PspData> pspOf(const Row& row)
 {
   const std::optional<billing_api::PspId> id          = enumFromColumn<billing_api::PspId>(row.id.value());
   const std::optional<billing_api::PspName> name      = strongFromColumn<billing_api::PspName>(std::string(row.name.value()));
@@ -189,7 +189,7 @@ Outcome<PspData> pspOf(const Row& row)
   if (!id || !name || !currency || (!row.depositFeeRatio.is_null() && !depositRatio) || !depositCents ||
       (!row.withdrawalFeeRatio.is_null() && !withdrawalRatio) || !withdrawalCents || (!row.logoUrl.is_null() && !logo))
   {
-    return Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<PspData> made = PspDataValidator::create(PspData::Fields{
     .id                    = *id,
@@ -208,13 +208,13 @@ Outcome<PspData> pspOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
-  return Outcome<PspData>::of(*made.model);
+  return boxpp::Outcome<PspData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<PspHintsData> pspHintsOf(const Row& row)
+boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
 {
   const std::optional<billing_api::PspId> psp              = enumFromColumn<billing_api::PspId>(row.pspId.value());
   const std::optional<billing_api::Currency> currency      = enumFromColumn<billing_api::Currency>(row.currencyId.value());
@@ -232,7 +232,7 @@ Outcome<PspHintsData> pspHintsOf(const Row& row)
   const std::string which = "hints row (" + std::to_string(row.pspId.value()) + ", " + std::to_string(row.currencyId.value()) + ")";
   if (!psp || !currency || !minDeposit || !maxDeposit || !defaultDeposit || !depositHints || !steps || !maxWithdrawal || !defaultWithdrawal || !withdrawHints)
   {
-    return Outcome<PspHintsData>::fail(internal(which + " breaks its model"));
+    return boxpp::Outcome<PspHintsData>::fail(internal(which + " breaks its model"));
   }
   const boxpp::CreateResult<PspHintsData> made = PspHintsDataValidator::create(PspHintsData::Fields{
     .psp_id             = *psp,
@@ -248,13 +248,13 @@ Outcome<PspHintsData> pspHintsOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<PspHintsData>::fail(internal(which + ": " + made.error.value_or("")));
+    return boxpp::Outcome<PspHintsData>::fail(internal(which + ": " + made.error.value_or("")));
   }
-  return Outcome<PspHintsData>::of(*made.model);
+  return boxpp::Outcome<PspHintsData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<CountryTaxData> countryTaxOf(const Row& row)
+boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
 {
   const std::optional<billing_api::CountryId> country = strongFromColumn<billing_api::CountryId>(static_cast<std::uint32_t>(row.countryId.value()));
   const std::optional<billing_api::Currency> currency = enumFromColumn<billing_api::Currency>(row.currencyId.value());
@@ -262,7 +262,7 @@ Outcome<CountryTaxData> countryTaxOf(const Row& row)
   const std::optional<billing_api::TaxRatio> ratio    = strongFromColumn<billing_api::TaxRatio>(static_cast<double>(row.ratio.value()));
   if (row.countryId.value() < 0 || row.countryId.value() > static_cast<std::int64_t>(UINT32_MAX) || !country || !currency || !type || !ratio)
   {
-    return Outcome<CountryTaxData>::fail(
+    return boxpp::Outcome<CountryTaxData>::fail(
       internal("country_tax row (" + std::to_string(row.countryId.value()) + ", " + std::to_string(row.taxTypeId.value()) + ") breaks its model"));
   }
   const boxpp::CreateResult<CountryTaxData> made = CountryTaxDataValidator::create(CountryTaxData::Fields{
@@ -273,13 +273,13 @@ Outcome<CountryTaxData> countryTaxOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<CountryTaxData>::fail(internal("country_tax row: " + made.error.value_or("")));
+    return boxpp::Outcome<CountryTaxData>::fail(internal("country_tax row: " + made.error.value_or("")));
   }
-  return Outcome<CountryTaxData>::of(*made.model);
+  return boxpp::Outcome<CountryTaxData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
+boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
 {
   const std::optional<billing_api::PlayerPaymentMethodId> id = strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.id.value()));
   const std::optional<billing_api::PlayerId> player =
@@ -292,7 +292,7 @@ Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   const std::optional<billing_api::PaymentMethodStatus> status = enumFromColumn<billing_api::PaymentMethodStatus>(row.paymentMethodStatusId.value());
   if (!id || !player || !psp || !data || (!accountText.empty() && !account) || !status)
   {
-    return Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create(PlayerPaymentMethodData::Fields{
     .id                       = *id,
@@ -305,13 +305,14 @@ Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::Outcome<PlayerPaymentMethodData>::fail(
+      internal("player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
-  return Outcome<PlayerPaymentMethodData>::of(*made.model);
+  return boxpp::Outcome<PlayerPaymentMethodData>::of(*made.model);
 }
 
 template<typename Row>
-Outcome<KycCardData> kycCardOf(const Row& row)
+boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
 {
   const std::string verification                     = std::string(row.verificationId.value());
   const std::optional<billing_api::ExternalRefId> id = strongFromColumn<billing_api::ExternalRefId>(verification);
@@ -323,7 +324,7 @@ Outcome<KycCardData> kycCardOf(const Row& row)
     row.ibanMask.is_null() ? std::nullopt : strongFromColumn<billing_api::PaymentAccount>(std::string(row.ibanMask.value()));
   if (!id || !player || (!row.cardMask.is_null() && !cardMask) || (!row.ibanMask.is_null() && !iban))
   {
-    return Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "' breaks its model"));
+    return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "' breaks its model"));
   }
   const boxpp::CreateResult<KycCardData> made = KycCardDataValidator::create(KycCardData::Fields{
     .verification_id = *id,
@@ -334,40 +335,40 @@ Outcome<KycCardData> kycCardOf(const Row& row)
   });
   if (!made.model)
   {
-    return Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "': " + made.error.value_or("")));
+    return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "': " + made.error.value_or("")));
   }
-  return Outcome<KycCardData>::of(*made.model);
+  return boxpp::Outcome<KycCardData>::of(*made.model);
 }
 
 template<typename Data, typename Result, typename Read>
-Outcome<std::vector<Data>> allOf(Result& result, const Read& read)
+boxpp::Outcome<std::vector<Data>> allOf(Result& result, const Read& read)
 {
   std::vector<Data> rows;
   for (const auto& row : result)
   {
-    Outcome<Data> data = read(row);
+    boxpp::Outcome<Data> data = read(row);
     if (!data.ok())
     {
-      return Outcome<std::vector<Data>>::fail(*data.failure);
+      return boxpp::Outcome<std::vector<Data>>::fail(*data.failure);
     }
     rows.push_back(std::move(*data.value));
   }
-  return Outcome<std::vector<Data>>::of(std::move(rows));
+  return boxpp::Outcome<std::vector<Data>>::of(std::move(rows));
 }
 
 template<typename Data, typename Result, typename Read>
-Outcome<std::optional<Data>> firstOf(Result& result, const Read& read)
+boxpp::Outcome<std::optional<Data>> firstOf(Result& result, const Read& read)
 {
   for (const auto& row : result)
   {
-    Outcome<Data> data = read(row);
+    boxpp::Outcome<Data> data = read(row);
     if (!data.ok())
     {
-      return Outcome<std::optional<Data>>::fail(*data.failure);
+      return boxpp::Outcome<std::optional<Data>>::fail(*data.failure);
     }
-    return Outcome<std::optional<Data>>::of(std::move(*data.value));
+    return boxpp::Outcome<std::optional<Data>>::of(std::move(*data.value));
   }
-  return Outcome<std::optional<Data>>::of(std::nullopt);
+  return boxpp::Outcome<std::optional<Data>>::of(std::nullopt);
 }
 
 } // namespace billing::storage

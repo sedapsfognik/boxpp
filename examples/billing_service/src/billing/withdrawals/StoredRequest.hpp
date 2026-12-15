@@ -1,10 +1,11 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::withdrawals
 {
@@ -21,6 +22,6 @@ std::string storedRequestJson(const WithdrawalRequest& request) noexcept;
 /// The request a WithdrawalRequestedByPlayer row keeps: the model's JSON, or today's form (its keys
 /// read as getWithdrawalParametersV2 reads them; money, provider and method from the row). BadRequest
 /// WithdrawalInsufficientData when the row keeps none; Internal when it isn't JSON (today a 500).
-Outcome<WithdrawalRequest> requestOfRow(const PaymentTransactionData& original) noexcept;
+boxpp::Outcome<WithdrawalRequest> requestOfRow(const PaymentTransactionData& original) noexcept;
 
 } // namespace billing::withdrawals

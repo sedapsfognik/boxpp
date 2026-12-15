@@ -7,33 +7,33 @@
 namespace billing::psps::p2pay
 {
 
-Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
-                                                        const BillingSettings& settings,
-                                                        const PaymentTransactionData& previous,
-                                                        billing_api::Currency currency,
-                                                        std::int64_t cents,
-                                                        const std::string& request,
-                                                        const std::string& errorText) noexcept
+boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
+                                                               const BillingSettings& settings,
+                                                               const PaymentTransactionData& previous,
+                                                               billing_api::Currency currency,
+                                                               std::int64_t cents,
+                                                               const std::string& request,
+                                                               const std::string& errorText) noexcept
 {
   const std::optional<billing_api::Cents> amount     = payments::cents(cents);
   const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
   if (!amount || !zero)
   {
-    return Outcome<PaymentTransactionData>::fail(internal("a conversion failure's amount is not Cents: " + std::to_string(cents)));
+    return boxpp::Outcome<PaymentTransactionData>::fail(internal("a conversion failure's amount is not Cents: " + std::to_string(cents)));
   }
-  NewPaymentTransactionData::Fields fields     = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
-  fields.currency_id                           = currency;
-  fields.amount                                = *amount;
-  fields.fee                                   = *zero;
-  fields.country_tax                           = *zero;
-  fields.psp_id                                = billing_api::PspId::P2Pay;
-  fields.player_payment_method_id              = std::nullopt;
-  fields.request_to_psp                        = payments::payload(request);
-  fields.psp_response                          = payments::payload(errorText);
-  const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields            = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
+  fields.currency_id                                  = currency;
+  fields.amount                                       = *amount;
+  fields.fee                                          = *zero;
+  fields.country_tax                                  = *zero;
+  fields.psp_id                                       = billing_api::PspId::P2Pay;
+  fields.player_payment_method_id                     = std::nullopt;
+  fields.request_to_psp                               = payments::payload(request);
+  fields.psp_response                                 = payments::payload(errorText);
+  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
   return payments::record(tx, settings, *row.value);
 }

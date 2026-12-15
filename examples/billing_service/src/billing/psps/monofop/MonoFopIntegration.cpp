@@ -1,6 +1,6 @@
 #include "billing/psps/monofop/MonoFopIntegration.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
@@ -40,7 +40,7 @@ namespace
 
 // What today's provider threw: the core writes DepositLinkGenerationByPaymentProviderFailed with the text
 // and answers 500 DepositPreparationFailed (DepositAPI.cpp:512-536).
-BillingFailure preparationFailed(const std::string& text) noexcept
+boxpp::Failure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -48,12 +48,12 @@ BillingFailure preparationFailed(const std::string& text) noexcept
 // The provider's currencies (its hints rows) must include the base currency the deposit is asked in
 // (MonoFopPp.cpp:489-499). TODO(billing): today these throw InternalErrorException(FundsInvalidCurrency),
 // which the generic catch answers as DepositPreparationFailed; kept.
-std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
+std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing, billing_api::Currency base) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::MonoFop);
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::MonoFop);
   if (!hints.ok())
   {
-    return preparationFailed(hints.failure->description());
+    return preparationFailed(hints.failure->message());
   }
   if (hints.value->empty())
   {
@@ -65,45 +65,52 @@ std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billin
                                    {
                                      return row.currency_id() == base;
                                    });
-  return offered ? std::nullopt : std::optional<BillingFailure>(preparationFailed("no payment provider currency match for player's deposit currency"));
+  return offered ? std::nullopt : std::optional<boxpp::Failure>(preparationFailed("no payment provider currency match for player's deposit currency"));
 }
 
 // The deposit's DepositRequestedByPlayer row, which the core committed.
-Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
+boxpp::Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
   if (!row.ok())
   {
-    return Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
   if (!*row.value)
   {
-    return Outcome<PaymentTransactionData>::fail(internal("MonoFop: no DepositRequestedByPlayer row " + std::to_string(context.requested_row_id().value())));
+    return boxpp::Outcome<PaymentTransactionData>::fail(
+      internal("MonoFop: no DepositRequestedByPlayer row " + std::to_string(context.requested_row_id().value())));
   }
-  return Outcome<PaymentTransactionData>::of(**row.value);
+  return boxpp::Outcome<PaymentTransactionData>::of(**row.value);
 }
 
-// A conversion failure: its row in its own transaction, then the BillingFailure today's {"error": {16, …}} answer
+// A conversion failure: its row in its own transaction, then the boxpp::Failure today's {"error": {16, …}} answer
 // became (a 500 from the core, DepositAPI.cpp:188-200).
-BillingFailure conversionFailed(const Billing& billing,
+boxpp::Failure conversionFailed(const BillingService& billing,
                                 const DepositContext& context,
                                 billing_api::MoneyType moneyType,
                                 billing_api::Currency currency,
                                 std::int64_t cents,
                                 const std::string& errorText) noexcept
 {
-  const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
-    [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
+  const boxpp::Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
+    [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const Outcome<PaymentTransactionData> requested = requestedRow(tx, context);
+      const boxpp::Outcome<PaymentTransactionData> requested = requestedRow(tx, context);
       if (!requested.ok())
       {
         return requested;
       }
       // The player's request, as the core kept it on the first row (today's body.dump()).
       const std::optional<billing_api::PspPayload>& request = requested.value->request_to_psp();
-      return recordConversionFailure(
-        tx, billing.settings(), *requested.value, moneyType, currency, cents, request ? std::optional<std::string>(request->value()) : std::nullopt, errorText);
+      return recordConversionFailure(tx,
+                                     billing.serviceSettings(),
+                                     *requested.value,
+                                     moneyType,
+                                     currency,
+                                     cents,
+                                     request ? std::optional<std::string>(request->value()) : std::nullopt,
+                                     errorText);
     });
   return written.ok() ? internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText) : *written.failure;
 }
@@ -124,53 +131,54 @@ std::map<std::string, std::string> castaPayFields(const MonoFopCastaPayDeposit& 
 // CastaPayApi's createDepositLink is called here, through the transport. TODO(billing): today TLS
 // verification is off for this call and it carries no authentication (MonoFopPp.cpp:526-541, bug #12); here
 // the transport verifies, still without authentication.
-Outcome<boxpp::HttpClientResponse> postToCastaPay(const Billing& billing, const MonoFopSettings& settings, const std::string& form) noexcept
+boxpp::Outcome<boxpp::HttpClientResponse> postToCastaPay(const BillingService& billing, const MonoFopSettings& settings, const std::string& form) noexcept
 {
   const std::shared_ptr<boxpp::HttpTransport>& transport = billing.transport();
   if (!transport)
   {
-    return Outcome<boxpp::HttpClientResponse>::fail(preparationFailed("MonoFop: no HTTP transport"));
+    return boxpp::Outcome<boxpp::HttpClientResponse>::fail(preparationFailed("MonoFop: no HTTP transport"));
   }
   const boxpp::HttpClientResponse response = transport->post(
     std::string(settings.deposit_api_address().value()), form, "application/x-www-form-urlencoded", std::map<std::string, std::string>{}, settings.timeout());
   if (response.statusCode != 200)
   {
-    return Outcome<boxpp::HttpClientResponse>::fail(
+    return boxpp::Outcome<boxpp::HttpClientResponse>::fail(
       preparationFailed("error while creating MonoFop non-direct deposit URL: HTTP " + std::to_string(response.statusCode)));
   }
-  return Outcome<boxpp::HttpClientResponse>::of(response);
+  return boxpp::Outcome<boxpp::HttpClientResponse>::of(response);
 }
 
 // The payment page in CastaPay's answer (MonoFopPp.cpp:552-561).
-Outcome<billing_api::Url> paymentPage(const boxpp::HttpClientResponse& response) noexcept
+boxpp::Outcome<billing_api::Url> paymentPage(const boxpp::HttpClientResponse& response) noexcept
 {
   const boxpp::CreateResult<MonoFopCastaPayAnswer> answer = modelOfJson<MonoFopCastaPayAnswer, MonoFopCastaPayAnswerValidator>(response.body);
   if (!answer.model)
   {
-    return Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: " + answer.error.value_or("not an answer")));
+    return boxpp::Outcome<billing_api::Url>::fail(
+      preparationFailed("error while creating MonoFop non-direct deposit URL: " + answer.error.value_or("not an answer")));
   }
   if (!answer.model->status())
   {
     // TODO(billing): today the error body is read a second time, so it is empty in the log (bug #13); here
     // it isn't logged either.
-    return Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: status is not true"));
+    return boxpp::Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: status is not true"));
   }
   if (!answer.model->data())
   {
-    return Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: no data"));
+    return boxpp::Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: no data"));
   }
   // TODO(billing): today any text in `data` is sent to the player; here it must be an http(s) URL.
   const std::optional<billing_api::Url> page = billing_api::Url::create(*answer.model->data()).value;
   if (!page)
   {
-    return Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: data is not a URL"));
+    return boxpp::Outcome<billing_api::Url>::fail(preparationFailed("error while creating MonoFop non-direct deposit URL: data is not a URL"));
   }
-  return Outcome<billing_api::Url>::of(*page);
+  return boxpp::Outcome<billing_api::Url>::of(*page);
 }
 
 } // namespace
 
-MonoFopIntegration::MonoFopIntegration(billing::Billing& billing) noexcept : billing_(billing)
+MonoFopIntegration::MonoFopIntegration(BillingService& billing) noexcept : billing_(billing)
 {
 }
 
@@ -179,43 +187,43 @@ billing_api::PspId MonoFopIntegration::psp() const noexcept
   return billing_api::PspId::MonoFop;
 }
 
-Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<MonoFopSettings>& settings = billing_.settings().psps().mono_fop();
+  const std::optional<MonoFopSettings>& settings = billing_.serviceSettings().psps().mono_fop();
   if (!settings)
   {
-    return Outcome<DepositStarted>::fail(preparationFailed("MonoFop is not configured"));
+    return boxpp::Outcome<DepositStarted>::fail(preparationFailed("MonoFop is not configured"));
   }
-  if (!context.request().customer_ip() && billing_.settings().require_real_ip())
+  if (!context.request().customer_ip() && billing_.serviceSettings().require_real_ip())
   {
     // TODO(billing): today a BadRequestException(DepositEmptyXRealIp) thrown inside the provider, which the
     // generic catch turns into a 500 DepositPreparationFailed; kept. The IP is not sent. Today: MonoFopPp.cpp:445-448.
-    return Outcome<DepositStarted>::fail(preparationFailed("X-Real-Ip is empty"));
+    return boxpp::Outcome<DepositStarted>::fail(preparationFailed("X-Real-Ip is empty"));
   }
   const billing_api::Currency base = billing_.exchange().baseCurrency();
-  if (const std::optional<BillingFailure> notOffered = baseCurrencyOffered(billing_, base))
+  if (const std::optional<boxpp::Failure> notOffered = baseCurrencyOffered(billing_, base))
   {
-    return Outcome<DepositStarted>::fail(*notOffered);
+    return boxpp::Outcome<DepositStarted>::fail(*notOffered);
   }
-  const Funds& requested                = context.request().funds();
-  const Outcome<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requested.amount().value(), requested.currency_id(), base);
+  const Funds& requested                       = context.request().funds();
+  const boxpp::Outcome<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requested.amount().value(), requested.currency_id(), base);
   if (!converted.ok())
   {
-    return Outcome<DepositStarted>::fail(conversionFailed(billing_,
-                                                          context,
-                                                          requested.money_type_id(),
-                                                          requested.currency_id(),
-                                                          requested.amount().value(),
-                                                          "to payment currency funds: " + converted.failure->description()));
+    return boxpp::Outcome<DepositStarted>::fail(conversionFailed(billing_,
+                                                                 context,
+                                                                 requested.money_type_id(),
+                                                                 requested.currency_id(),
+                                                                 requested.amount().value(),
+                                                                 "to payment currency funds: " + converted.failure->message()));
   }
-  const Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(billing_api::PspId::MonoFop);
+  const boxpp::Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(billing_api::PspId::MonoFop);
   if (!pspRow.ok())
   {
-    return Outcome<DepositStarted>::fail(preparationFailed(pspRow.failure->description()));
+    return boxpp::Outcome<DepositStarted>::fail(preparationFailed(pspRow.failure->message()));
   }
   if (!*pspRow.value)
   {
-    return Outcome<DepositStarted>::fail(preparationFailed("no psp row for MonoFop"));
+    return boxpp::Outcome<DepositStarted>::fail(preparationFailed("no psp row for MonoFop"));
   }
   // The fee is the payer's: grossed up and added to what CastaPay charges, never taken from the credit
   // (MonoFopPp.cpp:508-510). 1000 cents at 0.02 → 21 → "10.21". Today "%.2f" of converted/100 + fee/100.
@@ -224,7 +232,7 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
   {
     // TODO(billing): today DepositInsufficientData, thrown inside the provider, reaches the player as a generic
     // 500 DepositPreparationFailed (bug #17); kept. Today: MonoFopPp.cpp:512-517.
-    return Outcome<DepositStarted>::fail(
+    return boxpp::Outcome<DepositStarted>::fail(
       preparationFailed("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value())));
   }
   const boxpp::CreateResult<MonoFopCastaPayDeposit> form = MonoFopCastaPayDepositValidator::create(MonoFopCastaPayDeposit::Fields{
@@ -236,43 +244,43 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
   });
   if (!form.model)
   {
-    return Outcome<DepositStarted>::fail(preparationFailed("MonoFop deposit form: " + form.error.value_or("refused")));
+    return boxpp::Outcome<DepositStarted>::fail(preparationFailed("MonoFop deposit form: " + form.error.value_or("refused")));
   }
   // Values percent-encoded as cpprest's encode_data_string does (RFC 3986 unreserved kept).
-  const std::string encoded                         = encodeForm(castaPayFields(*form.model));
-  const Outcome<boxpp::HttpClientResponse> answered = postToCastaPay(billing_, *settings, encoded);
+  const std::string encoded                                = encodeForm(castaPayFields(*form.model));
+  const boxpp::Outcome<boxpp::HttpClientResponse> answered = postToCastaPay(billing_, *settings, encoded);
   if (!answered.ok())
   {
-    return Outcome<DepositStarted>::fail(*answered.failure);
+    return boxpp::Outcome<DepositStarted>::fail(*answered.failure);
   }
-  const Outcome<billing_api::Url> page = paymentPage(*answered.value);
+  const boxpp::Outcome<billing_api::Url> page = paymentPage(*answered.value);
   if (!page.ok())
   {
-    return Outcome<DepositStarted>::fail(*page.failure);
+    return boxpp::Outcome<DepositStarted>::fail(*page.failure);
   }
-  const Outcome<std::int64_t> baseAmount = billing_.exchange().toBase(*converted.value, base);
+  const boxpp::Outcome<std::int64_t> baseAmount = billing_.exchange().toBase(*converted.value, base);
   if (!baseAmount.ok())
   {
-    return Outcome<DepositStarted>::fail(
-      conversionFailed(billing_, context, requested.money_type_id(), base, *converted.value, "to base currency funds: " + baseAmount.failure->description()));
+    return boxpp::Outcome<DepositStarted>::fail(
+      conversionFailed(billing_, context, requested.money_type_id(), base, *converted.value, "to base currency funds: " + baseAmount.failure->message()));
   }
-  const Outcome<std::int64_t> baseFee = billing_.exchange().toBase(fee, base);
+  const boxpp::Outcome<std::int64_t> baseFee = billing_.exchange().toBase(fee, base);
   if (!baseFee.ok())
   {
-    return Outcome<DepositStarted>::fail(
-      conversionFailed(billing_, context, requested.money_type_id(), base, fee, "to base currency fee funds: " + baseFee.failure->description()));
+    return boxpp::Outcome<DepositStarted>::fail(
+      conversionFailed(billing_, context, requested.money_type_id(), base, fee, "to base currency fee funds: " + baseFee.failure->message()));
   }
   const std::optional<billing_api::Cents> linkAmount    = payments::cents(*baseAmount.value);
   const std::optional<billing_api::CentsOrZero> linkFee = payments::centsOrZero(*baseFee.value);
   if (!linkAmount || !linkFee)
   {
-    return Outcome<DepositStarted>::fail(preparationFailed("MonoFop: a converted amount or fee breaks its type"));
+    return boxpp::Outcome<DepositStarted>::fail(preparationFailed("MonoFop: a converted amount or fee breaks its type"));
   }
-  const std::string& answerText                = answered.value->body;
-  const Outcome<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
-    [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
+  const std::string& answerText                       = answered.value->body;
+  const boxpp::Outcome<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
+    [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const Outcome<PaymentTransactionData> previous = requestedRow(tx, context);
+      const boxpp::Outcome<PaymentTransactionData> previous = requestedRow(tx, context);
       if (!previous.ok())
       {
         return previous;
@@ -285,29 +293,29 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
       fields.fee                               = *linkFee;
       fields.request_to_psp                    = payments::payload(encoded);
       // Today CastaPay's JSON parsed and serialised again; here as received.
-      fields.psp_response                          = payments::payload(answerText);
-      const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+      fields.psp_response                                 = payments::payload(answerText);
+      const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
       if (!row.ok())
       {
-        return Outcome<PaymentTransactionData>::fail(*row.failure);
+        return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
       }
-      return payments::record(tx, billing_.settings(), *row.value);
+      return payments::record(tx, billing_.serviceSettings(), *row.value);
     });
   if (!linked.ok())
   {
-    return Outcome<DepositStarted>::fail(*linked.failure);
+    return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
   }
-  return Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
-                                                   .transaction_uuid = context.transaction_uuid(),
-                                                   .url              = *page.value,
-                                                   .transaction_id   = std::nullopt,
-                                                 }),
-                                                 "DepositStarted"));
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+                                                          .transaction_uuid = context.transaction_uuid(),
+                                                          .url              = *page.value,
+                                                          .transaction_id   = std::nullopt,
+                                                        }),
+                                                        "DepositStarted"));
 }
 
-std::optional<BillingFailure> MonoFopIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+std::optional<boxpp::Failure> MonoFopIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<MonoFopSettings>& settings = billing_.settings().psps().mono_fop();
+  const std::optional<MonoFopSettings>& settings = billing_.serviceSettings().psps().mono_fop();
   if (!settings)
   {
     return internal("MonoFop is not configured");
@@ -320,7 +328,7 @@ std::optional<BillingFailure> MonoFopIntegration::checkDepositSignature(const bo
   {
     return badRequest("Invalid header provided, no 'X-Sign' is found");
   }
-  const Outcome<std::string> publicKey = fetchPublicKey(billing_, *settings);
+  const boxpp::Outcome<std::string> publicKey = fetchPublicKey(billing_, *settings);
   if (!publicKey.ok())
   {
     return *publicKey.failure;
@@ -336,9 +344,9 @@ std::optional<BillingFailure> MonoFopIntegration::checkDepositSignature(const bo
   return std::nullopt;
 }
 
-std::optional<BillingFailure> MonoFopIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::Failure> MonoFopIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const Outcome<MonoFopInvoiceWebhook> invoice = invoiceOf(request.body());
+  const boxpp::Outcome<MonoFopInvoiceWebhook> invoice = invoiceOf(request.body());
   if (!invoice.ok())
   {
     return invoice.failure;
@@ -352,7 +360,7 @@ std::optional<BillingFailure> MonoFopIntegration::depositWebhook(const boxpp::Ht
   const boxpp::Uuid transactionUuid = *parsedUuid;
   // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
   // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
-  const Outcome<std::optional<PaymentTransactionData>> requested =
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> requested =
     billing_.storage().firstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
   if (!requested.ok())
   {

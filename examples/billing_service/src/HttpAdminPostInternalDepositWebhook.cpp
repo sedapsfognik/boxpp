@@ -1,7 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpAdminPostInternalDepositWebhook.hpp"
 
+#include "BillingService.hpp"
 #include "generated/cpp/enums/PspId.hpp"
-#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /internal/deposit_webhook on `admin` (today's POST /public/internal/deposit_webhook): staff approve an
 // Internal deposit by its uuid.
@@ -11,7 +11,7 @@
 // {"body": {"transaction_uuid": …}} (the spec's InternalDepositWebhook; docs/requests/test-internal-psps.md).
 // Its failures answer 400 with today's text and no code, as today; today's 500 for an unknown result type can't happen.
 
-BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
+BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)
 {
-  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::Internal, request);
+  return Result::of(service.depositWebhook(billing_api::PspId::Internal, request));
 }

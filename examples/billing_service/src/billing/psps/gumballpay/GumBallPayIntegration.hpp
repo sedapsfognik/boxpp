@@ -2,10 +2,7 @@
 
 #include "billing/psps/PspIntegration.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::gumballpay
 {
@@ -22,16 +19,16 @@ namespace billing::psps::gumballpay
 class GumBallPayIntegration : public billing::PspIntegration
 {
 public:
-  explicit GumBallPayIntegration(billing::Billing& billing) noexcept;
+  explicit GumBallPayIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's requestDeposit (GumBallPayPp.cpp:57-257): the player's personal data and the amount in the base
   /// currency as a sale form; Paynet answers the page to send the player to.
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
-  billing::Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::gumballpay

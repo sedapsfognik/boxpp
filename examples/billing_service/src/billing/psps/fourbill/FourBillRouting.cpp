@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillRouting.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 
@@ -19,9 +19,9 @@ bool isFourBill(billing_api::PspId psp) noexcept
 
 } // namespace
 
-std::shared_ptr<FourBillGateway> gatewayOf(const Billing& billing, billing_api::PspId method) noexcept
+std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billing_api::PspId method) noexcept
 {
-  const std::optional<FourBillSettings>& settings = billing.settings().psps().fourbill();
+  const std::optional<FourBillSettings>& settings = billing.serviceSettings().psps().fourbill();
   if (!settings || !isFourBill(method))
   {
     return nullptr;
@@ -29,18 +29,18 @@ std::shared_ptr<FourBillGateway> gatewayOf(const Billing& billing, billing_api::
   return std::make_shared<FourBillGateway>(billing.transport(), *settings, method);
 }
 
-Outcome<std::shared_ptr<FourBillGateway>> gatewayForPayment(const Billing& billing, billing_api::PspId psp) noexcept
+boxpp::Outcome<std::shared_ptr<FourBillGateway>> gatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept
 {
   if (!isFourBill(psp))
   {
-    return Outcome<std::shared_ptr<FourBillGateway>>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
+    return boxpp::Outcome<std::shared_ptr<FourBillGateway>>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
   }
   std::shared_ptr<FourBillGateway> gateway = gatewayOf(billing, psp);
   if (!gateway)
   {
-    return Outcome<std::shared_ptr<FourBillGateway>>::fail(internal("4bill has no settings (psps.fourbill)"));
+    return boxpp::Outcome<std::shared_ptr<FourBillGateway>>::fail(internal("4bill has no settings (psps.fourbill)"));
   }
-  return Outcome<std::shared_ptr<FourBillGateway>>::of(std::move(gateway));
+  return boxpp::Outcome<std::shared_ptr<FourBillGateway>>::of(std::move(gateway));
 }
 
 } // namespace billing::psps::fourbill

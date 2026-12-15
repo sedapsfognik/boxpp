@@ -1,19 +1,16 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
-#include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/models/psps/InsideExCallbackData.hpp"
 
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::insideex
 {
@@ -26,17 +23,17 @@ namespace billing::psps::insideex
 
 /// The callback inside today's envelope {"data": "<JSON text>"} (DepositAPI.cpp:1561-1567,
 /// WithdrawalAPI.cpp:1933-1940).
-Outcome<nlohmann::json> callbackOf(const std::string& body) noexcept;
+boxpp::Outcome<nlohmann::json> callbackOf(const std::string& body) noexcept;
 
 /// The fields today's code reads from the callback's `data` (which must be there).
-Outcome<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept;
+boxpp::Outcome<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept;
 
 /// The deposit `uuid`'s next row for the callback's `data`; `callback` is stored as the row's response.
-std::optional<BillingFailure>
-recordDepositCallback(Billing& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept;
+std::optional<boxpp::Failure>
+recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept;
 
 /// The withdrawal `uuid`'s next row for the callback's `data`; `callback` is stored as the row's response.
-std::optional<BillingFailure>
-recordPayoutCallback(Billing& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept;
+std::optional<boxpp::Failure>
+recordPayoutCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept;
 
 } // namespace billing::psps::insideex

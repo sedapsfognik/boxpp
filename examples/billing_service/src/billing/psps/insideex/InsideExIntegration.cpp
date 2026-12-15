@@ -1,6 +1,6 @@
 #include "billing/psps/insideex/InsideExIntegration.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
@@ -50,9 +50,9 @@ namespace
 constexpr billing_api::PspId insideEx                     = billing_api::PspId::InsideEx;
 constexpr billing_api::DepositErrorCode preparationFailed = billing_api::DepositErrorCode::DepositPreparationFailed;
 
-std::shared_ptr<billing_api::InsideExApiApiClient> clientOf(const Billing& billing) noexcept
+std::shared_ptr<billing_api::InsideExApiApiClient> clientOf(const BillingService& billing) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing.settings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing.serviceSettings().psps().insideex();
   if (!settings)
   {
     return nullptr;
@@ -93,21 +93,21 @@ std::string noArsBalanceText(const billing_api::PlayerId& player) noexcept
 
 /// One row of the deposit, after its DepositRequestedByPlayer row: today's TransactionParams{type, fee,
 /// {}, InsideEx, {}, uuid, externalId, request, response} with `amount` in `currency`.
-Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
-                                              billing_api::TransactionType type,
-                                              billing_api::Currency currency,
-                                              std::int64_t amount,
-                                              std::int64_t fee,
-                                              const std::string& externalId,
-                                              const std::string& request,
-                                              const std::string& response) noexcept
+boxpp::Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
+                                                     billing_api::TransactionType type,
+                                                     billing_api::Currency currency,
+                                                     std::int64_t amount,
+                                                     std::int64_t fee,
+                                                     const std::string& externalId,
+                                                     const std::string& request,
+                                                     const std::string& response) noexcept
 {
   const std::optional<billing_api::Cents> rowAmount    = payments::cents(amount);
   const std::optional<billing_api::CentsOrZero> rowFee = payments::centsOrZero(fee);
   const std::optional<billing_api::CentsOrZero> noTax  = payments::centsOrZero(0);
   if (!rowAmount || !rowFee || !noTax)
   {
-    return Outcome<NewPaymentTransactionData>::fail(internal("InsideEx deposit row: amount or fee out of range"));
+    return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("InsideEx deposit row: amount or fee out of range"));
   }
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = context.transaction_uuid(),
@@ -129,16 +129,16 @@ Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
 }
 
 /// Appends one row in its own transaction (today's TransactionGuard around updateBalance).
-std::optional<BillingFailure> recordAlone(Billing& billing, const Outcome<NewPaymentTransactionData>& row) noexcept
+std::optional<boxpp::Failure> recordAlone(BillingService& billing, const boxpp::Outcome<NewPaymentTransactionData>& row) noexcept
 {
   if (!row.ok())
   {
     return row.failure;
   }
   return billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<BillingFailure>
+    [&](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return payments::record(tx, billing.settings(), *row.value).failure;
+      return payments::record(tx, billing.serviceSettings(), *row.value).failure;
     });
 }
 
@@ -147,10 +147,10 @@ std::optional<BillingFailure> recordAlone(Billing& billing, const Outcome<NewPay
 /// own DepositLinkGenerationByPaymentProviderFailed row and a 500.
 /// TODO(billing): one failed conversion leaves two failure rows, kept (the core writes the second on
 /// internal(DepositPreparationFailed)). Today: InsideExPp.cpp:146-163, DepositAPI.cpp:512-538.
-Outcome<DepositStarted> conversionFailed(Billing& billing, const DepositContext& context, const std::string& errorText) noexcept
+boxpp::Outcome<DepositStarted> conversionFailed(BillingService& billing, const DepositContext& context, const std::string& errorText) noexcept
 {
   const DepositRequest& request                = context.request();
-  const std::optional<BillingFailure> recorded = recordAlone(billing,
+  const std::optional<boxpp::Failure> recorded = recordAlone(billing,
                                                              depositRow(context,
                                                                         billing_api::TransactionType::DepositCurrencyConversionFailed,
                                                                         request.funds().currency_id(),
@@ -161,14 +161,14 @@ Outcome<DepositStarted> conversionFailed(Billing& billing, const DepositContext&
                                                                         errorText));
   if (recorded)
   {
-    return Outcome<DepositStarted>::fail(*recorded);
+    return boxpp::Outcome<DepositStarted>::fail(*recorded);
   }
   const std::string thrown = errorJson(billing_api::toInt(billing_api::DepositErrorCode::DepositCurrencyConversionFailed), errorText);
-  return Outcome<DepositStarted>::fail(internal(preparationFailed, thrown));
+  return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, thrown));
 }
 
 /// The pay link request (InsideExPp.cpp:865-874): `data` and its `fields`, joined by hand.
-Outcome<InsideExDepositRequest>
+boxpp::Outcome<InsideExDepositRequest>
 depositRequestOf(const InsideExSettings& settings, const DepositContext& context, const std::string& uuidText, std::int64_t totalArs) noexcept
 {
   const DepositRequest& request                        = context.request();
@@ -187,13 +187,14 @@ depositRequestOf(const InsideExSettings& settings, const DepositContext& context
   });
   if (!data.model || !payer.model)
   {
-    return Outcome<InsideExDepositRequest>::fail(internal(preparationFailed, "InsideEx deposit request: " + data.error.value_or(payer.error.value_or(""))));
+    return boxpp::Outcome<InsideExDepositRequest>::fail(
+      internal(preparationFailed, "InsideEx deposit request: " + data.error.value_or(payer.error.value_or(""))));
   }
   nlohmann::json joined       = nlohmann::json::parse(jsonOf<InsideExDepositData, InsideExDepositDataValidator>(*data.model), nullptr, false);
   const nlohmann::json fields = nlohmann::json::parse(jsonOf<InsideExPayerFields, InsideExPayerFieldsValidator>(*payer.model), nullptr, false);
   if (!joined.is_object() || !fields.is_object())
   {
-    return Outcome<InsideExDepositRequest>::fail(internal(preparationFailed, "InsideEx deposit request: a model wrote no JSON object"));
+    return boxpp::Outcome<InsideExDepositRequest>::fail(internal(preparationFailed, "InsideEx deposit request: a model wrote no JSON object"));
   }
   // TODO(boxpp): the dialect reserves the field name `fields` (every model has fields()), so the wire's
   // data.fields is added to the model's JSON here. nlohmann::json keeps keys sorted, today's wire order.
@@ -203,22 +204,22 @@ depositRequestOf(const InsideExSettings& settings, const DepositContext& context
   });
   if (!made.model)
   {
-    return Outcome<InsideExDepositRequest>::fail(internal(preparationFailed, "InsideEx deposit request: " + made.error.value_or("")));
+    return boxpp::Outcome<InsideExDepositRequest>::fail(internal(preparationFailed, "InsideEx deposit request: " + made.error.value_or("")));
   }
-  return Outcome<InsideExDepositRequest>::of(*made.model);
+  return boxpp::Outcome<InsideExDepositRequest>::of(*made.model);
 }
 
 /// The DepositLinkGeneratedByPaymentProvider row and the answer (InsideExPp.cpp:242-267).
-Outcome<DepositStarted> linkGenerated(Billing& billing,
-                                      const DepositContext& context,
-                                      std::int64_t baseFunds,
-                                      std::int64_t baseFee,
-                                      const std::string& externalId,
-                                      const std::string& request,
-                                      const std::string& response,
-                                      const std::string& payUrl) noexcept
+boxpp::Outcome<DepositStarted> linkGenerated(BillingService& billing,
+                                             const DepositContext& context,
+                                             std::int64_t baseFunds,
+                                             std::int64_t baseFee,
+                                             const std::string& externalId,
+                                             const std::string& request,
+                                             const std::string& response,
+                                             const std::string& payUrl) noexcept
 {
-  const std::optional<BillingFailure> recorded = recordAlone(billing,
+  const std::optional<boxpp::Failure> recorded = recordAlone(billing,
                                                              depositRow(context,
                                                                         billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
                                                                         billing.exchange().baseCurrency(),
@@ -229,16 +230,16 @@ Outcome<DepositStarted> linkGenerated(Billing& billing,
                                                                         response));
   if (recorded)
   {
-    return Outcome<DepositStarted>::fail(*recorded);
+    return boxpp::Outcome<DepositStarted>::fail(*recorded);
   }
   // TODO(billing): today any pay_url text goes back to the player (an empty one too); here one that isn't an
   // http(s) URL is left out of the answer (DepositStarted.url is a Url). Today: InsideExPp.cpp:267.
-  return Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
-                                                   .transaction_uuid = context.transaction_uuid(),
-                                                   .url              = billing_api::Url::create(payUrl).value,
-                                                   .transaction_id   = std::nullopt,
-                                                 }),
-                                                 "DepositStarted"));
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+                                                          .transaction_uuid = context.transaction_uuid(),
+                                                          .url              = billing_api::Url::create(payUrl).value,
+                                                          .transaction_id   = std::nullopt,
+                                                        }),
+                                                        "DepositStarted"));
 }
 
 /// The payout request's fields (InsideExPp.cpp:923-932). `pocketAddress` is the full card-number field.
@@ -260,7 +261,7 @@ payoutFieldsOf(const InsideExSettings& settings, const WithdrawalContext& contex
 }
 
 /// Today's checks before anything is read (InsideExPp.cpp:272-293, 485-499).
-std::optional<BillingFailure> checkSignature(const nlohmann::json& callback, const std::string& apiKey) noexcept
+std::optional<boxpp::Failure> checkSignature(const nlohmann::json& callback, const std::string& apiKey) noexcept
 {
   if (!callback.contains("data"))
   {
@@ -294,7 +295,7 @@ std::optional<BillingFailure> checkSignature(const nlohmann::json& callback, con
 
 } // namespace
 
-InsideExIntegration::InsideExIntegration(billing::Billing& billing) noexcept : billing_(billing), api_(clientOf(billing))
+InsideExIntegration::InsideExIntegration(BillingService& billing) noexcept : billing_(billing), api_(clientOf(billing))
 {
 }
 
@@ -303,7 +304,7 @@ billing_api::PspId InsideExIntegration::psp() const noexcept
   return insideEx;
 }
 
-Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   const DepositRequest& request = context.request();
   // TODO(billing): today a missing name throws BadRequestException(DepositInsufficientData), which the core
@@ -312,71 +313,71 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
   // InsideExPp.cpp:81-91, DepositAPI.cpp:512-538.
   if (request.first_name().value_or("").empty())
   {
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, "No first name provided"));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "No first name provided"));
   }
   if (request.last_name().value_or("").empty())
   {
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, "No last name provided"));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "No last name provided"));
   }
-  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing_.serviceSettings().psps().insideex();
   if (!settings || !api_)
   {
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
-  const Outcome<std::vector<PspHintsData>> hints = billing_.storage().hintsOf(insideEx);
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = billing_.storage().hintsOf(insideEx);
   if (!hints.ok())
   {
-    return Outcome<DepositStarted>::fail(*hints.failure);
+    return boxpp::Outcome<DepositStarted>::fail(*hints.failure);
   }
   if (const std::optional<std::string> refused = currencyRefusal(*hints.value, "deposit"))
   {
     // TODO(billing): review — changed from today: InternalErrorException(code, text, {}) throws while it
     // builds its JSON (`{}` is null, bug B5), so the core's failure row carries nlohmann's error instead of
     // this text; here the text the code meant. Still the core's row and a 500. Today: InsideExPp.cpp:133-144.
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, *refused));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, *refused));
   }
-  const Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(insideEx);
+  const boxpp::Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(insideEx);
   if (!pspRow.ok())
   {
-    return Outcome<DepositStarted>::fail(*pspRow.failure);
+    return boxpp::Outcome<DepositStarted>::fail(*pspRow.failure);
   }
   if (!*pspRow.value)
   {
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, "no psp row for InsideEx"));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "no psp row for InsideEx"));
   }
-  const Funds& funds                       = request.funds();
-  const std::int64_t requested             = funds.amount().value();
-  const Outcome<std::int64_t> convertedArs = billing_.exchange().fromBaseToPsp(requested, funds.currency_id(), billing_api::Currency::ARS);
+  const Funds& funds                              = request.funds();
+  const std::int64_t requested                    = funds.amount().value();
+  const boxpp::Outcome<std::int64_t> convertedArs = billing_.exchange().fromBaseToPsp(requested, funds.currency_id(), billing_api::Currency::ARS);
   if (!convertedArs.ok())
   {
-    return conversionFailed(billing_, context, "to payment currency funds: " + convertedArs.failure->description());
+    return conversionFailed(billing_, context, "to payment currency funds: " + convertedArs.failure->message());
   }
   // The fee grosses the ARS amount up (deposit_fee_ratio 0.07), rounded up, in ARS cents.
-  const std::int64_t feeArs             = money::pspFee(**pspRow.value, *convertedArs.value, true, true);
-  const std::int64_t totalArs           = *convertedArs.value + feeArs;
-  const Outcome<std::int64_t> baseFunds = billing_.exchange().toBase(requested, funds.currency_id());
+  const std::int64_t feeArs                    = money::pspFee(**pspRow.value, *convertedArs.value, true, true);
+  const std::int64_t totalArs                  = *convertedArs.value + feeArs;
+  const boxpp::Outcome<std::int64_t> baseFunds = billing_.exchange().toBase(requested, funds.currency_id());
   if (!baseFunds.ok())
   {
-    return conversionFailed(billing_, context, "to base currency funds: " + baseFunds.failure->description());
+    return conversionFailed(billing_, context, "to base currency funds: " + baseFunds.failure->message());
   }
-  const Outcome<std::int64_t> baseFee = billing_.exchange().toBase(feeArs, billing_api::Currency::ARS);
+  const boxpp::Outcome<std::int64_t> baseFee = billing_.exchange().toBase(feeArs, billing_api::Currency::ARS);
   if (!baseFee.ok())
   {
     // TODO(billing): today's failure row here is in ARS (the fee's currency), which the player has no balance
     // in: updateBalance throws before writing it, and the core writes its own failure row with that error;
     // kept: no row of ours. Today: InsideExPp.cpp:165-171, BalanceController.cpp:212-218.
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, noArsBalanceText(context.profile().player_id())));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, noArsBalanceText(context.profile().player_id())));
   }
-  if (billing_.settings().allow_test_mode() && request.is_test().value_or(false))
+  if (billing_.serviceSettings().allow_test_mode() && request.is_test().value_or(false))
   {
     // Today's __ALLOW_BOTS__ builds: no call, a dummy link (InsideExPp.cpp:209-218).
     return linkGenerated(billing_, context, *baseFunds.value, *baseFee.value, "", "null", R"({"pay_url":"DummyRedirectUrl"})", "DummyRedirectUrl");
   }
-  const std::string uuidText                 = context.transaction_uuid().toString();
-  const Outcome<InsideExDepositRequest> body = depositRequestOf(*settings, context, uuidText, totalArs);
+  const std::string uuidText                        = context.transaction_uuid().toString();
+  const boxpp::Outcome<InsideExDepositRequest> body = depositRequestOf(*settings, context, uuidText, totalArs);
   if (!body.ok())
   {
-    return Outcome<DepositStarted>::fail(*body.failure);
+    return boxpp::Outcome<DepositStarted>::fail(*body.failure);
   }
   const std::string bodyText                               = jsonOf<InsideExDepositRequest, InsideExDepositRequestValidator>(*body.value);
   const boxpp::ClientResult<InsideExDepositCreated> answer = api_->createTransaction(body.value->fields());
@@ -390,7 +391,7 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
     // TODO(billing): today a JSON answer longer than 8126 bytes was cut before parsing and so failed
     // (bug B11); here it is read whole. Today: InsideExPp.cpp:888.
     const std::string error                      = answer.error.value_or("no answer");
-    const std::optional<BillingFailure> recorded = recordAlone(billing_,
+    const std::optional<boxpp::Failure> recorded = recordAlone(billing_,
                                                                depositRow(context,
                                                                           billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
                                                                           billing_.exchange().baseCurrency(),
@@ -401,41 +402,41 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
                                                                           error));
     if (recorded)
     {
-      return Outcome<DepositStarted>::fail(*recorded);
+      return boxpp::Outcome<DepositStarted>::fail(*recorded);
     }
-    return Outcome<DepositStarted>::fail(internal("failed to create Fourbill deposit transaction: " + error));
+    return boxpp::Outcome<DepositStarted>::fail(internal("failed to create Fourbill deposit transaction: " + error));
   }
   const std::string answerText = jsonOf<InsideExDepositCreated, InsideExDepositCreatedValidator>(*answer.data);
   if (!answer.data->pay_url())
   {
     // Today a BadRequestException the core turns into its failure row and a 500 (InsideExPp.cpp:909-913).
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, "no redirect url retrieved! response body: '" + answerText + "'"));
+    return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "no redirect url retrieved! response body: '" + answerText + "'"));
   }
   return linkGenerated(
     billing_, context, *baseFunds.value, *baseFee.value, answer.data->transaction_id().value_or(""), bodyText, answerText, *answer.data->pay_url());
 }
 
-Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing_.serviceSettings().psps().insideex();
   if (!settings || !api_)
   {
-    return Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx has no settings (psps.insideex)"));
+    return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
-  const PaymentTransactionData& original         = context.original_row();
-  const std::int64_t funds                       = original.amount().value();
-  const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(insideEx);
+  const PaymentTransactionData& original                = context.original_row();
+  const std::int64_t funds                              = original.amount().value();
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(insideEx);
   if (!hints.ok())
   {
-    return Outcome<PspAnswer>::fail(*hints.failure);
+    return boxpp::Outcome<PspAnswer>::fail(*hints.failure);
   }
   if (const std::optional<std::string> refused = currencyRefusal(*hints.value, "withdraw"))
   {
     // TODO(billing): a withdrawal failure with a deposit code (FundsInvalidCurrency); kept. Today:
     // InsideExPp.cpp:708-721.
-    return Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::FundsInvalidCurrency, *refused));
+    return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::FundsInvalidCurrency, *refused));
   }
-  const Outcome<std::int64_t> convertedArs = billing_.exchange().fromBaseToPsp(funds, original.currency_id(), billing_api::Currency::ARS);
+  const boxpp::Outcome<std::int64_t> convertedArs = billing_.exchange().fromBaseToPsp(funds, original.currency_id(), billing_api::Currency::ARS);
   if (!convertedArs.ok())
   {
     // TODO(billing): today a WithdrawalConversionToPaymentProviderCurrencyFailed row (a refund) is written,
@@ -443,17 +444,17 @@ Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const W
     // with the approval: a 500. Here nothing is written and the approval rolls back, the same end state.
     // Today: InsideExPp.cpp:723-764.
     const std::string errorText = errorJson(billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed),
-                                            "to payment currency funds: " + convertedArs.failure->description());
-    return Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
+                                            "to payment currency funds: " + convertedArs.failure->message());
+    return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
-  const Outcome<std::optional<PspData>> pspRow = tx.psp(insideEx);
+  const boxpp::Outcome<std::optional<PspData>> pspRow = tx.psp(insideEx);
   if (!pspRow.ok())
   {
-    return Outcome<PspAnswer>::fail(*pspRow.failure);
+    return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);
   }
   if (!*pspRow.value)
   {
-    return Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "no psp row for InsideEx"));
+    return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "no psp row for InsideEx"));
   }
   // TODO(billing): the fee (withdrawal_fee_ratio 0.035) is computed on the base-currency amount and
   // subtracted from the ARS amount: the payout is barely reduced and the row's fee is in another currency
@@ -467,7 +468,7 @@ Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const W
     InsideExPayoutRequestValidator::create(payoutFieldsOf(*settings, context, totalArs, maskedPocketAddress(pocketAddress)));
   if (!kept.model)
   {
-    return Outcome<PspAnswer>::fail(
+    return boxpp::Outcome<PspAnswer>::fail(
       internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx payout request: " + kept.error.value_or("")));
   }
   const boxpp::ClientResult<InsideExPayoutCreated> answer = api_->createPayout(payoutFieldsOf(*settings, context, totalArs, pocketAddress));
@@ -477,15 +478,15 @@ Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const W
     // 201) wrote a WithdrawalRequestDeclinedByPaymentProvider row (a refund) and returned a JSON array
     // ["error", …] that finalizeWithdrawalApproval didn't see as an error: the refund and the approval
     // were committed and the player told the payout was requested (bug B2). Here it fails as
-    // PspFailed and the whole approval rolls back, as today's other error path does: the withdrawal
+    // BadGateway and the whole approval rolls back, as today's other error path does: the withdrawal
     // stays approvable, its money pending. Today: InsideExPp.cpp:810-820, WithdrawalAPI.cpp:1399-1418.
-    return Outcome<PspAnswer>::fail(pspFailed("failed to create InsideEx withdrawal transaction: " + answer.error.value_or("no answer")));
+    return boxpp::Outcome<PspAnswer>::fail(badGateway("failed to create InsideEx withdrawal transaction: " + answer.error.value_or("no answer")));
   }
   const std::optional<billing_api::CentsOrZero> rowFee = payments::centsOrZero(fee);
   const std::optional<billing_api::CentsOrZero> noTax  = payments::centsOrZero(0);
   if (!rowFee || !noTax)
   {
-    return Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx payout fee is negative"));
+    return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx payout fee is negative"));
   }
   // Today: WithdrawalRequestApprovedByPaymentProvider of the requested (base) amount, the base fee, the
   // payment method of the request, no balance effect (InsideExPp.cpp:830-855).
@@ -496,32 +497,32 @@ Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const W
   fields.psp_transaction_id                = payments::pspTxId(answer.data->payout_id().value_or(""));
   // TODO(billing): review — changed from today: the stored request has pocket_address masked (first 6 +
   // last 4); today the full card-number field is stored. Today: InsideExPp.cpp:850.
-  fields.request_to_psp                        = payments::payload(jsonOf<InsideExPayoutRequest, InsideExPayoutRequestValidator>(*kept.model));
-  fields.psp_response                          = payments::payload(jsonOf<InsideExPayoutCreated, InsideExPayoutCreatedValidator>(*answer.data));
-  const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  fields.request_to_psp                               = payments::payload(jsonOf<InsideExPayoutRequest, InsideExPayoutRequestValidator>(*kept.model));
+  fields.psp_response                                 = payments::payload(jsonOf<InsideExPayoutCreated, InsideExPayoutCreatedValidator>(*answer.data));
+  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return Outcome<PspAnswer>::fail(*row.failure);
+    return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
-  const Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
   if (!recorded.ok())
   {
-    return Outcome<PspAnswer>::fail(*recorded.failure);
+    return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
   }
-  return Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
-                                              .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
-                                            }),
-                                            "PspAnswer"));
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+                                                     .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
+                                                   }),
+                                                   "PspAnswer"));
 }
 
-std::optional<BillingFailure> InsideExIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+std::optional<boxpp::Failure> InsideExIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing_.serviceSettings().psps().insideex();
   if (!settings)
   {
     return internal("InsideEx has no settings (psps.insideex)");
   }
-  const Outcome<nlohmann::json> callback = callbackOf(request.body());
+  const boxpp::Outcome<nlohmann::json> callback = callbackOf(request.body());
   if (!callback.ok())
   {
     return callback.failure;
@@ -533,19 +534,19 @@ std::optional<BillingFailure> InsideExIntegration::checkDepositSignature(const b
   return checkSignature(*callback.value, settings->api_key());
 }
 
-std::optional<BillingFailure> InsideExIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
+std::optional<boxpp::Failure> InsideExIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
 {
   return checkDepositSignature(request);
 }
 
-std::optional<BillingFailure> InsideExIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::Failure> InsideExIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const Outcome<nlohmann::json> callback = callbackOf(request.body());
+  const boxpp::Outcome<nlohmann::json> callback = callbackOf(request.body());
   if (!callback.ok())
   {
     return callback.failure;
   }
-  const Outcome<InsideExCallbackData> data = dataOf(*callback.value);
+  const boxpp::Outcome<InsideExCallbackData> data = dataOf(*callback.value);
   if (!data.ok())
   {
     return data.failure;
@@ -560,14 +561,14 @@ std::optional<BillingFailure> InsideExIntegration::depositWebhook(const boxpp::H
   return recordDepositCallback(billing_, *uuid, *data.value, *callback.value);
 }
 
-std::optional<BillingFailure> InsideExIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::Failure> InsideExIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const Outcome<nlohmann::json> callback = callbackOf(request.body());
+  const boxpp::Outcome<nlohmann::json> callback = callbackOf(request.body());
   if (!callback.ok())
   {
     return callback.failure;
   }
-  const Outcome<InsideExCallbackData> data = dataOf(*callback.value);
+  const boxpp::Outcome<InsideExCallbackData> data = dataOf(*callback.value);
   if (!data.ok())
   {
     return data.failure;

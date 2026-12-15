@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/Currency.hpp"
 #include "generated/cpp/enums/PspId.hpp"
@@ -11,6 +10,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
+
 namespace billing::psps::house
 {
 
@@ -19,12 +20,12 @@ namespace billing::psps::house
 
 /// The provider's currencies (its hints rows) must include `currency`: else Internal, "failed to determine
 /// payment provider currencies" when it has none, `noMatch` when they don't include it.
-std::optional<BillingFailure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept;
+std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept;
 
 /// Appends WithdrawalRequestApprovedByPaymentProvider (state only, `request` as its request) and
 /// WithdrawalWebhookApprovedByPaymentProvider (the payout) for the original request's money and payment
 /// method, and answers {"id": the payout row's id, "uuid": the payment's uuid}.
-Outcome<PspAnswer> recordManualPayout(
+boxpp::Outcome<PspAnswer> recordManualPayout(
   BillingTx& tx, const BillingSettings& settings, const WithdrawalContext& context, billing_api::PspId psp, const std::optional<std::string>& request) noexcept;
 
 } // namespace billing::psps::house

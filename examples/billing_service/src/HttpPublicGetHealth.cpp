@@ -1,10 +1,10 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpPublicGetHealth.hpp"
 
-#include "generated/cpp/models/BillingHealthValidator.hpp"
+#include "BillingService.hpp"
 
 // GET /health on the `public` server: the service answers.
 
-BOXPP_HTTP(BillingService)
+BOXPP_HTTP(BillingService, BillingService& service)
 {
-  return Result::ok(BillingHealthValidator::create(std::string("ok")));
+  return Result::of(service.health());
 }

@@ -2,10 +2,7 @@
 
 #include "billing/psps/PspIntegration.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::monofop
 {
@@ -23,25 +20,25 @@ namespace billing::psps::monofop
 class MonoFopIntegration : public billing::PspIntegration
 {
 public:
-  explicit MonoFopIntegration(billing::Billing& billing) noexcept;
+  explicit MonoFopIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's requestDeposit (MonoFopPp.cpp:439-604): the amount plus the fee, in the base currency, as a
   /// form to CastaPay, which answers the Monobank invoice page.
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /casta_pay/deposit_webhook (today's processCastaPayMonoFopDepositWebhook, DepositAPI.cpp:1316-1383):
   /// X-Sign verified over the body as received with Monobank's public key, fetched from its merchant API.
-  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's MonoFopPp::processDepositWebhook (MonoFopPp.cpp:63-270): finds the deposit by the uuid at the end
   /// of `destination`, checks the status order and appends the status's row; `success` credits the amount the
   /// player requested.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  billing::Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::monofop

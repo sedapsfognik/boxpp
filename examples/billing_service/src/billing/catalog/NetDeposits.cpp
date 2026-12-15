@@ -1,6 +1,6 @@
 #include "billing/catalog/NetDeposits.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/storage/BillingStorage.hpp"
@@ -39,11 +39,11 @@ NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const N
                      "NetDeposit");
 }
 
-Outcome<NetDeposit> netDeposit(Billing& billing, const NetDepositQuery& query) noexcept
+boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQuery& query) noexcept
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
-  const Outcome<std::vector<PaymentTransactionData>> rows =
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows =
     billing.storage().playerRows(query.player_id(),
                                  {
                                    billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
@@ -52,9 +52,9 @@ Outcome<NetDeposit> netDeposit(Billing& billing, const NetDepositQuery& query) n
                                  std::nullopt);
   if (!rows.ok())
   {
-    return Outcome<NetDeposit>::fail(*rows.failure);
+    return boxpp::Outcome<NetDeposit>::fail(*rows.failure);
   }
-  return Outcome<NetDeposit>::of(netDepositOf(*rows.value, query));
+  return boxpp::Outcome<NetDeposit>::of(netDepositOf(*rows.value, query));
 }
 
 } // namespace billing::catalog

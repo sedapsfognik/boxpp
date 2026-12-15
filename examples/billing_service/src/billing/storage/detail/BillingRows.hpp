@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/storage/CountryTaxData.hpp"
 #include "generated/cpp/models/storage/EventOutboxData.hpp"
 #include "generated/cpp/models/storage/KycCardData.hpp"
@@ -12,6 +11,8 @@
 
 #include <optional>
 #include <vector>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::storage
 {
@@ -29,36 +30,36 @@ template<typename Strong, typename Field>
 std::optional<Strong> optionalText(const Field& field, bool& broken);
 
 template<typename Row>
-Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row);
+boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row);
 
 template<typename Row>
-Outcome<LedgerPostingData> ledgerPostingOf(const Row& row);
+boxpp::Outcome<LedgerPostingData> ledgerPostingOf(const Row& row);
 
 template<typename Row>
-Outcome<EventOutboxData> eventOutboxOf(const Row& row);
+boxpp::Outcome<EventOutboxData> eventOutboxOf(const Row& row);
 
 template<typename Row>
-Outcome<PspData> pspOf(const Row& row);
+boxpp::Outcome<PspData> pspOf(const Row& row);
 
 template<typename Row>
-Outcome<PspHintsData> pspHintsOf(const Row& row);
+boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row);
 
 template<typename Row>
-Outcome<CountryTaxData> countryTaxOf(const Row& row);
+boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row);
 
 template<typename Row>
-Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row);
+boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row);
 
 template<typename Row>
-Outcome<KycCardData> kycCardOf(const Row& row);
+boxpp::Outcome<KycCardData> kycCardOf(const Row& row);
 
 /// Every row of a result through `read`, in its order; the first broken row fails them all.
 template<typename Data, typename Result, typename Read>
-Outcome<std::vector<Data>> allOf(Result& result, const Read& read);
+boxpp::Outcome<std::vector<Data>> allOf(Result& result, const Read& read);
 
 /// The first row of a result through `read`, std::nullopt when there is none.
 template<typename Data, typename Result, typename Read>
-Outcome<std::optional<Data>> firstOf(Result& result, const Read& read);
+boxpp::Outcome<std::optional<Data>> firstOf(Result& result, const Read& read);
 
 } // namespace billing::storage
 
