@@ -3,7 +3,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/ApproveWithdrawal.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "billing/withdrawals/DeclineWithdrawal.hpp"
@@ -43,7 +43,7 @@ ReviewComment noComment() noexcept
 // The locked latest row of the uuid, or 400 "transaction not found".
 Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -120,8 +120,7 @@ Outcome<PspAnswer> cancel(const Billing& billing, const boxpp::Uuid& uuid, const
       {
         return latest;
       }
-      const Outcome<std::optional<PaymentTransactionData>> original =
-        storage::firstRowOfType(tx, uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      const Outcome<std::optional<PaymentTransactionData>> original = tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*original.failure);

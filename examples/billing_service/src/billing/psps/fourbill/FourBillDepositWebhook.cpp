@@ -12,7 +12,7 @@
 #include "billing/psps/fourbill/FourBillStatusMapping.hpp"
 #include "billing/psps/fourbill/FourBillWebhookSupport.hpp"
 #include "billing/psps/fourbill/FourBillWireNames.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/psps/FourBillFindResponseValidator.hpp"
 
 #include <string>
@@ -231,11 +231,8 @@ std::optional<BillingFailure> recordDepositStatus(Billing& billing, const boxpp:
   }
   const bool mercadoPago = (*gateway.value)->method() == billing_api::PspId::FourBillMercadoPago;
 
-  const Outcome<std::optional<PaymentTransactionData>> link = billing.storage().read<std::optional<PaymentTransactionData>>(
-    [&](BillingTx& tx)
-    {
-      return storage::latestRowOfType(tx, transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
-    });
+  const Outcome<std::optional<PaymentTransactionData>> link =
+    billing.storage().latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
   if (!link.ok())
   {
     return link.failure;
@@ -267,13 +264,13 @@ std::optional<BillingFailure> recordDepositStatus(Billing& billing, const boxpp:
   const Outcome<std::optional<BillingFailure>> written = billing.storage().write<std::optional<BillingFailure>>(
     [&](BillingTx& tx) -> Outcome<std::optional<BillingFailure>>
     {
-      const Outcome<std::optional<PaymentTransactionData>> locked = storage::latestRowLocked(tx, transactionUuid);
+      const Outcome<std::optional<PaymentTransactionData>> locked = tx.latestRowLocked(transactionUuid);
       if (!locked.ok())
       {
         return Outcome<std::optional<BillingFailure>>::fail(*locked.failure);
       }
       const Outcome<std::optional<PaymentTransactionData>> lockedLink =
-        storage::latestRowOfType(tx, transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+        tx.latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
       if (!lockedLink.ok())
       {
         return Outcome<std::optional<BillingFailure>>::fail(*lockedLink.failure);

@@ -3,7 +3,7 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/ReceiptRefValidator.hpp"
 
 #include <cstdint>
@@ -16,11 +16,7 @@ namespace billing::transactions
 
 Outcome<ReceiptRef> receiptId(Billing& billing, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&uuid](BillingTx& tx)
-    {
-      return storage::history(tx, uuid);
-    });
+  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().history(uuid);
   if (!rows.ok())
   {
     return Outcome<ReceiptRef>::fail(*rows.failure);
@@ -44,7 +40,7 @@ std::optional<BillingFailure> setReceipt(Billing& billing, const boxpp::Uuid& uu
   const Outcome<std::uint64_t> updated = billing.storage().write<std::uint64_t>(
     [&uuid, &receipt](BillingTx& tx)
     {
-      return storage::setReceipt(tx, uuid, receipt);
+      return tx.setReceipt(uuid, receipt);
     });
   if (!updated.ok())
   {

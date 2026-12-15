@@ -12,8 +12,7 @@
 #include "billing/psps/monofop/MonoFopRows.hpp"
 #include "billing/psps/monofop/MonoFopSignature.hpp"
 #include "billing/psps/monofop/MonoFopWebhooks.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/FormEncoding.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/MonoFopCastaPayAnswerValidator.hpp"
@@ -51,11 +50,7 @@ BillingFailure preparationFailed(const std::string& text) noexcept
 // which the generic catch answers as DepositPreparationFailed; kept.
 std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = billing.storage().read<std::vector<PspHintsData>>(
-    [](BillingTx& tx)
-    {
-      return storage::hintsOf(tx, billing_api::PspId::MonoFop);
-    });
+  const Outcome<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::MonoFop);
   if (!hints.ok())
   {
     return preparationFailed(hints.failure->description());
@@ -76,7 +71,7 @@ std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billin
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> row = storage::rowById(tx, context.requested_row_id());
+  const Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
   if (!row.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*row.failure);
@@ -213,11 +208,7 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
                                                           requested.amount().value(),
                                                           "to payment currency funds: " + converted.failure->description()));
   }
-  const Outcome<std::optional<PspData>> pspRow = billing_.storage().read<std::optional<PspData>>(
-    [](BillingTx& tx)
-    {
-      return storage::psp(tx, billing_api::PspId::MonoFop);
-    });
+  const Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(billing_api::PspId::MonoFop);
   if (!pspRow.ok())
   {
     return Outcome<DepositStarted>::fail(preparationFailed(pspRow.failure->description()));
@@ -361,11 +352,8 @@ std::optional<BillingFailure> MonoFopIntegration::depositWebhook(const boxpp::Ht
   const boxpp::Uuid transactionUuid = *parsedUuid;
   // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
   // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
-  const Outcome<std::optional<PaymentTransactionData>> requested = billing_.storage().read<std::optional<PaymentTransactionData>>(
-    [&transactionUuid](BillingTx& tx)
-    {
-      return storage::firstRowOfType(tx, transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
-    });
+  const Outcome<std::optional<PaymentTransactionData>> requested =
+    billing_.storage().firstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
   if (!requested.ok())
   {
     return *requested.failure;

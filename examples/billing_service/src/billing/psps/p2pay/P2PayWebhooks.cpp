@@ -9,8 +9,7 @@
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/p2pay/P2PayStatuses.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhookDataValidator.hpp"
@@ -90,7 +89,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 {
   // TODO(billing): no filter on the provider or the payment's kind: any payment with this provider id
   // matches (bug 2); kept. Today: P2PayPp.cpp:300-314.
-  const Outcome<std::optional<PaymentTransactionData>> found = storage::latestRowByPspTxId(tx, searchRequestId);
+  const Outcome<std::optional<PaymentTransactionData>> found = tx.latestRowByPspTxId(searchRequestId);
   if (!found.ok())
   {
     return Outcome<boxpp::Uuid>::fail(*found.failure);
@@ -102,7 +101,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   // TODO(billing): today the latest row with this provider id is the one read; here it is the payment's
   // latest row, locked (every later P2Pay row carries the id, so they are the same row).
   const boxpp::Uuid uuid                                      = (*found.value)->uuid();
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
     return Outcome<boxpp::Uuid>::fail(*latest.failure);
@@ -150,7 +149,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return Outcome<boxpp::Uuid>::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
-  const Outcome<PlayerPaymentMethodData> saved = storage::savePaymentMethod(tx, *method.model);
+  const Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   if (!saved.ok())
   {
     return Outcome<boxpp::Uuid>::fail(*saved.failure);

@@ -3,7 +3,7 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentMethods.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/CardValidatedValidator.hpp"
 
 #include <algorithm>
@@ -80,11 +80,7 @@ Outcome<CardValidated> validateCard(Billing& billing, const billing_api::PlayerI
       badRequest(billing_api::DepositErrorCode::InvalidCardNumber,
                  "invalid card mask: " + std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12))));
   }
-  const Outcome<std::vector<KycCardData>> cards = billing.storage().read<std::vector<KycCardData>>(
-    [&player](BillingTx& tx)
-    {
-      return storage::kycCards(tx, player);
-    });
+  const Outcome<std::vector<KycCardData>> cards = billing.storage().kycCards(player);
   if (!cards.ok())
   {
     return Outcome<CardValidated>::fail(*cards.failure);

@@ -11,7 +11,7 @@
 #include "billing/psps/fourbill/FourBillStatusMapping.hpp"
 #include "billing/psps/fourbill/FourBillWebhookSupport.hpp"
 #include "billing/psps/fourbill/FourBillWireNames.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/psps/FourBillFindResponseValidator.hpp"
 
 #include <limits>
@@ -48,14 +48,13 @@ std::optional<BillingFailure> refusedLatestRow(const std::optional<PaymentTransa
 // WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager, whose amount and fee the payout is.
 Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& transactionUuid) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> byPrm =
-    storage::latestRowOfType(tx, transactionUuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
+  const Outcome<std::optional<PaymentTransactionData>> byPrm = tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
   if (!byPrm.ok())
   {
     return byPrm;
   }
   const Outcome<std::optional<PaymentTransactionData>> byRiskManager =
-    storage::latestRowOfType(tx, transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+    tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
   if (!byRiskManager.ok() || !*byRiskManager.value)
   {
     return byRiskManager.ok() ? byPrm : byRiskManager;
@@ -311,7 +310,7 @@ std::optional<BillingFailure> recordPayoutStatus(Billing& billing, const boxpp::
   const Outcome<std::optional<BillingFailure>> written = billing.storage().write<std::optional<BillingFailure>>(
     [&](BillingTx& tx) -> Outcome<std::optional<BillingFailure>>
     {
-      const Outcome<std::optional<PaymentTransactionData>> locked = storage::latestRowLocked(tx, transactionUuid);
+      const Outcome<std::optional<PaymentTransactionData>> locked = tx.latestRowLocked(transactionUuid);
       if (!locked.ok())
       {
         return Outcome<std::optional<BillingFailure>>::fail(*locked.failure);

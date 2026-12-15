@@ -2,7 +2,7 @@
 
 #include <limits>
 
-namespace billing
+namespace billing::storage
 {
 
 template<typename Enum>
@@ -28,4 +28,4 @@ std::optional<Strong> strongFromColumn(const Raw& value) noexcept
   return Strong::create(value).value;
 }
 
-} // namespace billing
+} // namespace billing::storage

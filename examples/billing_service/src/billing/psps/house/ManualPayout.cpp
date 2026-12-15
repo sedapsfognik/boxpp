@@ -5,7 +5,7 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/house/InternalRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/storage/PspHintsData.hpp"
 
@@ -19,7 +19,7 @@ namespace billing::psps::house
 
 std::optional<BillingFailure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, psp);
+  const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp);
   if (!hints.ok())
   {
     return hints.failure;

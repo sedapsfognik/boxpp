@@ -12,7 +12,7 @@
 #include "billing/psps/payplay/PayplayErrorJson.hpp"
 #include "billing/psps/payplay/PayplaySignature.hpp"
 #include "billing/psps/payplay/PayplayWebhooks.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/HeaderTransport.hpp"
 #include "generated/cpp/clients/PayplayApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -227,11 +227,7 @@ Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositContext&
   {
     return Outcome<DepositStarted>::fail(internal(preparationFailed, "Payplay has no settings (psps.payplay)"));
   }
-  const Outcome<std::vector<PspHintsData>> hints = billing_.storage().read<std::vector<PspHintsData>>(
-    [](BillingTx& tx) -> Outcome<std::vector<PspHintsData>>
-    {
-      return storage::hintsOf(tx, payplay);
-    });
+  const Outcome<std::vector<PspHintsData>> hints = billing_.storage().hintsOf(payplay);
   if (!hints.ok())
   {
     return Outcome<DepositStarted>::fail(*hints.failure);
@@ -244,11 +240,7 @@ Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositContext&
     // text; here the text the code meant. Still the core's row and a 500. Today: PayplayPp.cpp:124-135.
     return Outcome<DepositStarted>::fail(internal(preparationFailed, *refused));
   }
-  const Outcome<std::optional<PspData>> pspRow = billing_.storage().read<std::optional<PspData>>(
-    [](BillingTx& tx) -> Outcome<std::optional<PspData>>
-    {
-      return storage::psp(tx, payplay);
-    });
+  const Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(payplay);
   if (!pspRow.ok())
   {
     return Outcome<DepositStarted>::fail(*pspRow.failure);
@@ -359,7 +351,7 @@ Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, const Wi
   }
   const PaymentTransactionData& original         = context.original_row();
   const std::int64_t funds                       = original.amount().value();
-  const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, payplay);
+  const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(payplay);
   if (!hints.ok())
   {
     return Outcome<PspAnswer>::fail(*hints.failure);
@@ -383,7 +375,7 @@ Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, const Wi
                                             "to payment currency funds: " + convertedUsdt.failure->description());
     return Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
-  const Outcome<std::optional<PspData>> pspRow = storage::psp(tx, payplay);
+  const Outcome<std::optional<PspData>> pspRow = tx.psp(payplay);
   if (!pspRow.ok())
   {
     return Outcome<PspAnswer>::fail(*pspRow.failure);

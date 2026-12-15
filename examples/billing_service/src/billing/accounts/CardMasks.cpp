@@ -3,8 +3,7 @@
 #include "billing/accounts/CardMaskOrder.hpp"
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/CardMasksValidator.hpp"
 
 #include <optional>
@@ -18,22 +17,15 @@ namespace billing::accounts
 
 Outcome<CardMasks> cardMasks(Billing& billing, const billing_api::PlayerId& player) noexcept
 {
-  const Outcome<std::vector<KycCardData>> cards = billing.storage().read<std::vector<KycCardData>>(
-    [&player](BillingTx& tx)
-    {
-      return storage::kycCards(tx, player);
-    });
+  const Outcome<std::vector<KycCardData>> cards = billing.storage().kycCards(player);
   if (!cards.ok())
   {
     return Outcome<CardMasks>::fail(*cards.failure);
   }
   // TODO(billing): today the latest approved deposit is the newest by created_at (PD:474-481); here the newest by
   // row id, the same order for rows billing writes.
-  const Outcome<std::vector<PaymentTransactionData>> approved = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&player](BillingTx& tx)
-    {
-      return storage::playerRows(tx, player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
-    });
+  const Outcome<std::vector<PaymentTransactionData>> approved =
+    billing.storage().playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!approved.ok())
   {
     return Outcome<CardMasks>::fail(*approved.failure);

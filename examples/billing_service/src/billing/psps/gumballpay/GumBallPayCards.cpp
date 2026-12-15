@@ -1,6 +1,6 @@
 #include "billing/psps/gumballpay/GumBallPayCards.hpp"
 
-#include "billing/storage/PaymentMethods.hpp"
+#include "billing/storage/BillingTx.hpp"
 
 #include <vector>
 
@@ -38,7 +38,7 @@ std::optional<std::string> cardMaskOf(std::string_view cardNumber) noexcept
 
 Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const Outcome<std::vector<KycCardData>> cards = storage::kycCards(tx, player);
+  const Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
     return Outcome<std::optional<std::string>>::fail(*cards.failure);
@@ -49,7 +49,7 @@ Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::
 
 Outcome<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const Outcome<std::vector<KycCardData>> cards = storage::kycCards(tx, player);
+  const Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
     return Outcome<bool>::fail(*cards.failure);

@@ -19,7 +19,7 @@ through its generated client.
   API, account_service's, the exchange-rate API); the ledger's spec is imported at configure time
   (`cmake/BillingProtocol.cmake`).
 - `src/*.cpp` — one handler per endpoint, a few lines each; `src/glue/` the lifetime, the answers and the webhooks' dispatch.
-- `src/billing/` — the business logic: `core/`, `storage/` (hand-written PostgreSQL), `payments/`,
+- `src/billing/` — the business logic: `core/`, `storage/` (the storage: `BillingStorage` + `BillingTx`), `payments/`,
   `ledger/`, `events/`, `money/`, `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
 
@@ -43,7 +43,14 @@ composed spec).
   `chron/ledger_outbox`.
 - **A payment is a uuid with append-only status rows** (`payment_transaction`, a trigger refuses updates
   but the receipt id). Its status is its latest row. Anything that acts on a status locks the payment
-  first (`storage::latestRowLocked` inside `storage().write`).
+  first (`tx.latestRowLocked` inside `storage().write`).
+- **The storage is the only door to the data**: one class, `BillingStorage` (`src/billing/storage/`), whose
+  members are every read, and its transaction, `BillingTx`, whose members are everything done inside
+  `storage().write(...)` (locks, appends, outbox writes, the reads that must see the transaction). It is
+  written by AI and performance-tested (one header and one `.cpp` each, however large; helpers in
+  `storage/detail/`), and it always takes and returns the generated models of the spec (`…Data`, requests),
+  strong types and enums. Business code never sees SQL, a table, a row or sqlpp11; a new query is a new
+  member.
 - **Every call to another system goes through a generated client** of a spec in `protocol/spec/clients/`;
   a provider's authentication is its transport (`SigningTransport`), never code around the client.
 - **Every webhook checks its provider's signature over the request as received** (the `request`

@@ -2,7 +2,7 @@
 
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 
 namespace billing::withdrawals
@@ -18,8 +18,7 @@ std::optional<BillingFailure> cancelWithdrawalByPrm(const Billing& billing, cons
   const Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
     [&billing, &uuid, &comment](BillingTx& tx) -> Outcome<PaymentTransactionData>
     {
-      const Outcome<std::optional<PaymentTransactionData>> original =
-        storage::firstRowOfType(tx, uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      const Outcome<std::optional<PaymentTransactionData>> original = tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*original.failure);

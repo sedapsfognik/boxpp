@@ -11,8 +11,7 @@
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/monofop/MonoFopRows.hpp"
 #include "billing/psps/monofop/MonoFopStatusMap.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
@@ -41,14 +40,13 @@ Outcome<std::optional<billing_api::PlayerPaymentMethodId>> paymentMethodOf(Billi
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one
   // (MonoFopPp.cpp:233-238); here it fails the webhook.
   const Outcome<PlayerPaymentMethodData> saved =
-    storage::savePaymentMethodByData(tx,
-                                     expectValid(NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
-                                                   .player_id       = previous.player_id(),
-                                                   .psp_id          = billing_api::PspId::MonoFop,
-                                                   .data            = payments::payload(""),
-                                                   .payment_account = std::nullopt,
-                                                 }),
-                                                 "NewPlayerPaymentMethodData"));
+    tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+                                             .player_id       = previous.player_id(),
+                                             .psp_id          = billing_api::PspId::MonoFop,
+                                             .data            = payments::payload(""),
+                                             .payment_account = std::nullopt,
+                                           }),
+                                           "NewPlayerPaymentMethodData"));
   if (!saved.ok())
   {
     return Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
@@ -112,7 +110,7 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
                                                  const MonoFopInvoiceWebhook& webhook,
                                                  const std::string& body) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, transactionUuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
   if (!latest.ok())
   {
     return Outcome<std::optional<std::string>>::fail(*latest.failure);

@@ -2,7 +2,7 @@
 
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 
 namespace billing::withdrawals
 {
@@ -14,7 +14,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPos
   {
     return std::nullopt;
   }
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, posting.transaction_uuid());
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(posting.transaction_uuid());
   if (!latest.ok())
   {
     return latest.failure;

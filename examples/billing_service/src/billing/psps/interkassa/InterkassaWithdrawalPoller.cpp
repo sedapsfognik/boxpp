@@ -10,8 +10,7 @@
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/interkassa/InterkassaCheckouts.hpp"
 #include "billing/psps/interkassa/InterkassaClients.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/InterkassaApiStatus.hpp"
@@ -89,11 +88,7 @@ std::optional<std::uint64_t> interkassaIdOf(const PaymentTransactionData& row) n
 Outcome<std::vector<PaymentTransactionData>>
 pendingWithdrawals(Billing& billing, const InterkassaSettings& settings, const std::vector<billing_api::TransactionType>& types) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&types](BillingTx& tx)
-    {
-      return storage::latestRowsWithTypes(tx, types);
-    });
+  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().latestRowsWithTypes(types);
   if (!rows.ok())
   {
     return rows;
@@ -141,7 +136,7 @@ Outcome<PlayerPaymentMethodData> answerAsMethod(BillingTx& tx, const PaymentTran
   {
     return Outcome<PlayerPaymentMethodData>::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
-  return storage::savePaymentMethodByData(tx, *method.model);
+  return tx.savePaymentMethodByData(*method.model);
 }
 
 /// The next row of a polled withdrawal: `pending`'s payment, player and money, the new type.
@@ -181,7 +176,7 @@ Outcome<NewPaymentTransactionData> polledRow(const PaymentTransactionData& pendi
 /// it). TODO(billing): review — changed from today: today's poller wrote without a lock or a check.
 Outcome<bool> stillPending(BillingTx& tx, const PaymentTransactionData& pending) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, pending.uuid());
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
   if (!latest.ok())
   {
     return Outcome<bool>::fail(*latest.failure);

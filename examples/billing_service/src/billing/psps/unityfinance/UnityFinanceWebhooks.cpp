@@ -10,7 +10,7 @@
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/FormModel.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -135,7 +135,7 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: UnityFinancePp.cpp:235-256.
-  const Outcome<std::optional<PaymentTransactionData>> latestRead = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latestRead = tx.latestRowLocked(uuid);
   if (!latestRead.ok())
   {
     return Settled::fail(*latestRead.failure);
@@ -154,8 +154,7 @@ Settled settle(BillingTx& tx,
   }
   // The amount and fee recorded at link generation (today's two sub-selects `a` and `b`). TODO(billing):
   // without a link row (its generation failed) both read as 0 today, and a success then credits 0; kept.
-  const Outcome<std::optional<PaymentTransactionData>> linkRead =
-    storage::latestRowOfType(tx, uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+  const Outcome<std::optional<PaymentTransactionData>> linkRead = tx.latestRowOfType(uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
   if (!linkRead.ok())
   {
     return Settled::fail(*linkRead.failure);

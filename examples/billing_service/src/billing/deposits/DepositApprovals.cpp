@@ -6,7 +6,7 @@
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PostingVerdictConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -88,7 +88,7 @@ std::optional<BillingFailure> approveDepositByPrm(Billing& billing, const Deposi
   const Outcome<PspAnswer> approved = billing.storage().write<PspAnswer>(
     [&billing, &uuid, &comment](BillingTx& tx) -> Outcome<PspAnswer>
     {
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
         return Outcome<PspAnswer>::fail(*latest.failure);
@@ -113,7 +113,7 @@ std::optional<BillingFailure> approveDepositByPrm(Billing& billing, const Deposi
       {
         return answer;
       }
-      const Outcome<std::optional<PaymentTransactionData>> credited = storage::latestRow(tx, uuid);
+      const Outcome<std::optional<PaymentTransactionData>> credited = tx.latestRow(uuid);
       if (!credited.ok())
       {
         return Outcome<PspAnswer>::fail(*credited.failure);

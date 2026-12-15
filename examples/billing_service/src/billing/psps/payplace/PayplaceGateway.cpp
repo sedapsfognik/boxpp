@@ -14,9 +14,7 @@
 #include "billing/psps/payplace/PayplaceFiscal.hpp"
 #include "billing/psps/payplace/PayplaceRows.hpp"
 #include "billing/psps/payplace/PayplaceVariants.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/clients/PayplaceApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
@@ -165,7 +163,7 @@ Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositContext& co
   const Outcome<PaymentTransactionData> requested = billing_.storage().read<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
     {
-      const Outcome<std::optional<PaymentTransactionData>> row = storage::rowById(tx, context.requested_row_id());
+      const Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
       if (!row.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*row.failure);
@@ -183,7 +181,7 @@ Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositContext& co
   const Outcome<PspData> pspRow = billing_.storage().read<PspData>(
     [&](BillingTx& tx) -> Outcome<PspData>
     {
-      const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, psp_);
+      const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp_);
       if (!hints.ok())
       {
         return Outcome<PspData>::fail(*hints.failure);
@@ -192,7 +190,7 @@ Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositContext& co
       {
         return Outcome<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
       }
-      const Outcome<std::optional<PspData>> row = storage::psp(tx, psp_);
+      const Outcome<std::optional<PspData>> row = tx.psp(psp_);
       if (!row.ok())
       {
         return Outcome<PspData>::fail(*row.failure);
@@ -401,8 +399,8 @@ Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, const Withd
   if (isCard)
   {
     // matchWithdrawalAndDepositCard (BasePp.cpp:113-127). TODO(billing): today's query doesn't skip archived KYC
-    // cards (bug B30); storage::kycCards reads what it reads; kept.
-    const Outcome<std::vector<KycCardData>> cards = storage::kycCards(tx, context.profile().player_id());
+    // cards (bug B30); BillingTx::kycCards reads what it reads; kept.
+    const Outcome<std::vector<KycCardData>> cards = tx.kycCards(context.profile().player_id());
     if (!cards.ok())
     {
       return Outcome<PspAnswer>::fail(*cards.failure);
@@ -420,7 +418,7 @@ Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, const Withd
     }
   }
 
-  const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, psp_);
+  const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp_);
   if (!hints.ok())
   {
     return Outcome<PspAnswer>::fail(*hints.failure);
@@ -429,7 +427,7 @@ Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, const Withd
   {
     return Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
   }
-  const Outcome<std::optional<PspData>> pspRow = storage::psp(tx, psp_);
+  const Outcome<std::optional<PspData>> pspRow = tx.psp(psp_);
   if (!pspRow.ok())
   {
     return Outcome<PspAnswer>::fail(*pspRow.failure);
@@ -464,7 +462,7 @@ Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, const Withd
     // TODO(billing): a missing traffic country is reported as a failed conversion (bug B25); kept. Today: PayplacePp.cpp:1372-1378.
     return conversionFailed("failed to get traffic country id for the player id " + std::to_string(playerId));
   }
-  const Outcome<std::vector<CountryTaxData>> taxes = storage::countryTaxes(tx, psp_, *context.profile().traffic_country_id());
+  const Outcome<std::vector<CountryTaxData>> taxes = tx.countryTaxes(psp_, *context.profile().traffic_country_id());
   if (!taxes.ok())
   {
     return Outcome<PspAnswer>::fail(*taxes.failure);
@@ -601,7 +599,7 @@ Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, const Withd
 Outcome<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
 {
   const std::string uuidText                                  = std::string(transactionUuid.value());
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, transactionUuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
   if (!latest.ok())
   {
     return Outcome<PspAnswer>::fail(*latest.failure);

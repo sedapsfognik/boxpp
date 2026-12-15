@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/ChronEventOutbox.hpp"
 
-#include "billing/storage/Outboxes.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "src/glue/BillingLifetime.hpp"
 
 #include <string>
@@ -21,7 +21,7 @@ BOXPP_CHRON(BillingService)
   const billing::Outcome<std::uint32_t> run = billing.storage().write<std::uint32_t>(
     [service, &exchange](billing::BillingTx& tx) -> billing::Outcome<std::uint32_t>
     {
-      const billing::Outcome<std::vector<EventOutboxData>> pending = billing::storage::pendingEvents(tx, 100);
+      const billing::Outcome<std::vector<EventOutboxData>> pending = tx.pendingEvents(100);
       if (!pending.ok())
       {
         return billing::Outcome<std::uint32_t>::fail(*pending.failure);
@@ -30,10 +30,9 @@ BOXPP_CHRON(BillingService)
       for (const EventOutboxData& event : *pending.value)
       {
         const bool sent = service->eventsRmq().publish(exchange, std::string(event.routing_key().value()), std::string(event.payload().value()));
-        const std::optional<BillingFailure> marked = billing::storage::markEvent(tx,
-                                                                                 event.id(),
-                                                                                 sent ? billing_api::OutboxStatus::Posted : billing_api::OutboxStatus::Pending,
-                                                                                 sent ? std::nullopt : std::optional<std::string>("RabbitMQ refused it"));
+        const std::optional<BillingFailure> marked = tx.markEvent(event.id(),
+                                                                  sent ? billing_api::OutboxStatus::Posted : billing_api::OutboxStatus::Pending,
+                                                                  sent ? std::nullopt : std::optional<std::string>("RabbitMQ refused it"));
         if (marked)
         {
           return billing::Outcome<std::uint32_t>::fail(*marked);

@@ -10,8 +10,7 @@
 #include "billing/psps/payplace/PayplaceCodes.hpp"
 #include "billing/psps/payplace/PayplaceMatches.hpp"
 #include "billing/psps/payplace/PayplaceRows.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/clients/PayplaceApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceTrxTypeConversions.hpp"
@@ -97,7 +96,7 @@ std::optional<PaymentTransactionData> appendHoldRow(billing::Billing& billing,
   const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
     {
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, pending.uuid());
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
       if (!latest.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -174,11 +173,7 @@ checkHold(billing::Billing& billing, billing_api::PayplaceApiApiClient& client, 
 
   if (status == billing_api::PayplaceTrxStatus::Authorized)
   {
-    const Outcome<std::vector<KycCardData>> cards = billing.storage().read<std::vector<KycCardData>>(
-      [&](BillingTx& tx) -> Outcome<std::vector<KycCardData>>
-      {
-        return storage::kycCards(tx, pending.player_id());
-      });
+    const Outcome<std::vector<KycCardData>> cards = billing.storage().kycCards(pending.player_id());
     if (!cards.ok())
     {
       spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, cards.failure->description());
@@ -242,11 +237,8 @@ std::optional<BillingFailure> runPreauth(billing::Billing& billing) noexcept
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
-  const Outcome<std::vector<PaymentTransactionData>> latest = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [](BillingTx& tx) -> Outcome<std::vector<PaymentTransactionData>>
-    {
-      return storage::latestRowsWithTypes(tx, std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
-    });
+  const Outcome<std::vector<PaymentTransactionData>> latest =
+    billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
   if (!latest.ok())
   {
     return latest.failure;

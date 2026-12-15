@@ -23,7 +23,7 @@ Outcome<PspRef> addPsp(Billing& billing, const PspCreate& psp) noexcept;
 
 /// Today's PUT /private/psp: 400 for a provider without a hints row ("no such payment provider"), an
 /// archived one Internal ("Unable to update archived payment provider", today's generic 500), else the provider and
-/// its hints row changed in place (storage::updatePsp; bug B12 fixed there).
+/// its hints row changed in place (BillingTx::updatePsp; bug B12 fixed there).
 Outcome<PspRef> updatePsp(Billing& billing, const PspUpdate& update) noexcept;
 
 /// Today's POST /private/psps_info (TPP:613-654, BS:329-362): every provider the exposure rule applies

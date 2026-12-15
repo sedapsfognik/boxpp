@@ -1,8 +1,7 @@
 #include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
 
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/MandatoryMethods.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
@@ -19,8 +18,7 @@ namespace billing::withdrawals
 
 Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> newestFirst = storage::playerRows(
-    tx,
+  const Outcome<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
     std::nullopt);
@@ -44,7 +42,7 @@ Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const
     {
       continue;
     }
-    const Outcome<std::optional<PlayerPaymentMethodData>> method = storage::paymentMethod(tx, *row.player_payment_method_id());
+    const Outcome<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
     if (!method.ok())
     {
       return Outcome<std::vector<WithdrawalMethod>>::fail(*method.failure);
@@ -61,12 +59,12 @@ Outcome<std::vector<WithdrawalMethod>>
 loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
   const Outcome<std::vector<PaymentTransactionData>> deposits =
-    storage::playerRows(tx, player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+    tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!deposits.ok())
   {
     return Outcome<std::vector<WithdrawalMethod>>::fail(*deposits.failure);
   }
-  const Outcome<std::vector<PlayerPaymentMethodData>> methods = storage::paymentMethods(tx, player);
+  const Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
   if (!methods.ok())
   {
     return Outcome<std::vector<WithdrawalMethod>>::fail(*methods.failure);

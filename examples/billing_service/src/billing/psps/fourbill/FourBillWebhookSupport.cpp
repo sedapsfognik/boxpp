@@ -5,7 +5,7 @@
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
@@ -18,11 +18,7 @@ namespace billing::psps::fourbill
 
 Outcome<std::optional<PaymentTransactionData>> latestRowOf(const Billing& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
-  return billing.storage().read<std::optional<PaymentTransactionData>>(
-    [&](BillingTx& tx)
-    {
-      return storage::latestRow(tx, transactionUuid);
-    });
+  return billing.storage().latestRow(transactionUuid);
 }
 
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept
