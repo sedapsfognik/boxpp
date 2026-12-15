@@ -17,7 +17,7 @@ namespace boxpp
 /// file named on the command line (`<program> <settings.json>`) into the service's settings model
 /// (`Service::readSettings`: valid by construction, every resource and no unknown key), initialises
 /// libcurl, builds the service from the model and serves until shutdown (BaseService::start()); the
-/// service is destroyed before libcurl is cleaned up. 0 after a clean shutdown; 1, with the reason on
+/// service is destroyed before libcurl is cleaned up. EXIT_SUCCESS after a clean shutdown; EXIT_FAILURE, with the reason on
 /// stderr, on a wrong command line, an unreadable file, refused settings or a service that couldn't start.
 template<typename Service>
 std::int32_t runService(std::int32_t argc, char** argv) noexcept;

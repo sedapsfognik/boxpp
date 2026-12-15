@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,13 +18,13 @@ std::int32_t runService(const std::int32_t argc, char** const argv) noexcept
   const std::optional<std::string> json = detail::settingsJsonOf(argc, argv);
   if (!json)
   {
-    return 1;
+    return EXIT_FAILURE;
   }
   const CreateResult<typename Service::SettingsModel> settings = Service::readSettings(*json);
   if (!settings.ok() || !settings.model)
   {
     detail::reportRefusedSettings(settings.error.value_or("refused"));
-    return 1;
+    return EXIT_FAILURE;
   }
   detail::initGlobalLibraries();
   const bool served = detail::serveService<Service>(*settings.model);
@@ -31,9 +32,9 @@ std::int32_t runService(const std::int32_t argc, char** const argv) noexcept
   if (!served)
   {
     detail::reportStartFailure();
-    return 1;
+    return EXIT_FAILURE;
   }
-  return 0;
+  return EXIT_SUCCESS;
 }
 
 namespace detail
