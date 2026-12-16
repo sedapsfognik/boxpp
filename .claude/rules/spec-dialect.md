@@ -135,6 +135,10 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   optional as a presence flag, a nested model through its own `addTo(hash)`). The same values give
   the same digest on every machine and build while the spec stays the same, so it can go in a
   stored key; a spec change to the model changes it.
+- Every model has `toJson()`: compact JSON text, what its validator writes through the JSON adapter
+  the build compiles (`boxpp::writeNestedJson`; nlohmann orders the keys by name, RapidJSON keeps the
+  spec's order; invalid UTF-8 is replaced, never thrown). For words people read; a stored key takes
+  `digest()`. A valid model always writes, so a failure is a programming error (`boxpp::fatal`).
 - Every model has `==`, `!=` and `<`, lexicographic over its fields in the spec's order
   (`std::tie`), so it can key a `std::map`. Every field type compares: a `json` field is its text,
   and an `f32`/`f64` is never NaN (`DoubleFieldValidator` refuses it).

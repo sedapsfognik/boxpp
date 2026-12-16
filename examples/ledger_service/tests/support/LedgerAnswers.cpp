@@ -1,7 +1,6 @@
 #include "support/LedgerAnswers.hpp"
 
 #include "AccountBalanceValidator.hpp"
-#include "ledger/core/JsonText.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 #include <gtest/gtest.h>
@@ -19,7 +18,7 @@ std::optional<Cents> balanceAfter(const PostingOutcome& outcome, const Account& 
     }
   }
 
-  ADD_FAILURE() << "the posting left no balance on " << jsonText(account);
+  ADD_FAILURE() << "the posting left no balance on " << account.toJson();
   return std::nullopt;
 }
 

@@ -435,6 +435,19 @@ class TestNestedModels(unittest.TestCase):
                       "    if (from_)\n    {\n        const Place& present = *from_;\n        present.addTo(target);\n    }\n",
                       self.model_impl)
 
+    def test_every_model_writes_itself_as_json_text(self):
+        model, _, _ = self._generate()
+        self.assertIn("    std::string toJson() const noexcept;\n", model)
+        self.assertNotIn("nlohmann", self.model_impl, "the JSON library stays in boxpp's core")
+        self.assertIn("#include \"OrderValidator.hpp\"\n", self.model_impl)
+        self.assertIn("#include <boxpp/model/NestedJson.hpp>\n", self.model_impl)
+        self.assertIn("std::string Order::toJson() const noexcept\n{\n"
+                      "    const boxpp::WriteResult<std::string> written = boxpp::writeNestedJson([this](boxpp::DataWriter& writer) "
+                      "{ return OrderValidator::write(*this, writer); });\n"
+                      "    if (written.data) {\n        return *written.data;\n    }\n"
+                      "    boxpp::fatal(\"Order::toJson: a valid Order does not write: \" + written.error.value_or(\"no text\"));\n}\n",
+                      self.model_impl)
+
     def test_every_model_compares_field_by_field(self):
         model, _, _ = self._generate()
         impl = self.model_impl

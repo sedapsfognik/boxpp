@@ -74,6 +74,12 @@ public:
   // an error message or nullopt.
   std::optional<std::string> checkAccountShape(const Account& account) const noexcept;
 
+  // What an operation allows: a transfer between two account types (`flows`), a reason (`reasons`,
+  // empty: any), a posting service (`services`, empty: any).
+  static bool allowsFlow(const LedgerOperationDef& operationDef, AccountType from, AccountType to) noexcept;
+  static bool allowsReason(const LedgerOperationDef& operationDef, UpdateBalanceReason reason) noexcept;
+  static bool allowsService(const LedgerOperationDef& operationDef, const ServiceName& service) noexcept;
+
 private:
   std::optional<std::string> fail(std::string error) noexcept;
   // The operation's definition changed by `change` (its Fields), validated again.

@@ -1,5 +1,4 @@
 #include "ledger/core/AsResult.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/poker/DrainAndClose.hpp"

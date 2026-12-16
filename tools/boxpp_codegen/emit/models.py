@@ -1567,6 +1567,29 @@ def _generate_digest_impls(defn: ModelDef) -> str:
             f"void {cls}::addTo({parameter}) const noexcept\n{{\n" + "".join(line + "\n" for line in body) + "}\n\n")
 
 
+def _generate_to_json_decl(defn: ModelDef) -> str:
+    cls = defn.object_name
+    return (f"    /// This {cls} as compact JSON text, written by its validator through the JSON adapter the\n"
+            f"    /// build compiles (boxpp::writeNestedJson): for words people read, an error or a log line.\n"
+            f"    /// The text is the adapter's (nlohmann orders the keys by name, RapidJSON keeps the spec's\n"
+            f"    /// order); a key that must stay the same takes digest().\n"
+            f"    std::string toJson() const noexcept;\n")
+
+
+def _generate_to_json_impl(defn: ModelDef) -> str:
+    """toJson(): what the validator writes, as text. A valid model always writes, so a failure is a
+    programming error (boxpp::fatal)."""
+    cls = defn.object_name
+    validator = f"{cls}Validator"
+    return (f"std::string {cls}::toJson() const noexcept\n{{\n"
+            f"    const boxpp::WriteResult<std::string> written = boxpp::writeNestedJson([this](boxpp::DataWriter& writer) {{ return {validator}::write(*this, writer); }});\n"
+            f"    if (written.data) {{\n"
+            f"        return *written.data;\n"
+            f"    }}\n"
+            f"    boxpp::fatal(\"{cls}::toJson: a valid {cls} does not write: \" + written.error.value_or(\"no text\"));\n"
+            f"}}\n\n")
+
+
 def _generate_comparison_decls(defn: ModelDef) -> str:
     cls = defn.object_name
     return (f"    /// Field by field, in the spec's order: equal when every field is; ordered lexicographically,\n"
@@ -1591,7 +1614,7 @@ def _generate_comparison_impls(defn: ModelDef) -> str:
         other = "other"
     return (f"bool {cls}::operator==(const {cls}& {other}) const noexcept\n{{\n    return {equal};\n}}\n\n"
             f"bool {cls}::operator!=(const {cls}& other) const noexcept\n{{\n    return !(*this == other);\n}}\n\n"
-            f"bool {cls}::operator<(const {cls}& {other}) const noexcept\n{{\n    return {less};\n}}\n")
+            f"bool {cls}::operator<(const {cls}& {other}) const noexcept\n{{\n    return {less};\n}}\n\n")
 
 
 def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
@@ -1656,6 +1679,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(_generate_comparison_decls(defn))
     out.append("\n")
     out.append(_generate_digest_decls(defn))
+    out.append(_generate_to_json_decl(defn))
     if defn.consts:
         out.append("\n")
     for c in defn.consts:
@@ -1668,6 +1692,10 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     impl: List[str] = []
     impl.append(f"{banner('models', _source)}\n")
     impl.append(f"#include \"{class_name}.hpp\"\n\n")
+    # toJson(): the validator writes the model through boxpp's JSON adapter
+    impl.append(f"#include \"{validator_name}.hpp\"\n\n")
+    impl.append("#include <boxpp/Fatal.hpp>\n")
+    impl.append("#include <boxpp/model/NestedJson.hpp>\n\n")
     string_enums = sorted({f.enum_ref for f in _unique_fields(defn) if f.type == "string_enum" and f.enum_ref})
     for enum_type in string_enums:
         impl.append(f"#include \"enums/{enum_type}Conversions.hpp\"\n")
@@ -1684,6 +1712,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     impl.append(_generate_getter_implementations(defn))
     impl.append(_generate_comparison_impls(defn))
     impl.append(_generate_digest_impls(defn))
+    impl.append(_generate_to_json_impl(defn))
     return "".join(out), "".join(impl)
 
 

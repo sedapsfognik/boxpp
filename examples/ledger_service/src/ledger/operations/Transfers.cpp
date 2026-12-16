@@ -3,7 +3,6 @@
 #include "TransferLineValidator.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "ledger/core/Plans.hpp"
 
 #include <string>
@@ -28,7 +27,7 @@ Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccou
   const Result<PositiveCents> moved = asResult(PositiveCents::create(amount.value()));
   if (!moved.value)
   {
-    return Result<TransferLine>::fail("transfer of " + amount.toString() + " (" + jsonText(fromAccount) + " -> " + jsonText(toAccount) + "): " + moved.error);
+    return Result<TransferLine>::fail("transfer of " + amount.toString() + " (" + fromAccount.toJson() + " -> " + toAccount.toJson() + "): " + moved.error);
   }
 
   return Result<TransferLine>::of(transfer(fromAccount, toAccount, *moved.value, group));

@@ -1,8 +1,6 @@
 #include "ledger/core/Validation.hpp"
 
 #include "JournalEntryDraftValidator.hpp"
-#include "ledger/core/JsonText.hpp"
-#include "ledger/core/LedgerOperationPermissions.hpp"
 
 #include <set>
 
@@ -35,7 +33,7 @@ validateTransfer(const Catalog& catalog, const LedgerOperationDef& operationDef,
 
   if (!sameMoneyConfig(transfer.from(), transfer.to()))
   {
-    return "transfer crosses money configs (" + jsonText(transfer.from()) + " -> " + jsonText(transfer.to()) + ")";
+    return "transfer crosses money configs (" + transfer.from().toJson() + " -> " + transfer.to().toJson() + ")";
   }
 
   if (const std::optional<std::string> error = catalog.checkAccountShape(transfer.from()))
@@ -50,7 +48,7 @@ validateTransfer(const Catalog& catalog, const LedgerOperationDef& operationDef,
 
   const AccountType from = reversal ? transfer.to().type_id() : transfer.from().type_id();
   const AccountType to   = reversal ? transfer.from().type_id() : transfer.to().type_id();
-  if (!allowsFlow(operationDef, from, to))
+  if (!Catalog::allowsFlow(operationDef, from, to))
   {
     return "operation " + operationDef.code().value() + " does not allow " + typeCode(catalog, transfer.from().type_id()) + " -> " +
            typeCode(catalog, transfer.to().type_id());
@@ -73,12 +71,12 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
     return "operation " + code + " is disabled";
   }
 
-  if (!reversal && !allowsReason(*operationDef, spec.reason_id()))
+  if (!reversal && !Catalog::allowsReason(*operationDef, spec.reason_id()))
   {
     return "reason " + ledger_api::toStringStd(spec.reason_id()) + " not allowed for operation " + code;
   }
 
-  if (!allowsService(*operationDef, service))
+  if (!Catalog::allowsService(*operationDef, service))
   {
     return "service " + service.value() + " may not post operation " + code;
   }

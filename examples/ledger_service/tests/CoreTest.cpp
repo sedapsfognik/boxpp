@@ -9,7 +9,6 @@
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/RequestHash.hpp"
 #include "ledger/core/Validation.hpp"
@@ -333,13 +332,14 @@ TEST(Chart, ShardCountsFitTheirAccounts)
   }
 }
 
-// jsonText(Account) is in error words and planner inputs, and Account::digest() in idempotency keys
-// (opening balance, restore): the same account always gives the same text and the same digest.
-TEST(Types, JsonTextNeverChanges)
+// Account::toJson() is in error words and planner inputs, and Account::digest() in idempotency keys
+// (opening balance, restore): the same account always gives the same text and the same digest. The
+// text is the nlohmann adapter's, the one the ledger builds with (keys in name order).
+TEST(Types, ToJsonNeverChanges)
 {
-  EXPECT_EQ(jsonText(kEur), R"({"currency_id":978,"money_type_id":1})");
-  EXPECT_EQ(jsonText(availableAccount(5)), R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"","type_id":1})");
-  EXPECT_EQ(jsonText(operations::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::ExternalRefId>("t1"))),
+  EXPECT_EQ(kEur.toJson(), R"({"currency_id":978,"money_type_id":1})");
+  EXPECT_EQ(availableAccount(5).toJson(), R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"","type_id":1})");
+  EXPECT_EQ(operations::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::ExternalRefId>("t1")).toJson(),
             R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"t1","type_id":3})");
   EXPECT_EQ(availableAccount(5).digest(), availableAccount(5).digest());
   EXPECT_EQ(availableAccount(5).digest().size(), 16u);

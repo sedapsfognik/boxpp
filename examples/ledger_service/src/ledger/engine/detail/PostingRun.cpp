@@ -16,7 +16,6 @@
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "ledger/core/RequestHash.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
@@ -452,12 +451,12 @@ PostingOutcome PostingRun::closeEmptyAccounts() noexcept
     const AccountId* const id      = boxpp::valueAt(ids_, account);
     if (!state || !id)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + account.toJson());
     }
 
     if (state->balance().value() != 0)
     {
-      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + jsonText(account));
+      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + account.toJson());
     }
 
     if (state->status_id() == AccountStatus::Open && std::find(closed.begin(), closed.end(), account) == closed.end())
@@ -486,12 +485,12 @@ std::optional<PostingOutcome> PostingRun::collectMovedAccounts() noexcept
       const AccountData* const state = boxpp::valueAt(lockedStates_, *account);
       if (!state)
       {
-        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + jsonText(*account));
+        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + account->toJson());
       }
 
       if (state->status_id() != AccountStatus::Open)
       {
-        return outcome(PostingResult::AccountClosed, "ledger account closed: " + jsonText(*account));
+        return outcome(PostingResult::AccountClosed, "ledger account closed: " + account->toJson());
       }
 
       accountsAfter_.emplace(*account, *state);
@@ -527,12 +526,12 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     const AccountTypeDef* const fromType = catalog_.accountType(transferLine.from().type_id());
     if (!fromType)
     {
-      return outcome(PostingResult::Invalid, "unknown account type: " + jsonText(transferLine.from()));
+      return outcome(PostingResult::Invalid, "unknown account type: " + transferLine.from().toJson());
     }
 
     if (debited.value->balance().value() < 0 && !fromType->allow_negative())
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + jsonText(transferLine.from()) + ")");
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + transferLine.from().toJson() + ")");
     }
 
     movedFrom->second                   = *debited.value;
@@ -558,12 +557,12 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
     const AccountTypeDef* const type = catalog_.accountType(account.type_id());
     if (!type)
     {
-      return outcome(PostingResult::Invalid, "unknown account type: " + jsonText(account));
+      return outcome(PostingResult::Invalid, "unknown account type: " + account.toJson());
     }
 
     if (after.balance().value() < 0 && !type->allow_negative())
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + jsonText(account) + ")");
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + account.toJson() + ")");
     }
   }
 
@@ -574,12 +573,12 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
     const AccountData* const last  = after ? after : state;
     if (!last)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + account.toJson());
     }
 
     if (last->balance().value() != 0)
     {
-      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + jsonText(account));
+      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + account.toJson());
     }
   }
 
@@ -692,7 +691,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
     const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
     if (!locked)
     {
-      return Result<std::vector<AccountWriteData>>::fail("a transfer on an undeclared account: " + jsonText(account));
+      return Result<std::vector<AccountWriteData>>::fail("a transfer on an undeclared account: " + account.toJson());
     }
 
     accounts.push_back(expectValid(AccountWriteDataValidator::create({
@@ -711,7 +710,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
     const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
     if (!locked)
     {
-      return Result<std::vector<AccountWriteData>>::fail("closes an undeclared account: " + jsonText(account));
+      return Result<std::vector<AccountWriteData>>::fail("closes an undeclared account: " + account.toJson());
     }
 
     if (written.insert(account).second)

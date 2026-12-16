@@ -45,7 +45,7 @@ WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataW
     return {written.error, std::nullopt, std::nullopt};
   }
 
-  return {std::nullopt, written.id, json.dump()};
+  return {std::nullopt, written.id, json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)};
 }
 
 #endif
