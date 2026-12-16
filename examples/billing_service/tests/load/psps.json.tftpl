@@ -1,0 +1,48 @@
+{
+  "p2pay": {
+    "deposit_api_address": "${emulator}/p2pay",
+    "deposit_webhook_url": "${callbacks}/p2pay/deposit_webhook",
+    "buy_currency_id": "6a1d4b9e-3c58-4f0e-9a51-0b7c2f1e8d43",
+    "country_id": "1f3a2c4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b",
+    "merchant_id": "load-${secret}",
+    "public_key": ${p2pay_public_key},
+    "available_languages": ["en", "uk"]
+  },
+  "payplay": {
+    "api_key": "payplay-api-${secret}",
+    "base_url": "${emulator}/payplay",
+    "slug": "load-merchant",
+    "result_url": "${emulator}/result/",
+    "deposit_webhook_api_key": "payplay-deposit-${secret}",
+    "withdrawal_webhook_api_key": "payplay-withdrawal-${secret}"
+  },
+  "fourbill": {
+    "base_url": "${emulator}/fourbill",
+    "timeout": 30000,
+    "deposit_webhook_url": "${callbacks}/fourbill/deposit_webhook/%1%",
+    "withdrawal_webhook_url": "${callbacks}/fourbill/withdrawal_webhook/%1%",
+    "result_url": "${emulator}/result?order_id=",
+    "account_id": 1001,
+    "available_languages": ["en", "pt"],
+    "pix": {"secret_key": "fourbill-pix-${secret}", "payin_service_id": 11, "payout_service_id": 12, "point_id": 70, "wallet_id": 501},
+    "mercado_pago": {"secret_key": "fourbill-mp-${secret}", "payin_service_id": 21, "payout_service_id": 22, "point_id": 71, "wallet_id": 502}
+  },
+  "payplace": {
+    "base_url": "${emulator}/payplace/api",
+    "deposit_webhook_url": "${callbacks}/payplace/deposit_webhook",
+    "withdrawal_webhook_url": "${callbacks}/payplace/withdrawal_webhook",
+    "result_url": "${emulator}/result?order_id=",
+    "payin_purpose": "Load test deposit",
+    "payout_purpose": "Load test payout",
+    "test_mode": true,
+    "skip_cardholder_check": false,
+    "iban": {
+      "payin": {"account_id": "iban-in", "auth_api_key": "iban-in-${secret}", "private_api_key": "iban-in-sign-${secret}"},
+      "payout": {"account_id": "iban-out", "auth_api_key": "iban-out-${secret}", "private_api_key": "iban-out-sign-${secret}"}
+    },
+    "card": {
+      "payin": {"account_id": "card-in", "auth_api_key": "card-in-${secret}", "private_api_key": "card-in-sign-${secret}"},
+      "payout": {"account_id": "card-out", "auth_api_key": "card-out-${secret}", "private_api_key": "card-out-sign-${secret}"}
+    }
+  }
+}
