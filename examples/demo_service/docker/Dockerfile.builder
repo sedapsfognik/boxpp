@@ -70,8 +70,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # the image: the COPY of the sources invalidates the build layer on any change, and a
 # rebuild then compiles only the files that changed. The sloppiness lets it cache
 # the files built with CMake's precompiled headers.
+# CCACHE_DEPEND: ccache keys a compile on its headers' text (from the compiler's dependency
+# file), never on the preprocessed source, which drops comments. A precompiled header records
+# each header's checksum: built from a header that differs only in a comment, it makes #pragma once
+# miss that header when a file reaches it by another path ("redefinition of class BaseSettings").
+# CCACHE_NAMESPACE: a new one when entries made before a change like that must never be used
+# again (v1: the stale precompiled headers of 2026-12-16).
 ENV CCACHE_DIR=/root/.cache/ccache \
     CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime \
+    CCACHE_DEPEND=true \
+    CCACHE_NAMESPACE=boxpp-v1 \
     CCACHE_MAXSIZE=5G
 
 # -----------------------------------------------------------------------------

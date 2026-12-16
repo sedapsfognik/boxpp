@@ -64,6 +64,12 @@ class TestRules(unittest.TestCase):
         self.assertFlags("Other.hpp", "class Catalog\n{\n};\n", "name it Catalog.hpp")
         self.assertClean("Ack.hpp", "template<>\nclass Result<void>\n{\n};\nusing Ack = Result<void>;\n")
 
+    def test_an_alias_has_no_file_of_its_own(self):
+        self.assertFlags("Status.hpp", "#pragma once\nnamespace a\n{\nusing Status = std::optional<Failure>;\n} // namespace a\n", "only an alias")
+        self.assertFlags("Read.hpp", "template<class T>\nusing Read = Result<T>;\n", "only an alias")
+        self.assertClean("Failures.hpp", "using Status = std::optional<Failure>;\nFailure failure(const std::string& words) noexcept;\n")
+        self.assertClean("Types.hpp", "namespace a\n{\nusing api::Currency;\nusing api::MoneyType;\n} // namespace a\n")
+
     def test_names_and_extensions(self):
         self.assertFlags("errors.h", "int f();\n", ".h file")
         self.assertFlags("model_validator.hpp", "int f();\n", "not PascalCase")

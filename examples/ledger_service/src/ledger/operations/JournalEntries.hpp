@@ -34,7 +34,6 @@
 
 #include "JournalEntryDraft.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
-#include "ledger/core/Planner.hpp"
 #include "ledger/core/Result.hpp"
 
 namespace ledger::operations

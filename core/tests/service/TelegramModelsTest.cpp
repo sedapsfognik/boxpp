@@ -8,7 +8,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
-#include <boxpp/model/NestedJson.hpp>
+#include <boxpp/model/JsonText.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <telegram/TelegramAnswerValidator.hpp>
@@ -93,7 +93,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
 {
   const auto [send, sendError] = TelegramSendMessageValidator::create(-1001234567890, "hi \"there\"");
   ASSERT_TRUE(send) << sendError.value_or("");
-  const auto sendJson = boxpp::writeNestedJson(
+  const auto sendJson = boxpp::writeJsonText(
     [&send](boxpp::DataWriter& writer)
     {
       return TelegramSendMessageValidator::write(*send, writer);
@@ -105,7 +105,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
   ASSERT_TRUE(start) << startError.value_or("");
   const auto [menu, menuError] = TelegramSetMyCommandsValidator::create(std::vector<TelegramBotCommand>{*start});
   ASSERT_TRUE(menu) << menuError.value_or("");
-  const auto menuJson = boxpp::writeNestedJson(
+  const auto menuJson = boxpp::writeJsonText(
     [&menu](boxpp::DataWriter& writer)
     {
       return TelegramSetMyCommandsValidator::write(*menu, writer);

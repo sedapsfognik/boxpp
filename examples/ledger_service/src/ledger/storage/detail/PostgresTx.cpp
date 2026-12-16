@@ -11,7 +11,6 @@
 #include "generated/cpp/types/RequestHash.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/RawSql.hpp"
@@ -487,7 +486,7 @@ StorageResult<std::optional<AccountData>> accountRow(const PGresult* const resul
   const std::optional<Seq> version         = seq && *seq >= 0 ? Seq::create(static_cast<std::uint64_t>(*seq)).value : std::nullopt;
   if (!accountId || !cents || !version || !statusId)
   {
-    return StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, "ledger_account row of " + jsonText(account) + " breaks its model");
+    return StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, "ledger_account row of " + account.toJson() + " breaks its model");
   }
 
   const Result<AccountData> data = asResult(AccountDataValidator::create({

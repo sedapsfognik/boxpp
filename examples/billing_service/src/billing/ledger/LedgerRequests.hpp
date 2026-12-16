@@ -1,13 +1,22 @@
 #pragma once
 
-#include "billing/ledger/LedgerPosting.hpp"
+#include "billing/storage/BillingTx.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 
 namespace billing::ledger
 {
+
+/// A ledger operation billing owes for a status row: written, in the transaction `tx` that records the
+/// row, as an at-least-once call to the ledger's admin server (tx.ledgerAtLeastOnce(payment),
+/// docs/proposals/OUTBOX.md), delivered once that transaction commits. Its failure is the write's.
+/// Empty: the row moves no money.
+using LedgerPosting = std::function<std::optional<boxpp::Failure>(BillingTx& tx)>;
 
 // The ledger operation each balance effect of today's code is (examples/ledger_service/COMPATIBILITY.md),
 // as an at-least-once call built from the status row that causes it (a LedgerPosting, written with the

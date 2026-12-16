@@ -16,8 +16,8 @@
 #include "PostingData.hpp"
 #include "WrittenJournalEntryData.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResult.hpp"
-#include "ledger/core/StorageStatus.hpp"
 
 #include <optional>
 #include <vector>

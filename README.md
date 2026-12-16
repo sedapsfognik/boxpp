@@ -285,6 +285,9 @@ public:
     bool operator!=(const UserProfile& other) const noexcept;
     bool operator<(const UserProfile& other) const noexcept;
 
+    // The model as compact JSON, written by its validator with the build's JSON adapter
+    std::string toJson() const noexcept;
+
     // Only UserProfileValidator can make a key (a passkey), so the validator is still the
     // only way to build one, with std::make_shared.
     class ConstructKey { friend class UserProfileValidator; explicit ConstructKey() noexcept = default; };
@@ -964,7 +967,10 @@ so a required one must be in the input), `const std::optional<Address>& billing_
 optional or nullable one, `std::vector<LineItem>` for an array. So a model can't contain itself,
 directly or through other models (`A` has a `B` that has an `optional<A>`): the generator refuses
 that; refer to the other one by its id. Every model has `==`, `!=` and `<` over its fields in the
-spec's order, so it can key a `std::map` and be compared in tests.
+spec's order, so it can key a `std::map` and be compared in tests, and `toJson()`: the model as
+compact JSON text, for an error message or a log line. Its validator writes it through the JSON
+adapter the build compiles (nlohmann orders the keys by name, RapidJSON keeps the spec's order), so
+a key that must never change takes `digest()` instead.
 
 ### Optional
 

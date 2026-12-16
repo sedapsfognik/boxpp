@@ -1,7 +1,8 @@
-#include <boxpp/model/NestedJson.hpp>
+#include <boxpp/model/JsonText.hpp>
 
 // Written with the JSON adapter the build compiles (BOXPP_USE_RAPIDJSON_ADAPTER), like
-// everything else in core: the text a generated validator hands to setRawJsonField.
+// everything else in core: the text a generated validator hands to setRawJsonField, and every
+// model's toJson().
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
 #include <boxpp/adapters/json/RapidJsonWriter.hpp>
 #include <rapidjson/document.h>
@@ -17,7 +18,7 @@ namespace boxpp
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
 
-WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
+WriteResult<std::string> writeJsonText(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   rapidjson::Document document;
   RapidJsonWriter writer(document);
@@ -35,7 +36,7 @@ WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataW
 
 #else
 
-WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
+WriteResult<std::string> writeJsonText(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   nlohmann::json json;
   NlohmannJsonWriter writer(json);
@@ -45,7 +46,7 @@ WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataW
     return {written.error, std::nullopt, std::nullopt};
   }
 
-  return {std::nullopt, written.id, json.dump()};
+  return {std::nullopt, written.id, json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)};
 }
 
 #endif

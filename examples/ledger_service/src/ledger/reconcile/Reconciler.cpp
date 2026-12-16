@@ -10,7 +10,6 @@
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
@@ -429,10 +428,8 @@ std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields&
   {
     if (moneyConfigSum.sum().value() != 0)
     {
-      addViolation(report,
-                   "I9",
-                   0,
-                   "money config " + jsonText(MoneyConfigSumDataValidator::toMoneyConfig(moneyConfigSum)) + " sums to " + moneyConfigSum.sum().toString());
+      addViolation(
+        report, "I9", 0, "money config " + MoneyConfigSumDataValidator::toMoneyConfig(moneyConfigSum).toJson() + " sums to " + moneyConfigSum.sum().toString());
     }
   }
 
@@ -467,7 +464,7 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
     }
     else if (sum != 0)
     {
-      addViolation(report, "I11", 0, linkName + ": money config " + jsonText(moneyConfig) + " has no linked money config");
+      addViolation(report, "I11", 0, linkName + ": money config " + moneyConfig.toJson() + " has no linked money config");
     }
   }
 
@@ -499,7 +496,7 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
       addViolation(report,
                    "I11",
                    0,
-                   linkName + ": money config " + jsonText(moneyConfig) + " holds " + toDecimal(targetsSum) + ", expected " + toDecimal(-sourcesTimesRatio));
+                   linkName + ": money config " + moneyConfig.toJson() + " holds " + toDecimal(targetsSum) + ", expected " + toDecimal(-sourcesTimesRatio));
     }
   }
 

@@ -1,6 +1,5 @@
 #include "ledger/operations/poker/DrainAndClose.hpp"
 
-#include "ledger/core/JsonText.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/operations/JournalEntries.hpp"
 #include "ledger/operations/Transfers.hpp"
@@ -25,7 +24,7 @@ Result<JournalEntrySpec> drainAndClose(const LedgerOperation ledgerOperation,
       .idempotency_key   = idempotencyKey,
       .links             = links,
       .reads             = {fromAccount, toAccount},
-      .planner_input     = jsonText(fromAccount) + "->" + jsonText(toAccount),
+      .planner_input     = fromAccount.toJson() + "->" + toAccount.toJson(),
       .close_after       = {fromAccount},
     },
     [fromAccount, toAccount, what](const BalanceView& balances) noexcept

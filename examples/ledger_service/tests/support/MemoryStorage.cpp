@@ -5,7 +5,6 @@
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/JsonText.hpp"
 #include "support/MemoryRows.hpp"
 #include "support/MemoryTables.hpp"
 #include "support/MemoryTx.hpp"
@@ -40,7 +39,7 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     const std::optional<Cents> next = checked::add(sum, account.balance());
     if (!next)
     {
-      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed, "the balances of money config " + jsonText(moneyConfig) + " overflow");
+      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed, "the balances of money config " + moneyConfig.toJson() + " overflow");
     }
 
     sum = *next;

@@ -122,7 +122,7 @@ std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResu
 
 std::string JsonArrayText::str() const noexcept
 {
-  return elements_->array.dump();
+  return elements_->array.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 void JsonArrayText::addBool(const bool value) noexcept

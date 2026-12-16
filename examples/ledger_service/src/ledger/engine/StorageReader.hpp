@@ -15,8 +15,8 @@
 #include "TransferData.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResult.hpp"
-#include "ledger/core/StorageStatus.hpp"
 
 #include <cstdint>
 #include <optional>

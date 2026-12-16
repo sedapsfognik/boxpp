@@ -8,7 +8,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
-#include <boxpp/model/NestedJson.hpp>
+#include <boxpp/model/JsonText.hpp>
 #include <boxpp/service/LogPreview.hpp>
 #include <boxpp/service/telegram/TgBotClient.hpp>
 #include <boxpp/service/telegram/TgReplies.hpp>
@@ -63,7 +63,7 @@ void ensureCurlGlobalInit() noexcept
 template<typename Validator, typename Model>
 WriteResult<std::string> requestJson(const Model& model) noexcept
 {
-  return writeNestedJson(
+  return writeJsonText(
     [&model](DataWriter& writer)
     {
       return Validator::write(model, writer);

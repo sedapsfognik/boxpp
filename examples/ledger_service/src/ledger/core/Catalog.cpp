@@ -1,10 +1,12 @@
 #include "ledger/core/Catalog.hpp"
 
+#include "JournalEntryDraftValidator.hpp"
 #include "LedgerOperationDefValidator.hpp"
 #include "LedgerOperationRefValidator.hpp"
 #include "ledger/core/AsResult.hpp"
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -23,6 +25,18 @@ std::string name(const AccountType type) noexcept
 std::string name(const LedgerOperationRef& ref) noexcept
 {
   return ledger_api::toStringStd(ref.operation_id()) + " v" + ref.operation_version().toString();
+}
+
+// Both accounts in one money config.
+bool sameMoneyConfig(const Account& fromAccount, const Account& toAccount) noexcept
+{
+  return fromAccount.money_type_id() == toAccount.money_type_id() && fromAccount.currency_id() == toAccount.currency_id();
+}
+
+// An account type by its code, or its enum name when the catalog doesn't describe it.
+std::string typeCode(const AccountTypeDef* const accountTypeDef, const AccountType type) noexcept
+{
+  return accountTypeDef ? accountTypeDef->code().value() : ledger_api::toStringStd(type);
 }
 } // namespace
 
@@ -261,6 +275,134 @@ std::optional<std::string> Catalog::checkAccountShape(const Account& account) co
   }
 
   return std::nullopt;
+}
+
+std::optional<std::string> Catalog::checkTransfer(const LedgerOperationDef& definition, const TransferLine& transfer, const bool reversal) const noexcept
+{
+  if (transfer.from() == transfer.to())
+  {
+    return "transfer from and to are the same ledger account";
+  }
+
+  if (!sameMoneyConfig(transfer.from(), transfer.to()))
+  {
+    return "transfer crosses money configs (" + transfer.from().toJson() + " -> " + transfer.to().toJson() + ")";
+  }
+
+  if (const std::optional<std::string> error = checkAccountShape(transfer.from()))
+  {
+    return "from: " + *error;
+  }
+
+  if (const std::optional<std::string> error = checkAccountShape(transfer.to()))
+  {
+    return "to: " + *error;
+  }
+
+  const AccountType from = reversal ? transfer.to().type_id() : transfer.from().type_id();
+  const AccountType to   = reversal ? transfer.from().type_id() : transfer.to().type_id();
+  if (!allowsFlow(definition, from, to))
+  {
+    return "operation " + definition.code().value() + " does not allow " + typeCode(accountType(transfer.from().type_id()), transfer.from().type_id()) +
+           " -> " + typeCode(accountType(transfer.to().type_id()), transfer.to().type_id());
+  }
+
+  return std::nullopt;
+}
+
+std::optional<std::string> Catalog::check(const JournalEntrySpec& spec, const ServiceName& service, const bool reversal) const noexcept
+{
+  const LedgerOperationDef* const definition = operationDef(JournalEntryDraftValidator::toLedgerOperationRef(spec));
+  if (!definition)
+  {
+    return "unknown operation " + ledger_api::toStringStd(spec.operation_id()) + " v" + spec.operation_version().toString();
+  }
+
+  const std::string code = definition->code().value();
+  if (!definition->enabled())
+  {
+    return "operation " + code + " is disabled";
+  }
+
+  if (!reversal && !allowsReason(*definition, spec.reason_id()))
+  {
+    return "reason " + ledger_api::toStringStd(spec.reason_id()) + " not allowed for operation " + code;
+  }
+
+  if (!allowsService(*definition, service))
+  {
+    return "service " + service.value() + " may not post operation " + code;
+  }
+
+  if (definition->requires_actor() && (!spec.actor() || !spec.comment()))
+  {
+    return "operation " + code + " requires an actor and a comment";
+  }
+
+  std::set<JournalEntryLink> seen;
+  for (const JournalEntryLink& link : spec.links())
+  {
+    if (!linkType(link.type_id()))
+    {
+      return "unknown link type " + std::to_string(ledger_api::toInt(link.type_id()));
+    }
+
+    if (!seen.insert(link).second)
+    {
+      return "duplicate link";
+    }
+  }
+
+  if (spec.transfers().empty() && !spec.planner)
+  {
+    return "journal entry has no transfers";
+  }
+
+  for (const TransferLine& transfer : spec.transfers())
+  {
+    if (const std::optional<std::string> error = checkTransfer(*definition, transfer, reversal))
+    {
+      return error;
+    }
+  }
+
+  for (const Account& account : spec.reads())
+  {
+    if (const std::optional<std::string> error = checkAccountShape(account))
+    {
+      return "read: " + *error;
+    }
+  }
+
+  for (const Account& account : spec.close_after())
+  {
+    if (const std::optional<std::string> error = checkAccountShape(account))
+    {
+      return "close_after: " + *error;
+    }
+  }
+
+  return std::nullopt;
+}
+
+bool Catalog::allowsFlow(const LedgerOperationDef& definition, const AccountType from, const AccountType to) noexcept
+{
+  return std::any_of(definition.flows().begin(),
+                     definition.flows().end(),
+                     [from, to](const AccountFlow& flow) noexcept
+                     {
+                       return flow.from_type_id() == from && flow.to_type_id() == to;
+                     });
+}
+
+bool Catalog::allowsReason(const LedgerOperationDef& definition, const UpdateBalanceReason reason) noexcept
+{
+  return definition.reasons().empty() || std::find(definition.reasons().begin(), definition.reasons().end(), reason) != definition.reasons().end();
+}
+
+bool Catalog::allowsService(const LedgerOperationDef& definition, const ServiceName& service) noexcept
+{
+  return definition.services().empty() || std::find(definition.services().begin(), definition.services().end(), service) != definition.services().end();
 }
 
 const std::map<OwnerType, OwnerTypeDef>& Catalog::ownerTypes() const noexcept

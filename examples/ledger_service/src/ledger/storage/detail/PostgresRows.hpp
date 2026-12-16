@@ -7,10 +7,10 @@
 // which throws: call them only inside guarded().
 
 #include "StorageFailure.hpp"
-#include "ledger/core/ModelOf.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResult.hpp"
-#include "ledger/core/StorageStatus.hpp"
 
 #include <cstdint>
 #include <optional>

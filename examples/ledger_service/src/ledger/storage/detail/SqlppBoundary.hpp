@@ -5,8 +5,8 @@
 // (the query helpers, which aren't noexcept for that reason, and the lambdas handed to guarded()) is
 // called only from inside a `work`.
 
+#include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResult.hpp"
-#include "ledger/core/StorageStatus.hpp"
 
 #include <functional>
 #include <string>

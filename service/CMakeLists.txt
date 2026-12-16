@@ -211,7 +211,7 @@ add_library(boxpp_service_telegram STATIC ${BOXPP_TELEGRAM_VALIDATOR_SOURCES})
 target_include_directories(boxpp_service_telegram PUBLIC ${BOXPP_TELEGRAM_ROOT}/generated/cpp)
 target_link_libraries(boxpp_service_telegram PUBLIC boxpp::core)
 add_dependencies(boxpp_service_telegram boxpp_service_telegram_codegen)
-boxpp_precompile_headers(boxpp_service_telegram ${BOXPP_PCH_MODELS} <boxpp/model/NestedJson.hpp>)
+boxpp_precompile_headers(boxpp_service_telegram ${BOXPP_PCH_MODELS} <boxpp/model/JsonText.hpp>)
 set_target_properties(boxpp_service_telegram PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 
 # =============================================================================

@@ -7,14 +7,17 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
-#include <boxpp/service/telegram/TgMenu.hpp>
 #include <boxpp/service/telegram/TgMessage.hpp>
 #include <settings/TgBotSettings.hpp>
 
 namespace boxpp
 {
+
+/// A bot's commands: (command without '/', description), as in its menu (TgBotClient::menu()).
+using TgMenu = std::vector<std::pair<std::string, std::string>>;
 
 /**
  * @brief Minimal Telegram Bot API client (long-polling via getUpdates).

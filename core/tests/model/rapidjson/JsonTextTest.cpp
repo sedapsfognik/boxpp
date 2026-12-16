@@ -1,5 +1,5 @@
 // Nested models and array fields in the RapidJSON configuration: generated validators
-// write them as JSON text (boxpp::writeNestedJson / boxpp::JsonArrayText, with
+// write them as JSON text (boxpp::writeJsonText / boxpp::JsonArrayText, with
 // RapidJSON) handed to RapidJsonWriter::setRawJsonField.
 
 #include "models/Dog.hpp"
@@ -12,7 +12,7 @@
 #include <boxpp/adapters/json/RapidJsonReader.hpp>
 #include <boxpp/adapters/json/RapidJsonWriter.hpp>
 #include <boxpp/model/JsonArrayText.hpp>
-#include <boxpp/model/NestedJson.hpp>
+#include <boxpp/model/JsonText.hpp>
 #include <gtest/gtest.h>
 #include <rapidjson/document.h>
 
@@ -84,7 +84,7 @@ TEST(RapidJsonNestedTest, AWriteErrorIsReturned)
   {
     return boxpp::WriteResult<>{std::string("[city] broken"), std::nullopt};
   };
-  EXPECT_EQ(boxpp::writeNestedJson(failing).error.value_or(""), "[city] broken");
+  EXPECT_EQ(boxpp::writeJsonText(failing).error.value_or(""), "[city] broken");
   boxpp::JsonArrayText arr;
   EXPECT_EQ(arr.addModel(failing).value_or(""), "[city] broken");
   EXPECT_EQ(arr.str(), "[]");
