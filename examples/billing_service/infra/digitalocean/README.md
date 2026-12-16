@@ -29,7 +29,7 @@ root, with the DigitalOcean token in `DIGITALOCEAN_TOKEN`:
 
 ```sh
 tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud init
-tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud apply -var registry_name=<registry>
+tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud apply
 tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/k8s init
 tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/k8s apply -var image_tag=<git sha>
 ```

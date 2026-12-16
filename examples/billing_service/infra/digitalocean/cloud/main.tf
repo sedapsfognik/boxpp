@@ -10,6 +10,8 @@
 #   export DIGITALOCEAN_TOKEN=...   # or doctl's saved token
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud init
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud apply
+#
+# The cluster and the registry are read from the ledger's cloud state (var.ledger_cloud_state).
 
 terraform {
   required_version = ">= 1.6"
@@ -25,15 +27,10 @@ terraform {
 
 provider "digitalocean" {} # DIGITALOCEAN_TOKEN
 
-variable "cluster_name" {
-  description = "The DOKS cluster billing runs in: the ledger's cloud stack's `name` (its cluster_name output)"
+variable "ledger_cloud_state" {
+  description = "The ledger's cloud stack's state: the cluster billing runs in and the registry"
   type        = string
-  default     = "ledger-staging"
-}
-
-variable "registry_name" {
-  description = "The account's container registry (the ledger's cloud stack's registry_name)"
-  type        = string
+  default     = "../../../../ledger_service/infra/digitalocean/cloud/terraform.tfstate"
 }
 
 # A deposit is a dozen statements in a few transactions (the limit check reads the player's deposits, the
@@ -57,12 +54,15 @@ variable "instance_pool_size" {
   default     = 12
 }
 
-data "digitalocean_kubernetes_cluster" "this" {
-  name = var.cluster_name
+data "terraform_remote_state" "ledger" {
+  backend = "local"
+  config = {
+    path = var.ledger_cloud_state
+  }
 }
 
-data "digitalocean_container_registry" "this" {
-  name = var.registry_name
+data "digitalocean_kubernetes_cluster" "this" {
+  name = data.terraform_remote_state.ledger.outputs.cluster_name
 }
 
 module "spec" {
@@ -74,7 +74,7 @@ module "postgres" {
   source                = "../../../../../service/infra/modules/digitalocean/postgres"
   for_each              = toset(module.spec.owned_databases.postgres)
   name                  = each.key
-  cluster_name          = "${var.cluster_name}-${replace(each.key, "_", "-")}"
+  cluster_name          = "${data.digitalocean_kubernetes_cluster.this.name}-${replace(each.key, "_", "-")}"
   region                = data.digitalocean_kubernetes_cluster.this.region
   vpc_id                = data.digitalocean_kubernetes_cluster.this.vpc_uuid
   kubernetes_cluster_id = data.digitalocean_kubernetes_cluster.this.id
@@ -89,11 +89,11 @@ output "cluster_name" {
 }
 
 output "registry_name" {
-  value = data.digitalocean_container_registry.this.name
+  value = data.terraform_remote_state.ledger.outputs.registry_name
 }
 
 output "registry_endpoint" {
-  value = data.digitalocean_container_registry.this.endpoint
+  value = data.terraform_remote_state.ledger.outputs.registry_endpoint
 }
 
 output "postgres" {
