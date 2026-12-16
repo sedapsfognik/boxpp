@@ -11,14 +11,14 @@ ChronSchedule ChronSchedule::fromEndpoint(const std::uint64_t everyMs, const cha
   if (cron != nullptr && *cron != '\0')
   {
     return ChronSchedule{
-      .kind       = Kind::Cron,
+      .type       = Type::Cron,
       .cron       = cron,
       .runOnStart = runOnStart,
     };
   }
 
   return ChronSchedule{
-    .kind       = Kind::Interval,
+    .type       = Type::Interval,
     .interval   = std::chrono::milliseconds(static_cast<std::int64_t>(everyMs)),
     .runOnStart = runOnStart,
   };

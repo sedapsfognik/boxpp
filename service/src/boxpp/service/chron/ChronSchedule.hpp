@@ -13,7 +13,7 @@ namespace boxpp
  */
 struct ChronSchedule
 {
-  enum class Kind
+  enum class Type
   {
     Interval,
     Cron
@@ -24,9 +24,9 @@ struct ChronSchedule
   /// interval of `everyMs` milliseconds.
   static ChronSchedule fromEndpoint(std::uint64_t everyMs, const char* cron, bool runOnStart) noexcept;
 
-  Kind kind                          = Kind::Interval;
-  std::chrono::milliseconds interval = std::chrono::milliseconds{0}; // Kind::Interval
-  std::string cron                   = {};                           // Kind::Cron (5 fields, UTC)
+  Type type                          = Type::Interval;
+  std::chrono::milliseconds interval = std::chrono::milliseconds{0}; // Type::Interval
+  std::string cron                   = {};                           // Type::Cron (5 fields, UTC)
   bool runOnStart                    = false;                        // fire once right after start()
 };
 

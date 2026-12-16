@@ -56,7 +56,7 @@ Outbox::Outbox(BaseService& service,
   , delivery_(settings, everySender(senders, rmqSenders_))
 {
   const ChronSchedule schedule{
-    .kind       = ChronSchedule::Kind::Interval,
+    .type       = ChronSchedule::Type::Interval,
     .interval   = settings.interval(),
     .cron       = {},
     .runOnStart = true,

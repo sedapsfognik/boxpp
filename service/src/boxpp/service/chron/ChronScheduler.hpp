@@ -73,7 +73,7 @@ private:
     ChronSchedule schedule;
     JobFunction function;
 
-    detail::CronExpression cron{}; // the parsed schedule.cron (Kind::Cron only)
+    detail::CronExpression cron{}; // the parsed schedule.cron (Type::Cron only)
 
     bool valid = true; // false: a malformed schedule, the job never runs
     std::chrono::steady_clock::time_point nextRun{};
