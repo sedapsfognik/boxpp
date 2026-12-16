@@ -33,6 +33,7 @@
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
+#include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -720,7 +721,7 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const st
                                                           [&]
                                                           {
                                                             const db::ledger::LedgerAccount accounts{};
-                                                            return modelsFrom<AccountDataValidator>(
+                                                            return boxpp::modelsFrom<AccountDataValidator>(
                                                               connection_(sqlpp::select(sqlpp::all_of(accounts))
                                                                             .from(accounts)
                                                                             .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
@@ -742,7 +743,7 @@ boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findById
     [&]
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
-      return firstModel<JournalEntryHeaderDataValidator>(
+      return boxpp::firstModel<JournalEntryHeaderDataValidator>(
         connection_(sqlpp::select(sqlpp::all_of(journalEntries)).from(journalEntries).where(journalEntries.idempotencyKey == key.value()).for_update()),
         "ledger_journal_entry");
     });
@@ -761,13 +762,13 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(c
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
       auto found = connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == asBigint(id)).for_update());
-      const auto* const row = firstRow(found);
+      const auto* const row = boxpp::firstRow(found);
       if (!row)
       {
         return boxpp::StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
 
-      const boxpp::StorageResult<JournalEntryId> reversal = idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
+      const boxpp::StorageResult<JournalEntryId> reversal = boxpp::idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
       return reversal.ok() ? boxpp::StorageResult<std::optional<JournalEntryId>>::of(*reversal.value)
                            : boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(reversal));
     });

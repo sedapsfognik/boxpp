@@ -11,13 +11,15 @@
 
 #include <string>
 
+#include <boxpp/model/ModelValidator.hpp>
+
 namespace ledger::test
 {
 
 // A request model from its JSON, exactly as a client sends it: request<BalanceAdjustedValidator>(
 // R"({"player_id":1,…})").
 template<class Validator>
-ModelOf<Validator> request(const std::string& json) noexcept;
+boxpp::ModelOf<Validator> request(const std::string& json) noexcept;
 
 // Whether the model refuses this JSON (a request without a field it requires).
 template<class Validator>
@@ -25,7 +27,7 @@ bool refused(const std::string& json) noexcept;
 
 // Any model from its fields: make<MoneyConfigValidator>({.money_type_id = MoneyType::RealMoney, .currency_id = Currency::EUR}).
 template<class Validator>
-ModelOf<Validator> make(const typename ModelOf<Validator>::Fields& fields) noexcept;
+boxpp::ModelOf<Validator> make(const typename boxpp::ModelOf<Validator>::Fields& fields) noexcept;
 
 // A strong value from its raw value: strong<PlayerId>(1), strong<GroupRef>("p0").
 template<class T>

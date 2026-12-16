@@ -153,7 +153,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   writes. There is no hand-written row struct and nothing converts between the engine and a
   storage: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
   storage keeps the models themselves. A stored row that breaks its model is a `Corrupt` storage
-  failure (`ledger/storage/detail/PostgresRows.hpp`, `modelFrom()` / `corrupt()`). The storage is hand-written (no storage spec).
+  failure (boxpp's `<boxpp/service/storage/postgres/PostgresRows.hpp>`, `modelFrom()` / `corrupt()`). The storage is hand-written (no storage spec).
 - **One name per concept, database and protocol alike.** A column has its model field's name, so a
   row reads into its model with no mapping. A column or field that references another row or a
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`

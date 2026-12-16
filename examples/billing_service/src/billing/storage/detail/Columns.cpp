@@ -23,34 +23,6 @@ std::vector<std::int64_t> typeIds(const std::vector<billing_api::TransactionType
   return ids;
 }
 
-std::optional<std::vector<billing_api::CentsOrZero>> centsArray(const std::string& text) noexcept
-{
-  const json parsed = json::parse(text, nullptr, false);
-  if (parsed.is_discarded() || !parsed.is_array())
-  {
-    return std::nullopt;
-  }
-
-  std::vector<billing_api::CentsOrZero> amounts;
-  for (const json& item : parsed)
-  {
-    if (!item.is_number_integer())
-    {
-      return std::nullopt;
-    }
-
-    const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(item.get<std::int64_t>()).value;
-    if (!amount)
-    {
-      return std::nullopt;
-    }
-
-    amounts.push_back(*amount);
-  }
-
-  return amounts;
-}
-
 std::string centsArrayText(const std::vector<billing_api::CentsOrZero>& amounts) noexcept
 {
   json array = json::array();

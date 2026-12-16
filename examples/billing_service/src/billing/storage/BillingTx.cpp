@@ -7,12 +7,18 @@
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
+#include "generated/cpp/models/storage/CountryTaxDataValidator.hpp"
+#include "generated/cpp/models/storage/KycCardDataValidator.hpp"
+#include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
+#include "generated/cpp/models/storage/PspDataValidator.hpp"
+#include "generated/cpp/models/storage/PspHintsDataValidator.hpp"
 
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/custom_query.h>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
@@ -25,28 +31,6 @@ namespace billing
 
 namespace
 {
-
-// payment_transaction's rows of a result as models, in its order; the first broken row fails them all.
-template<typename Result>
-boxpp::StorageResult<std::vector<PaymentTransactionData>> paymentsOf(Result& result)
-{
-  return storage::allOf<PaymentTransactionData>(result,
-                                                [](const auto& row)
-                                                {
-                                                  return storage::paymentTransactionOf(row);
-                                                });
-}
-
-// The first payment_transaction row of a result as its model, std::nullopt when there is none.
-template<typename Result>
-boxpp::StorageResult<std::optional<PaymentTransactionData>> firstPaymentOf(Result& result)
-{
-  return storage::firstOf<PaymentTransactionData>(result,
-                                                  [](const auto& row)
-                                                  {
-                                                    return storage::paymentTransactionOf(row);
-                                                  });
-}
 
 // The method a select found, else the one an insert of `method` makes (today's select-then-insert).
 template<typename Found>
@@ -133,7 +117,8 @@ boxpp::StorageResult<PaymentTransactionData> BillingTx::appendRow(const NewPayme
                table.pspResponse  = row.psp_response() ? sqlpp::value_or_null(row.psp_response()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
                table.commentary   = row.commentary() ? sqlpp::value_or_null(row.commentary()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null))
           .returning(sqlpp::all_of(table)));
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> stored = firstPaymentOf(inserted);
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> stored =
+        boxpp::firstModel<PaymentTransactionDataValidator>(inserted, "payment_transaction");
       if (!stored.ok())
       {
         return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::failureOf(stored));
@@ -155,7 +140,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow
     {
       const db::billing::PaymentTransaction table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.uuid == uuid.value()).order_by(table.id.desc()).limit(1U));
-      return firstPaymentOf(result);
+      return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -167,7 +152,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow
       const db::billing::PaymentTransaction table{};
       // Every row of the uuid, locked; the latest is the last one.
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.uuid == uuid.value()).order_by(table.id.asc()).for_update());
-      boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = paymentsOf(result);
+      boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = boxpp::modelsFrom<PaymentTransactionDataValidator>(result, "payment_transaction");
       if (!rows.ok())
       {
         return boxpp::StorageResult<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
@@ -190,7 +175,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow
       const db::billing::PaymentTransaction table{};
       auto result = connection_(
         sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspTransactionId == std::string(pspTxId.value())).order_by(table.id.desc()).limit(1U));
-      return firstPaymentOf(result);
+      return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -201,7 +186,7 @@ boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::history(con
     {
       const db::billing::PaymentTransaction table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.uuid == uuid.value()).order_by(table.id.asc()));
-      return paymentsOf(result);
+      return boxpp::modelsFrom<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -212,7 +197,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::rowById(c
     {
       const db::billing::PaymentTransaction table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id == id.value()));
-      return firstPaymentOf(result);
+      return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -227,7 +212,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::firstRowO
                                   .where(table.uuid == uuid.value() && table.typeId == storage::enumColumn(type))
                                   .order_by(table.id.asc())
                                   .limit(1U));
-      return firstPaymentOf(result);
+      return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -242,7 +227,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow
                                   .where(table.uuid == uuid.value() && table.typeId == storage::enumColumn(type))
                                   .order_by(table.id.desc())
                                   .limit(1U));
-      return firstPaymentOf(result);
+      return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -261,7 +246,7 @@ boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::playerRows(
                       .from(table)
                       .where(table.playerId == static_cast<std::int64_t>(player.value()) && table.typeId.in(sqlpp::value_list(ids)) && table.createdAt >= from)
                       .order_by(table.id.desc()));
-      return paymentsOf(result);
+      return boxpp::modelsFrom<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -273,7 +258,7 @@ boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::allPlayerRo
       const db::billing::PaymentTransaction table{};
       auto result = connection_(
         sqlpp::select(sqlpp::all_of(table)).from(table).where(table.playerId == static_cast<std::int64_t>(player.value())).order_by(table.id.asc()));
-      return paymentsOf(result);
+      return boxpp::modelsFrom<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -303,7 +288,7 @@ boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::latestRowsW
                                   .where(table.typeId.in(sqlpp::value_list(ids)) &&
                                          !sqlpp::exists(sqlpp::select(newer.id).from(newer).where(newer.uuid == table.uuid && newer.id > table.id)))
                                   .order_by(table.id.asc()));
-      return paymentsOf(result);
+      return boxpp::modelsFrom<PaymentTransactionDataValidator>(result, "payment_transaction");
     });
 }
 
@@ -329,11 +314,7 @@ boxpp::StorageResult<std::optional<PspData>> BillingTx::psp(billing_api::PspId i
     {
       const db::billing::Psp table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id == storage::enumColumn(id)));
-      return storage::firstOf<PspData>(result,
-                                       [](const auto& row)
-                                       {
-                                         return storage::pspOf(row);
-                                       });
+      return boxpp::firstModel<PspDataValidator>(result, "psp");
     });
 }
 
@@ -344,11 +325,7 @@ boxpp::StorageResult<std::vector<PspData>> BillingTx::psps() noexcept
     {
       const db::billing::Psp table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).unconditionally().order_by(table.id.asc()));
-      return storage::allOf<PspData>(result,
-                                     [](const auto& row)
-                                     {
-                                       return storage::pspOf(row);
-                                     });
+      return boxpp::modelsFrom<PspDataValidator>(result, "psp");
     });
 }
 
@@ -360,11 +337,7 @@ boxpp::StorageResult<std::optional<PspHintsData>> BillingTx::hints(billing_api::
       const db::billing::HintsPerCurrencyPerPsp table{};
       auto result = connection_(
         sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspId == storage::enumColumn(id) && table.currencyId == storage::enumColumn(currency)));
-      return storage::firstOf<PspHintsData>(result,
-                                            [](const auto& row)
-                                            {
-                                              return storage::pspHintsOf(row);
-                                            });
+      return boxpp::firstModel<PspHintsDataValidator>(result, "hints_per_currency_per_psp");
     });
 }
 
@@ -375,11 +348,7 @@ boxpp::StorageResult<std::vector<PspHintsData>> BillingTx::hintsOf(billing_api::
     {
       const db::billing::HintsPerCurrencyPerPsp table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspId == storage::enumColumn(id)).order_by(table.currencyId.asc()));
-      return storage::allOf<PspHintsData>(result,
-                                          [](const auto& row)
-                                          {
-                                            return storage::pspHintsOf(row);
-                                          });
+      return boxpp::modelsFrom<PspHintsDataValidator>(result, "hints_per_currency_per_psp");
     });
 }
 
@@ -407,11 +376,7 @@ boxpp::StorageResult<std::vector<PspHintsData>> BillingTx::visibleHints(const bi
                                           .on(hints.pspId == psp.id))
                                   .where(psp.active == true && psp.archivedAt.is_null() && (!restricted || allowed))
                                   .order_by(hints.pspId.asc(), hints.currencyId.asc()));
-      return storage::allOf<PspHintsData>(result,
-                                          [](const auto& row)
-                                          {
-                                            return storage::pspHintsOf(row);
-                                          });
+      return boxpp::modelsFrom<PspHintsDataValidator>(result, "hints_per_currency_per_psp");
     });
 }
 
@@ -432,11 +397,7 @@ boxpp::StorageResult<std::vector<CountryTaxData>> BillingTx::countryTaxes(billin
                                           .on(tax.countryId == perCountry.countryId && tax.currencyId == psp.currencyId && tax.archivedAt.is_null()))
                                   .where(perCountry.pspId == storage::enumColumn(id) && perCountry.countryId == countryId)
                                   .order_by(tax.taxTypeId.asc()));
-      return storage::allOf<CountryTaxData>(result,
-                                            [](const auto& row)
-                                            {
-                                              return storage::countryTaxOf(row);
-                                            });
+      return boxpp::modelsFrom<CountryTaxDataValidator>(result, "country_tax");
     });
 }
 
@@ -635,11 +596,7 @@ boxpp::StorageResult<std::vector<KycCardData>> BillingTx::kycCards(const billing
                                   .from(table)
                                   .where(table.playerId == static_cast<std::int64_t>(player.value()))
                                   .order_by(table.createdAt.asc(), table.verificationId.asc()));
-      return storage::allOf<KycCardData>(result,
-                                         [](const auto& row)
-                                         {
-                                           return storage::kycCardOf(row);
-                                         });
+      return boxpp::modelsFrom<KycCardDataValidator>(result, "kyc_aml_card");
     });
 }
 

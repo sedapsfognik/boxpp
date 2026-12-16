@@ -38,10 +38,6 @@ std::optional<Strong> strongFromColumn(const Raw& value) noexcept;
 /// Transaction types as their column values, in their order.
 std::vector<std::int64_t> typeIds(const std::vector<billing_api::TransactionType>& types) noexcept;
 
-/// A JSON array column (jsonb, read as text) of amounts, std::nullopt when it isn't an array of
-/// non-negative integers.
-std::optional<std::vector<billing_api::CentsOrZero>> centsArray(const std::string& text) noexcept;
-
 /// Amounts as the JSON array text a jsonb column takes.
 std::string centsArrayText(const std::vector<billing_api::CentsOrZero>& amounts) noexcept;
 
