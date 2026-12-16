@@ -3,6 +3,7 @@
 #include <amqpcpp.h>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <future>
@@ -10,6 +11,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <amqpcpp/libevent.h>
 #include <event2/event.h>
@@ -34,6 +36,13 @@ namespace boxpp
  * acks, nacks and response publishes they make) already run there; publish() from
  * any other thread (a request's outbox delivery) is handed to the loop thread and
  * waits for it, so publishes from many threads never interleave their frames.
+ *
+ * The client remembers what it declared (exchanges, queues, bindings, consumers). When the broker
+ * closes the channel or the connection, or refuses it at start (still starting), the loop thread
+ * opens a new connection after a backoff (reconnectFirst_, doubling to reconnectMax_) and declares
+ * all of it again, consumers included; publish() answers false meanwhile, so the outbox keeps what
+ * it couldn't send. A message published but not yet routed when the connection dropped is lost
+ * (publishes are not confirmed).
  */
 class RmqClient
 {
@@ -167,6 +176,39 @@ public:
   const std::string& name() const noexcept;
 
 private:
+  // What declareExchange, declareQueue, bindQueue and consume asked for, declared again on every new
+  // connection.
+  struct ExchangeDeclaration
+  {
+    std::string name;
+    std::string type;
+    bool durable;
+    bool autoDelete;
+  };
+
+  struct QueueDeclaration
+  {
+    std::string name;
+    bool durable;
+    bool exclusive;
+    bool autoDelete;
+  };
+
+  struct QueueBinding
+  {
+    std::string queue;
+    std::string exchange;
+    std::string routingKey;
+  };
+
+  struct Consumer
+  {
+    std::string queue;
+    MessageCallback onMessage;
+    ErrorCallback onError;
+    bool autoAck;
+  };
+
   // A publish handed to the loop thread, and where its result goes.
   struct PendingPublish
   {
@@ -190,6 +232,23 @@ private:
   // Answers false to the publishes still waiting (the loop stopped).
   void failPendingPublishes() noexcept;
 
+  // A new connection and its channel from the settings (connect(), and every reconnect on the loop
+  // thread); the channel's callbacks act only while it is the current one (channelGeneration_).
+  bool openChannel() noexcept;
+
+  // On the loop thread: a lost channel is replaced once its backoff is over, and every declaration
+  // made again.
+  void reconnectIfDue() noexcept;
+
+  // Declares again everything declared so far, on the current channel.
+  void declareAll() noexcept;
+
+  // The declarations themselves, on the current channel.
+  bool applyExchange(const ExchangeDeclaration& exchange) noexcept;
+  bool applyQueue(const QueueDeclaration& queue) noexcept;
+  bool applyBinding(const QueueBinding& binding) noexcept;
+  bool applyConsumer(const Consumer& consumer) noexcept;
+
   std::string name_;
   RmqSettings::CPtr settings_;
 
@@ -211,8 +270,23 @@ private:
 
   // How long the loop waits for a publish before it looks at the socket again (the
   // 10 ms the loop always slept between turns), and how long a publish waits for the loop.
+  std::vector<ExchangeDeclaration> exchanges_;
+  std::vector<QueueDeclaration> queues_;
+  std::vector<QueueBinding> bindings_;
+  std::vector<Consumer> consumers_;
+  std::mutex declarationsMutex_;
+
+  // The current channel's number: a callback of an older channel finds it changed and does nothing.
+  std::atomic<std::uint64_t> channelGeneration_;
+  // Only the loop thread reads and writes these once it runs.
+  std::chrono::steady_clock::time_point nextReconnect_;
+  std::chrono::milliseconds reconnectBackoff_;
+  std::uint32_t reconnectAttempts_;
+
   static constexpr std::chrono::milliseconds loopPause_{10};
   static constexpr std::chrono::milliseconds publishWait_{5000};
+  static constexpr std::chrono::milliseconds reconnectFirst_{1000};
+  static constexpr std::chrono::milliseconds reconnectMax_{30000};
 };
 
 } // namespace boxpp

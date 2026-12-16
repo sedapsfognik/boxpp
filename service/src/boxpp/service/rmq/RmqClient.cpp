@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <sstream>
@@ -16,6 +17,9 @@ RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
   , connected_(false)
   , channelOpen_(false)
   , running_(false)
+  , channelGeneration_(0)
+  , reconnectBackoff_(reconnectFirst_)
+  , reconnectAttempts_(0)
 {
 }
 
@@ -44,10 +48,28 @@ bool RmqClient::connect() noexcept
       return false;
     }
 
-    // Create handler and connection
     handler_ = std::make_unique<AMQP::LibEventHandler>(eventBase_);
+    if (!openChannel())
+    {
+      return false;
+    }
 
-    // Build connection address
+    spdlog::info("Connecting to RabbitMQ at {}:{}", settings_->host(), settings_->port());
+    connected_ = true;
+
+    return true;
+  }
+  catch (const std::exception& e)
+  {
+    spdlog::error("Failed to connect to RabbitMQ: {}", e.what());
+    return false;
+  }
+}
+
+bool RmqClient::openChannel() noexcept
+{
+  try // nothrow: AMQP-CPP
+  {
     std::ostringstream address;
     address << "amqp://";
     if (!settings_->username().empty())
@@ -68,29 +90,115 @@ bool RmqClient::connect() noexcept
     }
 
     const AMQP::Address brokerAddress(address.str());
-    connection_ = std::make_unique<AMQP::TcpConnection>(handler_.get(), brokerAddress);
+    const std::uint64_t generation = channelGeneration_.fetch_add(1) + 1;
+    connection_                    = std::make_unique<AMQP::TcpConnection>(handler_.get(), brokerAddress);
 
-    // Create channel. The broker closes it on a channel-level error (a publish to
-    // an exchange that doesn't exist, …), and it closes with the connection; consumers
-    // on it stop and publish() answers false from then on. Never silently.
+    // The broker closes the channel on a channel-level error (a publish to an exchange that doesn't
+    // exist, …), and it closes with the connection (a broker restart, a refused connection); consumers
+    // on it stop and publish() answers false until the loop thread opens a new one. Never silently.
     channel_     = std::make_unique<AMQP::TcpChannel>(connection_.get());
     channelOpen_ = true;
     channel_->onError(
-      [this](const char* message)
+      [this, generation](const char* message)
       {
-        channelOpen_ = false;
-        spdlog::error("[rmq] '{}': channel closed by the broker: {}", name_, message);
+        if (generation != channelGeneration_)
+        {
+          return;
+        }
+
+        channelOpen_   = false;
+        nextReconnect_ = std::chrono::steady_clock::now() + reconnectBackoff_;
+        spdlog::error("[rmq] '{}': channel closed by the broker: {}; reconnecting in {} ms", name_, message, reconnectBackoff_.count());
       });
+    channel_->onReady(
+      [this, generation]()
+      {
+        if (generation != channelGeneration_)
+        {
+          return;
+        }
 
-    spdlog::info("Connecting to RabbitMQ at {}:{}", settings_->host(), settings_->port());
-    connected_ = true;
+        if (reconnectAttempts_ > 0)
+        {
+          spdlog::info("[rmq] '{}': connected again after {} attempt(s)", name_, reconnectAttempts_);
+        }
 
+        reconnectAttempts_ = 0;
+        reconnectBackoff_  = reconnectFirst_;
+      });
     return true;
   }
   catch (const std::exception& e)
   {
-    spdlog::error("Failed to connect to RabbitMQ: {}", e.what());
+    spdlog::error("[rmq] '{}': failed to open a connection: {}", name_, e.what());
     return false;
+  }
+}
+
+void RmqClient::reconnectIfDue() noexcept
+{
+  if (std::chrono::steady_clock::now() < nextReconnect_)
+  {
+    return;
+  }
+
+  reconnectAttempts_ += 1;
+  nextReconnect_    = std::chrono::steady_clock::now() + reconnectBackoff_;
+  reconnectBackoff_ = std::min(reconnectBackoff_ * 2, reconnectMax_);
+  spdlog::warn("[rmq] '{}': reconnecting to {}:{} (attempt {})", name_, settings_->host(), settings_->port(), reconnectAttempts_);
+
+  try // nothrow: AMQP-CPP
+  {
+    channel_.reset();
+    if (connection_)
+    {
+      connection_->close(/*immediate=*/true);
+      connection_.reset();
+    }
+  }
+  catch (const std::exception& e)
+  {
+    spdlog::error("[rmq] '{}': error closing the lost connection: {}", name_, e.what());
+  }
+
+  if (openChannel())
+  {
+    declareAll();
+  }
+}
+
+void RmqClient::declareAll() noexcept
+{
+  std::vector<ExchangeDeclaration> exchanges;
+  std::vector<QueueDeclaration> queues;
+  std::vector<QueueBinding> bindings;
+  std::vector<Consumer> consumers;
+  {
+    const std::lock_guard<std::mutex> lock(declarationsMutex_);
+    exchanges = exchanges_;
+    queues    = queues_;
+    bindings  = bindings_;
+    consumers = consumers_;
+  }
+
+  for (const ExchangeDeclaration& exchange : exchanges)
+  {
+    applyExchange(exchange);
+  }
+
+  for (const QueueDeclaration& queue : queues)
+  {
+    applyQueue(queue);
+  }
+
+  for (const QueueBinding& binding : bindings)
+  {
+    applyBinding(binding);
+  }
+
+  for (const Consumer& consumer : consumers)
+  {
+    applyConsumer(consumer);
   }
 }
 
@@ -109,6 +217,8 @@ void RmqClient::disconnect() noexcept
 
   try // nothrow: AMQP-CPP
   {
+    channelGeneration_.fetch_add(1);
+    channelOpen_ = false;
     if (channel_)
     {
       channel_->close();
@@ -151,22 +261,47 @@ bool RmqClient::declareExchange(const std::string& name, const std::string& type
     return false;
   }
 
+  const ExchangeDeclaration exchange{
+    .name       = name,
+    .type       = type,
+    .durable    = durable,
+    .autoDelete = autoDelete,
+  };
+  {
+    const std::lock_guard<std::mutex> lock(declarationsMutex_);
+    const bool known = std::any_of(exchanges_.begin(),
+                                   exchanges_.end(),
+                                   [&name](const ExchangeDeclaration& declared)
+                                   {
+                                     return declared.name == name;
+                                   });
+    if (!known)
+    {
+      exchanges_.push_back(exchange);
+    }
+  }
+
+  return applyExchange(exchange);
+}
+
+bool RmqClient::applyExchange(const ExchangeDeclaration& exchange) noexcept
+{
   try // nothrow: AMQP-CPP
   {
-    // Convert string type to ExchangeType enum
+    const std::string& type               = exchange.type;
     const AMQP::ExchangeType exchangeType = type == "direct" ? AMQP::direct : type == "topic" ? AMQP::topic : type == "headers" ? AMQP::headers : AMQP::fanout;
 
     // AMQP-CPP takes its flags as an int
-    const std::int32_t flags = (durable ? AMQP::durable : 0) | (autoDelete ? AMQP::autodelete : 0);
+    const std::int32_t flags = (exchange.durable ? AMQP::durable : 0) | (exchange.autoDelete ? AMQP::autodelete : 0);
 
-    channel_->declareExchange(name, exchangeType, flags)
+    channel_->declareExchange(exchange.name, exchangeType, flags)
       .onSuccess(
-        [name]()
+        [name = exchange.name]()
         {
           spdlog::info("Exchange '{}' declared", name);
         })
       .onError(
-        [name](const char* message)
+        [name = exchange.name](const char* message)
         {
           spdlog::error("Failed to declare exchange '{}': {}", name, message);
         });
@@ -188,31 +323,47 @@ std::string RmqClient::declareQueue(const std::string& name, const bool durable,
     return "";
   }
 
+  const QueueDeclaration queue{
+    .name       = name,
+    .durable    = durable,
+    .exclusive  = exclusive,
+    .autoDelete = autoDelete,
+  };
+  {
+    const std::lock_guard<std::mutex> lock(declarationsMutex_);
+    queues_.push_back(queue);
+  }
+
+  return applyQueue(queue) ? name : "";
+}
+
+bool RmqClient::applyQueue(const QueueDeclaration& queue) noexcept
+{
   try // nothrow: AMQP-CPP
   {
     // AMQP-CPP takes its flags as an int
-    const std::int32_t flags = (durable ? AMQP::durable : 0) | (exclusive ? AMQP::exclusive : 0) | (autoDelete ? AMQP::autodelete : 0);
+    const std::int32_t flags = (queue.durable ? AMQP::durable : 0) | (queue.exclusive ? AMQP::exclusive : 0) | (queue.autoDelete ? AMQP::autodelete : 0);
 
     // AMQP-CPP is asynchronous: the callbacks run later on the event-loop
     // thread, after this function has returned, so they capture by value only.
-    channel_->declareQueue(name, flags)
+    channel_->declareQueue(queue.name, flags)
       .onSuccess(
-        [name](const std::string& resultName, uint32_t messageCount, uint32_t consumerCount)
+        [name = queue.name](const std::string& resultName, uint32_t messageCount, uint32_t consumerCount)
         {
           spdlog::info("Queue '{}' declared ({} messages, {} consumers)", resultName.empty() ? name : resultName, messageCount, consumerCount);
         })
       .onError(
-        [name](const char* message)
+        [name = queue.name](const char* message)
         {
           spdlog::error("Failed to declare queue '{}': {}", name, message);
         });
 
-    return name;
+    return true;
   }
   catch (const std::exception& e)
   {
     spdlog::error("Exception declaring queue: {}", e.what());
-    return "";
+    return false;
   }
 }
 
@@ -224,18 +375,33 @@ bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange,
     return false;
   }
 
+  const QueueBinding binding{
+    .queue      = queue,
+    .exchange   = exchange,
+    .routingKey = routingKey,
+  };
+  {
+    const std::lock_guard<std::mutex> lock(declarationsMutex_);
+    bindings_.push_back(binding);
+  }
+
+  return applyBinding(binding);
+}
+
+bool RmqClient::applyBinding(const QueueBinding& binding) noexcept
+{
   try // nothrow: AMQP-CPP
   {
-    channel_->bindQueue(exchange, queue, routingKey)
+    channel_->bindQueue(binding.exchange, binding.queue, binding.routingKey)
       .onSuccess(
-        [queue, exchange, routingKey]()
+        [binding]()
         {
-          spdlog::info("Queue '{}' bound to exchange '{}' with routing key '{}'", queue, exchange, routingKey);
+          spdlog::info("Queue '{}' bound to exchange '{}' with routing key '{}'", binding.queue, binding.exchange, binding.routingKey);
         })
       .onError(
-        [queue, exchange](const char* message)
+        [binding](const char* message)
         {
-          spdlog::error("Failed to bind queue '{}' to exchange '{}': {}", queue, exchange, message);
+          spdlog::error("Failed to bind queue '{}' to exchange '{}': {}", binding.queue, binding.exchange, message);
         });
 
     return true;
@@ -249,7 +415,8 @@ bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange,
 
 bool RmqClient::publish(const std::string& exchange, const std::string& routingKey, const std::string& message, const bool persistent) noexcept
 {
-  if (!connected_ || !channel_)
+  // channel_ itself is the loop thread's (a reconnect replaces it): only the atomic channelOpen_ is read here.
+  if (!connected_)
   {
     spdlog::error("Not connected to RabbitMQ");
     return false;
@@ -328,14 +495,30 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
     return "";
   }
 
+  const Consumer consumer{
+    .queue     = queue,
+    .onMessage = onMessage,
+    .onError   = onError,
+    .autoAck   = autoAck,
+  };
+  {
+    const std::lock_guard<std::mutex> lock(declarationsMutex_);
+    consumers_.push_back(consumer);
+  }
+
+  return applyConsumer(consumer) ? queue : ""; // the broker's consumer tag comes later, in onSuccess
+}
+
+bool RmqClient::applyConsumer(const Consumer& consumer) noexcept
+{
   try // nothrow: AMQP-CPP
   {
-    const std::int32_t flags = autoAck ? AMQP::noack : 0;
+    const std::int32_t flags = consumer.autoAck ? AMQP::noack : 0;
 
-    AMQP::DeferredConsumer& consumer = channel_->consume(queue, flags);
+    AMQP::DeferredConsumer& deferred = channel_->consume(consumer.queue, flags);
 
-    consumer.onReceived(
-      [onMessage](const AMQP::Message& message, uint64_t deliveryTag, [[maybe_unused]] bool redelivered)
+    deferred.onReceived(
+      [onMessage = consumer.onMessage](const AMQP::Message& message, uint64_t deliveryTag, [[maybe_unused]] bool redelivered)
       {
         const std::string body(message.body(), message.bodySize());
         const std::string routingKey = message.routingkey();
@@ -346,27 +529,27 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
         }
       });
 
-    consumer.onSuccess(
-      [queue](const std::string& consumerTag)
+    deferred.onSuccess(
+      [queue = consumer.queue](const std::string& consumerTag)
       {
         spdlog::info("Started consuming from queue '{}' with tag '{}'", queue, consumerTag);
       });
 
-    if (onError)
+    if (consumer.onError)
     {
-      consumer.onError(
-        [onError](const char* message)
+      deferred.onError(
+        [onError = consumer.onError](const char* message)
         {
           onError(std::string(message));
         });
     }
 
-    return queue; // the broker's consumer tag comes later, in onSuccess
+    return true;
   }
   catch (const std::exception& e)
   {
     spdlog::error("Exception starting consumer: {}", e.what());
-    return "";
+    return false;
   }
 }
 
@@ -376,6 +559,18 @@ bool RmqClient::cancelConsume(const std::string& consumerTag) noexcept
   {
     spdlog::error("Not connected to RabbitMQ");
     return false;
+  }
+
+  {
+    // consume() answers the queue's name as its tag: a cancelled consumer isn't declared again.
+    const std::lock_guard<std::mutex> lock(declarationsMutex_);
+    consumers_.erase(std::remove_if(consumers_.begin(),
+                                    consumers_.end(),
+                                    [&consumerTag](const Consumer& consumer)
+                                    {
+                                      return consumer.queue == consumerTag;
+                                    }),
+                     consumers_.end());
   }
 
   try // nothrow: AMQP-CPP
@@ -499,6 +694,19 @@ void RmqClient::eventLoop() noexcept
   spdlog::info("[rmq] '{}' event loop started", name_);
   while (running_)
   {
+    // A channel AMQP-CPP no longer finds usable is lost even when no error was reported for it.
+    if (channelOpen_ && channel_ && !channel_->usable())
+    {
+      channelOpen_   = false;
+      nextReconnect_ = std::chrono::steady_clock::now() + reconnectBackoff_;
+      spdlog::error("[rmq] '{}': the channel is no longer usable; reconnecting in {} ms", name_, reconnectBackoff_.count());
+    }
+
+    if (!channelOpen_)
+    {
+      reconnectIfDue();
+    }
+
     runPendingPublishes();
     event_base_loop(eventBase_, EVLOOP_NONBLOCK);
 
