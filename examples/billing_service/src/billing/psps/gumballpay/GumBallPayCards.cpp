@@ -40,7 +40,7 @@ std::optional<std::string> cardMaskOf(std::string_view cardNumber) noexcept
 
 boxpp::Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
+  const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
   if (!cards.ok())
   {
     return boxpp::Outcome<std::optional<std::string>>::fail(*cards.failure);
@@ -52,7 +52,7 @@ boxpp::Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billin
 
 boxpp::Outcome<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
+  const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
   if (!cards.ok())
   {
     return boxpp::Outcome<bool>::fail(*cards.failure);

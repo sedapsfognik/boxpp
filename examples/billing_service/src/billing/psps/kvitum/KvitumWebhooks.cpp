@@ -117,7 +117,7 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: a Kvitum callback acts on any payment
   // with this uuid (bug 2); kept. Today: KvitumPp.cpp:43-56.
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latest.ok())
   {
     return Settled::fail(*latest.failure);
@@ -211,7 +211,7 @@ Settled settle(BillingTx& tx,
     return Settled::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  const boxpp::Outcome<PlayerPaymentMethodData> saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
+  const auto saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
   if (!saved.ok())
   {
     return Settled::fail(*saved.failure);

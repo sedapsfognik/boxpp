@@ -18,7 +18,7 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
   const boxpp::Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
     [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> original =
+      const auto original =
         boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer));
       if (!original.ok())
       {

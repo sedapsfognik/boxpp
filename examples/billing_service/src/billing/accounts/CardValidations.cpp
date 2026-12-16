@@ -85,7 +85,7 @@ boxpp::Outcome<CardValidated> validateCard(BillingService& billing, const billin
                  "invalid card mask: " + std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12))));
   }
 
-  const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(billing.storage().kycCards(player));
+  const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(billing.storage().kycCards(player));
   if (!cards.ok())
   {
     return boxpp::Outcome<CardValidated>::fail(*cards.failure);

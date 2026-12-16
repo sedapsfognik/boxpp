@@ -43,7 +43,7 @@ ReviewComment noComment() noexcept
 // The locked latest row of the uuid, or 400 "transaction not found".
 boxpp::Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latest.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -123,7 +123,7 @@ boxpp::Outcome<PspAnswer> cancel(const BillingService& billing, const boxpp::Uui
         return latest;
       }
 
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> original =
+      const auto original =
         boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer));
       if (!original.ok())
       {

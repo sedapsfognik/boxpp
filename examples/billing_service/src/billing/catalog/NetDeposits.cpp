@@ -45,7 +45,7 @@ boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQ
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
+  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
     billing.storage().playerRows(query.player_id(),
                                  {
                                    billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,

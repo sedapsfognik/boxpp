@@ -139,7 +139,7 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: InterkassaP2PPp.cpp:244-258.
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latestRead = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const auto latestRead = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latestRead.ok())
   {
     return Settled::fail(*latestRead.failure);

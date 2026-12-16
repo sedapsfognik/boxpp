@@ -25,7 +25,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
     return std::nullopt;
   }
 
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
+  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
   if (!latest.ok())
   {
     return latest.failure;

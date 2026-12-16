@@ -53,7 +53,7 @@ boxpp::Outcome<PspRef> addPsp(BillingService& billing, const PspCreate& psp) noe
   return billing.storage().write<PspRef>(
     [&psp](BillingTx& tx) -> boxpp::Outcome<PspRef>
     {
-      const boxpp::Outcome<std::optional<PspData>> existing = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(psp.id()));
+      const auto existing = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(psp.id()));
       if (!existing.ok())
       {
         return boxpp::Outcome<PspRef>::fail(*existing.failure);
@@ -78,13 +78,13 @@ boxpp::Outcome<PspRef> updatePsp(BillingService& billing, const PspUpdate& updat
   return billing.storage().write<PspRef>(
     [&update](BillingTx& tx) -> boxpp::Outcome<PspRef>
     {
-      const boxpp::Outcome<std::optional<PspData>> existing = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(update.id()));
+      const auto existing = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(update.id()));
       if (!existing.ok())
       {
         return boxpp::Outcome<PspRef>::fail(*existing.failure);
       }
 
-      const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(update.id()));
+      const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(update.id()));
       if (!hints.ok())
       {
         return boxpp::Outcome<PspRef>::fail(*hints.failure);
@@ -119,7 +119,7 @@ boxpp::Outcome<PspsInfo> pspsInfo(BillingService& billing) noexcept
   return billing.storage().read<PspsInfo>(
     [](BillingTx& tx) -> boxpp::Outcome<PspsInfo>
     {
-      const boxpp::Outcome<std::vector<PspData>> catalog = boxpp::Outcome<std::vector<PspData>>::of(tx.psps());
+      const auto catalog = boxpp::Outcome<std::vector<PspData>>::of(tx.psps());
       if (!catalog.ok())
       {
         return boxpp::Outcome<PspsInfo>::fail(*catalog.failure);
@@ -133,7 +133,7 @@ boxpp::Outcome<PspsInfo> pspsInfo(BillingService& billing) noexcept
           continue;
         }
 
-        const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp.id()));
+        const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp.id()));
         if (!hints.ok())
         {
           return boxpp::Outcome<PspsInfo>::fail(*hints.failure);

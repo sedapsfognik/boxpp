@@ -145,8 +145,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
     {
       // TODO(billing): the payment is found by any row's id, of any provider, and its next row is written as
       // provider Test whatever the payment's provider is (bug B1); kept. Today: TestsPspAPI.cpp:290-296.
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> found =
-        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(body.internal_transaction_id()));
+      const auto found = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(body.internal_transaction_id()));
       if (!found.ok())
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*found.failure);
@@ -167,8 +166,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
 
       // TODO(billing): review — changed from today: the payment is locked before its status is checked, so two
       // concurrent callbacks can't both pass (bug B9; today an unlocked read, TestsPspAPI.cpp:300).
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
-        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(requested.uuid()));
+      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(requested.uuid()));
       if (!latest.ok())
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*latest.failure);
@@ -257,8 +255,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
     {
       // TODO(billing): review — changed from today: the payment is locked before its status is checked (bug H8:
       // two approvals could both pay out). Today: TestsPspAPI.cpp:468-503.
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
-        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(body.withdrawal_request_uuid()));
+      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(body.withdrawal_request_uuid()));
       if (!latest.ok())
       {
         return latest.failure;

@@ -19,7 +19,7 @@ namespace billing::psps::house
 
 std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp));
+  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp));
   if (!hints.ok())
   {
     return hints.failure;

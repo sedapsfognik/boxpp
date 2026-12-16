@@ -241,7 +241,7 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing_.storage().hintsOf(payplay));
+  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing_.storage().hintsOf(payplay));
   if (!hints.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*hints.failure);
@@ -256,7 +256,7 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, *refused));
   }
 
-  const boxpp::Outcome<std::optional<PspData>> pspRow = boxpp::Outcome<std::optional<PspData>>::of(billing_.storage().psp(payplay));
+  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(billing_.storage().psp(payplay));
   if (!pspRow.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*pspRow.failure);
@@ -377,9 +377,9 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const PaymentTransactionData& original                = context.original_row();
-  const std::int64_t funds                              = original.amount().value();
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(payplay));
+  const PaymentTransactionData& original = context.original_row();
+  const std::int64_t funds               = original.amount().value();
+  const auto hints                       = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(payplay));
   if (!hints.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*hints.failure);
@@ -406,7 +406,7 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
 
-  const boxpp::Outcome<std::optional<PspData>> pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(payplay));
+  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(payplay));
   if (!pspRow.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);
