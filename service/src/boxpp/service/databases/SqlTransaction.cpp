@@ -7,6 +7,7 @@
 #include <boxpp/service/outbox/Outbox.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/rmq/RmqClient.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace boxpp
 {
@@ -85,13 +86,14 @@ std::optional<Failure> SqlTransaction::writeCall(const NewOutboxCallData& call) 
           ")");
   }
 
-  const Outcome<std::int64_t> written = PostgresOutboxStore(*this).add(call);
-  if (!written.value)
+  const StorageResult<std::int64_t> written = PostgresOutboxStore(*this).add(call);
+  const std::int64_t* const id              = valueOf(written);
+  if (!id)
   {
-    return written.failure.value_or(internal(database_ + ": an at-least-once call wasn't written"));
+    return asFailure(failureOf(written));
   }
 
-  written_.push_back(*written.value);
+  written_.push_back(*id);
   return std::nullopt;
 }
 

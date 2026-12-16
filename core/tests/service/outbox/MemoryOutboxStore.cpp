@@ -2,23 +2,21 @@
 
 #include "generated/cpp/boxpp/OutboxCallDataValidator.hpp"
 
-#include <boxpp/service/Failures.hpp>
-
 namespace boxpp::test
 {
 
-std::optional<Failure> MemoryOutboxStore::begin(const std::chrono::milliseconds /*lockTimeout*/) noexcept
+StorageResult<void> MemoryOutboxStore::begin(const std::chrono::milliseconds /*lockTimeout*/) noexcept
 {
   savedCalls_    = calls_;
   savedStatuses_ = statuses_;
   savedDue_      = due_;
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
-std::optional<Failure> MemoryOutboxStore::commit() noexcept
+StorageResult<void> MemoryOutboxStore::commit() noexcept
 {
   ++commits_;
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
 void MemoryOutboxStore::rollback() noexcept
@@ -29,7 +27,7 @@ void MemoryOutboxStore::rollback() noexcept
   ++rollbacks_;
 }
 
-Outcome<std::int64_t> MemoryOutboxStore::add(const NewOutboxCallData& call) noexcept
+StorageResult<std::int64_t> MemoryOutboxStore::add(const NewOutboxCallData& call) noexcept
 {
   const std::int64_t id                  = nextId_++;
   const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
@@ -43,16 +41,16 @@ Outcome<std::int64_t> MemoryOutboxStore::add(const NewOutboxCallData& call) noex
   });
   if (!row.model)
   {
-    return Outcome<std::int64_t>::fail(internal(row.error.value_or("refused")));
+    return StorageResult<std::int64_t>::fail(StorageFault::Corrupt, row.error.value_or("refused"));
   }
 
   calls_.insert_or_assign(id, *row.model);
   statuses_.insert_or_assign(id, OutboxStatus::Pending);
   due_.insert_or_assign(id, now_);
-  return Outcome<std::int64_t>::of(id);
+  return StorageResult<std::int64_t>::of(id);
 }
 
-Outcome<std::vector<std::int64_t>> MemoryOutboxStore::dueCalls(const std::uint32_t limit) noexcept
+StorageResult<std::vector<std::int64_t>> MemoryOutboxStore::dueCalls(const std::uint32_t limit) noexcept
 {
   std::vector<std::int64_t> ids;
   for (const auto& [id, call] : calls_)
@@ -63,57 +61,57 @@ Outcome<std::vector<std::int64_t>> MemoryOutboxStore::dueCalls(const std::uint32
     }
   }
 
-  return Outcome<std::vector<std::int64_t>>::of(std::move(ids));
+  return StorageResult<std::vector<std::int64_t>>::of(std::move(ids));
 }
 
-Outcome<std::optional<OutboxCallData>> MemoryOutboxStore::lockDeliverable(const std::int64_t id) noexcept
+StorageResult<std::optional<OutboxCallData>> MemoryOutboxStore::lockDeliverable(const std::int64_t id) noexcept
 {
   const auto found = calls_.find(id);
   if (found == calls_.end() || statusOf(id) != OutboxStatus::Pending || heldElsewhere_.count(id) != 0 || !firstOfItsKey(found->second))
   {
-    return Outcome<std::optional<OutboxCallData>>::of(std::nullopt);
+    return StorageResult<std::optional<OutboxCallData>>::of(std::nullopt);
   }
 
-  return Outcome<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(found->second));
+  return StorageResult<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(found->second));
 }
 
-std::optional<Failure> MemoryOutboxStore::markDelivered(const std::int64_t id) noexcept
+StorageResult<void> MemoryOutboxStore::markDelivered(const std::int64_t id) noexcept
 {
   const auto found = calls_.find(id);
   if (found == calls_.end())
   {
-    return internal("no call " + std::to_string(id));
+    return StorageResult<void>::fail(StorageFault::Failed, "no call " + std::to_string(id));
   }
 
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, std::nullopt));
   statuses_.insert_or_assign(id, OutboxStatus::Delivered);
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
-std::optional<Failure> MemoryOutboxStore::markRefused(const std::int64_t id, const std::string& reason) noexcept
+StorageResult<void> MemoryOutboxStore::markRefused(const std::int64_t id, const std::string& reason) noexcept
 {
   const auto found = calls_.find(id);
   if (found == calls_.end())
   {
-    return internal("no call " + std::to_string(id));
+    return StorageResult<void>::fail(StorageFault::Failed, "no call " + std::to_string(id));
   }
 
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, reason));
   statuses_.insert_or_assign(id, OutboxStatus::Refused);
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
-std::optional<Failure> MemoryOutboxStore::markRetry(const std::int64_t id, const std::string& error, const std::chrono::milliseconds after) noexcept
+StorageResult<void> MemoryOutboxStore::markRetry(const std::int64_t id, const std::string& error, const std::chrono::milliseconds after) noexcept
 {
   const auto found = calls_.find(id);
   if (found == calls_.end())
   {
-    return internal("no call " + std::to_string(id));
+    return StorageResult<void>::fail(StorageFault::Failed, "no call " + std::to_string(id));
   }
 
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, error));
   due_.insert_or_assign(id, now_ + after);
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
 void MemoryOutboxStore::advance(const std::chrono::milliseconds by) noexcept

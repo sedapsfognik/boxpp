@@ -271,7 +271,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   registered by the Outbox's constructor; so `base.chron_enabled` governs it too): due calls, oldest
   first, `FOR UPDATE SKIP LOCKED`, one ordering key's calls in order, the backoff doubling up to
   `max_backoff`. A call never gives up on its own; past `loud_after` attempts each retry logs an error.
-  `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory).
+  `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory), a storage like any other:
+  every call answers a `StorageResult` (a failed statement by its SQLSTATE, as `guardedPostgres` names it).
 - **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
   none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
   `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,

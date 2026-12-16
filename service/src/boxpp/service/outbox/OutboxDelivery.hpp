@@ -57,8 +57,9 @@ private:
   /// without its sender yet), logged as an error.
   Delivery send(const OutboxCallData& call) const noexcept;
 
-  /// The verdict recorded on the locked call (`onRefused` too for a refusal): why it couldn't be.
-  std::optional<Failure> record(OutboxStore& store, const OutboxCallData& call, const Delivery& delivery, const RefusalHook& onRefused) const noexcept;
+  /// The verdict recorded on the locked call (`onRefused` too for a refusal): why it couldn't be, for the
+  /// log (the store's failure, or the refusal hook's).
+  std::optional<std::string> record(OutboxStore& store, const OutboxCallData& call, const Delivery& delivery, const RefusalHook& onRefused) const noexcept;
 
   OutboxSettings settings_;
   std::vector<const OutboxSender*> senders_;
