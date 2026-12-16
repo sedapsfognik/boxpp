@@ -426,19 +426,22 @@ class TestBlankLines(unittest.TestCase):
         )
 
     def test_idempotent_on_the_repository(self):
-        """Every hand-written C++ file, once fixed, stays as it is."""
-        import subprocess
+        """Every hand-written C++ file, once fixed, stays as it is. The files are walked, not listed by
+        git: the Docker build has no .git."""
+        import os
 
-        listed = subprocess.run(["git", "ls-files", "*.cpp", "*.hpp", "*.tpp"], cwd=ROOT, capture_output=True, text=True, check=True)
-        for name in listed.stdout.split():
-            if "generated/" in name or name.startswith("third_party/"):
-                continue
-            path = ROOT / name
-            if not path.is_file():
-                continue
-            once = boxpp_blank_lines.fix_text(path.read_text(encoding="utf-8"))
-            self.assertEqual(boxpp_blank_lines.fix_text(once), once, name)
-
+        skipped = {"generated", "third_party", ".git", "build", "node_modules"}
+        checked = 0
+        for folder, subfolders, files in os.walk(ROOT):
+            subfolders[:] = [name for name in subfolders if name not in skipped and not name.startswith("build-")]
+            for name in files:
+                if not name.endswith((".cpp", ".hpp", ".tpp")) or ".pb." in name:
+                    continue
+                path = Path(folder) / name
+                once = boxpp_blank_lines.fix_text(path.read_text(encoding="utf-8"))
+                self.assertEqual(boxpp_blank_lines.fix_text(once), once, str(path.relative_to(ROOT)))
+                checked += 1
+        self.assertGreater(checked, 100)
 
 if __name__ == "__main__":
     unittest.main()
