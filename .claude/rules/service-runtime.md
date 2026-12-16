@@ -207,13 +207,20 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **A storage call answers a `boxpp::StorageResult<T>`** (`storage/StorageResult.hpp`, the library
   `boxpp_storage`, so a service's storage library links it without the runtime): the value, or a
   `boxpp::StorageFailure` — boxpp's own model (`service/spec/models/StorageFailure.yaml`), a
-  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt) and a message —
+  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt, Rejected) and a message —
   built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
   `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
   COMMIT): `of()` or `fail(…)`, checked with `ok()`. The service turns it into its Outcome in one line,
   `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed,
   Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and Rejected Internal, the fault
   the code.
+- **A storage borrows its connections through boxpp** (`storage/postgres/LentConnection.hpp`): its pool's
+  lender is a `PostgresConnectionGuard::Lender` (`[&] { return notesPostgres().acquireConnection(); }`, a
+  test's own pool), `lentConnection(database, lend)` takes a connection (Failed, `notConnected`, when there
+  is none; what lending throws is caught), `onLentConnection<T>(database, lend, query)` runs one read or
+  statement on it outside a transaction, and `SqlTransaction::outside<T>(lend, database, work)` gives the
+  work a SqlTransaction that never begins (billing's reads through `BillingTx`). A storage writes no lending
+  helper or "not connected" check of its own.
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
   connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()`, `commit()` /
   `rollback()`, rolled back if dropped open, every call a `StorageResult`; begun

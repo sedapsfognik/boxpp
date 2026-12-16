@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/databases/PostgresConnectionGuard.hpp>
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <settings/DbSettings.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>

@@ -21,7 +21,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
-#include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
+#include <boxpp/service/storage/postgres/LentConnection.hpp>
 #include <boxpp/service/storage/postgres/PostgresColumns.hpp>
 #include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
@@ -39,37 +39,6 @@ namespace
 // MoneyConfigSumData's `sum` field: the aggregate's column takes the field's name, so the row reads into it.
 SQLPP_ALIAS_PROVIDER(sum)
 SQLPP_ALIAS_PROVIDER(latest)
-
-// A connection from the source; a source that throws or lends nothing is a Failed result.
-boxpp::StorageResult<Lease> borrow(const PostgresStorage::ConnectionSource& source) noexcept
-{
-  return boxpp::guardedPostgres<Lease>(ledgerDatabase,
-                                       [&]
-                                       {
-                                         Lease lease = source ? source() : Lease{};
-                                         return lease.connection ? boxpp::StorageResult<Lease>::of(std::move(lease))
-                                                                 : boxpp::StorageResult<Lease>::fail(boxpp::StorageFault::Failed, "no postgres connection");
-                                       });
-}
-
-// `query` on a borrowed connection, guarded. T may be void (a statement with no value).
-template<class T>
-boxpp::StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
-                                       const std::function<boxpp::StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
-{
-  const boxpp::StorageResult<Lease> lease         = borrow(source);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
-  if (!connection)
-  {
-    return boxpp::StorageResult<T>::fail(failureOf(lease));
-  }
-
-  return boxpp::guardedPostgres<T>(ledgerDatabase,
-                                   [&]
-                                   {
-                                     return query(*connection);
-                                   });
-}
 
 // --- verifyCatalog: a catalog table as id → its columns, joined by '|' ---------------------------
 
@@ -205,23 +174,22 @@ void addDifferences(std::vector<std::string>& differences,
 
 } // namespace
 
-PostgresStorage::PostgresStorage(ConnectionSource source, ledger_api::DbLockTimeout dbLockTimeout) noexcept
-  : source_(std::move(source))
+PostgresStorage::PostgresStorage(boxpp::PostgresConnectionGuard::Lender lend, ledger_api::DbLockTimeout dbLockTimeout) noexcept
+  : lend_(std::move(lend))
   , dbLockTimeout_(std::move(dbLockTimeout))
 {
 }
 
 boxpp::StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
 {
-  boxpp::StorageResult<Lease> lease               = borrow(source_);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
-  if (!connection)
+  boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection(ledgerDatabase, lend_);
+  if (!lent.value)
   {
-    return boxpp::StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
+    return boxpp::StorageResult<std::unique_ptr<StorageTx>>::fail(boxpp::failureOf(lent));
   }
 
   // BEGIN goes with the transaction's first statement (PostgresTx).
-  return boxpp::StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lease.value), *connection, dbLockTimeout_));
+  return boxpp::StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lent.value), dbLockTimeout_));
 }
 
 std::unique_ptr<StorageTx> PostgresStorage::join(sqlpp::postgresql::connection& callerConnection) noexcept
@@ -231,20 +199,22 @@ std::unique_ptr<StorageTx> PostgresStorage::join(sqlpp::postgresql::connection& 
 
 boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::findAccount(const Account& account) noexcept
 {
-  return withConnection<std::optional<AccountData>>(source_,
-                                                    [&](sqlpp::postgresql::connection& connection)
-                                                    {
-                                                      return accountWhereIdentity(connection, account);
-                                                    });
+  return boxpp::onLentConnection<std::optional<AccountData>>(ledgerDatabase,
+                                                             lend_,
+                                                             [&](sqlpp::postgresql::connection& connection)
+                                                             {
+                                                               return accountWhereIdentity(connection, account);
+                                                             });
 }
 
 boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::account(const AccountId& id) noexcept
 {
-  return withConnection<std::optional<AccountData>>(source_,
-                                                    [&](sqlpp::postgresql::connection& connection)
-                                                    {
-                                                      return accountWhereId(connection, id);
-                                                    });
+  return boxpp::onLentConnection<std::optional<AccountData>>(ledgerDatabase,
+                                                             lend_,
+                                                             [&](sqlpp::postgresql::connection& connection)
+                                                             {
+                                                               return accountWhereId(connection, id);
+                                                             });
 }
 
 boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
@@ -254,8 +224,9 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(
     return boxpp::StorageResult<std::vector<AccountData>>::of({});
   }
 
-  return withConnection<std::vector<AccountData>>(
-    source_,
+  return boxpp::onLentConnection<std::vector<AccountData>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerAccount accounts{};
@@ -276,17 +247,19 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(
 
 boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEntry(const JournalEntryId& id) noexcept
 {
-  return withConnection<std::optional<JournalEntryData>>(source_,
-                                                         [&](sqlpp::postgresql::connection& connection)
-                                                         {
-                                                           return journalEntryWhereId(connection, id);
-                                                         });
+  return boxpp::onLentConnection<std::optional<JournalEntryData>>(ledgerDatabase,
+                                                                  lend_,
+                                                                  [&](sqlpp::postgresql::connection& connection)
+                                                                  {
+                                                                    return journalEntryWhereId(connection, id);
+                                                                  });
 }
 
 boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
 {
-  return withConnection<std::vector<JournalEntryId>>(
-    source_,
+  return boxpp::onLentConnection<std::vector<JournalEntryId>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerJournalEntryLink links{};
@@ -305,8 +278,9 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJourn
     return boxpp::StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
   }
 
-  return withConnection<std::optional<JournalEntryId>>(
-    source_,
+  return boxpp::onLentConnection<std::optional<JournalEntryId>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerPosting postings{};
@@ -329,44 +303,47 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJourn
 
 boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
 {
-  return withConnection<std::vector<TransferData>>(source_,
-                                                   [&](sqlpp::postgresql::connection& connection)
-                                                   {
-                                                     // Through the account's postings (one per transfer it is in, indexed by account and seq), so
-                                                     // ledger_transfer needs no index per side, which every transfer would pay for.
-                                                     const db::ledger::LedgerTransfer transfers{};
-                                                     const db::ledger::LedgerPosting postings{};
-                                                     return boxpp::modelsFrom<TransferDataValidator>(
-                                                       connection(sqlpp::select(sqlpp::all_of(transfers))
-                                                                    .from(postings.join(transfers).on(transfers.id == postings.transferId))
-                                                                    .where(postings.accountId == boxpp::bigintOf(account))
-                                                                    .order_by(postings.seq.asc())
-                                                                    .limit(limit)),
-                                                       "ledger_transfer");
-                                                   });
+  return boxpp::onLentConnection<std::vector<TransferData>>(ledgerDatabase,
+                                                            lend_,
+                                                            [&](sqlpp::postgresql::connection& connection)
+                                                            {
+                                                              // Through the account's postings (one per transfer it is in, indexed by account and seq), so
+                                                              // ledger_transfer needs no index per side, which every transfer would pay for.
+                                                              const db::ledger::LedgerTransfer transfers{};
+                                                              const db::ledger::LedgerPosting postings{};
+                                                              return boxpp::modelsFrom<TransferDataValidator>(
+                                                                connection(sqlpp::select(sqlpp::all_of(transfers))
+                                                                             .from(postings.join(transfers).on(transfers.id == postings.transferId))
+                                                                             .where(postings.accountId == boxpp::bigintOf(account))
+                                                                             .order_by(postings.seq.asc())
+                                                                             .limit(limit)),
+                                                                "ledger_transfer");
+                                                            });
 }
 
 boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
 {
-  return withConnection<std::vector<AccountData>>(source_,
-                                                  [&](sqlpp::postgresql::connection& connection)
-                                                  {
-                                                    const db::ledger::LedgerAccount accounts{};
-                                                    return boxpp::modelsFrom<AccountDataValidator>(
-                                                      connection(sqlpp::select(sqlpp::all_of(accounts))
-                                                                   .from(accounts)
-                                                                   .where(accounts.id > boxpp::exclusiveLowerBound(afterId))
-                                                                   .order_by(accounts.id.asc())
-                                                                   .limit(limit)),
-                                                      "ledger_account");
-                                                  });
+  return boxpp::onLentConnection<std::vector<AccountData>>(ledgerDatabase,
+                                                           lend_,
+                                                           [&](sqlpp::postgresql::connection& connection)
+                                                           {
+                                                             const db::ledger::LedgerAccount accounts{};
+                                                             return boxpp::modelsFrom<AccountDataValidator>(
+                                                               connection(sqlpp::select(sqlpp::all_of(accounts))
+                                                                            .from(accounts)
+                                                                            .where(accounts.id > boxpp::exclusiveLowerBound(afterId))
+                                                                            .order_by(accounts.id.asc())
+                                                                            .limit(limit)),
+                                                               "ledger_account");
+                                                           });
 }
 
 boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
                                                                                          const std::uint64_t limit) noexcept
 {
-  return withConnection<std::vector<JournalEntryData>>(
-    source_,
+  return boxpp::onLentConnection<std::vector<JournalEntryData>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<std::vector<JournalEntryData>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
@@ -383,8 +360,9 @@ boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntr
 
 boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMoneyConfig() noexcept
 {
-  return withConnection<std::vector<MoneyConfigSumData>>(
-    source_,
+  return boxpp::onLentConnection<std::vector<MoneyConfigSumData>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerAccount accounts{};
@@ -400,8 +378,9 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSu
 
 boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfType(const AccountType type) noexcept
 {
-  return withConnection<std::vector<MoneyConfigSumData>>(
-    source_,
+  return boxpp::onLentConnection<std::vector<MoneyConfigSumData>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerAccount accounts{};
@@ -422,8 +401,9 @@ boxpp::StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf
     return boxpp::StorageResult<std::vector<CheckpointData>>::of({});
   }
 
-  return withConnection<std::vector<CheckpointData>>(
-    source_,
+  return boxpp::onLentConnection<std::vector<CheckpointData>>(
+    ledgerDatabase,
+    lend_,
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
@@ -440,19 +420,20 @@ boxpp::StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceChe
     return boxpp::StorageResult<std::vector<PostingData>>::of({});
   }
 
-  return withConnection<std::vector<PostingData>>(source_,
-                                                  [&](sqlpp::postgresql::connection& connection)
-                                                  {
-                                                    const db::ledger::LedgerPosting postings{};
-                                                    const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
-                                                    return boxpp::modelsFrom<PostingDataValidator>(
-                                                      connection(sqlpp::select(sqlpp::all_of(postings))
-                                                                   .from(postings.left_outer_join(checkpoints).on(checkpoints.accountId == postings.accountId))
-                                                                   .where(postings.accountId.in(sqlpp::value_list(boxpp::bigintsOf(accounts))) &&
-                                                                          (checkpoints.verifiedSeq.is_null() || postings.seq > checkpoints.verifiedSeq))
-                                                                   .order_by(postings.accountId.asc(), postings.seq.asc())),
-                                                      "ledger_posting");
-                                                  });
+  return boxpp::onLentConnection<std::vector<PostingData>>(
+    ledgerDatabase,
+    lend_,
+    [&](sqlpp::postgresql::connection& connection)
+    {
+      const db::ledger::LedgerPosting postings{};
+      const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
+      return boxpp::modelsFrom<PostingDataValidator>(connection(sqlpp::select(sqlpp::all_of(postings))
+                                                                  .from(postings.left_outer_join(checkpoints).on(checkpoints.accountId == postings.accountId))
+                                                                  .where(postings.accountId.in(sqlpp::value_list(boxpp::bigintsOf(accounts))) &&
+                                                                         (checkpoints.verifiedSeq.is_null() || postings.seq > checkpoints.verifiedSeq))
+                                                                  .order_by(postings.accountId.asc(), postings.seq.asc())),
+                                                     "ledger_posting");
+    });
 }
 
 boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
@@ -474,26 +455,28 @@ boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<Ch
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +
                           " ON CONFLICT (account_id) DO UPDATE SET verified_seq = EXCLUDED.verified_seq,"
                           " verified_balance = EXCLUDED.verified_balance, verified_at = now()";
-  return withConnection<void>(source_,
-                              [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<void>
-                              {
-                                return execute(connection, sql);
-                              });
+  return boxpp::onLentConnection<void>(ledgerDatabase,
+                                       lend_,
+                                       [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<void>
+                                       {
+                                         return execute(connection, sql);
+                                       });
 }
 
 boxpp::StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Catalog& catalog) noexcept
 {
-  return withConnection<std::vector<std::string>>(source_,
-                                                  [&](sqlpp::postgresql::connection& connection)
-                                                  {
-                                                    std::vector<std::string> differences;
-                                                    addDifferences(differences, "owner type", ownerTypeRows(catalog), storedOwnerTypeRows(connection));
-                                                    addDifferences(
-                                                      differences, "account ref type", accountRefTypeRows(catalog), storedAccountRefTypeRows(connection));
-                                                    addDifferences(differences, "link type", linkTypeRows(catalog), storedLinkTypeRows(connection));
-                                                    addDifferences(differences, "account type", accountTypeRows(catalog), storedAccountTypeRows(connection));
-                                                    return boxpp::StorageResult<std::vector<std::string>>::of(std::move(differences));
-                                                  });
+  return boxpp::onLentConnection<std::vector<std::string>>(
+    ledgerDatabase,
+    lend_,
+    [&](sqlpp::postgresql::connection& connection)
+    {
+      std::vector<std::string> differences;
+      addDifferences(differences, "owner type", ownerTypeRows(catalog), storedOwnerTypeRows(connection));
+      addDifferences(differences, "account ref type", accountRefTypeRows(catalog), storedAccountRefTypeRows(connection));
+      addDifferences(differences, "link type", linkTypeRows(catalog), storedLinkTypeRows(connection));
+      addDifferences(differences, "account type", accountTypeRows(catalog), storedAccountTypeRows(connection));
+      return boxpp::StorageResult<std::vector<std::string>>::of(std::move(differences));
+    });
 }
 
 } // namespace ledger::pg

@@ -1,17 +1,18 @@
 #pragma once
 
 // boxpp::SqlTransaction — one unit of work on a PostgreSQL connection borrowed from a pool
-// (PostgresClient::acquireConnection), and the one place a storage catches sqlpp11, which throws.
+// (lentConnection(), LentConnection.hpp), and the one place a storage catches sqlpp11, which throws.
 //
-//   std::optional<boxpp::PostgresConnectionGuard> guard = database.acquireConnection();
-//   if (!guard) { return boxpp::StorageResult<T>::fail(boxpp::StorageFault::Failed, "postgres 'billing' is not connected"); }
-//   boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'");
+//   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection("postgres 'billing'", lend);
+//   if (!lent.value) { return boxpp::StorageResult<T>::fail(boxpp::failureOf(lent)); }
+//   boxpp::SqlTransaction sql(std::move(*lent.value), "postgres 'billing'");
 //   if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok()) { return …fail(failureOf(begun)); }
 //   boxpp::StorageResult<T> stored = work(sql);     // queries through sql.run() / sql.guarded()
 //   if (!stored.ok()) { sql.rollback(); return stored; }
 //   if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok()) { return …fail(failureOf(committed)); }
 //
-// Without begin() it is a connection for several reads, outside a transaction. A transaction that
+// Without begin() it is a connection for several reads, outside a transaction: SqlTransaction::outside()
+// lends the connection, answers Failed when there is none and runs the work on it. A transaction that
 // began and neither committed nor rolled back is rolled back when the SqlTransaction goes, and the
 // connection goes back to its pool.
 //
@@ -36,10 +37,12 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/databases/PostgresConnectionGuard.hpp>
 #include <boxpp/service/outbox/OutboxWriter.hpp>
 #include <boxpp/service/outbox/RmqAtLeastOnce.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
+
+#include <string_view>
 
 namespace boxpp
 {
@@ -60,6 +63,12 @@ public:
   SqlTransaction& operator=(const SqlTransaction&) = delete;
   /// Rolls back a transaction that began and didn't end.
   ~SqlTransaction() noexcept override;
+
+  /// `work` (a lambda taking SqlTransaction& and answering StorageResult<T>) on a connection `lend` lends,
+  /// never begun: reads and single statements outside a transaction. Failed when `lend` lends none
+  /// (lentConnection()); the connection goes back to its pool when it returns.
+  template<typename T, typename Work>
+  static StorageResult<T> outside(const PostgresConnectionGuard::Lender& lend, std::string_view database, const Work& work) noexcept;
 
   /// BEGIN, then SET LOCAL lock_timeout: each statement of the transaction waits at most `lockTimeout`
   /// for a lock, and a request that can't get its row answers Unavailable instead of queueing. Rolled

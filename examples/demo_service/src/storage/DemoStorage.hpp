@@ -13,10 +13,10 @@
 // comes out has been validated. A stored value its model refuses is an error, like a database
 // that can't be reached.
 //
-// Nothing here throws, and every member answers a boxpp::StorageResult: PostgreSQL runs through
-// boxpp::SqlTransaction (boxpp's one catch of sqlpp11, guardedPostgres), and the rows read with
-// boxpp's generic readers (PostgresRows.hpp); MySQL and Redis, which boxpp has no guard for yet, are
-// caught around their own call (`try // nothrow: …`), what they threw a Failed storage failure.
+// Nothing here throws, and every member answers a boxpp::StorageResult: PostgreSQL runs on a connection
+// boxpp lends (onLentConnection, inside guardedPostgres: boxpp's one catch of sqlpp11), the rows read
+// with boxpp's generic readers (PostgresRows.hpp); MySQL runs inside guardedMysql and Redis inside
+// guardedRedis, which turn what their drivers throw into a StorageFailure the same way.
 //
 // Written by AI and performance-tested, like every boxpp storage (.claude/rules/service-runtime.md,
 // "Storage"). The tables come from the migrations in db/<resource>/migrations; their sqlpp11
@@ -32,6 +32,7 @@
 #include <optional>
 
 #include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace demo
@@ -64,6 +65,7 @@ public:
 
 private:
   DemoServiceBase& service_;
+  const boxpp::PostgresConnectionGuard::Lender notes_; // the `notes` database's connections
 };
 
 } // namespace demo

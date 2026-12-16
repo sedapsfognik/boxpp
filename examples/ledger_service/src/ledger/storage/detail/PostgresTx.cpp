@@ -572,9 +572,9 @@ boxpp::StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGres
 
 } // namespace
 
-PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::DbLockTimeout& dbLockTimeout) noexcept
-  : lease_(std::move(lease))
-  , connection_(connection)
+PostgresTx::PostgresTx(boxpp::PostgresConnectionGuard guard, const ledger_api::DbLockTimeout& dbLockTimeout) noexcept
+  : connection_(*guard)
+  , guard_(std::move(guard))
   , beginStatements_(beginStatements(dbLockTimeout))
   , owned_(true)
 {

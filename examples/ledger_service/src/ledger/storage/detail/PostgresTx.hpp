@@ -2,11 +2,12 @@
 
 #include "generated/cpp/types/DbLockTimeout.hpp"
 #include "ledger/engine/StorageTx.hpp"
-#include "ledger/storage/Lease.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
 namespace ledger::pg
@@ -19,10 +20,10 @@ namespace ledger::pg
 class PostgresTx final : public StorageTx
 {
 public:
-  // Owned: a borrowed connection (`connection`, held by `lease`). BEGIN goes with the first statement
-  // (one round trip) with SET LOCAL lock_timeout = `dbLockTimeout`, and COMMIT with the journal entry's
-  // write.
-  PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::DbLockTimeout& dbLockTimeout) noexcept;
+  // Owned: the connection `guard` lends, given back to its pool when the transaction goes. BEGIN goes
+  // with the first statement (one round trip) with SET LOCAL lock_timeout = `dbLockTimeout`, and COMMIT
+  // with the journal entry's write.
+  PostgresTx(boxpp::PostgresConnectionGuard guard, const ledger_api::DbLockTimeout& dbLockTimeout) noexcept;
   // Joined: the caller's connection and transaction.
   explicit PostgresTx(sqlpp::postgresql::connection& connection) noexcept;
   ~PostgresTx() noexcept override;
@@ -46,8 +47,8 @@ private:
   // BEGIN, for a statement that can't carry it in its round trip; nothing once it ran.
   boxpp::StorageResult<void> beginIfNeeded() noexcept;
 
-  Lease lease_;
-  sqlpp::postgresql::connection& connection_;
+  sqlpp::postgresql::connection& connection_;           // initialised before guard_ takes the guard
+  std::optional<boxpp::PostgresConnectionGuard> guard_; // the borrowed connection; none when joined
   // BEGIN and the lock timeout: what an owned transaction runs first (none for a joined one).
   std::vector<std::string> beginStatements_;
   bool owned_;

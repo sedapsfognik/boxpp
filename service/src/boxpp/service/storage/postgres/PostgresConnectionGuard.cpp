@@ -1,7 +1,7 @@
 #include <memory>
 #include <utility>
 
-#include <boxpp/service/databases/PostgresConnectionGuard.hpp>
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 
 namespace boxpp
 {

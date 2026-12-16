@@ -13,7 +13,6 @@
 #include "generated/cpp/types/DbLockTimeout.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/engine/Storage.hpp"
-#include "ledger/storage/Lease.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -22,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
 namespace ledger::pg
@@ -30,13 +30,11 @@ namespace ledger::pg
 class PostgresStorage final : public Storage
 {
 public:
-  // Lends a connection, or a Lease without one when it has none (a Failed result).
-  using ConnectionSource = std::function<Lease()>;
-
-  // `source` may connect through sqlpp11, which throws (the tests' pool): the storage calls it inside
+  // Its connections come from `lend` (a pool's: none when it isn't connected, a Failed result). `lend`
+  // may connect through sqlpp11, which throws (the tests' pool): boxpp::lentConnection calls it inside
   // the boundary that turns sqlpp11's exceptions into failures, so nothing escapes.
   // `dbLockTimeout`: how long a transaction it begins waits for a row lock (LedgerSettings).
-  PostgresStorage(ConnectionSource source, ledger_api::DbLockTimeout dbLockTimeout) noexcept;
+  PostgresStorage(boxpp::PostgresConnectionGuard::Lender lend, ledger_api::DbLockTimeout dbLockTimeout) noexcept;
 
   // A transaction on a borrowed connection, owned by the ledger.
   boxpp::StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
@@ -63,7 +61,7 @@ public:
   boxpp::StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;
 
 private:
-  ConnectionSource source_;
+  boxpp::PostgresConnectionGuard::Lender lend_;
   ledger_api::DbLockTimeout dbLockTimeout_;
 };
 

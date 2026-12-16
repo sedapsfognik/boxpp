@@ -5,7 +5,7 @@
 namespace billing
 {
 
-BillingStorage::BillingStorage(Lender lender,
+BillingStorage::BillingStorage(boxpp::PostgresConnectionGuard::Lender lender,
                                const boxpp::Outbox& outbox,
                                const billing_api::LedgerServiceAdminClient& ledgerAdmin,
                                EventsConnection events) noexcept
@@ -202,16 +202,6 @@ boxpp::StorageResult<std::vector<KycCardData>> BillingStorage::kycCards(const bi
     {
       return tx.kycCards(player);
     });
-}
-
-std::optional<boxpp::PostgresConnectionGuard> BillingStorage::lend() const noexcept
-{
-  if (!lender_)
-  {
-    return std::nullopt;
-  }
-
-  return lender_();
 }
 
 } // namespace billing
