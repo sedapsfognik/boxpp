@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 
@@ -18,8 +19,9 @@ RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
   , channelOpen_(false)
   , running_(false)
   , channelGeneration_(0)
-  , reconnectBackoff_(reconnectFirst_)
+  , reconnectBackoff_(settings_->reconnect_first_backoff())
   , reconnectAttempts_(0)
+  , publishedTag_(0)
 {
 }
 
@@ -96,8 +98,29 @@ bool RmqClient::openChannel() noexcept
     // The broker closes the channel on a channel-level error (a publish to an exchange that doesn't
     // exist, …), and it closes with the connection (a broker restart, a refused connection); consumers
     // on it stop and publish() answers false until the loop thread opens a new one. Never silently.
-    channel_     = std::make_unique<AMQP::TcpChannel>(connection_.get());
-    channelOpen_ = true;
+    channel_      = std::make_unique<AMQP::TcpChannel>(connection_.get());
+    channelOpen_  = true;
+    publishedTag_ = 0;
+
+    // Confirm mode: the broker acks (or nacks) every publish on this channel by its delivery tag,
+    // counted from 1 (publishNow); what waits for one is in unconfirmed_.
+    channel_->confirmSelect()
+      .onAck(
+        [this, generation](const std::uint64_t deliveryTag, const bool multiple)
+        {
+          if (generation == channelGeneration_)
+          {
+            confirm(deliveryTag, multiple, /*taken=*/true);
+          }
+        })
+      .onNack(
+        [this, generation](const std::uint64_t deliveryTag, const bool multiple, [[maybe_unused]] const bool requeue)
+        {
+          if (generation == channelGeneration_)
+          {
+            confirm(deliveryTag, multiple, /*taken=*/false);
+          }
+        });
     channel_->onError(
       [this, generation](const char* message)
       {
@@ -108,6 +131,7 @@ bool RmqClient::openChannel() noexcept
 
         channelOpen_   = false;
         nextReconnect_ = std::chrono::steady_clock::now() + reconnectBackoff_;
+        failUnconfirmed();
         spdlog::error("[rmq] '{}': channel closed by the broker: {}; reconnecting in {} ms", name_, message, reconnectBackoff_.count());
       });
     channel_->onReady(
@@ -124,7 +148,7 @@ bool RmqClient::openChannel() noexcept
         }
 
         reconnectAttempts_ = 0;
-        reconnectBackoff_  = reconnectFirst_;
+        reconnectBackoff_  = settings_->reconnect_first_backoff();
       });
     return true;
   }
@@ -144,9 +168,10 @@ void RmqClient::reconnectIfDue() noexcept
 
   reconnectAttempts_ += 1;
   nextReconnect_    = std::chrono::steady_clock::now() + reconnectBackoff_;
-  reconnectBackoff_ = std::min(reconnectBackoff_ * 2, reconnectMax_);
+  reconnectBackoff_ = std::min(reconnectBackoff_ * 2, settings_->reconnect_max_backoff());
   spdlog::warn("[rmq] '{}': reconnecting to {}:{} (attempt {})", name_, settings_->host(), settings_->port(), reconnectAttempts_);
 
+  failUnconfirmed();
   try // nothrow: AMQP-CPP
   {
     channel_.reset();
@@ -428,11 +453,11 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
     return false;
   }
 
-  // Before start() nothing else calls AMQP-CPP, and on the loop thread (a consumer's
-  // response) the call is already where it belongs.
+  // Before start() nothing else calls AMQP-CPP, and on the loop thread (a consumer's response) the call
+  // is already where it belongs; neither can wait for the confirm, which only the running loop reads.
   if (!running_ || std::this_thread::get_id() == loopThreadId_.load())
   {
-    return publishNow(exchange, routingKey, message, persistent);
+    return publishNow(exchange, routingKey, message, persistent) != 0;
   }
 
   const std::shared_ptr<PendingPublish> pending = std::make_shared<PendingPublish>(PendingPublish{
@@ -449,20 +474,20 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
   }
 
   wake_.notify_one();
-  if (taken.wait_for(publishWait_) != std::future_status::ready)
+  if (taken.wait_for(settings_->publish_timeout()) != std::future_status::ready)
   {
-    spdlog::error("[rmq] '{}': the event loop didn't take a publish to '{}' within {} ms", name_, exchange, publishWait_.count());
+    spdlog::error("[rmq] '{}': no confirm of a publish to '{}' within {} ms", name_, exchange, settings_->publish_timeout().count());
     return false;
   }
 
   return taken.get();
 }
 
-bool RmqClient::publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, const bool persistent) noexcept
+std::uint64_t RmqClient::publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, const bool persistent) noexcept
 {
   if (!channel_ || !channelOpen_)
   {
-    return false;
+    return 0;
   }
 
   try // nothrow: AMQP-CPP
@@ -474,16 +499,21 @@ bool RmqClient::publishNow(const std::string& exchange, const std::string& routi
       envelope.setDeliveryMode(2); // persistent
     }
 
-    // false when AMQP-CPP refuses it (the channel is no longer usable)
+    // false when AMQP-CPP refuses it (the channel is no longer usable): nothing went out, no tag
     const bool sent = channel_->publish(exchange, routingKey, envelope);
+    if (!sent || !channelOpen_)
+    {
+      return 0;
+    }
 
+    publishedTag_ += 1;
     spdlog::debug("Published message to exchange '{}' with routing key '{}'", exchange, routingKey);
-    return sent && channelOpen_;
+    return publishedTag_;
   }
   catch (const std::exception& e)
   {
     spdlog::error("Exception publishing message: {}", e.what());
-    return false;
+    return 0;
   }
 }
 
@@ -676,6 +706,7 @@ void RmqClient::stop() noexcept
 
   loopThread_.join();
   failPendingPublishes();
+  failUnconfirmed();
 }
 
 bool RmqClient::isRunning() const noexcept
@@ -699,6 +730,7 @@ void RmqClient::eventLoop() noexcept
     {
       channelOpen_   = false;
       nextReconnect_ = std::chrono::steady_clock::now() + reconnectBackoff_;
+      failUnconfirmed();
       spdlog::error("[rmq] '{}': the channel is no longer usable; reconnecting in {} ms", name_, reconnectBackoff_.count());
     }
 
@@ -712,7 +744,7 @@ void RmqClient::eventLoop() noexcept
 
     std::unique_lock<std::mutex> lock(pendingMutex_);
     wake_.wait_for(lock,
-                   loopPause_,
+                   settings_->loop_pause(),
                    [this]()
                    {
                      return !pending_.empty() || !running_;
@@ -732,8 +764,50 @@ void RmqClient::runPendingPublishes() noexcept
 
   for (const std::shared_ptr<PendingPublish>& pending : handed)
   {
-    pending->taken.set_value(publishNow(pending->exchange, pending->routingKey, pending->message, pending->persistent));
+    const std::uint64_t deliveryTag = publishNow(pending->exchange, pending->routingKey, pending->message, pending->persistent);
+    if (deliveryTag == 0)
+    {
+      pending->taken.set_value(false);
+    }
+    else
+    {
+      unconfirmed_.insert_or_assign(deliveryTag, pending);
+    }
   }
+}
+
+void RmqClient::confirm(const std::uint64_t deliveryTag, const bool multiple, const bool taken) noexcept
+{
+  if (!multiple)
+  {
+    const auto confirmed = unconfirmed_.find(deliveryTag);
+    if (confirmed != unconfirmed_.end())
+    {
+      confirmed->second->taken.set_value(taken);
+      unconfirmed_.erase(confirmed);
+    }
+
+    return;
+  }
+
+  // Every publish up to deliveryTag (those of the loop thread itself wait for nothing: not in the map).
+  const auto end = unconfirmed_.upper_bound(deliveryTag);
+  for (auto confirmed = unconfirmed_.begin(); confirmed != end; ++confirmed)
+  {
+    confirmed->second->taken.set_value(taken);
+  }
+
+  unconfirmed_.erase(unconfirmed_.begin(), end);
+}
+
+void RmqClient::failUnconfirmed() noexcept
+{
+  for (const auto& [deliveryTag, pending] : unconfirmed_)
+  {
+    pending->taken.set_value(false);
+  }
+
+  unconfirmed_.clear();
 }
 
 void RmqClient::failPendingPublishes() noexcept

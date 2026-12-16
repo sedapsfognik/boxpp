@@ -7,6 +7,7 @@
 #include <deque>
 #include <functional>
 #include <future>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -37,12 +38,18 @@ namespace boxpp
  * any other thread (a request's outbox delivery) is handed to the loop thread and
  * waits for it, so publishes from many threads never interleave their frames.
  *
+ * The channel is in confirm mode: a publish off the loop thread answers true only once the broker
+ * confirmed it (at most the settings' publish_timeout), so what the outbox marks delivered is the
+ * broker's. A nack, a lost channel or no confirm in time answers false and the outbox sends it again
+ * (a consumer may get a message twice: at least once). A publish on the loop thread (a consumer's
+ * response) can't wait for its own confirm, which only the loop reads: it answers whether it was sent.
+ *
  * The client remembers what it declared (exchanges, queues, bindings, consumers). When the broker
  * closes the channel or the connection, or refuses it at start (still starting), the loop thread
- * opens a new connection after a backoff (reconnectFirst_, doubling to reconnectMax_) and declares
- * all of it again, consumers included; publish() answers false meanwhile, so the outbox keeps what
- * it couldn't send. A message published but not yet routed when the connection dropped is lost
- * (publishes are not confirmed).
+ * opens a new connection after a backoff (the settings' reconnect_first_backoff, doubling to
+ * reconnect_max_backoff) and declares all of it again, consumers included; publish() answers false
+ * meanwhile, so the outbox keeps what it couldn't send. The loop's timings are the connection's
+ * settings (RmqSettings).
  */
 class RmqClient
 {
@@ -107,16 +114,16 @@ public:
   /**
    * @brief Publish a message to an exchange
    *
-   * From any thread. Off the loop thread, the publish is handed to it and this waits
-   * until the loop has given it to AMQP-CPP (at most publishWait_).
+   * From any thread. Off the loop thread, the publish is handed to it and this waits until
+   * the broker confirmed it (at most the settings' publish_timeout).
    * @param exchange Exchange name
    * @param routingKey Routing key
    * @param message Message content
    * @param persistent Whether the message survives broker restart
-   * @return true when AMQP-CPP took the message on an open channel; false when not
-   *         connected, when the broker closed the channel (it never opens again: the
-   *         caller keeps the message, the outbox retries it), or when the loop
-   *         didn't take it in time
+   * @return true when the broker confirmed the message (on the loop thread or before
+   *         start(): when it was sent); false when not connected, while the channel is
+   *         down (the loop thread reconnects), when the broker refused it, or when no
+   *         confirm came in time: the caller keeps the message, the outbox retries it
    */
   bool publish(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent = true) noexcept;
 
@@ -220,11 +227,18 @@ private:
   };
 
   // The event loop, run by loopThread_ until stop(): it runs the handed publishes, then
-  // AMQP-CPP's ready events, then waits (at most loopPause_) for the next publish.
+  // AMQP-CPP's ready events, then waits (at most the settings' loop_pause) for the next publish.
   void eventLoop() noexcept;
 
-  // The publish itself, on the thread that may call AMQP-CPP.
-  bool publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent) noexcept;
+  // The publish itself, on the thread that may call AMQP-CPP: its delivery tag on the current
+  // channel (what the broker's confirm names), or 0 when it wasn't sent.
+  std::uint64_t publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent) noexcept;
+
+  // The broker confirmed (taken) or refused the publish `deliveryTag`, or every one up to it.
+  void confirm(std::uint64_t deliveryTag, bool multiple, bool taken) noexcept;
+
+  // Answers false to every publish still waiting for its confirm (its channel is gone).
+  void failUnconfirmed() noexcept;
 
   // Runs the publishes handed so far, on the loop thread.
   void runPendingPublishes() noexcept;
@@ -282,11 +296,8 @@ private:
   std::chrono::steady_clock::time_point nextReconnect_;
   std::chrono::milliseconds reconnectBackoff_;
   std::uint32_t reconnectAttempts_;
-
-  static constexpr std::chrono::milliseconds loopPause_{10};
-  static constexpr std::chrono::milliseconds publishWait_{5000};
-  static constexpr std::chrono::milliseconds reconnectFirst_{1000};
-  static constexpr std::chrono::milliseconds reconnectMax_{30000};
+  std::uint64_t publishedTag_;                                           // the current channel's last delivery tag
+  std::map<std::uint64_t, std::shared_ptr<PendingPublish>> unconfirmed_; // by delivery tag
 };
 
 } // namespace boxpp

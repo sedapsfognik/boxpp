@@ -8,6 +8,30 @@ terraform {
   }
 }
 
+variable "loop_pause" {
+  description = "RmqSettings.loop_pause, ms: how long the client's loop waits for a publish before it reads the socket again (bounds a confirm's latency)"
+  type        = number
+  default     = 2
+}
+
+variable "publish_timeout" {
+  description = "RmqSettings.publish_timeout, ms: how long a publish waits for the broker's confirm"
+  type        = number
+  default     = 5000
+}
+
+variable "reconnect_first_backoff" {
+  description = "RmqSettings.reconnect_first_backoff, ms: the wait before the first reconnect"
+  type        = number
+  default     = 1000
+}
+
+variable "reconnect_max_backoff" {
+  description = "RmqSettings.reconnect_max_backoff, ms: the longest wait between reconnects"
+  type        = number
+  default     = 30000
+}
+
 variable "name" {
   description = "The resource name from the service spec (resources.rabbitmq), e.g. bus. Also the user name."
   type        = string
@@ -94,6 +118,13 @@ output "settings" {
     password  = random_password.password.result
     tls       = false
     heartbeat = 60
+
+    # The client's timings (RmqSettings): its loop's turn, how long a publish waits for the broker's
+    # confirm, the reconnect backoff.
+    loop_pause              = var.loop_pause
+    publish_timeout         = var.publish_timeout
+    reconnect_first_backoff = var.reconnect_first_backoff
+    reconnect_max_backoff   = var.reconnect_max_backoff
   }
 }
 
