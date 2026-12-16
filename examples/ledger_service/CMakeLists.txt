@@ -128,8 +128,7 @@ file(GLOB LEDGER_TEST_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/tests/support/*.cpp)
 add_executable(ledger_tests ${LEDGER_TEST_SOURCES})
 target_include_directories(ledger_tests PRIVATE tests)
-# The HTTP load test (HttpLoadTest.cpp) drives a running service through its generated C++ client.
-target_link_libraries(ledger_tests PRIVATE ledger_postgres service_protocol_client GTest::gtest)
+target_link_libraries(ledger_tests PRIVATE ledger_postgres GTest::gtest)
 boxpp_precompile_headers(ledger_tests ${BOXPP_PCH_STD} <gtest/gtest.h>)
 target_compile_definitions(ledger_tests PRIVATE
     LEDGER_MIGRATIONS_DIR="${LEDGER_DB_DIR}/ledger/migrations")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs operations.js as a Job in the cluster and follows its log to the summary.
 #
-#   RATE=50 DURATION=3m examples/ledger_service/loadtest/run.sh
+#   RATE=50 DURATION=3m examples/ledger_service/tests/load/run.sh
 #
 # RATE is flows per second at the plateau, DURATION the plateau (a 30 s ramp on each side).
 # kubectl must point at the cluster; the secret ledger-load must hold the keys admin and public.

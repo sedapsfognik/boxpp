@@ -1,6 +1,6 @@
 // Load tests of the engine: operations a second against a real PostgreSQL, by the number of threads
 // posting at once, each thread on its own connection as a service's request thread is. No HTTP:
-// HttpLoadTest.cpp posts the same operations through the service. Skipped unless LEDGER_LOAD_TEST=1
+// The service's HTTP load test is k6's, tests/load/ (in the cluster). Skipped unless LEDGER_LOAD_TEST=1
 // (support/LoadSettings.hpp).
 
 #include "support/Load.hpp"
