@@ -56,9 +56,9 @@ CreatedTestDb PostgresTestDb::create() noexcept
   };
 }
 
-const std::optional<boxpp::StorageError>& PostgresTestDb::failure() const noexcept
+const std::optional<boxpp::StorageError>& PostgresTestDb::error() const noexcept
 {
-  return failure_;
+  return error_;
 }
 
 TestConnection PostgresTestDb::connect() const noexcept
@@ -113,9 +113,9 @@ void PostgresTestDb::migrate() noexcept
 
 void PostgresTestDb::keepFirstFailure(const boxpp::StorageResult<void>& status) noexcept
 {
-  if (!status.ok() && !failure_)
+  if (!status.ok() && !error_)
   {
-    failure_ = errorOf(status);
+    error_ = errorOf(status);
   }
 }
 

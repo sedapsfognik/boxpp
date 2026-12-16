@@ -34,7 +34,7 @@ public:
 
 private:
   bool failing() noexcept;
-  boxpp::StorageError failure() const noexcept;
+  boxpp::StorageError error() const noexcept;
 
   std::unique_ptr<StorageTx> inner_;
   std::uint32_t& calls_;
