@@ -57,6 +57,7 @@ struct MysqlDb
     {
       return "BOXPP_TEST_MYSQL_HOST is not set — no MySQL server to test against";
     }
+
     return std::nullopt;
   }
 
@@ -68,6 +69,7 @@ struct MysqlDb
       ADD_FAILURE() << "BOXPP_TEST_MYSQL_PORT is not a port number";
       return nullptr;
     }
+
     const auto config      = std::make_shared<sqlpp::mysql::connection_config>();
     config->host           = sqlpp_it::env("BOXPP_TEST_MYSQL_HOST");
     config->port           = *port;

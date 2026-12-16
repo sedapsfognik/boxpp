@@ -37,6 +37,7 @@ boxpp::Outcome<billing_api::TransactionType> depositRowTypeOf(std::string_view s
     return boxpp::Outcome<billing_api::TransactionType>::fail(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status - payment status is invalid or empty."));
   }
+
   switch (*known)
   {
     case billing_api::UnityFinanceInvoiceStatus::OnReview:
@@ -62,6 +63,7 @@ boxpp::Outcome<billing_api::TransactionType> depositRowTypeOf(std::string_view s
     case billing_api::UnityFinanceInvoiceStatus::Corrected:
       break;
   }
+
   // TODO(billing): today the received status is passed as the exception's data, which the handler drops
   // (bug 13): the text doesn't name it. Kept.
   return boxpp::Outcome<billing_api::TransactionType>::fail(

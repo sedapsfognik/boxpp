@@ -16,14 +16,17 @@ std::int32_t hexValue(char character) noexcept
   {
     return character - '0';
   }
+
   if (character >= 'a' && character <= 'f')
   {
     return character - 'a' + 10;
   }
+
   if (character >= 'A' && character <= 'F')
   {
     return character - 'A' + 10;
   }
+
   return -1;
 }
 
@@ -54,9 +57,11 @@ std::string percentDecode(std::string_view text, bool plusIsSpace) noexcept
         continue;
       }
     }
+
     decoded.push_back(plusIsSpace && character == '+' ? ' ' : character);
     ++index;
   }
+
   return decoded;
 }
 
@@ -72,11 +77,13 @@ std::string percentEncode(std::string_view text) noexcept
       encoded.push_back(character);
       continue;
     }
+
     const std::uint8_t byte = static_cast<std::uint8_t>(character);
     encoded.push_back('%');
     encoded.push_back(digits.at(byte >> 4U));
     encoded.push_back(digits.at(byte & 0x0FU));
   }
+
   return encoded;
 }
 
@@ -94,12 +101,15 @@ std::map<std::string, std::string> decodeForm(std::string_view body, bool plusIs
     {
       fields.insert_or_assign(percentDecode(boxpp::slice(pair, 0, equals), plusIsSpace), percentDecode(boxpp::slice(pair, equals + 1), plusIsSpace));
     }
+
     if (ampersand == std::string_view::npos)
     {
       break;
     }
+
     start = ampersand + 1;
   }
+
   return fields;
 }
 
@@ -112,8 +122,10 @@ std::string encodeForm(const std::map<std::string, std::string>& fields) noexcep
     {
       body.push_back('&');
     }
+
     body += percentEncode(key) + "=" + percentEncode(value);
   }
+
   return body;
 }
 

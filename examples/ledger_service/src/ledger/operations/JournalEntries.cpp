@@ -15,6 +15,7 @@ Result<JournalEntrySpec> journalEntrySpec(const JournalEntryDraft::Fields& field
   {
     return Result<JournalEntrySpec>::fail("journal entry: " + draft.error);
   }
+
   return Result<JournalEntrySpec>::of(JournalEntrySpec(*draft.value, std::move(planner)));
 }
 

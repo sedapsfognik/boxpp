@@ -30,21 +30,25 @@ std::optional<std::uint32_t> payplaceFailureReasonId(const PaymentTransactionDat
   {
     return std::nullopt;
   }
+
   const json stored = json::parse(std::string(row.psp_response()->value()), nullptr, false);
   if (stored.is_discarded() || !stored.is_object())
   {
     return std::nullopt;
   }
+
   const auto data = stored.find("data");
   if (data == stored.end() || !data->is_object())
   {
     return std::nullopt;
   }
+
   const auto attributes = data->find("attributes");
   if (attributes == data->end())
   {
     return std::nullopt;
   }
+
   // TODO(billing): review — changed from today: a failure_reason that isn't a string (or attributes that aren't an
   // object) threw in today's value() (a 500, GE:600-603); here it reads as no reason (Invalid).
   const auto reason                     = attributes->is_object() ? attributes->find("failure_reason") : attributes->end();

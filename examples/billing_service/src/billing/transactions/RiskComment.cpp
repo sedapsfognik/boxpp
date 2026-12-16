@@ -18,11 +18,13 @@ std::optional<std::string> stringField(const json& object, const char* key) noex
   {
     return std::nullopt;
   }
+
   const std::string* const value = found->get_ptr<const std::string*>();
   if (!value || value->empty())
   {
     return std::nullopt;
   }
+
   return *value;
 }
 
@@ -34,42 +36,50 @@ std::optional<std::string> riskReviewComment(const std::string& response) noexce
   {
     return std::nullopt;
   }
+
   const json payload = json::parse(response, nullptr, false);
   if (payload.is_discarded())
   {
     return std::nullopt;
   }
+
   const bool oneObjectArray = payload.is_array() && payload.size() == 1 && payload.at(0).is_object();
   if (!oneObjectArray && !payload.is_object())
   {
     return std::nullopt;
   }
+
   const json& object                     = oneObjectArray ? payload.at(0) : payload;
   const std::optional<std::string> stage = stringField(object, "stage");
   if (!stage || *stage != "risk_manager_review")
   {
     return std::nullopt;
   }
+
   if (const std::optional<std::string> comment = stringField(object, "comment"))
   {
     return comment;
   }
+
   const auto entries = object.find("entries");
   if (entries == object.end() || !entries->is_array())
   {
     return std::nullopt;
   }
+
   for (auto entry = entries->rbegin(); entry != entries->rend(); ++entry)
   {
     if (!entry->is_object())
     {
       continue;
     }
+
     if (const std::optional<std::string> text = stringField(*entry, "text"))
     {
       return text;
     }
   }
+
   return std::nullopt;
 }
 

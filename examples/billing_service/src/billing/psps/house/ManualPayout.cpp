@@ -24,6 +24,7 @@ std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId
   {
     return hints.failure;
   }
+
   // TODO(billing): today's code throws InternalErrorException(FundsInvalidCurrency) and its own catch-all
   // turns it into code 0, so the approval answers a bare 500; here an Internal failure without a code.
   // Today: InternalPp.cpp:71-82, 143-150; InternalCryptoPp.cpp:31-42, 88-97.
@@ -31,6 +32,7 @@ std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId
   {
     return billing::internal("failed to determine payment provider currencies");
   }
+
   for (const PspHintsData& row : *hints.value)
   {
     if (row.currency_id() == currency)
@@ -38,6 +40,7 @@ std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId
       return std::nullopt;
     }
   }
+
   return billing::internal(noMatch);
 }
 
@@ -62,11 +65,13 @@ boxpp::Outcome<PspAnswer> recordManualPayout(
   {
     return boxpp::Outcome<PspAnswer>::fail(*accepted.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> acceptedRow = payments::record(tx, settings, *accepted.value);
   if (!acceptedRow.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*acceptedRow.failure);
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> paid = internalRow(psp,
                                                                      original.uuid(),
                                                                      original.player_id(),
@@ -81,6 +86,7 @@ boxpp::Outcome<PspAnswer> recordManualPayout(
   {
     return boxpp::Outcome<PspAnswer>::fail(*paid.failure);
   }
+
   // TODO(billing): review — changed from today: the payout takes amount + fee + tax of the original request
   // from pending, what its request held; today it takes the amount only (the payout row's fee and tax are
   // empty), which leaves a fee or tax in pending for good. Today's requests hold no fee or tax, so the two
@@ -99,6 +105,7 @@ boxpp::Outcome<PspAnswer> recordManualPayout(
   {
     return boxpp::Outcome<PspAnswer>::fail(*paidRow.failure);
   }
+
   const nlohmann::json answer = {
     {"id", paidRow.value->id().value()},
     {"uuid", paidRow.value->uuid().value()},

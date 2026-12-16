@@ -15,11 +15,13 @@ void renameKey(nlohmann::json& object, const std::string& from, const std::strin
   {
     return;
   }
+
   const auto found = object.find(from);
   if (found == object.end())
   {
     return;
   }
+
   nlohmann::json value = *found;
   object.erase(found);
   object.erase(to);
@@ -39,11 +41,13 @@ std::string renamedInResponse(const std::string& json, const std::string& from, 
   {
     return json;
   }
+
   const auto response = document.find("response");
   if (response == document.end())
   {
     return json;
   }
+
   renameKey(*response, from, to);
   return textOf(document);
 }
@@ -57,6 +61,7 @@ std::string requestToWire(const std::string& modelJson) noexcept
   {
     return modelJson;
   }
+
   renameKey(document, "payer", "fields");
   return textOf(document);
 }

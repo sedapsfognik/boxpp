@@ -33,16 +33,19 @@ std::vector<std::string_view> tokensOf(const std::string_view text) noexcept
     {
       ++position;
     }
+
     const std::uint64_t start = position;
     while (position < text.size() && !isSpace(charAt(text, position)))
     {
       ++position;
     }
+
     if (position > start)
     {
       tokens.push_back(slice(text, start, position - start));
     }
   }
+
   return tokens;
 }
 
@@ -68,6 +71,7 @@ SpaceSeparatedStringReader::SpaceSeparatedStringReader(const std::string text, c
       const std::uint64_t end   = offsetIn(text, *lastToken) + lastToken->size();
       *lastField                = slice(text, start, end - start);
     }
+
     tokens.resize(fieldNames.size());
   }
 
@@ -104,10 +108,12 @@ std::optional<std::string> SpaceSeparatedStringReader::hasField(const std::strin
   {
     return arityError_;
   }
+
   if (!findField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   return std::nullopt;
 }
 
@@ -117,10 +123,12 @@ std::optional<std::string> SpaceSeparatedStringReader::isNullField(const std::st
   {
     return arityError_;
   }
+
   if (!findField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   // A present token is never null.
   return "Field '" + std::string(fieldName) + "' is not null";
 }
@@ -135,12 +143,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getInt8Field(const std::s
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -150,12 +160,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getInt16Field(const std::
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -165,12 +177,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getInt32Field(const std::
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -180,12 +194,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getInt64Field(const std::
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -199,12 +215,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getUInt8Field(const std::
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -214,12 +232,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getUInt16Field(const std:
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -229,12 +249,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getUInt32Field(const std:
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -244,12 +266,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getUInt64Field(const std:
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
@@ -263,10 +287,12 @@ std::optional<std::string> SpaceSeparatedStringReader::isStringField(const std::
   {
     return arityError_;
   }
+
   if (!findField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   return std::nullopt; // every token is a string
 }
 
@@ -276,12 +302,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getStringField(const std:
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = *raw;
   return std::nullopt;
 }
@@ -296,15 +324,18 @@ std::optional<std::string> SpaceSeparatedStringReader::isBoolField(const std::st
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   if (*raw == "1" || *raw == "0" || *raw == "true" || *raw == "false")
   {
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not a boolean";
 }
 
@@ -314,22 +345,26 @@ std::optional<std::string> SpaceSeparatedStringReader::getBoolField(const std::s
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (*raw == "1" || *raw == "true")
   {
     value = true;
     return std::nullopt;
   }
+
   if (*raw == "0" || *raw == "false")
   {
     value = false;
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' cannot be parsed as bool: '" + *raw + "'";
 }
 
@@ -343,17 +378,20 @@ std::optional<std::string> SpaceSeparatedStringReader::getF64Field(const std::st
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   double number{};
   if (const std::optional<std::string> error = detail::numberFromFieldText(fieldName, *raw, number))
   {
     return error;
   }
+
   value = number;
   return std::nullopt;
 }
@@ -364,20 +402,24 @@ std::optional<std::string> SpaceSeparatedStringReader::getF32Field(const std::st
   {
     return arityError_;
   }
+
   std::optional<double> asDouble;
   if (const std::optional<std::string> error = getF64Field(fieldName, asDouble))
   {
     return error;
   }
+
   if (!asDouble.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (*asDouble < -static_cast<double>(std::numeric_limits<float>::max()) || *asDouble > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
+
   value = static_cast<float>(*asDouble);
   return std::nullopt;
 }
@@ -392,6 +434,7 @@ std::optional<std::string> SpaceSeparatedStringReader::isArrayField(const std::s
   {
     return arityError_;
   }
+
   return "Field '" + std::string(fieldName) + "': arrays are not supported by SpaceSeparatedStringReader";
 }
 
@@ -401,6 +444,7 @@ std::optional<std::string> SpaceSeparatedStringReader::getArrayFieldSize(const s
   {
     return arityError_;
   }
+
   return "Field '" + std::string(fieldName) + "': arrays are not supported by SpaceSeparatedStringReader";
 }
 
@@ -415,6 +459,7 @@ std::optional<std::string> SpaceSeparatedStringReader::isNestedObjectField(const
   {
     return arityError_;
   }
+
   return "Field '" + std::string(fieldName) + "': nested objects are not supported by SpaceSeparatedStringReader";
 }
 
@@ -433,12 +478,14 @@ std::optional<std::string> SpaceSeparatedStringReader::getRawJsonField(const std
   {
     return arityError_;
   }
+
   const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = *raw;
   return std::nullopt;
 }

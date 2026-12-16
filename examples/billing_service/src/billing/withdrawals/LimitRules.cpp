@@ -23,6 +23,7 @@ billing_api::Cents centsOf(std::int64_t value) noexcept
   {
     boxpp::fatal("Cents refused an i64");
   }
+
   return *cents;
 }
 
@@ -60,11 +61,13 @@ std::optional<std::int64_t> minimumWithdrawal(const std::vector<billing_api::Cen
   {
     return std::nullopt;
   }
+
   const billing_api::CentsOrZero* step = boxpp::elementAt(steps, std::min(completedPayouts, count - 1));
   if (!step)
   {
     return std::nullopt;
   }
+
   return step->value();
 }
 
@@ -75,14 +78,17 @@ WithdrawalLimitVerdict pspLimitVerdict(std::int64_t delta, const std::optional<s
   {
     return limitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
   }
+
   if (delta < *minimum)
   {
     return limitVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, *minimum, 0, code);
   }
+
   if (delta > maximum)
   {
     return limitVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, maximum, maximum, code);
   }
+
   return limitVerdict(billing_api::LimitCheckResult::Updated, 0, delta, code);
 }
 
@@ -99,21 +105,25 @@ std::optional<WithdrawalLimitVerdict> remainderVerdict(bool isBonusPlayer,
   {
     return std::nullopt;
   }
+
   if (!pspMinimum)
   {
     return limitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
   }
+
   const std::int64_t minimum        = hasDeposited ? *pspMinimum : minimumWithBonus;
   const std::int64_t minimumBalance = minimum + remainder;
   if (available < minimumBalance)
   {
     return limitVerdict(billing_api::LimitCheckResult::FailedDueToMandatoryWithdrawalRemainderLimit, minimumBalance, 0, code);
   }
+
   const std::int64_t maximumWithdrawal = available - remainder;
   if (delta > maximumWithdrawal)
   {
     return limitVerdict(billing_api::LimitCheckResult::MandatoryWithdrawalRemainderLimitCrossed, remainder, maximumWithdrawal, code);
   }
+
   return std::nullopt;
 }
 
@@ -123,6 +133,7 @@ std::optional<WithdrawalLimitVerdict> lowBalanceVerdict(std::int64_t available, 
   {
     return std::nullopt;
   }
+
   return limitVerdict(
     billing_api::LimitCheckResult::PartiallyUpdatedDueToLowBalance, available, available, billing_api::WithdrawalErrorCode::WithdrawalLowBalanceLimitError);
 }
@@ -140,12 +151,14 @@ std::optional<WithdrawalLimitVerdict> globalLimitVerdict(const std::vector<Globa
     {
       return limitVerdict(billing_api::LimitCheckResult::FailedDueToGlobalWithdrawalLimit, limit, 0, code);
     }
+
     if (!tightestLimit || left < tightestLeft)
     {
       tightestLimit = limit;
       tightestLeft  = left;
     }
   }
+
   if (!tightestLimit)
   {
     // TODO(billing): review — changed from today: with no window configured today's code dereferences
@@ -153,10 +166,12 @@ std::optional<WithdrawalLimitVerdict> globalLimitVerdict(const std::vector<Globa
     // global limit applies. Today: BalanceController.cpp:3345-3352.
     return std::nullopt;
   }
+
   if (tightestLeft - delta > 0)
   {
     return limitVerdict(billing_api::LimitCheckResult::Updated, *tightestLimit, delta, code);
   }
+
   return limitVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToGlobalWithdrawalLimit, *tightestLimit, tightestLeft, code);
 }
 
@@ -173,6 +188,7 @@ GlobalAllowance allowedByGlobalLimits(const std::vector<GlobalWindowUsage>& usag
       allowed = left;
     }
   }
+
   return expectValid(GlobalAllowanceValidator::create({
                        .window  = window,
                        .allowed = centsOf(allowed),
@@ -187,6 +203,7 @@ WithdrawalLimitVerdict smallestVerdict(const std::vector<WithdrawalLimitVerdict>
   {
     boxpp::fatal("smallestVerdict of no verdicts");
   }
+
   for (const WithdrawalLimitVerdict& verdict : verdicts)
   {
     if (verdict.corrected().value() < smallest->corrected().value())
@@ -194,6 +211,7 @@ WithdrawalLimitVerdict smallestVerdict(const std::vector<WithdrawalLimitVerdict>
       smallest = &verdict;
     }
   }
+
   return *smallest;
 }
 

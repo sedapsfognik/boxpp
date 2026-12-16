@@ -59,6 +59,7 @@ Outcome<std::int64_t> PostgresOutboxStore::add(const NewOutboxCallData& call) no
   {
     return Outcome<std::int64_t>::fail(inserted.failure.value_or(internal(sql_.database() + ": boxpp_outbox insert didn't run")));
   }
+
   const Row* const row                     = firstOf(*inserted.value);
   const std::optional<std::string> id      = row ? columnAt(*row, 0) : std::nullopt;
   const std::optional<std::int64_t> number = id ? detail::numberFromText<std::int64_t>(*id) : std::nullopt;
@@ -66,6 +67,7 @@ Outcome<std::int64_t> PostgresOutboxStore::add(const NewOutboxCallData& call) no
   {
     return Outcome<std::int64_t>::fail(internal(sql_.database() + ": boxpp_outbox insert returned no id"));
   }
+
   return Outcome<std::int64_t>::of(*number);
 }
 
@@ -78,6 +80,7 @@ Outcome<std::vector<std::int64_t>> PostgresOutboxStore::dueCalls(const std::uint
   {
     return Outcome<std::vector<std::int64_t>>::fail(due.failure.value_or(internal(sql_.database() + ": boxpp_outbox wasn't read")));
   }
+
   std::vector<std::int64_t> ids;
   for (const Row& row : *due.value)
   {
@@ -88,6 +91,7 @@ Outcome<std::vector<std::int64_t>> PostgresOutboxStore::dueCalls(const std::uint
       ids.push_back(*number);
     }
   }
+
   return Outcome<std::vector<std::int64_t>>::of(std::move(ids));
 }
 
@@ -102,11 +106,13 @@ Outcome<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(cons
   {
     return Outcome<std::optional<OutboxCallData>>::fail(locked.failure.value_or(internal(sql_.database() + ": boxpp_outbox wasn't read")));
   }
+
   const Row* const row = firstOf(*locked.value);
   if (!row)
   {
     return Outcome<std::optional<OutboxCallData>>::of(std::nullopt);
   }
+
   const std::optional<std::string> rowId            = columnAt(*row, 0);
   const std::optional<std::string> attempts         = columnAt(*row, 5);
   const std::optional<std::int64_t> idNumber        = rowId ? detail::numberFromText<std::int64_t>(*rowId) : std::nullopt;
@@ -118,6 +124,7 @@ Outcome<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(cons
   {
     return Outcome<std::optional<OutboxCallData>>::fail(internal(sql_.database() + ": boxpp_outbox row " + std::to_string(id) + " breaks its columns"));
   }
+
   const CreateResult<OutboxCallData> call = OutboxCallDataValidator::create(OutboxCallData::Fields{
     .id           = *idNumber,
     .client       = *client,
@@ -132,6 +139,7 @@ Outcome<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(cons
     return Outcome<std::optional<OutboxCallData>>::fail(
       internal(sql_.database() + ": boxpp_outbox row " + std::to_string(id) + ": " + call.error.value_or("refused")));
   }
+
   return Outcome<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(*call.model));
 }
 
@@ -165,12 +173,14 @@ Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const 
   {
     return Outcome<std::vector<Row>>::fail(unavailable(sql_.database() + " connection: none"));
   }
+
   std::vector<const char*> values;
   values.reserve(parameters.size());
   for (const std::optional<std::string>& parameter : parameters)
   {
     values.push_back(parameter ? parameter->c_str() : nullptr);
   }
+
   // libpq's C API: its counts are int.
   const std::unique_ptr<PGresult, void (*)(PGresult*)> result(
     PQexecParams(connection, statement.c_str(), static_cast<int>(values.size()), nullptr, values.data(), nullptr, nullptr, 0), &PQclear);
@@ -182,9 +192,11 @@ Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const 
     {
       return Outcome<std::vector<Row>>::fail(unavailable(sql_.database() + " connection: " + message));
     }
+
     return Outcome<std::vector<Row>>::fail(SqlTransaction::retryable(message) ? unavailable(sql_.database() + " busy: " + message)
                                                                               : internal(sql_.database() + ": " + message));
   }
+
   std::vector<Row> rows;
   const std::int32_t rowCount    = PQntuples(result.get());
   const std::int32_t columnCount = PQnfields(result.get());
@@ -195,8 +207,10 @@ Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const 
     {
       columns.push_back(PQgetisnull(result.get(), row, column) ? std::nullopt : std::optional<std::string>(PQgetvalue(result.get(), row, column)));
     }
+
     rows.push_back(std::move(columns));
   }
+
   return Outcome<std::vector<Row>>::of(std::move(rows));
 }
 

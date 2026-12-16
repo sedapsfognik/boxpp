@@ -25,6 +25,7 @@ std::optional<std::uint32_t> numberAt(std::string_view text, std::uint64_t posit
   {
     return std::nullopt;
   }
+
   return value;
 }
 
@@ -40,6 +41,7 @@ std::optional<std::chrono::system_clock::time_point> dayStart(const billing_api:
   {
     return std::nullopt;
   }
+
   // The calendar types take the standard library's own integer types (a library boundary).
   const std::chrono::year_month_day calendar{
     std::chrono::year(static_cast<int>(*year)), std::chrono::month(static_cast<unsigned>(*month)), std::chrono::day(static_cast<unsigned>(*date))};
@@ -47,6 +49,7 @@ std::optional<std::chrono::system_clock::time_point> dayStart(const billing_api:
   {
     return std::nullopt;
   }
+
   return std::chrono::system_clock::time_point(std::chrono::sys_days(calendar));
 }
 
@@ -57,6 +60,7 @@ std::optional<std::chrono::system_clock::time_point> dayEnd(const billing_api::D
   {
     return std::nullopt;
   }
+
   return *start + std::chrono::hours(23) + std::chrono::minutes(59) + std::chrono::seconds(59);
 }
 

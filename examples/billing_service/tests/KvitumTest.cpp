@@ -47,6 +47,7 @@ billing_api::LanguageCode language(const std::string& code)
   {
     boxpp::fatal("not a LanguageCode: " + code);
   }
+
   return *made;
 }
 
@@ -57,6 +58,7 @@ billing_api::Url url(const std::string& text)
   {
     boxpp::fatal("not a Url: " + text);
   }
+
   return *made;
 }
 
@@ -67,6 +69,7 @@ boxpp::Uuid uuidOf(std::string_view text)
   {
     boxpp::fatal("not a uuid: " + std::string(text));
   }
+
   return *made;
 }
 
@@ -77,6 +80,7 @@ billing_api::PlayerId player(std::uint64_t id)
   {
     boxpp::fatal("not a PlayerId");
   }
+
   return *made;
 }
 

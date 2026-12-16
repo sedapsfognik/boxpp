@@ -37,12 +37,14 @@ std::optional<Failure> SqlTransaction::begin(const std::chrono::milliseconds loc
   {
     return begun;
   }
+
   open_ = true;
   if (const std::optional<Failure> timeout = execute("SET LOCAL lock_timeout = '" + std::to_string(lockTimeout.count()) + "ms'"))
   {
     rollback();
     return timeout;
   }
+
   return std::nullopt;
 }
 
@@ -53,12 +55,14 @@ std::optional<Failure> SqlTransaction::commit() noexcept
     rollback();
     return committed;
   }
+
   open_                                   = false;
   const std::vector<std::int64_t> written = std::exchange(written_, {});
   if (outbox_ && !written.empty())
   {
     outbox_->deliverAfterCommit(*this, written);
   }
+
   return std::nullopt;
 }
 
@@ -81,11 +85,13 @@ std::optional<Failure> SqlTransaction::writeCall(const NewOutboxCallData& call) 
     fatal(database_ + ": an at-least-once call is written inside a transaction begun with the service's Outbox (" + call.client() + " " + call.endpoint() +
           ")");
   }
+
   const Outcome<std::int64_t> written = PostgresOutboxStore(*this).add(call);
   if (!written.value)
   {
     return written.failure.value_or(internal(database_ + ": an at-least-once call wasn't written"));
   }
+
   written_.push_back(*written.value);
   return std::nullopt;
 }

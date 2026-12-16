@@ -58,6 +58,7 @@ std::optional<double> Exchange::fixedRate(billing_api::Currency from, billing_ap
     const double rate = hundredths(*fixed.uah_to_usd_rate());
     return fromUsd ? rate : 1.0 / rate;
   }
+
   // EUR: USD per EUR ×100.
   if (fixed.eur_to_usd_rate() && *fixed.eur_to_usd_rate() != 0 &&
       ((fromUsd && to == billing_api::Currency::EUR) || (from == billing_api::Currency::EUR && toUsd)))
@@ -65,6 +66,7 @@ std::optional<double> Exchange::fixedRate(billing_api::Currency from, billing_ap
     const double rate = hundredths(*fixed.eur_to_usd_rate());
     return fromUsd ? 1.0 / rate : rate;
   }
+
   // ARS: the same orientation as EUR. TODO(billing): an integer ×100 can't hold a realistic ARS rate
   // (bug B16); kept.
   if (fixed.ars_to_usd_rate() && *fixed.ars_to_usd_rate() != 0 &&
@@ -73,6 +75,7 @@ std::optional<double> Exchange::fixedRate(billing_api::Currency from, billing_ap
     const double rate = hundredths(*fixed.ars_to_usd_rate());
     return fromUsd ? 1.0 / rate : rate;
   }
+
   return std::nullopt;
 }
 
@@ -84,11 +87,13 @@ std::optional<double> Exchange::cachedRate(const std::string& key) noexcept
   {
     return std::nullopt;
   }
+
   if (std::chrono::steady_clock::now() > found->second.second)
   {
     cache_.erase(found);
     return std::nullopt;
   }
+
   return found->second.first;
 }
 
@@ -100,6 +105,7 @@ boxpp::Outcome<double> Exchange::apiRate(billing_api::Currency from, billing_api
   {
     return boxpp::Outcome<double>::fail(badRequest("the exchange rate API is not configured"));
   }
+
   const boxpp::ClientResult<ExchangeRatesAnswer> answer = api_.latest({
     .base    = fromName,
     .symbols = toName,
@@ -108,26 +114,31 @@ boxpp::Outcome<double> Exchange::apiRate(billing_api::Currency from, billing_api
   {
     return boxpp::Outcome<double>::fail(badRequest("exchange rate API: " + answer.error.value_or("no answer")));
   }
+
   if (!answer.data->success() || !answer.data->rates())
   {
     return boxpp::Outcome<double>::fail(badRequest("exchange rate API: no success or no rates"));
   }
+
   const nlohmann::json rates = nlohmann::json::parse(*answer.data->rates(), nullptr, false);
   if (!rates.is_object())
   {
     return boxpp::Outcome<double>::fail(badRequest("exchange rate API: rates is not an object"));
   }
+
   const auto found = rates.find(toName);
   if (found == rates.end() || !found->is_number() || found->get<double>() == 0.0)
   {
     return boxpp::Outcome<double>::fail(badRequest("exchange rate API: no rate of " + toName));
   }
+
   const double rate = sixDecimals(found->get<double>());
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     cache_.insert_or_assign(fromName + "_to_" + toName + "_exchange_rate",
                             std::make_pair(rate, std::chrono::steady_clock::now() + std::chrono::seconds(settings_.rate_cache_ttl_seconds())));
   }
+
   return boxpp::Outcome<double>::of(rate);
 }
 
@@ -137,10 +148,12 @@ boxpp::Outcome<double> Exchange::rate(billing_api::Currency from, billing_api::C
   {
     return boxpp::Outcome<double>::of(*fixed);
   }
+
   if (const std::optional<double> cached = cachedRate(billing_api::toStringStd(from) + "_to_" + billing_api::toStringStd(to) + "_exchange_rate"))
   {
     return boxpp::Outcome<double>::of(*cached);
   }
+
   return apiRate(from, to);
 }
 
@@ -150,6 +163,7 @@ boxpp::Outcome<std::int64_t> Exchange::convert(std::int64_t cents, billing_api::
   {
     return boxpp::Outcome<std::int64_t>::of(cents);
   }
+
   const billing_api::Currency base        = settings_.base_currency();
   const std::optional<std::uint32_t>& uah = settings_.fixed_rates().uah_to_usd_rate();
   const double major                      = static_cast<double>(cents) / 100.0;
@@ -159,11 +173,13 @@ boxpp::Outcome<std::int64_t> Exchange::convert(std::int64_t cents, billing_api::
     const double rate = hundredths(*uah);
     return boxpp::Outcome<std::int64_t>::of(centsOfMajor(from == billing_api::Currency::UAH ? major / rate : major * rate));
   }
+
   const boxpp::Outcome<double> rateOutcome = rate(from, to);
   if (!rateOutcome.ok())
   {
     return boxpp::Outcome<std::int64_t>::fail(*rateOutcome.failure);
   }
+
   return boxpp::Outcome<std::int64_t>::of(centsOfMajor(major * *rateOutcome.value));
 }
 
@@ -174,6 +190,7 @@ boxpp::Outcome<std::int64_t> Exchange::fromBaseToPsp(std::int64_t cents, billing
     return boxpp::Outcome<std::int64_t>::fail(
       badRequest(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "funds are not in the base currency: " + billing_api::toStringStd(from)));
   }
+
   return convert(cents, from, pspCurrency);
 }
 

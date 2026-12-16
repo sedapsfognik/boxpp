@@ -37,6 +37,7 @@ boxpp::Outcome<NewPaymentTransactionData> newRow(const NewPaymentTransactionData
   {
     return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("a payment row breaks its model: " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<NewPaymentTransactionData>::of(*made.model);
 }
 
@@ -59,6 +60,7 @@ billing_api::PspPayload payload(const std::string& text) noexcept
   {
     boxpp::fatal("a cut payload is not a PspPayload");
   }
+
   return *made;
 }
 

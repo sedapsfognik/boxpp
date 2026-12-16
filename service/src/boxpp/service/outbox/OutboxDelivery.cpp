@@ -35,6 +35,7 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
     spdlog::warn("[outbox] call {}: {}", id, failureText(*begun));
     return false;
   }
+
   const Outcome<std::optional<OutboxCallData>> locked = store.lockDeliverable(id);
   if (!locked.ok() || !locked.value || !*locked.value)
   {
@@ -44,8 +45,10 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
     {
       spdlog::warn("[outbox] call {}: {}", id, failureText(*locked.failure));
     }
+
     return false;
   }
+
   const OutboxCallData& call = **locked.value;
   const Delivery delivery    = send(call);
   if (const std::optional<Failure> unrecorded = record(store, call, delivery, onRefused))
@@ -55,11 +58,13 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
     spdlog::error("[outbox] {}: {} not recorded: {}", callText(call), deliveryText(delivery), failureText(*unrecorded));
     return false;
   }
+
   if (const std::optional<Failure> committed = store.commit())
   {
     spdlog::error("[outbox] {}: {} not recorded: {}", callText(call), deliveryText(delivery), failureText(*committed));
     return false;
   }
+
   return delivery.kind() == DeliveryKind::Delivered;
 }
 
@@ -70,11 +75,13 @@ Outcome<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, const Refu
   {
     return Outcome<std::uint32_t>::fail(due.failure.value_or(internal("boxpp_outbox: the due calls weren't read")));
   }
+
   std::uint32_t delivered = 0;
   for (const std::int64_t id : *due.value)
   {
     delivered += deliver(store, id, onRefused) ? 1 : 0;
   }
+
   return Outcome<std::uint32_t>::of(delivered);
 }
 
@@ -86,6 +93,7 @@ std::chrono::milliseconds OutboxDelivery::backoffAfter(const std::uint32_t attem
   {
     wait *= 2;
   }
+
   return std::min(wait, longest);
 }
 
@@ -103,6 +111,7 @@ Delivery OutboxDelivery::send(const OutboxCallData& call) const noexcept
       return sender->send(call);
     }
   }
+
   spdlog::error("[outbox] {}: no sender for the client {}: the service doesn't deliver its calls", callText(call), call.client());
   return retry("no sender for the client " + call.client());
 }
@@ -116,6 +125,7 @@ OutboxDelivery::record(OutboxStore& store, const OutboxCallData& call, const Del
   {
     return store.markDelivered(call.id());
   }
+
   if (delivery.kind() == DeliveryKind::Refused)
   {
     spdlog::error("[outbox] {} refused after {} attempt(s): {}", callText(call), attempts, reason);
@@ -123,8 +133,10 @@ OutboxDelivery::record(OutboxStore& store, const OutboxCallData& call, const Del
     {
       return marked;
     }
+
     return onRefused ? onRefused(call, delivery) : std::nullopt;
   }
+
   const std::chrono::milliseconds wait = backoffAfter(attempts);
   if (attempts >= settings_.loud_after())
   {
@@ -134,6 +146,7 @@ OutboxDelivery::record(OutboxStore& store, const OutboxCallData& call, const Del
   {
     spdlog::warn("[outbox] {} not delivered (attempt {}), retried in {} ms: {}", callText(call), attempts, wait.count(), reason);
   }
+
   return store.markRetry(call.id(), reason, wait);
 }
 

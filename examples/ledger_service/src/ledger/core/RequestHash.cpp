@@ -35,6 +35,7 @@ std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service
     hash.addNumber(ledger_api::toInt(link.type_id()));
     hash.addText(link.ref().value());
   }
+
   hash.addNumber(spec.transfers().size());
   for (const TransferLine& transfer : spec.transfers())
   {
@@ -43,21 +44,25 @@ std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service
     hash.addNumber(static_cast<std::uint64_t>(transfer.amount().value()));
     hash.addOptionalText(transfer.group_ref() ? std::optional<std::string>(transfer.group_ref()->value()) : std::nullopt);
   }
+
   hash.addNumber(spec.reads().size());
   for (const Account& account : spec.reads())
   {
     addAccount(hash, account);
   }
+
   hash.addNumber(spec.acts_on().size());
   for (const JournalEntryId& actedOn : spec.acts_on())
   {
     hash.addNumber(actedOn.value());
   }
+
   hash.addNumber(spec.close_after().size());
   for (const Account& account : spec.close_after())
   {
     addAccount(hash, account);
   }
+
   hash.addNumber(spec.planner ? 1 : 0);
   // An absent planner input hashes as the empty one did.
   hash.addText(spec.planner_input().value_or(std::string()));

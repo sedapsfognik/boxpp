@@ -17,6 +17,7 @@ std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(BillingSe
   {
     return nullptr;
   }
+
   return std::make_shared<billing_api::InterkassaApiApiClient>(billing.clientTransport(),
                                                                pspClientSettings(settings->withdrawal_api_address(), settings->timeout()));
 }

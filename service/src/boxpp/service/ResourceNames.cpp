@@ -12,11 +12,13 @@ std::string joinResourceNames(const std::vector<std::string>& names) noexcept
   {
     return "none";
   }
+
   std::string joined;
   for (const std::string& name : names)
   {
     joined += (joined.empty() ? "" : ", ") + name;
   }
+
   return joined;
 }
 

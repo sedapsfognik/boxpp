@@ -25,6 +25,7 @@ std::vector<std::int64_t> asBigints(const std::vector<AccountId>& ids) noexcept
   {
     bigints.push_back(asBigint(id));
   }
+
   return bigints;
 }
 

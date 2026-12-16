@@ -21,6 +21,7 @@ billing_api::CentsOrZero centsOrZero(std::int64_t value)
   {
     boxpp::fatal("test value refused");
   }
+
   return *made;
 }
 
@@ -31,6 +32,7 @@ PspData pspOf(billing_api::PspId id, std::optional<double> withdrawalRatio, std:
   {
     boxpp::fatal("test value refused");
   }
+
   const std::optional<billing_api::PspFeeRatio> ratio = withdrawalRatio ? billing_api::PspFeeRatio::create(*withdrawalRatio).value : std::nullopt;
   return billing::expectValid(PspDataValidator::create({
                                 .id                    = id,
@@ -57,6 +59,7 @@ CountryTaxData taxOf(billing_api::TaxType type, double ratio)
   {
     boxpp::fatal("test value refused");
   }
+
   return billing::expectValid(CountryTaxDataValidator::create({
                                 .country_id  = *country,
                                 .currency_id = billing_api::Currency::UAH,

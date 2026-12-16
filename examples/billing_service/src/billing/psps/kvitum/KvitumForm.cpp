@@ -29,9 +29,11 @@ std::map<std::string, std::string> callbackFields(std::string_view body) noexcep
     {
       fields.insert_or_assign(std::string(boxpp::slice(pair, 0, equals)), std::string(boxpp::slice(pair, equals + 1)));
     }
+
     more     = separator != std::string_view::npos;
     position = end + 1;
   }
+
   return fields;
 }
 

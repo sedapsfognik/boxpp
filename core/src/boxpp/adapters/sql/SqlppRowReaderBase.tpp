@@ -20,6 +20,7 @@ void SqlppRowReaderBase::storeField(const Field& field) noexcept
   {
     return;
   }
+
   storeValue(std::string(Field::_alias_t::_literal), field.value());
 }
 

@@ -14,10 +14,12 @@ billing_api::PayplaceService payinServiceOf(billing_api::PspId psp, const std::o
   {
     return billing_api::PayplaceService::MtbUahInvoice;
   }
+
   if (psp == billing_api::PspId::PayplaceCard)
   {
     return billing_api::PayplaceService::PaymentCardUahHpp;
   }
+
   return isApplePlatform(platform) ? billing_api::PayplaceService::ApplePayUahHpp : billing_api::PayplaceService::GooglePayUahHpp;
 }
 
@@ -32,6 +34,7 @@ bool isApplePlatform(const std::optional<std::string>& platform) noexcept
   {
     return false;
   }
+
   return *platform == "ios" || *platform == "macos" || *platform == "osx" || *platform == "apple computer, inc.";
 }
 
@@ -41,6 +44,7 @@ std::optional<billing_api::PspId> depositPspOf(const std::optional<billing_api::
   {
     return std::nullopt;
   }
+
   switch (*service)
   {
     case billing_api::PayplaceService::MtbUahInvoice:
@@ -55,6 +59,7 @@ std::optional<billing_api::PspId> depositPspOf(const std::optional<billing_api::
     case billing_api::PayplaceService::MtbUahPayout:
       return std::nullopt;
   }
+
   return std::nullopt;
 }
 
@@ -64,10 +69,12 @@ std::optional<billing_api::PspId> withdrawalPspOf(const std::optional<billing_ap
   {
     return billing_api::PspId::PayplaceCard;
   }
+
   if (service == billing_api::PayplaceService::MtbUahPayout)
   {
     return billing_api::PspId::PayplaceIban;
   }
+
   return std::nullopt;
 }
 

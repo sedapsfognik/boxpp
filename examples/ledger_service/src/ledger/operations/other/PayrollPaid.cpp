@@ -17,6 +17,7 @@ Result<JournalEntrySpec> paid(const PayrollPaid& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(payment.error);
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::PayrollPaid,
     .operation_version = chart::version1(),

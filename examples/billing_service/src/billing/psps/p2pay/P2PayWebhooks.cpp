@@ -44,6 +44,7 @@ std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx,
   {
     return internal("BalanceUpdated: " + event.error.value_or(""));
   }
+
   return events::balanceUpdated(tx, settings, *event.model);
 }
 
@@ -69,10 +70,12 @@ boxpp::Outcome<PaymentTransactionData> recordWebhook(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return payments::record(tx, settings, *row.value);
   }
+
   // The stored amount already excludes the fee, so nothing is subtracted (P2PayPp.cpp:326-327).
   return payments::record(tx,
                           settings,
@@ -93,10 +96,12 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*found.failure);
   }
+
   if (!*found.value)
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(badRequest("failed to find transaction by uuid: " + searchRequestId.value()));
   }
+
   // TODO(billing): today the latest row with this provider id is the one read; here it is the payment's
   // latest row, locked (every later P2Pay row carries the id, so they are the same row).
   const boxpp::Uuid uuid                                             = (*found.value)->uuid();
@@ -105,10 +110,12 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*latest.failure);
   }
+
   if (!*latest.value)
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("no payment transaction " + uuid.value()));
   }
+
   const PaymentTransactionData& previous = **latest.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved"; a repeated DONE answers
   // 400, which P2Pay may retry (bugs 5, 12); kept (the lock above is the one change: two concurrent DONEs no
@@ -126,6 +133,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     {
       return boxpp::Outcome<boxpp::Uuid>::fail(*recorded.failure);
     }
+
     // In-flight statuses notify nobody (DepositAPI.cpp:1214-1219).
     if (type == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
     {
@@ -135,6 +143,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
         return boxpp::Outcome<boxpp::Uuid>::fail(*notified);
       }
     }
+
     return boxpp::Outcome<boxpp::Uuid>::of(uuid);
   }
 
@@ -148,21 +157,25 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
+
   const boxpp::Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   if (!saved.ok())
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*saved.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> approved = recordWebhook(tx, settings, previous, type, saved.value->id(), searchRequestId, body);
   if (!approved.ok())
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*approved.failure);
   }
+
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(approved.value->amount().value());
   if (!credited)
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("a P2Pay deposit's amount is negative: " + std::to_string(approved.value->amount().value())));
   }
+
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = approved.value->money_type_id(),
     .currency_id   = approved.value->currency_id(),
@@ -172,11 +185,13 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("FundsOrZero: " + funds.error.value_or("")));
   }
+
   if (const std::optional<boxpp::Failure> notified =
         balanceUpdated(tx, settings, *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*notified);
   }
+
   return boxpp::Outcome<boxpp::Uuid>::of(uuid);
 }
 
@@ -190,6 +205,7 @@ boxpp::Outcome<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept
   {
     return boxpp::Outcome<P2PayDepositWebhook>::fail(badRequest("body is not a valid json"));
   }
+
   const boxpp::CreateResult<P2PayDepositWebhook> webhook = modelOfJson<P2PayDepositWebhook, P2PayDepositWebhookValidator>(body);
   if (!webhook.model)
   {
@@ -197,6 +213,7 @@ boxpp::Outcome<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept
     // nlohmann's type_error, a 500; kept as Internal. Today: P2PayPp.cpp:280-281.
     return boxpp::Outcome<P2PayDepositWebhook>::fail(internal("failed to read the P2Pay webhook: " + webhook.error.value_or("")));
   }
+
   return boxpp::Outcome<P2PayDepositWebhook>::of(*webhook.model);
 }
 
@@ -210,6 +227,7 @@ boxpp::Outcome<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& 
     // dead code, bug 4); kept as Internal. Today: P2PayPp.cpp:288-292.
     return boxpp::Outcome<P2PayDepositWebhookData>::fail(internal("failed to parse deposit webhook body: " + signedData.error.value_or("")));
   }
+
   return boxpp::Outcome<P2PayDepositWebhookData>::of(*signedData.model);
 }
 
@@ -227,6 +245,7 @@ recordDepositCallback(BillingService& billing, const billing_api::PspTxId& searc
   {
     return settled.failure;
   }
+
   return std::nullopt;
 }
 

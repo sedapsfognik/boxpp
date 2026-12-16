@@ -28,6 +28,7 @@ std::optional<std::string> DoubleFieldValidator<T>::validate(const DataReader& a
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' is missing";
   }
 
@@ -39,6 +40,7 @@ std::optional<std::string> DoubleFieldValidator<T>::validate(const DataReader& a
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 

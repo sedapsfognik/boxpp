@@ -25,6 +25,7 @@ std::optional<Funds> fundsOf(const PaymentTransactionData& row, std::int64_t cen
   {
     return std::nullopt;
   }
+
   return expectValid(FundsValidator::create({
                        .money_type_id = row.money_type_id(),
                        .currency_id   = row.currency_id(),
@@ -57,6 +58,7 @@ LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t ce
   {
     return LedgerPosting{};
   }
+
   const DepositApproved request = expectValid(DepositApprovedValidator::create({
                                                 .player_id          = row.player_id(),
                                                 .funds              = *funds,
@@ -80,6 +82,7 @@ LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_
   {
     return LedgerPosting{};
   }
+
   const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create({
                                                     .player_id        = row.player_id(),
                                                     .funds            = *funds,
@@ -103,6 +106,7 @@ LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t tot
   {
     return LedgerPosting{};
   }
+
   // TODO(billing): the tax needs its country (tax_country) in the ledger; today's code keeps it in the
   // pending amount and the payout. Until the country travels with the row, the tax stays in the payout.
   static_cast<void>(taxCents);
@@ -131,6 +135,7 @@ LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t
   {
     return LedgerPosting{};
   }
+
   const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create({
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
@@ -154,6 +159,7 @@ LedgerPosting withdrawalWithheld(const PaymentTransactionData& row, std::int64_t
   {
     return LedgerPosting{};
   }
+
   const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create({
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,

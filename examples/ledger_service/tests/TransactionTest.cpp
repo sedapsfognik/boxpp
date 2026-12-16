@@ -74,6 +74,7 @@ Snapshot snapshot(StorageReader& storage) noexcept
                                 std::make_tuple(account.balance().value(), account.seq().value(), account.status_id()));
     }
   }
+
   const StorageResult<std::vector<JournalEntryData>> entries = storage.journalEntriesAfter(std::nullopt, 100000);
   EXPECT_TRUE(entries.ok());
   const std::vector<JournalEntryData>* const journal = valueOf(entries);
@@ -241,6 +242,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
           const PostingOutcome earlierOutcome = ledger.post(earlier->second(memoryLedger));
           ASSERT_TRUE(postingWentThrough(earlierOutcome)) << earlier->first << ": " << test::refusalWords(earlierOutcome);
         }
+
         const Step* const current = boxpp::elementAt(steps, step);
         ASSERT_TRUE(current);
         const Snapshot clean = snapshot(*memoryLedger.storage);
@@ -254,6 +256,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
           ASSERT_TRUE(postingWentThrough(outcome)) << test::refusalWords(outcome);
           break;
         }
+
         if (fault == StorageFault::Retryable)
         {
           ASSERT_TRUE(postingWentThrough(outcome)) << "a dead transaction is retried: " << test::refusalWords(outcome);
@@ -265,6 +268,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
           const PostingOutcome again = ledger.post(current->second(memoryLedger));
           ASSERT_TRUE(postingWentThrough(again)) << test::refusalWords(again);
         }
+
         // Exactly once: the same request again is AlreadyPosted (or NothingToPost for a step
         // that moves nothing).
         const PostingOutcome repeat = ledger.post(current->second(memoryLedger));

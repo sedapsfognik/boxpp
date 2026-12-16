@@ -27,6 +27,7 @@ bool columnValue(const SqlppRowWriterBase::FieldValue& field, std::optional<int6
     value = numberFromText<int64_t>(*text);
     return value.has_value();
   }
+
   return true;
 }
 
@@ -53,6 +54,7 @@ bool columnValue(const SqlppRowWriterBase::FieldValue& field, std::optional<uint
     value = numberFromText<uint64_t>(*text);
     return value.has_value();
   }
+
   return true;
 }
 
@@ -79,6 +81,7 @@ bool columnValue(const SqlppRowWriterBase::FieldValue& field, std::optional<doub
     value = numberFromText<double>(*text);
     return value.has_value();
   }
+
   return true;
 }
 
@@ -104,6 +107,7 @@ bool columnValue(const SqlppRowWriterBase::FieldValue& field, std::optional<std:
   {
     value = std::string(*flag ? "1" : "0");
   }
+
   return true;
 }
 
@@ -129,6 +133,7 @@ bool columnValue(const SqlppRowWriterBase::FieldValue& field, std::optional<bool
   {
     value = !text->empty() && *text != "0" && *text != "false";
   }
+
   return true;
 }
 

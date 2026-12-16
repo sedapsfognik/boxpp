@@ -21,6 +21,7 @@ std::string quoteValue(const std::string& value) noexcept
   {
     return "'" + value + "'";
   }
+
   return "'" + std::string(slice(value, 0, kMaxQuoted)) + "...' (" + std::to_string(value.size()) + " characters)";
 }
 
@@ -82,6 +83,7 @@ bool StringFieldValidator::setPattern(const std::string& regexPattern) noexcept
   {
     return false;
   }
+
   pattern_ = regexPattern;
   return true;
 }
@@ -110,11 +112,13 @@ std::optional<std::string> StringFieldValidator::validate(const DataReader& adap
     {
       return std::nullopt;
     }
+
     std::string message = "Field '" + fieldName + "' is missing from JSON object";
     if (example_)
     {
       message += ". Example: \"" + *example_ + "\"";
     }
+
     return message;
   }
 
@@ -126,6 +130,7 @@ std::optional<std::string> StringFieldValidator::validate(const DataReader& adap
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 
@@ -152,6 +157,7 @@ std::optional<std::string> StringFieldValidator::validate(const DataReader& adap
     {
       message << ". Example: \"" << *example_ << "\"";
     }
+
     return message.str();
   }
 
@@ -163,6 +169,7 @@ std::optional<std::string> StringFieldValidator::validate(const DataReader& adap
     {
       message << ". Example: \"" << *example_ << "\"";
     }
+
     return message.str();
   }
 
@@ -177,11 +184,13 @@ std::optional<std::string> StringFieldValidator::validate(const DataReader& adap
         message << "Field '" << fieldName << "' value could not be checked against pattern '" << *pattern_ << "'";
         return message.str();
       }
+
       message << "Field '" << fieldName << "' value " << quoteValue(v) << " does not match pattern '" << *pattern_ << "'";
       if (example_)
       {
         message << ". Example: \"" << *example_ << "\"";
       }
+
       return message.str();
     }
   }
@@ -201,6 +210,7 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
     {
       message << ". Example: \"" << *example_ << "\"";
     }
+
     return message.str();
   }
 
@@ -212,6 +222,7 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
     {
       message << ". Example: \"" << *example_ << "\"";
     }
+
     return message.str();
   }
 
@@ -226,11 +237,13 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
         message << "Field '" << fieldName << "' value could not be checked against pattern '" << *pattern_ << "'";
         return message.str();
       }
+
       message << "Field '" << fieldName << "' value " << quoteValue(value) << " does not match pattern '" << *pattern_ << "'";
       if (example_)
       {
         message << ". Example: \"" << *example_ << "\"";
       }
+
       return message.str();
     }
   }

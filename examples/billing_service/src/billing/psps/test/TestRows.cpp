@@ -26,6 +26,7 @@ boxpp::Outcome<NewPaymentTransactionData> testRow(const boxpp::Uuid& uuid,
     return boxpp::Outcome<NewPaymentTransactionData>::fail(
       billing::internal("a Test payment row refused its amount " + std::to_string(amount) + " or its provider id"));
   }
+
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = uuid,
     .player_id                = player,

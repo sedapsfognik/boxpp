@@ -48,11 +48,13 @@ boxpp::Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
   }
+
   if (!*latest.value)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
+
   return boxpp::Outcome<PaymentTransactionData>::of(**latest.value);
 }
 
@@ -62,6 +64,7 @@ boxpp::Outcome<PspAnswer> approve(const BillingService& billing, const Withdrawa
   {
     return boxpp::Outcome<PspAnswer>::fail(*noIp);
   }
+
   const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
   // TODO(billing): review — changed from today: the original request and its stored data were checked
   // before the payment was locked and the transition checked; here after (only which 400 comes first
@@ -74,6 +77,7 @@ boxpp::Outcome<PspAnswer> approve(const BillingService& billing, const Withdrawa
       {
         return boxpp::Outcome<PspAnswer>::fail(*latest.failure);
       }
+
       return approveLocked(tx, billing, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
   return paid;
@@ -89,16 +93,19 @@ boxpp::Outcome<PspAnswer> reject(const BillingService& billing, const boxpp::Uui
       {
         return latest;
       }
+
       if (const std::optional<boxpp::Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*refused);
       }
+
       return recordDecline(tx, billing.settings(), *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
     });
   if (!declined.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*declined.failure);
   }
+
   // TODO(account_service): today the reject e-mails the player (template WithdrawalDecline, the comment's
   // text as `comment`); account_service must send it on the WithdrawalDeclinedByPrm row's event. Today:
   // WithdrawalAPI.cpp:1233, 3017-3043.
@@ -115,16 +122,19 @@ boxpp::Outcome<PspAnswer> cancel(const BillingService& billing, const boxpp::Uui
       {
         return latest;
       }
+
       const boxpp::Outcome<std::optional<PaymentTransactionData>> original = tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*original.failure);
       }
+
       if (!*original.value)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
+
       return cancelWithdrawal(tx,
                               billing.settings(),
                               (*original.value)->id(),
@@ -136,6 +146,7 @@ boxpp::Outcome<PspAnswer> cancel(const BillingService& billing, const boxpp::Uui
   {
     return boxpp::Outcome<PspAnswer>::fail(*cancelled.failure);
   }
+
   return boxpp::Outcome<PspAnswer>::of(terminalAnswer());
 }
 
@@ -159,6 +170,7 @@ boxpp::Outcome<PspAnswer> reviewWithdrawal(const BillingService& billing, const 
   {
     return boxpp::Outcome<PspAnswer>::fail(*parsed.failure);
   }
+
   // The comment's manager stands in for an actor the body doesn't name.
   const std::optional<std::uint64_t> actorTgId = actorOfBody ? actorOfBody : *parsed.value ? (*parsed.value)->tg_manager_id() : std::nullopt;
   const ReviewComment comment                  = *parsed.value ? **parsed.value : noComment();
@@ -167,6 +179,7 @@ boxpp::Outcome<PspAnswer> reviewWithdrawal(const BillingService& billing, const 
     return boxpp::Outcome<PspAnswer>::fail(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "comment is required for risk manager reject/cancel"));
   }
+
   const std::string envelope = reviewEnvelope(action, comment, actorTgId);
 
   // Today's single lane (WithdrawalAPI.cpp:262-283): APPROVED is WithdrawalApprovedByPrm, REJECTED
@@ -180,6 +193,7 @@ boxpp::Outcome<PspAnswer> reviewWithdrawal(const BillingService& billing, const 
     case billing_api::RiskManagerReviewAction::Cancelled:
       return cancel(billing, request.withdrawal_request_uuid(), envelope);
   }
+
   return boxpp::Outcome<PspAnswer>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action"));
 }
 

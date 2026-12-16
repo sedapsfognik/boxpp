@@ -83,10 +83,12 @@ StorageStatus addLinks(sqlpp::postgresql::connection& connection,
                                                 {
                                                   return failureOf(owner);
                                                 }
+
                                                 if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, *owner.value))
                                                 {
                                                   fields->links.push_back(link);
                                                 }
+
                                                 return std::nullopt;
                                               });
 }
@@ -109,6 +111,7 @@ StorageStatus addTransfers(sqlpp::postgresql::connection& connection,
                                             {
                                               fields->transfers.push_back(transfer);
                                             }
+
                                             return std::nullopt;
                                           });
 }
@@ -131,6 +134,7 @@ StorageStatus addPostings(sqlpp::postgresql::connection& connection,
                                            {
                                              fields->postings.push_back(posting);
                                            }
+
                                            return std::nullopt;
                                          });
 }
@@ -146,8 +150,10 @@ StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std::map<J
     {
       return StorageResult<std::vector<JournalEntryData>>::fail(corrupt("ledger_journal_entry", journalEntry.error));
     }
+
     journalEntries.push_back(*journalEntry.value);
   }
+
   return StorageResult<std::vector<JournalEntryData>>::of(std::move(journalEntries));
 }
 
@@ -175,6 +181,7 @@ StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& conn
   {
     return idFrom<AccountId>(row->id.value(), "ledger_account");
   }
+
   auto created = connection(sqlpp::postgresql::insert_into(accounts)
                               .set(accounts.typeId      = enumAsBigint(account.type_id()),
                                    accounts.ownerId     = asBigint(account.owner_id()),
@@ -189,12 +196,14 @@ StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& conn
   {
     return idFrom<AccountId>(row->id.value(), "ledger_account");
   }
+
   auto again            = connection(sqlpp::select(accounts.id).from(accounts).where(identifiedBy(accounts, account)));
   const auto* const row = firstRow(again);
   if (!row)
   {
     return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + jsonText(account) + " neither created nor found");
   }
+
   return idFrom<AccountId>(row->id.value(), "ledger_account");
 }
 
@@ -206,6 +215,7 @@ StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql::connec
   {
     return StorageResult<std::vector<JournalEntryData>>::of({});
   }
+
   const std::int64_t lowestId  = asBigint(first->id());
   const std::int64_t highestId = asBigint(last->id());
   std::map<JournalEntryId, JournalEntryData::Fields> fieldsById;
@@ -213,18 +223,22 @@ StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql::connec
   {
     fieldsById.insert_or_assign(header.id(), journalEntryFields(header));
   }
+
   if (const StorageStatus failed = addLinks(connection, lowestId, highestId, fieldsById))
   {
     return StorageResult<std::vector<JournalEntryData>>::fail(*failed);
   }
+
   if (const StorageStatus failed = addTransfers(connection, lowestId, highestId, fieldsById))
   {
     return StorageResult<std::vector<JournalEntryData>>::fail(*failed);
   }
+
   if (const StorageStatus failed = addPostings(connection, lowestId, highestId, fieldsById))
   {
     return StorageResult<std::vector<JournalEntryData>>::fail(*failed);
   }
+
   return journalEntriesFrom(fieldsById);
 }
 
@@ -237,15 +251,18 @@ StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp::postgr
   {
     return StorageResult<std::optional<JournalEntryData>>::fail(failureOf(header));
   }
+
   if (!header.value->has_value())
   {
     return StorageResult<std::optional<JournalEntryData>>::of(std::nullopt);
   }
+
   const StorageResult<std::vector<JournalEntryData>> whole = withParts(connection, {**header.value});
   if (!whole.ok())
   {
     return StorageResult<std::optional<JournalEntryData>>::fail(failureOf(whole));
   }
+
   const JournalEntryData* const journalEntry = boxpp::firstOf(*whole.value);
   return journalEntry ? StorageResult<std::optional<JournalEntryData>>::of(*journalEntry) : StorageResult<std::optional<JournalEntryData>>::of(std::nullopt);
 }

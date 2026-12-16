@@ -40,6 +40,7 @@ std::string base64UrlDecode(const std::string& input) noexcept
       c = '/';
     }
   }
+
   // Add padding
   while (base64.length() % 4 != 0)
   {
@@ -62,6 +63,7 @@ std::string base64UrlDecode(const std::string& input) noexcept
   {
     decoded.clear();
   }
+
   return decoded;
 }
 
@@ -122,9 +124,11 @@ bool authorizeJwt(const HttpRequest& req, Pistache::Http::ResponseWriter& res, c
     {
       spdlog::warn("[http] 401 missing token ({}): {} {}", given.where, req.methodName(), req.path());
     }
+
     sendHttpError(res, Pistache::Http::Code::Unauthorized, given.where + " required");
     return false;
   }
+
   const std::string& token = *given.value;
   // header.payload.signature
   const std::uint64_t firstDot  = token.find('.');
@@ -134,6 +138,7 @@ bool authorizeJwt(const HttpRequest& req, Pistache::Http::ResponseWriter& res, c
     sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT format");
     return false;
   }
+
   const std::string headerPayload(slice(token, 0, secondDot));
   const std::string signatureBase64(slice(token, secondDot + 1));
   const std::string payloadBase64(slice(token, firstDot + 1, secondDot - firstDot - 1));
@@ -142,12 +147,14 @@ bool authorizeJwt(const HttpRequest& req, Pistache::Http::ResponseWriter& res, c
     sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT signature");
     return false;
   }
+
   const std::optional<std::int64_t> expiresAt = extractJwtExp(base64UrlDecode(payloadBase64));
   if (expiresAt && static_cast<std::int64_t>(std::time(nullptr)) >= *expiresAt)
   {
     sendHttpError(res, Pistache::Http::Code::Unauthorized, "JWT token expired");
     return false;
   }
+
   return true;
 }
 

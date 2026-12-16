@@ -58,6 +58,7 @@ std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx,
   {
     return internal("BalanceUpdated: " + event.error.value_or(""));
   }
+
   return events::balanceUpdated(tx, settings, *event.model);
 }
 
@@ -77,6 +78,7 @@ boxpp::Outcome<PaymentTransactionData> recordCallback(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("a Kvitum delta is not Cents: " + std::to_string(delta)));
   }
+
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, type);
   fields.currency_id                       = billing.exchange().baseCurrency();
   fields.amount                            = *amount;
@@ -91,10 +93,12 @@ boxpp::Outcome<PaymentTransactionData> recordCallback(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return payments::record(tx, billing.settings(), *row.value);
   }
+
   return payments::record(tx,
                           billing.settings(),
                           *row.value,
@@ -118,10 +122,12 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*latest.failure);
   }
+
   if (!*latest.value)
   {
     return Settled::fail(badRequest("No transaction found by uuid: " + orderId));
   }
+
   const PaymentTransactionData& previous = **latest.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after a decline
   // credits, and a repeated success answers 400, which Kvitum may retry (bugs 4, 11); kept (the lock above
@@ -138,6 +144,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "No currency exists for this Kvitum code"));
   }
+
   const std::string clientPrice          = callback.client_price().value_or("");
   const std::optional<std::int64_t> paid = paidCents(clientPrice);
   if (!paid)
@@ -145,6 +152,7 @@ Settled settle(BillingTx& tx,
     // TODO(billing): today boost::bad_lexical_cast, a 500 on every retry (bug 3); kept as Internal.
     return Settled::fail(internal("bad lexical cast: client_price " + clientPrice));
   }
+
   const std::string stored = callbackJson(fields);
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate
   // needs no call).
@@ -159,8 +167,10 @@ Settled settle(BillingTx& tx,
     {
       return Settled::fail(*recorded.failure);
     }
+
     return Settled::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
+
   // TODO(billing): the fee is the latest row's, which is 0 when that row is a failed conversion (today a
   // NULL read as a value, bug 16); kept. Today: KvitumPp.cpp:125-126.
   const std::int64_t delta                = *base.value - previous.fee().value();
@@ -173,11 +183,13 @@ Settled settle(BillingTx& tx,
     {
       return Settled::fail(*declined.failure);
     }
+
     if (const std::optional<boxpp::Failure> notified =
           balanceUpdated(tx, billing.settings(), *declined.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
     {
       return Settled::fail(*notified);
     }
+
     return Settled::of(std::nullopt);
   }
 
@@ -187,6 +199,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("negative deposit delta: " + std::to_string(delta)));
   }
+
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = previous.player_id(),
     .psp_id          = billing_api::PspId::Kvitum,
@@ -197,21 +210,25 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
+
   const boxpp::Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   if (!saved.ok())
   {
     return Settled::fail(*saved.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> approved = recordCallback(tx, billing, previous, type, delta, saved.value->id(), orderId, stored);
   if (!approved.ok())
   {
     return Settled::fail(*approved.failure);
   }
+
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(delta);
   if (!credited)
   {
     return Settled::fail(internal("a Kvitum delta is not CentsOrZero: " + std::to_string(delta)));
   }
+
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = approved.value->money_type_id(),
     .currency_id   = approved.value->currency_id(),
@@ -221,11 +238,13 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("FundsOrZero: " + funds.error.value_or("")));
   }
+
   if (const std::optional<boxpp::Failure> notified =
         balanceUpdated(tx, billing.settings(), *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return Settled::fail(*notified);
   }
+
   return Settled::of(std::nullopt);
 }
 
@@ -246,6 +265,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
   {
     return settled.failure;
   }
+
   return *settled.value;
 }
 

@@ -28,12 +28,14 @@ std::map<std::string, RmqRoute> routesOfQueue(BaseService& service, const std::v
     {
       continue;
     }
+
     byValue.insert_or_assign(route.discriminator, route);
     if (!route.responseExchange.empty())
     {
       service.getRmq(route.responseConnection).declareExchange(route.responseExchange, "topic");
     }
   }
+
   return byValue;
 }
 
@@ -54,8 +56,10 @@ void dispatchRmqMessage(BaseService& service,
       service.getRmq(queue.connection).nack(deliveryTag, /*requeue=*/false);
       return;
     }
+
     value = *discriminator.value;
   }
+
   const auto route = routes.find(value);
   if (route == routes.end())
   {
@@ -63,6 +67,7 @@ void dispatchRmqMessage(BaseService& service,
     service.getRmq(queue.connection).nack(deliveryTag, /*requeue=*/false);
     return;
   }
+
   route->second.handler(service, route->second, body, deliveryTag);
 }
 
@@ -79,11 +84,13 @@ void bindRmqRoutes(BaseService& service, const std::vector<RmqRoute>& routes, co
       client.declareExchange(exchange, "topic");
       client.bindQueue(queue.queue, exchange, routingKey);
     }
+
     const std::map<std::string, RmqRoute> queueRoutes = routesOfQueue(service, routes, queue);
     if (queueRoutes.empty())
     {
       spdlog::error("[rmq] queue {} has no handler — every message will be nacked", queue.queue);
     }
+
     client.consume(queue.queue,
                    [&service, queue, queueRoutes](const std::string& body, const std::string& /*routingKey*/, const std::uint64_t deliveryTag)
                    {

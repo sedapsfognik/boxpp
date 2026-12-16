@@ -14,6 +14,7 @@ Model expectValid(const boxpp::CreateResult<Model>& made, std::string_view what)
   {
     boxpp::fatal(std::string(what) + " refused valid parts: " + made.error.value_or(""));
   }
+
   return *made.model;
 }
 

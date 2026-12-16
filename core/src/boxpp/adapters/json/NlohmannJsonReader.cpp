@@ -35,6 +35,7 @@ std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out
   {
     return "Value out of range for target type";
   }
+
   out = static_cast<T>(raw);
   return std::nullopt;
 }
@@ -46,6 +47,7 @@ std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& 
   {
     return "Value out of range for target type";
   }
+
   out = static_cast<T>(raw);
   return std::nullopt;
 }
@@ -104,14 +106,17 @@ std::optional<std::string> NlohmannJsonReader::hasField(const std::string_view f
 
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (!json_.contains(std::string(fieldName)))
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   return std::nullopt;
 }
 
@@ -121,6 +126,7 @@ const nlohmann::json* NlohmannJsonReader::findField(const std::string_view field
   {
     return nullptr;
   }
+
   const auto it = json_.find(std::string(fieldName));
   return it == json_.end() ? nullptr : &*it;
 }
@@ -149,24 +155,29 @@ std::optional<std::string> NlohmannJsonReader::isNullField(const std::string_vie
 
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (const std::optional<std::string> error = hasField(fieldName))
   {
     return error;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (!field.is_null())
   {
     return "Field '" + std::string(fieldName) + "' is not null";
   }
+
   return std::nullopt;
 }
 
@@ -177,11 +188,13 @@ std::optional<std::string> NlohmannJsonReader::getInt8Field(const std::string_vi
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -192,11 +205,13 @@ std::optional<std::string> NlohmannJsonReader::getInt16Field(const std::string_v
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -207,11 +222,13 @@ std::optional<std::string> NlohmannJsonReader::getInt32Field(const std::string_v
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -231,29 +248,35 @@ std::optional<std::string> NlohmannJsonReader::getInt64Field(const std::string_v
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   // Field missing: set nullopt, return no error
   if (!json_.contains(std::string(fieldName)))
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (field.is_number_integer())
   {
     value = json_.value(std::string(fieldName), int64_t{});
     return std::nullopt;
   }
+
   if (field.is_number_unsigned())
   {
     const uint64_t raw = json_.value(std::string(fieldName), uint64_t{});
@@ -261,9 +284,11 @@ std::optional<std::string> NlohmannJsonReader::getInt64Field(const std::string_v
     {
       return "Field '" + std::string(fieldName) + "' value too large for int64";
     }
+
     value = static_cast<int64_t>(raw);
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not an integer";
 }
 
@@ -274,11 +299,13 @@ std::optional<std::string> NlohmannJsonReader::getUInt8Field(const std::string_v
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -289,11 +316,13 @@ std::optional<std::string> NlohmannJsonReader::getUInt16Field(const std::string_
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -304,11 +333,13 @@ std::optional<std::string> NlohmannJsonReader::getUInt32Field(const std::string_
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -328,29 +359,35 @@ std::optional<std::string> NlohmannJsonReader::getUInt64Field(const std::string_
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   // Field missing: set nullopt, return no error
   if (!json_.contains(std::string(fieldName)))
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (field.is_number_unsigned())
   {
     value = json_.value(std::string(fieldName), uint64_t{});
     return std::nullopt;
   }
+
   if (field.is_number_integer())
   {
     const int64_t raw = json_.value(std::string(fieldName), int64_t{});
@@ -358,9 +395,11 @@ std::optional<std::string> NlohmannJsonReader::getUInt64Field(const std::string_
     {
       return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
     }
+
     value = static_cast<uint64_t>(raw);
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not an unsigned integer";
 }
 
@@ -380,21 +419,26 @@ std::optional<std::string> NlohmannJsonReader::isStringField(const std::string_v
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (const std::optional<std::string> error = hasField(fieldName))
   {
     return error;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr || !found->is_string())
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
   }
+
   return std::nullopt;
 }
 
@@ -414,28 +458,34 @@ std::optional<std::string> NlohmannJsonReader::getStringField(const std::string_
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   // Field missing: set nullopt, return no error
   if (!json_.contains(std::string(fieldName)))
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (!field.is_string())
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
   }
+
   value = json_.value(std::string(fieldName), std::string{});
   return std::nullopt;
 }
@@ -456,21 +506,26 @@ std::optional<std::string> NlohmannJsonReader::isBoolField(const std::string_vie
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (const std::optional<std::string> error = hasField(fieldName))
   {
     return error;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr || !found->is_boolean())
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
   }
+
   return std::nullopt;
 }
 
@@ -490,28 +545,34 @@ std::optional<std::string> NlohmannJsonReader::getBoolField(const std::string_vi
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   // Field missing: set nullopt, return no error
   if (!json_.contains(std::string(fieldName)))
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (!field.is_boolean())
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
   }
+
   value = json_.value(std::string(fieldName), bool{});
   return std::nullopt;
 }
@@ -532,43 +593,52 @@ std::optional<std::string> NlohmannJsonReader::getF64Field(const std::string_vie
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   // Field missing: set nullopt, return no error
   if (!json_.contains(std::string(fieldName)))
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (!field.is_number())
   {
     return "Field '" + std::string(fieldName) + "' is not a number";
   }
+
   if (field.is_number_float())
   {
     value = json_.value(std::string(fieldName), double{});
     return std::nullopt;
   }
+
   if (field.is_number_integer())
   {
     value = static_cast<double>(json_.value(std::string(fieldName), int64_t{}));
     return std::nullopt;
   }
+
   if (field.is_number_unsigned())
   {
     value = static_cast<double>(json_.value(std::string(fieldName), uint64_t{}));
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' failed to extract numeric value";
 }
 
@@ -579,15 +649,18 @@ std::optional<std::string> NlohmannJsonReader::getF32Field(const std::string_vie
   {
     return error;
   }
+
   if (!asDouble.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (*asDouble < -static_cast<double>(std::numeric_limits<float>::max()) || *asDouble > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
+
   value = static_cast<float>(*asDouble);
   return std::nullopt;
 }
@@ -608,21 +681,26 @@ std::optional<std::string> NlohmannJsonReader::isArrayField(const std::string_vi
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (const std::optional<std::string> error = hasField(fieldName))
   {
     return error;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr || !found->is_array())
   {
     return "Field '" + std::string(fieldName) + "' is not an array";
   }
+
   return std::nullopt;
 }
 
@@ -642,21 +720,26 @@ std::optional<std::string> NlohmannJsonReader::isNestedObjectField(const std::st
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (const std::optional<std::string> error = hasField(fieldName))
   {
     return error;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr || !found->is_object())
   {
     return "Field '" + std::string(fieldName) + "' is not an object";
   }
+
   return std::nullopt;
 }
 
@@ -676,26 +759,32 @@ std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(const std::stri
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (const std::optional<std::string> error = hasField(fieldName))
   {
     return error;
   }
+
   const nlohmann::json* const found = findField(fieldName);
   if (found == nullptr)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& field = *found;
   if (!field.is_array())
   {
     return "Field '" + std::string(fieldName) + "' is not an array";
   }
+
   size = field.size();
   return std::nullopt;
 }
@@ -716,17 +805,21 @@ std::unique_ptr<DataReader> NlohmannJsonReader::getArrayFieldElement(const std::
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return nullptr;
   }
+
   const auto it = json_.find(std::string(fieldName));
   if (it == json_.end() || !it->is_array())
   {
     return nullptr;
   }
+
   if (index >= it->size())
   {
     return nullptr;
@@ -737,6 +830,7 @@ std::unique_ptr<DataReader> NlohmannJsonReader::getArrayFieldElement(const std::
   {
     return nullptr;
   }
+
   const nlohmann::json& elem = *elemPtr;
 
   // For object or array elements, return a reader over the element itself so
@@ -769,17 +863,21 @@ std::unique_ptr<DataReader> NlohmannJsonReader::getNestedObjectField(const std::
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return nullptr;
   }
+
   const auto it = json_.find(std::string(fieldName));
   if (it == json_.end() || !it->is_object())
   {
     return nullptr;
   }
+
   return std::make_unique<NlohmannJsonReader>(*it);
 }
 
@@ -799,17 +897,21 @@ std::optional<std::string> NlohmannJsonReader::getRawJsonField(const std::string
       parseOk_ = true;
       parseError_.clear();
     }
+
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (!json_.contains(std::string(fieldName)))
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   // For string nodes the content IS the JSON payload (the user supplied a
   // serialized JSON string). For all other node types (array, object, number,
   // bool) dump() the node itself to produce the JSON text.
@@ -818,6 +920,7 @@ std::optional<std::string> NlohmannJsonReader::getRawJsonField(const std::string
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const nlohmann::json& node = *found;
   if (node.is_string())
   {
@@ -827,6 +930,7 @@ std::optional<std::string> NlohmannJsonReader::getRawJsonField(const std::string
   {
     value = node.dump();
   }
+
   return std::nullopt;
 }
 
@@ -836,6 +940,7 @@ std::optional<std::string> NlohmannJsonReader::unknownField(const std::vector<st
   {
     return std::nullopt;
   }
+
   for (const auto& item : json_.items())
   {
     if (std::find(known.begin(), known.end(), std::string_view(item.key())) == known.end())
@@ -843,6 +948,7 @@ std::optional<std::string> NlohmannJsonReader::unknownField(const std::vector<st
       return item.key();
     }
   }
+
   return std::nullopt;
 }
 

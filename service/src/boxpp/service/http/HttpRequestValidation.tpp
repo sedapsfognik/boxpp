@@ -26,6 +26,7 @@ bool validateHttpHeaders(const HeaderModel& headers, const HttpRequest& req, Pis
     detail::rejectHttpInput(res, "Header", "header", *error);
     return false;
   }
+
   return true;
 }
 
@@ -38,6 +39,7 @@ std::shared_ptr<Model> parseJsonBody(const HttpRequest& req, Pistache::Http::Res
     detail::rejectHttpBody(res, *body.error);
     return nullptr;
   }
+
   return body.model;
 }
 
@@ -49,6 +51,7 @@ std::optional<std::vector<std::shared_ptr<Model>>> parseJsonListBody(const HttpR
   {
     return std::nullopt;
   }
+
   std::vector<std::shared_ptr<Model>> items;
   items.reserve(readers->size());
   std::uint64_t index = 0; // the element's index, for the error
@@ -60,9 +63,11 @@ std::optional<std::vector<std::shared_ptr<Model>>> parseJsonListBody(const HttpR
       detail::rejectHttpBody(res, "[" + std::to_string(index) + "] " + *item.error);
       return std::nullopt;
     }
+
     items.push_back(item.model);
     ++index;
   }
+
   return items;
 }
 
@@ -76,6 +81,7 @@ std::shared_ptr<Model> validateHttpQuery(const HttpRequest& req, Pistache::Http:
     detail::rejectHttpInput(res, "Query", "query", *query.error);
     return nullptr;
   }
+
   return query.model;
 }
 
@@ -89,6 +95,7 @@ std::shared_ptr<Model> validateHttpPathParams(const HttpRequest& req, Pistache::
     detail::rejectHttpInput(res, "Path parameter", "path param", *pathParams.error);
     return nullptr;
   }
+
   return pathParams.model;
 }
 
@@ -102,6 +109,7 @@ std::shared_ptr<Model> validateHttpMultipart(const HttpRequest& req, Pistache::H
     detail::rejectHttpInput(res, "Multipart", "multipart", *multipart.error);
     return nullptr;
   }
+
   return multipart.model;
 }
 

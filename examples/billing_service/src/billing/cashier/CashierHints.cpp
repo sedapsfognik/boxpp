@@ -18,6 +18,7 @@ std::int64_t cashierMinDeposit(std::int64_t rowMinimum, const std::optional<Fund
   {
     return rowMinimum;
   }
+
   return trafficMinimum->amount().value() < rowMinimum ? rowMinimum : trafficMinimum->amount().value();
 }
 
@@ -48,6 +49,7 @@ std::int64_t minWithdrawalOf(const std::vector<billing_api::CentsOrZero>& steps,
   {
     return 0;
   }
+
   const std::uint64_t last                   = static_cast<std::uint64_t>(steps.size()) - 1;
   const billing_api::CentsOrZero* const step = boxpp::elementAt(steps, std::min(finishedWithdrawals, last));
   return step ? step->value() : 0;

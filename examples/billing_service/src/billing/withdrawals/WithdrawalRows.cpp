@@ -18,6 +18,7 @@ boxpp::Outcome<NewPaymentTransactionData> decisionRow(const PaymentTransactionDa
   {
     return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("a withdrawal row's fee or tax is negative"));
   }
+
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(from, type);
   fields.fee                               = *feeCents;
   fields.country_tax                       = *taxCents;

@@ -41,6 +41,7 @@ boxpp::Outcome<nlohmann::json> documentOf(const boxpp::HttpRequest& request) noe
     // TODO(billing): review — changed from today: a body that isn't JSON threw (500); here it is a 400.
     return boxpp::Outcome<nlohmann::json>::fail(badRequest("Invalid JSON received from Payplace"));
   }
+
   return boxpp::Outcome<nlohmann::json>::of(document);
 }
 
@@ -64,6 +65,7 @@ std::optional<boxpp::Failure> keyRefusal(std::string_view signature, std::string
   {
     return badRequest("Signature check failed");
   }
+
   return std::nullopt;
 }
 
@@ -77,10 +79,12 @@ boxpp::Outcome<PayplaceInvoice> invoiceOf(const boxpp::HttpRequest& request) noe
     // is refused with the validator's words.
     return boxpp::Outcome<PayplaceInvoice>::fail(badRequest("missing 'data': " + invoice.error.value_or("")));
   }
+
   if (!invoice.model->data().attributes())
   {
     return boxpp::Outcome<PayplaceInvoice>::fail(badRequest("missing 'attributes' in 'data'"));
   }
+
   return boxpp::Outcome<PayplaceInvoice>::of(*invoice.model);
 }
 
@@ -97,21 +101,25 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkDepositSignature(const b
   {
     return badRequest("Invalid Payplace header provided - no 'x-signature' is found");
   }
+
   const boxpp::Outcome<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
     return document.failure;
   }
+
   const std::optional<billing_api::PspId> psp = depositPspOf(serviceNamed(*document.value, depositService));
   if (!psp)
   {
     return unprocessableService(*document.value, depositService);
   }
+
   const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
   if (!settings)
   {
     return internal("Payplace is not configured (psps.payplace)");
   }
+
   return keyRefusal(*signature, accountsOf(*settings, *psp).payin().private_api_key(), request);
 }
 
@@ -122,21 +130,25 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(cons
   {
     return badRequest("Invalid Payplace header provided - no 'x-signature' is found");
   }
+
   const boxpp::Outcome<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
     return document.failure;
   }
+
   const std::optional<billing_api::PspId> psp = withdrawalPspOf(serviceNamed(*document.value, withdrawalService));
   if (!psp)
   {
     return unprocessableService(*document.value, withdrawalService);
   }
+
   const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
   if (!settings)
   {
     return internal("Payplace is not configured (psps.payplace)");
   }
+
   return keyRefusal(*signature, accountsOf(*settings, *psp).payout().private_api_key(), request);
 }
 
@@ -147,17 +159,20 @@ std::optional<boxpp::Failure> PayplaceIntegration::depositWebhook(const boxpp::H
   {
     return document.failure;
   }
+
   const std::optional<billing_api::PayplaceService> service = serviceNamed(*document.value, depositService);
   const std::optional<billing_api::PspId> psp               = depositPspOf(service);
   if (!service || !psp)
   {
     return unprocessableService(*document.value, depositService);
   }
+
   const boxpp::Outcome<PayplaceInvoice> invoice = invoiceOf(request);
   if (!invoice.ok())
   {
     return invoice.failure;
   }
+
   return recordDepositCallback(billing_, *psp, *service, *invoice.value, request.body());
 }
 
@@ -168,16 +183,19 @@ std::optional<boxpp::Failure> PayplaceIntegration::withdrawalWebhook(const boxpp
   {
     return document.failure;
   }
+
   const std::optional<billing_api::PspId> psp = withdrawalPspOf(serviceNamed(*document.value, withdrawalService));
   if (!psp)
   {
     return unprocessableService(*document.value, withdrawalService);
   }
+
   const boxpp::Outcome<PayplaceInvoice> invoice = invoiceOf(request);
   if (!invoice.ok())
   {
     return invoice.failure;
   }
+
   return recordPayoutCallback(billing_, *psp, *invoice.value, *document.value, request.body());
 }
 

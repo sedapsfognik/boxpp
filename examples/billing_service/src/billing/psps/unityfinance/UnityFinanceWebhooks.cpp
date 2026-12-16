@@ -58,6 +58,7 @@ std::optional<boxpp::Failure> notify(BillingTx& tx, const BillingSettings& setti
   {
     return std::nullopt;
   }
+
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
   const boxpp::CreateResult<FundsOrZero> delta           = approved && credited ? FundsOrZeroValidator::create({
                                                                                     .money_type_id = row.money_type_id(),
@@ -77,6 +78,7 @@ std::optional<boxpp::Failure> notify(BillingTx& tx, const BillingSettings& setti
   {
     return internal("BalanceUpdated: " + event.error.value_or(""));
   }
+
   return events::balanceUpdated(tx, settings, *event.model);
 }
 
@@ -96,6 +98,7 @@ Settled conversionFailed(BillingTx& tx,
   {
     return Settled::fail(internal("a UnityFinance amount is out of range"));
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
@@ -117,11 +120,13 @@ Settled conversionFailed(BillingTx& tx,
   {
     return Settled::fail(*row.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::fail(*recorded.failure);
   }
+
   return Settled::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
 }
 
@@ -139,10 +144,12 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*latestRead.failure);
   }
+
   if (!*latestRead.value)
   {
     return Settled::fail(badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.ik_pm_no()));
   }
+
   const PaymentTransactionData& latest = **latestRead.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after canceled or
   // expired credits, and a repeated success answers 400, which UnityFinance may retry (bugs 4, nuance 14);
@@ -151,6 +158,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished"));
   }
+
   // The amount and fee recorded at link generation (today's two sub-selects `a` and `b`). TODO(billing):
   // without a link row (its generation failed) both read as 0 today, and a success then credits 0; kept.
   const boxpp::Outcome<std::optional<PaymentTransactionData>> linkRead =
@@ -159,16 +167,19 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*linkRead.failure);
   }
+
   const std::optional<PaymentTransactionData>& link = *linkRead.value;
   if (!link && latest.type_id() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
   {
     return Settled::fail(internal(billing_api::DepositErrorCode::DepositInsufficientData, "No initial amount found"));
   }
+
   // TODO(billing): the checkout id is checked after the payment is read (bug 10); kept.
   if (notification.ik_co_id() != settings.checkout_id())
   {
     return Settled::fail(badRequest(billing_api::DepositErrorCode::DepositDataMismatch, "checkoutId is different: " + notification.ik_co_id()));
   }
+
   const boxpp::Outcome<billing_api::TransactionType> type = depositRowTypeOf(notification.ik_inv_st());
   if (!type.ok())
   {
@@ -182,6 +193,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("bad lexical cast: ik_am " + notification.ik_am()));
   }
+
   // TODO(billing): ik_cur and ik_am are not compared with the invoice (nuance 13); kept.
   const std::optional<billing_api::Currency> currency = currencyOf(notification.ik_cur());
   if (!currency)
@@ -191,6 +203,7 @@ Settled settle(BillingTx& tx,
     return conversionFailed(
       tx, billing, latest, latest.currency_id(), *paid, notification.ik_trn_id(), "to base currency funds: unknown currency " + notification.ik_cur());
   }
+
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked.
   const boxpp::Outcome<std::int64_t> paidBase = billing.exchange().toBase(*paid, *currency);
   if (!paidBase.ok())
@@ -213,6 +226,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("a UnityFinance amount is out of range"));
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
@@ -234,6 +248,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*row.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
                                                                                       billing.settings(),
                                                                                       *row.value,
@@ -246,10 +261,12 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*recorded.failure);
   }
+
   if (const std::optional<boxpp::Failure> notified = notify(tx, billing.settings(), *recorded.value))
   {
     return Settled::fail(*notified);
   }
+
   return Settled::of(std::nullopt);
 }
 
@@ -265,6 +282,7 @@ boxpp::Outcome<UnityFinanceDepositNotification> notificationOf(const std::map<st
   {
     return boxpp::Outcome<UnityFinanceDepositNotification>::fail(badRequest("UnityFinance webhook: " + notification.error.value_or("")));
   }
+
   return boxpp::Outcome<UnityFinanceDepositNotification>::of(*notification.model);
 }
 
@@ -283,6 +301,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
   {
     return *settled.failure;
   }
+
   return *settled.value;
 }
 

@@ -59,6 +59,7 @@ recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const Pay
   {
     return row.failure;
   }
+
   return payments::record(tx,
                           settings,
                           *row.value,
@@ -92,6 +93,7 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
       {
         return boxpp::Outcome<DepositStarted>::fail(*latest.failure);
       }
+
       // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,
       // IncorrectPreviousTransactionTypeId) that the core turns into a LinkGenerationFailed row and a 500
       // DepositPreparationFailed with their text; here they are that answer at once and the core writes the row.
@@ -101,6 +103,7 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
         return boxpp::Outcome<DepositStarted>::fail(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + uuid.value()));
       }
+
       const billing_api::TransactionType previous = (*latest.value)->type_id();
       const billing_api::TransactionType next     = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
       if (!depositOrderAllowed(previous, next))
@@ -108,6 +111,7 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
         return boxpp::Outcome<DepositStarted>::fail(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, depositOrderRefusal(previous, next, uuid)));
       }
+
       const Funds& funds                                  = context.request().funds();
       const boxpp::Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
                                                                         uuid,
@@ -123,11 +127,13 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
       {
         return boxpp::Outcome<DepositStarted>::fail(*row.failure);
       }
+
       const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
       if (!recorded.ok())
       {
         return boxpp::Outcome<DepositStarted>::fail(*recorded.failure);
       }
+
       return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                               .transaction_uuid = uuid,
                                                               .url              = std::nullopt,
@@ -146,6 +152,7 @@ boxpp::Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx&
   {
     return boxpp::Outcome<PspAnswer>::fail(*refused);
   }
+
   const PaymentTransactionData& original = context.original_row();
   const boxpp::Outcome<std::int64_t> converted =
     billing_.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), billing_api::Currency::UAH);
@@ -161,8 +168,10 @@ boxpp::Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx&
     {
       return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
+
     return boxpp::Outcome<PspAnswer>::fail(billing::internal(conversionFailureText(errorText)));
   }
+
   // TODO(billing): no card is checked here, as today: the withdrawal request requires one for Internal.
   // Today: InternalPp.cpp:33-34.
   const std::string request = payoutRequestText(*converted.value, context.request().card_number().value_or(""), original.uuid().value());
@@ -177,6 +186,7 @@ std::optional<boxpp::Failure> InternalIntegration::depositWebhook(const boxpp::H
   {
     return badRequest("Body validation error: " + body.error.value_or("not valid"));
   }
+
   return recordDepositApproval(billing_, *body.model);
 }
 

@@ -31,10 +31,12 @@ WsResult<T> WsResult<T>::of(const Outcome<T>& outcome) noexcept
   {
     return WsResult<T>(std::make_shared<T>(*outcome.value));
   }
+
   if (outcome.failure)
   {
     return failed(*outcome.failure);
   }
+
   spdlog::error("[ws] an Outcome with neither a value nor a failure");
   return makeError("internal error", 500);
 }
@@ -47,6 +49,7 @@ WsResult<T> WsResult<T>::failed(const Failure& failure) noexcept
     spdlog::error("[ws] {}", failureText(failure));
     return makeError("internal error", 500);
   }
+
   return makeError(failure.message(), failureStatus(failure.kind()));
 }
 

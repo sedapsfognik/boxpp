@@ -24,15 +24,18 @@ int main(int argc, char** argv)
     std::cerr << "usage: ledger_seed_sql <migration.sql>\n";
     return 2;
   }
+
   const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::standardCatalog();
   for (const std::string& error : catalog->errors())
   {
     std::cerr << "chart error: " << error << "\n";
   }
+
   if (!catalog->ok())
   {
     return 1;
   }
+
   std::stringstream text;
   {
     const std::ifstream in(*path);
@@ -41,14 +44,17 @@ int main(int argc, char** argv)
       std::cerr << "can't read " << *path << "\n";
       return 1;
     }
+
     text << in.rdbuf();
   }
+
   const std::optional<std::string> written = ledger::chart::withCatalogRows(text.str(), *catalog);
   if (!written)
   {
     std::cerr << *path << " has no catalog-rows markers\n";
     return 1;
   }
+
   std::ofstream(*path) << *written;
   return 0;
 }

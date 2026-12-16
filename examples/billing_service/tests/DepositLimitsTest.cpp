@@ -44,6 +44,7 @@ Funds usd(std::int64_t amount)
   {
     boxpp::fatal("a test amount isn't positive");
   }
+
   return billing::expectValid(FundsValidator::create({
                                 .money_type_id = billing_api::MoneyType::RealMoney,
                                 .currency_id   = billing_api::Currency::USD,
@@ -104,6 +105,7 @@ boxpp::Uuid uuidOf(const std::string& text)
   {
     boxpp::fatal("a test uuid isn't one");
   }
+
   return *made;
 }
 
@@ -120,6 +122,7 @@ PaymentTransactionData row(std::int64_t id,
   {
     boxpp::fatal("a test row id isn't one");
   }
+
   return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = *rowId,
                                 .uuid                     = uuidOf(uuid),

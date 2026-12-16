@@ -25,6 +25,7 @@ ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule sche
     {
       spdlog::error("[chron] job '{}' has non-positive interval, job disabled", name);
     }
+
     return Job{
       .name     = std::move(name),
       .schedule = std::move(schedule),
@@ -38,6 +39,7 @@ ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule sche
   {
     spdlog::error("[chron] job '{}' has invalid cron '{}': {} — job disabled", name, schedule.cron, *cron.error);
   }
+
   return Job{
     .name     = std::move(name),
     .schedule = std::move(schedule),
@@ -58,6 +60,7 @@ void ChronScheduler::start() noexcept
   {
     return;
   }
+
   thread_ = std::thread(
     [this]()
     {
@@ -72,11 +75,13 @@ void ChronScheduler::stop() noexcept
   {
     return;
   }
+
   wakeUp_.notify_all();
   if (thread_.joinable())
   {
     thread_.join();
   }
+
   spdlog::info("[chron] scheduler stopped");
 }
 
@@ -98,6 +103,7 @@ void ChronScheduler::computeInitialRuns(const std::chrono::steady_clock::time_po
     {
       continue;
     }
+
     job.nextRun = job.schedule.runOnStart ? now : computeNextRun(job, now);
   }
 }
@@ -125,6 +131,7 @@ std::chrono::steady_clock::time_point ChronScheduler::computeNextRun(const Job& 
     {
       continue;
     }
+
     const std::chrono::system_clock::time_point systemNext = std::chrono::system_clock::from_time_t(candidate);
     return now + std::chrono::duration_cast<std::chrono::steady_clock::duration>(systemNext - systemNow);
   }
@@ -197,6 +204,7 @@ void ChronScheduler::run() noexcept
       {
         break;
       }
+
       if (!job.valid || job.nextRun > now)
       {
         continue;

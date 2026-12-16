@@ -59,18 +59,22 @@ bool httpLogEnabledFor(const std::int32_t httpCode) noexcept
   {
     return httpLog500Enabled();
   }
+
   if (httpCode == 404)
   {
     return httpLog404Enabled();
   }
+
   if (httpCode == 401 || httpCode == 403)
   {
     return httpLog401Enabled();
   }
+
   if (httpCode >= 400)
   {
     return httpLog400Enabled();
   }
+
   return httpLog200Enabled();
 }
 
@@ -80,6 +84,7 @@ void logHttpRequest(const bool enabled, const std::string_view method, const std
   {
     return;
   }
+
   const std::string& body = req.body();
   if (body.empty())
   {
@@ -97,6 +102,7 @@ void logHttpResponse(const bool enabled, const std::int32_t httpCode, const std:
   {
     return;
   }
+
   if (httpCode >= 500)
   {
     if (body.empty())

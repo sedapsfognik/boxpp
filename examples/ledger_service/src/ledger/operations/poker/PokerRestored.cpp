@@ -20,6 +20,7 @@ Result<JournalEntrySpec> restored(const PokerRestored& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);
   }
+
   return drainAndClose(LedgerOperation::PokerRestored,
                        UpdateBalanceReason::MaintenanceRestore,
                        *idempotencyKey.value,

@@ -22,6 +22,7 @@ std::optional<std::string> BoolFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' is missing from JSON object";
   }
 
@@ -33,6 +34,7 @@ std::optional<std::string> BoolFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 

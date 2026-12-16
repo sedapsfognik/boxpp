@@ -143,6 +143,7 @@ std::optional<std::string> RapidJsonWriter::setRawJsonField(const std::string_vi
   {
     return std::string{"setRawJsonField: '"} + std::string{fieldName} + "' is not JSON";
   }
+
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value value;
   value.CopyFrom(parsed, doc_.GetAllocator());

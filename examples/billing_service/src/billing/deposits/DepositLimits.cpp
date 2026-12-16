@@ -67,6 +67,7 @@ std::string currencySymbol(billing_api::Currency currency) noexcept
     case billing_api::Currency::USDT:
       return "₮";
   }
+
   return "E";
 }
 
@@ -104,6 +105,7 @@ std::optional<DepositLimitVerdict> trafficMinimumLimit(const std::optional<Funds
   {
     return std::nullopt;
   }
+
   return verdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, minimum->amount().value(), 0);
 }
 
@@ -113,14 +115,17 @@ DepositLimitVerdict pspLimit(const std::optional<PspHintsData>& hints, std::int6
   {
     return verdict(billing_api::LimitCheckResult::FailedInternally, std::nullopt, 0);
   }
+
   if (requested < hints->min_deposit().value())
   {
     return verdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, hints->min_deposit().value(), 0);
   }
+
   if (requested > hints->max_deposit().value())
   {
     return verdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, hints->max_deposit().value(), hints->max_deposit().value());
   }
+
   return verdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested);
 }
 
@@ -150,18 +155,22 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
     {
       continue;
     }
+
     const std::int64_t total     = usage->approved().value() + usage->pending().value();
     const std::int64_t remaining = std::max<std::int64_t>(limit->value() - total, 0);
     if (remaining == 0)
     {
       return verdict(billing_api::LimitCheckResult::FailedDueToGlobalDepositLimit, limit->value(), 0);
     }
+
     remainders.emplace_back(limit->value(), remaining);
   }
+
   if (remainders.empty())
   {
     return std::nullopt;
   }
+
   const auto smallest = std::min_element(remainders.begin(),
                                          remainders.end(),
                                          [](const std::pair<std::int64_t, std::int64_t>& first, const std::pair<std::int64_t, std::int64_t>& second)
@@ -172,6 +181,7 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
   {
     return verdict(billing_api::LimitCheckResult::Updated, smallest->first, requested);
   }
+
   return verdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit, smallest->first, smallest->second);
 }
 
@@ -187,20 +197,24 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
   {
     return account;
   }
+
   if (traffic)
   {
     return *traffic;
   }
+
   std::vector<DepositLimitVerdict> candidates{verdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested)};
   if (isCriticalFailure(psp.result()))
   {
     return psp;
   }
+
   candidates.push_back(psp);
   if (isCriticalFailure(account.result()))
   {
     return account;
   }
+
   candidates.push_back(account);
   if (global)
   {
@@ -208,8 +222,10 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
     {
       return *global;
     }
+
     candidates.push_back(*global);
   }
+
   const auto least = std::min_element(candidates.begin(),
                                       candidates.end(),
                                       [](const DepositLimitVerdict& first, const DepositLimitVerdict& second)
@@ -225,10 +241,12 @@ boxpp::Outcome<std::optional<std::string>> refusalText(const DepositLimitVerdict
   {
     return boxpp::Outcome<std::optional<std::string>>::of(std::nullopt);
   }
+
   if (!decided.crossed_limit())
   {
     return boxpp::Outcome<std::optional<std::string>>::fail(internal("Funds::toString -> incorrect funds currency: Invalid"));
   }
+
   const std::string text = "request failed due to deposit limit[" + billing_api::toStringStd(decided.result()) + " -> " +
                            fundsText(requested.currency_id(), decided.crossed_limit()->value()) +
                            "], requested: " + std::to_string(requested.amount().value()) + ", allowed: " + std::to_string(decided.allowed().value());

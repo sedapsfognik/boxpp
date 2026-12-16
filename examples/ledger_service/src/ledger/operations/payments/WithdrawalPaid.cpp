@@ -24,6 +24,7 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("fee and tax must be in the withdrawal's money type and currency");
   }
+
   // Arithmetic on the amounts (an absent fee or tax is 0).
   const Cents amount = asCents(request.funds().amount());
   const Cents fee    = feeToHouse ? asCents(feeToHouse->amount()) : asCents(0);
@@ -33,10 +34,12 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("fee and tax must be >= 0 and below the amount");
   }
+
   if (taxed > 0 && !taxCountry)
   {
     return Result<JournalEntrySpec>::fail("tax needs a country");
   }
+
   const IdempotencyKey key     = payments::idempotencyKey(request.transaction_id(), "withdrawal_paid");
   const Account pendingAccount = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
   const Result<TransferLine> paidOut =
@@ -45,16 +48,19 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(paidOut.error);
   }
+
   // The fee and the tax only when there are some: a transfer moves something.
   std::vector<TransferLine> transfers{*paidOut.value};
   if (feeToHouse)
   {
     transfers.push_back(transfer(pendingAccount, houseFeeIncomeAccount(moneyConfig, request.player_id()), feeToHouse->amount()));
   }
+
   if (tax && taxCountry)
   {
     transfers.push_back(transfer(pendingAccount, taxPayableAccount(*taxCountry, moneyConfig, request.player_id()), tax->amount()));
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::WithdrawalPaid,
     .operation_version = chart::version1(),

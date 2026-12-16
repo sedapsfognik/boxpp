@@ -31,6 +31,7 @@ std::string withUuid(std::string_view urlFormat, std::string_view transactionUui
   {
     return std::string(urlFormat);
   }
+
   return std::string(boxpp::slice(urlFormat, 0, at)) + std::string(transactionUuid) + std::string(boxpp::slice(urlFormat, at + placeholder.size()));
 }
 
@@ -40,6 +41,7 @@ std::string localeFor(const std::optional<billing_api::LanguageCode>& language, 
   {
     return std::string(language->value());
   }
+
   return "en";
 }
 
@@ -50,6 +52,7 @@ std::optional<FourBillPayeeName> payeeName(std::string_view cardHolderName) noex
   {
     return std::nullopt;
   }
+
   return expectValid(FourBillPayeeNameValidator::create({
                        .first_name = std::string(boxpp::slice(cardHolderName, 0, space)),
                        .last_name  = std::string(boxpp::slice(cardHolderName, space + 1)),
@@ -70,6 +73,7 @@ boxpp::Outcome<FourBillPayoutFields> payoutFields(const std::string& pix,
   {
     return boxpp::Outcome<FourBillPayoutFields>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "Invalid full name provided"));
   }
+
   // Today's "TODO: make better": the e-mail only for a payout without a pix key.
   return boxpp::Outcome<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create({
                                                                 .pix_key        = isPix ? givenOrNone(pix) : std::nullopt,

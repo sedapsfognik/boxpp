@@ -24,6 +24,7 @@ bool onlyDigits(std::string_view text) noexcept
       return false;
     }
   }
+
   return true;
 }
 
@@ -40,6 +41,7 @@ std::optional<std::int64_t> wholeMajorCents(double major) noexcept
   {
     return std::nullopt;
   }
+
   return static_cast<std::int64_t>(major) * 100;
 }
 
@@ -49,6 +51,7 @@ std::optional<std::int64_t> paidCents(const PayplaceInvoiceAttributes& attribute
   {
     return wholeMajorCents(*attributes.processed_amount());
   }
+
   return invoiceCents(attributes);
 }
 
@@ -68,6 +71,7 @@ std::optional<std::int64_t> centsOfDecimalText(std::string_view text) noexcept
   {
     return 0;
   }
+
   const std::uint64_t dot         = text.find('.');
   const std::string_view whole    = dot == std::string_view::npos ? text : boxpp::slice(text, 0, dot);
   const std::string_view fraction = dot == std::string_view::npos ? std::string_view{} : boxpp::slice(text, dot + 1);
@@ -77,12 +81,14 @@ std::optional<std::int64_t> centsOfDecimalText(std::string_view text) noexcept
   {
     return std::nullopt;
   }
+
   std::int64_t cents                = 0;
   const std::from_chars_result read = std::from_chars(digits.data(), digits.data() + digits.size(), cents);
   if (read.ec != std::errc{} || read.ptr != digits.data() + digits.size())
   {
     return std::nullopt;
   }
+
   return cents;
 }
 

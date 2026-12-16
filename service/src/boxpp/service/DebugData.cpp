@@ -31,6 +31,7 @@ std::string injectDebugData(const std::string& json, const double handlerMillise
   {
     return json; // not JSON, or a list response: no debug_data
   }
+
   nlohmann::json debugData = {
     {"handler_fn_ms", static_cast<std::int64_t>(handlerMilliseconds)},
     {"thread_id", threadIdText()},
@@ -40,6 +41,7 @@ std::string injectDebugData(const std::string& json, const double handlerMillise
   {
     debugData.emplace("request_uuid", requestUuid);
   }
+
   response.erase("debug_data");
   response.emplace("debug_data", std::move(debugData));
   // The request UUID is the client's X-Request-Id: invalid UTF-8 is replaced, never thrown.

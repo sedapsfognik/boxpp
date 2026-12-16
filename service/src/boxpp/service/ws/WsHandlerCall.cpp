@@ -33,6 +33,7 @@ std::string withoutTrailingLineBreaks(std::string text) noexcept
   {
     text.pop_back();
   }
+
   return text;
 }
 
@@ -57,6 +58,7 @@ void replyWsError(BaseService& service,
   {
     spdlog::info("[ws] {} error {}: {}", route.label, code, error);
   }
+
   service.getWsServer(route.server).replyError(connection, message, code, error);
 }
 
@@ -73,11 +75,13 @@ void replyWsData(BaseService& service,
     service.getWsServer(route.server).replyError(connection, message, 500, "internal error");
     return;
   }
+
   const std::string body = injectDebugData(*written.data, handlerMilliseconds);
   if (logsResponses(service, route.server))
   {
     spdlog::info("[ws] {} reply data={}", route.label, bodyPreview(body));
   }
+
   service.getWsServer(route.server).reply(connection, message, body);
 }
 

@@ -18,6 +18,7 @@ std::optional<billing_api::Md5Hash> authHash(std::uint64_t pointId, std::string_
   {
     return std::nullopt;
   }
+
   // A lower-cased hex MD5 is an Md5Hash: create() refuses nothing it gives.
   return billing_api::Md5Hash::create(crypto::toLower(*hash)).value;
 }
@@ -35,6 +36,7 @@ std::optional<FourBillAuth> authOf(const FourBillMethodSettings& method, std::ui
   {
     return std::nullopt;
   }
+
   return expectValid(FourBillAuthValidator::create({
                        .key   = key,
                        .point = method.point_id(),

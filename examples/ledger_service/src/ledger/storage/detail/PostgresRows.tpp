@@ -38,11 +38,13 @@ StorageStatus eachModel(Rows&& result, const std::string_view table, AddRow&& ad
     {
       return failureOf(model);
     }
+
     if (const StorageStatus refused = add(row, *model.value))
     {
       return refused;
     }
   }
+
   return std::nullopt;
 }
 
@@ -68,6 +70,7 @@ StorageResult<std::optional<ModelOf<Validator>>> firstModel(Rows&& result, const
   {
     return StorageResult<std::optional<ModelOf<Validator>>>::of(std::nullopt);
   }
+
   const StorageResult<ModelOf<Validator>> model = modelFrom<Validator>(*row, table);
   return model.ok() ? StorageResult<std::optional<ModelOf<Validator>>>::of(*model.value)
                     : StorageResult<std::optional<ModelOf<Validator>>>::fail(failureOf(model));
@@ -84,8 +87,10 @@ StorageResult<std::vector<JournalEntryId>> journalEntryIdsFrom(Rows&& result)
     {
       return StorageResult<std::vector<JournalEntryId>>::fail(failureOf(id));
     }
+
     ids.push_back(*id.value);
   }
+
   return StorageResult<std::vector<JournalEntryId>>::of(std::move(ids));
 }
 

@@ -26,6 +26,7 @@ Delivery deliveryOfKind(const DeliveryKind kind, const std::optional<std::string
     // Delivery's fields have no constraints: every kind and reason is valid.
     fatal("boxpp::Delivery refused: " + made.error.value_or("no model"));
   }
+
   return *made.model;
 }
 
@@ -52,15 +53,18 @@ Delivery deliveryOf(const std::int32_t status, const std::optional<std::string>&
   {
     return delivered();
   }
+
   const std::string reason = error.value_or("HTTP " + std::to_string(status));
   if (status == 0)
   {
     return retry(error.value_or("no answer"));
   }
+
   if (status >= 500 || status == 401 || status == 403 || status == 408 || status == 429)
   {
     return retry(reason);
   }
+
   return refused(reason);
 }
 

@@ -22,6 +22,7 @@ boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("MonoFop: a conversion failure's amount breaks its type: " + std::to_string(cents)));
   }
+
   // The row being built: the previous row's fields with what this step changes.
   NewPaymentTransactionData::Fields fields            = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
   fields.money_type_id                                = moneyType;
@@ -36,6 +37,7 @@ boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   return payments::record(tx, settings, *row.value);
 }
 

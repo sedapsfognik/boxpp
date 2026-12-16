@@ -33,11 +33,13 @@ std::optional<std::string> StringEnumFieldValidator::validate(const DataReader& 
     {
       return std::nullopt;
     }
+
     std::string message = "Field '" + fieldName + "' is missing from JSON object";
     if (!example_.empty())
     {
       message += ". Example: \"" + example_ + "\"";
     }
+
     return message;
   }
 
@@ -49,6 +51,7 @@ std::optional<std::string> StringEnumFieldValidator::validate(const DataReader& 
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 
@@ -80,9 +83,11 @@ std::optional<std::string> StringEnumFieldValidator::validate(const DataReader& 
     {
       message << ", ";
     }
+
     message << "'" << allowed << "'";
     first = false;
   }
+
   if (!example_.empty())
   {
     message << ". Example: \"" << example_ << "\"";
@@ -109,9 +114,11 @@ std::optional<std::string> StringEnumFieldValidator::validateValue(const std::st
     {
       message << ", ";
     }
+
     message << "'" << allowed << "'";
     first = false;
   }
+
   if (!example_.empty())
   {
     message << ". Example: \"" << example_ << "\"";
@@ -136,6 +143,7 @@ bool StringEnumFieldValidator::isValueAllowed(const std::string& value) const no
         return true;
       }
     }
+
     return false;
   }
 }

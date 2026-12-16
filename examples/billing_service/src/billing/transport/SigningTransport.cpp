@@ -34,6 +34,7 @@ SigningTransport::get(const std::string& url, const std::map<std::string, std::s
   {
     return noTransport();
   }
+
   return shared_->get(url, withSignature(headers, "GET", url, ""), timeoutMs);
 }
 
@@ -44,6 +45,7 @@ SigningTransport::remove(const std::string& url, const std::map<std::string, std
   {
     return noTransport();
   }
+
   return shared_->remove(url, withSignature(headers, "DELETE", url, ""), timeoutMs);
 }
 
@@ -57,6 +59,7 @@ boxpp::HttpClientResponse SigningTransport::post(const std::string& url,
   {
     return noTransport();
   }
+
   return shared_->post(url, body, contentType, withSignature(headers, "POST", url, body), timeoutMs);
 }
 
@@ -70,6 +73,7 @@ boxpp::HttpClientResponse SigningTransport::put(const std::string& url,
   {
     return noTransport();
   }
+
   return shared_->put(url, body, contentType, withSignature(headers, "PUT", url, body), timeoutMs);
 }
 
@@ -83,6 +87,7 @@ boxpp::HttpClientResponse SigningTransport::patch(const std::string& url,
   {
     return noTransport();
   }
+
   return shared_->patch(url, body, contentType, withSignature(headers, "PATCH", url, body), timeoutMs);
 }
 
@@ -96,6 +101,7 @@ std::map<std::string, std::string> SigningTransport::withSignature(const std::ma
   {
     signedCall.insert_or_assign(name, value);
   }
+
   return signedCall;
 }
 

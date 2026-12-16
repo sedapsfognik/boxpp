@@ -27,6 +27,7 @@ boxpp::Outcome<boxpp::Uuid> transactionUuidOf(const boxpp::HttpRequest& request,
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(badRequest("Query validation error: " + path.error.value_or("not valid")));
   }
+
   return boxpp::Outcome<boxpp::Uuid>::of(path.model->transaction_uuid());
 }
 
@@ -43,6 +44,7 @@ std::optional<boxpp::Failure> FourBillIntegration::depositWebhook(const boxpp::H
   {
     return transactionUuid.failure;
   }
+
   return recordDepositStatus(billing_, *transactionUuid.value);
 }
 
@@ -53,6 +55,7 @@ std::optional<boxpp::Failure> FourBillIntegration::withdrawalWebhook(const boxpp
   {
     return transactionUuid.failure;
   }
+
   return recordPayoutStatus(billing_, *transactionUuid.value);
 }
 

@@ -36,6 +36,7 @@ CasinoBonusState bonusStateOf(const BalanceView& balances, const CasinoWallet& w
   {
     return balances.status(wallet.allowance()) == AccountStatus::Open ? CasinoBonusState::Completed : CasinoBonusState::Cancelled;
   }
+
   return balances.balance(wallet.live()) == 1 ? CasinoBonusState::Active : CasinoBonusState::NotActive;
 }
 

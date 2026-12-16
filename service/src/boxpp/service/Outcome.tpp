@@ -26,6 +26,7 @@ Outcome<T> Outcome<T>::of(const CreateResult<Made>& made) noexcept
   {
     return fail(internal(made.error.value_or("no model")));
   }
+
   return of(*made.model);
 }
 

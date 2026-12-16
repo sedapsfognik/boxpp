@@ -29,6 +29,7 @@ std::uint64_t utf8SequenceLength(const std::string& text, const std::uint64_t st
   {
     return 0;
   }
+
   // The allowed range of the second byte.
   const std::uint8_t secondLowest  = lead == 0xE0   ? 0xA0 // no overlong forms
                                      : lead == 0xF0 ? 0x90 // no overlong forms
@@ -40,11 +41,13 @@ std::uint64_t utf8SequenceLength(const std::string& text, const std::uint64_t st
   {
     return 0;
   }
+
   const std::uint8_t second = byteAt(text, start + 1);
   if (second < secondLowest || second > secondHighest)
   {
     return 0;
   }
+
   for (std::uint64_t k = 2; k < length; ++k)
   {
     const std::uint8_t continuation = byteAt(text, start + k);
@@ -53,11 +56,13 @@ std::uint64_t utf8SequenceLength(const std::string& text, const std::uint64_t st
       return 0;
     }
   }
+
   // C1 controls U+0080–U+009F are encoded as C2 80 … C2 9F
   if (lead == 0xC2 && second <= 0x9F)
   {
     return 0;
   }
+
   return length;
 }
 
@@ -78,6 +83,7 @@ std::string bodyPreview(const std::string& body, const std::uint64_t maxLength) 
       ++i;
       continue;
     }
+
     const std::uint64_t sequenceLength = utf8SequenceLength(body, i, shown);
     if (sequenceLength != 0)
     {
@@ -85,16 +91,19 @@ std::string bodyPreview(const std::string& body, const std::uint64_t maxLength) 
       i += sequenceLength;
       continue;
     }
+
     preview.push_back('\\');
     preview.push_back('x');
     preview.push_back(charAt(hexDigits, byte >> 4));
     preview.push_back(charAt(hexDigits, byte & 0x0f));
     ++i;
   }
+
   if (body.size() > maxLength)
   {
     preview += "...(" + std::to_string(body.size()) + " bytes total)";
   }
+
   return preview;
 }
 

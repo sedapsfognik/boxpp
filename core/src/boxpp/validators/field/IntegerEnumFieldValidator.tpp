@@ -31,6 +31,7 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const D
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' is missing";
   }
 
@@ -42,6 +43,7 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const D
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 
@@ -99,6 +101,7 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validateValue(En
     {
       message << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::uint64_t>(value);
     }
+
     return message.str();
   }
 

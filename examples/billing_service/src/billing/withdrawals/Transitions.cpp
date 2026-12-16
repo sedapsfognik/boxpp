@@ -31,11 +31,13 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
   {
     return true;
   }
+
   // Legacy safety: a withdrawal recorded as *ByRiskManager by the earlier hotfix is not driven again.
   if (previous == billing_api::TransactionType::WithdrawalApprovedByRiskManager)
   {
     return false;
   }
+
   // TODO(billing): a failed conversion (18/19) and a non-terminal legacy reject/cancel (67/68) already
   // returned (or withheld) the pending money, yet a PRM cancel may follow and return it again, or an
   // approval pay out money no longer held (bug B4); kept. Today: WithdrawalAPI.cpp:317-327.
@@ -44,10 +46,12 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
   {
     return true;
   }
+
   if (previous == billing_api::TransactionType::WithdrawalRejectedByRiskManager || previous == billing_api::TransactionType::WithdrawalCancelledByRiskManager)
   {
     return !isTerminalRiskResponse(latestResponse);
   }
+
   return false;
 }
 
@@ -113,11 +117,13 @@ std::optional<boxpp::Failure> checkTransition(billing_api::TransactionType newTy
   {
     return allowed.failure;
   }
+
   if (!*allowed.value)
   {
     return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
                       "inappropriate previous transaction type state id: " + previousNumber(previous));
   }
+
   return std::nullopt;
 }
 

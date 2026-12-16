@@ -75,6 +75,7 @@ std::map<std::string, std::string> formOf(const UnityFinanceProcessRequest& requ
   {
     form.insert_or_assign("ik_sign", *request.ik_sign());
   }
+
   return form;
 }
 
@@ -89,10 +90,12 @@ std::optional<boxpp::Failure> checkCurrencies(BillingService& billing) noexcept
   {
     return *hints.failure;
   }
+
   if (hints.value->empty())
   {
     return preparationFailed("failed to determine payment provider currencies");
   }
+
   const bool listed = std::any_of(hints.value->begin(),
                                   hints.value->end(),
                                   [](const PspHintsData& row)
@@ -103,6 +106,7 @@ std::optional<boxpp::Failure> checkCurrencies(BillingService& billing) noexcept
   {
     return preparationFailed("no payment provider currency match for player's deposit currency");
   }
+
   return std::nullopt;
 }
 
@@ -116,10 +120,12 @@ boxpp::Outcome<std::int64_t> feeOf(BillingService& billing, std::int64_t cents) 
   {
     return boxpp::Outcome<std::int64_t>::fail(*psp.failure);
   }
+
   if (!psp.value->has_value())
   {
     return boxpp::Outcome<std::int64_t>::fail(preparationFailed("no psp row for UnityFinance"));
   }
+
   return boxpp::Outcome<std::int64_t>::of(money::pspFee(**psp.value, cents, true, true));
 }
 
@@ -131,6 +137,7 @@ boxpp::Outcome<PaymentTransactionData> recordRow(BillingService& billing, const 
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   return billing.storage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
@@ -150,6 +157,7 @@ boxpp::Failure conversionFailed(
   {
     return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded =
     recordRow(billing,
               NewPaymentTransactionData::Fields{
@@ -173,6 +181,7 @@ boxpp::Failure conversionFailed(
   {
     return *recorded.failure;
   }
+
   return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
 }
 
@@ -189,6 +198,7 @@ invoiceOf(const UnityFinanceSettings& settings, const DepositContext& context, c
       .error = "the result URL with the uuid is not a URL",
     };
   }
+
   return UnityFinanceProcessRequestValidator::create({
     .ik_am               = money::decimalText(totalCents),
     .ik_co_id            = settings.checkout_id(),
@@ -222,11 +232,13 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("UnityFinance is not configured"));
   }
+
   const UnityFinanceSettings& settings = *configured;
   if (const std::optional<boxpp::Failure> refused = checkCurrencies(billing_))
   {
     return boxpp::Outcome<DepositStarted>::fail(*refused);
   }
+
   const std::optional<billing_api::EmailAddress>& email = context.profile().email();
   if (!email)
   {
@@ -241,6 +253,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
     return boxpp::Outcome<DepositStarted>::fail(
       conversionFailed(billing_, context, requested.currency_id(), requested.amount().value(), "to payment currency funds: " + converted.failure->message()));
   }
+
   const boxpp::Outcome<std::int64_t> fee = feeOf(billing_, *converted.value);
   if (!fee.ok())
   {
@@ -252,12 +265,14 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("UnityFinance invoice: " + invoice.error.value_or("")));
   }
+
   std::map<std::string, std::string> form    = formOf(*invoice.model);
   const std::optional<std::string> signature = unityFinanceSignature(form, settings.signature_key());
   if (!signature)
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("UnityFinance signature: OpenSSL failed"));
   }
+
   form.insert_or_assign("ik_sign", *signature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (UnityFinancePp.cpp:152-160).
@@ -283,6 +298,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
     return boxpp::Outcome<DepositStarted>::fail(
       conversionFailed(billing_, context, depositCurrency, *converted.value, "to base currency funds: " + baseAmount.failure->message()));
   }
+
   const boxpp::Outcome<std::int64_t> baseFee = billing_.exchange().toBase(*fee.value, depositCurrency);
   if (!baseFee.ok())
   {
@@ -297,6 +313,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("UnityFinance: the link row's amounts are out of range"));
   }
+
   const boxpp::Outcome<PaymentTransactionData> link = recordRow(billing_,
                                                                 NewPaymentTransactionData::Fields{
                                                                   .uuid          = context.transaction_uuid(),
@@ -327,6 +344,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   {
     spdlog::error("[billing] UnityFinance's Location for {} is not a URL", std::string(context.transaction_uuid().value()));
   }
+
   return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = url,
@@ -342,6 +360,7 @@ std::optional<boxpp::Failure> UnityFinanceIntegration::checkDepositSignature(con
   {
     return internal("UnityFinance is not configured");
   }
+
   const std::map<std::string, std::string> fields = interkassa::decodedBodyForm(request.body());
   // TODO(billing): review — changed from today: in test builds (__ALLOW_BOTS__) a webhook with is_test=true was
   // checked with the key "DummySecretKey" and the checkout "DummyCheckoutId" (UnityFinancePp.cpp:217-224, 280),
@@ -350,6 +369,7 @@ std::optional<boxpp::Failure> UnityFinanceIntegration::checkDepositSignature(con
   {
     return badRequest("failed signature check");
   }
+
   return std::nullopt;
 }
 
@@ -360,17 +380,20 @@ std::optional<boxpp::Failure> UnityFinanceIntegration::depositWebhook(const boxp
   {
     return internal("UnityFinance is not configured");
   }
+
   const std::map<std::string, std::string> fields                    = interkassa::decodedBodyForm(request.body());
   const boxpp::Outcome<UnityFinanceDepositNotification> notification = notificationOf(fields);
   if (!notification.ok())
   {
     return notification.failure;
   }
+
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(notification.value->ik_pm_no()).value;
   if (!uuid)
   {
     return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.value->ik_pm_no());
   }
+
   return recordDepositCallback(billing_, *configured, *notification.value, fields, *uuid);
 }
 

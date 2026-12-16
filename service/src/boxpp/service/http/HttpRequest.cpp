@@ -45,6 +45,7 @@ const std::string& HttpRequest::queryString() const noexcept
   {
     queryString_ = request_.query().as_str();
   }
+
   return *queryString_;
 }
 
@@ -70,8 +71,10 @@ const std::map<std::string, std::string>& HttpRequest::headers() const noexcept
                      });
       byName.insert_or_assign(std::move(lower), header.value());
     }
+
     headers_ = std::move(byName);
   }
+
   return *headers_;
 }
 
@@ -89,6 +92,7 @@ const std::string& HttpRequest::requestUuid() const noexcept
     const std::optional<std::string_view> given = header("x-request-id");
     requestUuid_                                = given && !given->empty() ? std::string(*given) : generateRequestUuid();
   }
+
   return *requestUuid_;
 }
 
@@ -100,6 +104,7 @@ const std::string& HttpRequest::clientIp() const noexcept
     // X-Forwarded-For may be a comma-separated list; take the first entry
     clientIp_ = forwarded && !forwarded->empty() ? std::string(slice(*forwarded, 0, forwarded->find(','))) : request_.address().host();
   }
+
   return *clientIp_;
 }
 
@@ -119,8 +124,10 @@ const std::map<std::string, std::string>& HttpRequest::formData() const noexcept
         fields.insert_or_assign(std::string(slice(pair, 0, equals)), std::string(slice(pair, equals + 1)));
       }
     }
+
     formData_ = std::move(fields);
   }
+
   return *formData_;
 }
 

@@ -33,6 +33,7 @@ std::string withSpaces(std::string_view key, const std::string& value) noexcept
   {
     return value;
   }
+
   std::string spaced = value;
   std::replace(spaced.begin(), spaced.end(), '+', ' ');
   return spaced;
@@ -50,6 +51,7 @@ std::optional<std::string> interkassaSignature(const std::map<std::string, std::
       signedText += value + ":";
     }
   }
+
   signedText += secretKey;
   return crypto::md5Base64(signedText);
 }
@@ -61,6 +63,7 @@ bool interkassaWebhookSigned(const std::map<std::string, std::string>& fields, s
   {
     return false;
   }
+
   std::string signedText;
   for (const auto& [key, value] : fields)
   {
@@ -68,8 +71,10 @@ bool interkassaWebhookSigned(const std::map<std::string, std::string>& fields, s
     {
       continue;
     }
+
     signedText += withSpaces(key, value) + ":";
   }
+
   signedText += secretKey;
   const std::optional<std::string> expected = crypto::md5Base64(signedText);
   // TODO(billing): today's comparison is `==`, not constant-time (bug B29); the answer is the same.

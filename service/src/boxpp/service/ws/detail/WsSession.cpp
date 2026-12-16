@@ -33,6 +33,7 @@ std::string pathOf(const boost::beast::http::request<boost::beast::http::string_
   {
     path.erase(query);
   }
+
   return path;
 }
 
@@ -87,6 +88,7 @@ void WsSession::run() noexcept
     {
       break;
     }
+
     server_->dispatch(shared_from_this(), path_, boost::beast::buffers_to_string(buffer_.data()));
   }
 }

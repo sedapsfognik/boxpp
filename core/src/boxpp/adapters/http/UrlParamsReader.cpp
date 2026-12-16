@@ -38,6 +38,7 @@ std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out
   {
     return "Value out of range for target type";
   }
+
   out = static_cast<T>(raw);
   return std::nullopt;
 }
@@ -49,6 +50,7 @@ std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& 
   {
     return "Value out of range for target type";
   }
+
   out = static_cast<T>(raw);
   return std::nullopt;
 }
@@ -97,9 +99,11 @@ std::string UrlParamsReader::urlDecode(const std::string_view text) const noexce
         continue;
       }
     }
+
     result += c == '+' ? ' ' : c;
     ++i;
   }
+
   return result;
 }
 
@@ -119,8 +123,10 @@ std::vector<std::string_view> splitOn(const std::string_view text, const char se
     {
       parts.push_back(part);
     }
+
     start = end + 1;
   }
+
   return parts;
 }
 
@@ -171,11 +177,13 @@ void UrlParamsReader::parsePathParams() const noexcept
     {
       break;
     }
+
     // A path parameter: {paramName}
     if (pattern.size() >= 3 && charAt(pattern, 0) == '{' && charAt(pattern, pattern.size() - 1) == '}')
     {
       params_.insert_or_assign(std::string(slice(pattern, 1, pattern.size() - 2)), urlDecode(*actual));
     }
+
     ++actual;
   }
 }
@@ -187,14 +195,17 @@ std::optional<std::string> UrlParamsReader::hasField(const std::string_view fiel
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   if (params_.find(std::string(fieldName)) == params_.end())
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   return std::nullopt;
 }
 
@@ -212,11 +223,13 @@ std::optional<std::string> UrlParamsReader::getInt8Field(const std::string_view 
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -227,11 +240,13 @@ std::optional<std::string> UrlParamsReader::getInt16Field(const std::string_view
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -242,11 +257,13 @@ std::optional<std::string> UrlParamsReader::getInt32Field(const std::string_view
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -257,10 +274,12 @@ std::optional<std::string> UrlParamsReader::getInt64Field(const std::string_view
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   const auto it = params_.find(std::string(fieldName));
   if (it == params_.end())
   {
@@ -282,10 +301,12 @@ std::optional<std::string> UrlParamsReader::getInt64Field(const std::string_view
   {
     return "Field '" + std::string(fieldName) + "' is not a valid integer";
   }
+
   if (parsed.ptr != text.data() + text.size())
   {
     return "Field '" + std::string(fieldName) + "' has invalid characters after integer";
   }
+
   value = number;
   return std::nullopt;
 }
@@ -297,11 +318,13 @@ std::optional<std::string> UrlParamsReader::getUInt8Field(const std::string_view
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -312,11 +335,13 @@ std::optional<std::string> UrlParamsReader::getUInt16Field(const std::string_vie
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -327,11 +352,13 @@ std::optional<std::string> UrlParamsReader::getUInt32Field(const std::string_vie
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -342,10 +369,12 @@ std::optional<std::string> UrlParamsReader::getUInt64Field(const std::string_vie
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   const auto it = params_.find(std::string(fieldName));
   if (it == params_.end())
   {
@@ -367,10 +396,12 @@ std::optional<std::string> UrlParamsReader::getUInt64Field(const std::string_vie
   {
     return "Field '" + std::string(fieldName) + "' is not a valid unsigned integer";
   }
+
   if (parsed.ptr != text.data() + text.size())
   {
     return "Field '" + std::string(fieldName) + "' has invalid characters after integer";
   }
+
   value = number;
   return std::nullopt;
 }
@@ -388,10 +419,12 @@ std::optional<std::string> UrlParamsReader::getStringField(const std::string_vie
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   const auto it = params_.find(std::string(fieldName));
   if (it == params_.end())
   {
@@ -399,6 +432,7 @@ std::optional<std::string> UrlParamsReader::getStringField(const std::string_vie
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = it->second;
   return std::nullopt;
 }
@@ -410,20 +444,24 @@ std::optional<std::string> UrlParamsReader::isBoolField(const std::string_view f
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   const auto it = params_.find(std::string(fieldName));
   if (it == params_.end())
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const std::string& text = it->second;
   if (!(text == "true" || text == "false" || text == "1" || text == "0" || text == "True" || text == "False" || text == "TRUE" || text == "FALSE"))
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean value";
   }
+
   return std::nullopt;
 }
 
@@ -434,10 +472,12 @@ std::optional<std::string> UrlParamsReader::getBoolField(const std::string_view 
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   const auto it = params_.find(std::string(fieldName));
   if (it == params_.end())
   {
@@ -445,6 +485,7 @@ std::optional<std::string> UrlParamsReader::getBoolField(const std::string_view 
     value = std::nullopt;
     return std::nullopt;
   }
+
   const std::string& text = it->second;
   if (text == "true" || text == "True" || text == "TRUE" || text == "1")
   {
@@ -456,6 +497,7 @@ std::optional<std::string> UrlParamsReader::getBoolField(const std::string_view 
     value = false;
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not a valid boolean value";
 }
 
@@ -466,10 +508,12 @@ std::optional<std::string> UrlParamsReader::getF64Field(const std::string_view f
     parseQueryString();
     parsed_ = true;
   }
+
   if (!parseOk_)
   {
     return parseError_;
   }
+
   const auto it = params_.find(std::string(fieldName));
   if (it == params_.end())
   {
@@ -489,6 +533,7 @@ std::optional<std::string> UrlParamsReader::getF64Field(const std::string_view f
   {
     return "Field '" + std::string(fieldName) + "' is not a valid number";
   }
+
   value = *parsed;
   return std::nullopt;
 }
@@ -500,15 +545,18 @@ std::optional<std::string> UrlParamsReader::getF32Field(const std::string_view f
   {
     return error;
   }
+
   if (!asDouble.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (*asDouble < -static_cast<double>(std::numeric_limits<float>::max()) || *asDouble > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
+
   value = static_cast<float>(*asDouble);
   return std::nullopt;
 }

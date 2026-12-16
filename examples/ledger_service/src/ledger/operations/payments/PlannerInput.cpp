@@ -10,6 +10,7 @@ std::string plannerInput(std::initializer_list<std::string> parts) noexcept
   {
     input += part + ";";
   }
+
   return input;
 }
 

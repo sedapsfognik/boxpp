@@ -60,10 +60,12 @@ boxpp::Outcome<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql::conne
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(*existing.failure);
   }
+
   if (*existing.value)
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::of(**existing.value);
   }
+
   const db::billing::PlayerPaymentMethod table{};
   const std::string account = method.payment_account() ? std::string(method.payment_account()->value()) : std::string();
   auto inserted             = connection(sqlpp::postgresql::insert_into(table)
@@ -81,10 +83,12 @@ boxpp::Outcome<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql::conne
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(*stored.failure);
   }
+
   if (!*stored.value)
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method insert returned no row"));
   }
+
   return boxpp::Outcome<PlayerPaymentMethodData>::of(**stored.value);
 }
 
@@ -132,10 +136,12 @@ boxpp::Outcome<PaymentTransactionData> BillingTx::appendRow(const NewPaymentTran
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*stored.failure);
       }
+
       if (!*stored.value)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction insert returned no row"));
       }
+
       return boxpp::Outcome<PaymentTransactionData>::of(**stored.value);
     });
 }
@@ -164,10 +170,12 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowLocked
       {
         return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(*rows.failure);
       }
+
       if (rows.value->empty())
       {
         return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(std::nullopt);
       }
+
       return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(rows.value->back());
     });
 }
@@ -470,16 +478,19 @@ std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noex
   {
     return current.failure;
   }
+
   const boxpp::Outcome<std::vector<PspHintsData>> rows = hintsOf(update.id());
   if (!rows.ok())
   {
     return rows.failure;
   }
+
   const PspHintsData* const first = boxpp::firstOf(*rows.value);
   if (!*current.value || !first)
   {
     return internal("payment provider " + billing_api::toStringStd(update.id()) + " has no row or no hints row to update");
   }
+
   const PspData& was = **current.value;
   // Today's new hints row takes the body's currency, else the first joined hints row's (GE:121).
   const billing_api::Currency hintsCurrency = update.currency_id().value_or(first->currency_id());
@@ -491,6 +502,7 @@ std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noex
       base = &row;
     }
   }
+
   const bool hasTargetRow = base->currency_id() == hintsCurrency;
   return sql_.guarded(
     [this, &update, &was, base, hintsCurrency, hasTargetRow]() -> std::optional<boxpp::Failure>
@@ -527,6 +539,7 @@ std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noex
                       .where(hints.pspId == storage::enumColumn(update.id()) && hints.currencyId == storage::enumColumn(hintsCurrency)));
         return std::nullopt;
       }
+
       connection_(sqlpp::insert_into(hints).set(hints.pspId             = storage::enumColumn(update.id()),
                                                 hints.currencyId        = storage::enumColumn(hintsCurrency),
                                                 hints.minDeposit        = minDeposit,

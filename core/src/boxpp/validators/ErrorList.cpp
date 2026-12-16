@@ -11,6 +11,7 @@ void ErrorList::add(const std::string_view message) noexcept
   {
     str_ += '\n';
   }
+
   str_.append(message);
 }
 

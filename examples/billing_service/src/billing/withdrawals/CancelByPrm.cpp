@@ -23,11 +23,13 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*original.failure);
       }
+
       if (!*original.value)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
+
       return cancelWithdrawal(tx,
                               billing.settings(),
                               (*original.value)->id(),
@@ -39,6 +41,7 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
   {
     return cancelled.failure;
   }
+
   return std::nullopt;
 }
 

@@ -27,6 +27,7 @@ std::string hexOf(const Digest& bytes) noexcept
     text.push_back(digits.at(byte >> 4U));
     text.push_back(digits.at(byte & 0x0FU));
   }
+
   return text;
 }
 
@@ -44,6 +45,7 @@ std::optional<Digest> digest(const EVP_MD* algorithm, std::string_view text) noe
   {
     return std::nullopt;
   }
+
   return Digest(out.begin(), out.begin() + static_cast<std::int64_t>(length));
 }
 
@@ -63,6 +65,7 @@ std::optional<Digest> hmac(const EVP_MD* algorithm, std::string_view key, std::s
   {
     return std::nullopt;
   }
+
   return Digest(out.begin(), out.begin() + static_cast<std::int64_t>(length));
 }
 
@@ -150,6 +153,7 @@ std::string base64Encode(std::string_view bytes) noexcept
     text.push_back(alphabet.at(triple & 0x3FU));
     index += 3;
   }
+
   const std::uint64_t left = bytes.size() - index;
   if (left == 1)
   {
@@ -158,6 +162,7 @@ std::string base64Encode(std::string_view bytes) noexcept
     text.push_back(alphabet.at((single >> 12U) & 0x3FU));
     text.append("==");
   }
+
   if (left == 2)
   {
     const std::uint32_t pair = (static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes.at(index))) << 16U) |
@@ -167,6 +172,7 @@ std::string base64Encode(std::string_view bytes) noexcept
     text.push_back(alphabet.at((pair >> 6U) & 0x3FU));
     text.push_back('=');
   }
+
   return text;
 }
 
@@ -181,6 +187,7 @@ std::optional<std::string> base64Decode(std::string_view text) noexcept
     {
       break;
     }
+
     const std::int32_t value = (character >= 'A' && character <= 'Z')   ? character - 'A'
                                : (character >= 'a' && character <= 'z') ? character - 'a' + 26
                                : (character >= '0' && character <= '9') ? character - '0' + 52
@@ -191,6 +198,7 @@ std::optional<std::string> base64Decode(std::string_view text) noexcept
     {
       return std::nullopt;
     }
+
     buffer = (buffer << 6U) | static_cast<std::uint32_t>(value);
     bits += 6;
     if (bits >= 8)
@@ -199,6 +207,7 @@ std::optional<std::string> base64Decode(std::string_view text) noexcept
       bytes.push_back(static_cast<char>((buffer >> static_cast<std::uint32_t>(bits)) & 0xFFU));
     }
   }
+
   return bytes;
 }
 
@@ -209,6 +218,7 @@ std::string toUpper(std::string_view text) noexcept
   {
     character = static_cast<char>(std::toupper(static_cast<std::uint8_t>(character)));
   }
+
   return upper;
 }
 
@@ -219,6 +229,7 @@ std::string toLower(std::string_view text) noexcept
   {
     character = static_cast<char>(std::tolower(static_cast<std::uint8_t>(character)));
   }
+
   return lower;
 }
 
@@ -228,11 +239,13 @@ bool sameSignature(std::string_view received, std::string_view expected) noexcep
   {
     return false;
   }
+
   std::uint8_t difference = 0;
   for (std::uint64_t index = 0; index < received.size(); ++index)
   {
     difference |= static_cast<std::uint8_t>(received.at(index) ^ expected.at(index));
   }
+
   return difference == 0;
 }
 

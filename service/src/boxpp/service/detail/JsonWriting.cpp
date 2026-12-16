@@ -28,6 +28,7 @@ std::optional<std::string> writeJsonValue(std::string_view mimeType, const std::
   {
     return "No writer registered for MIME type: " + std::string(mimeType);
   }
+
   return write(*writer).error;
 }
 
@@ -46,6 +47,7 @@ WriteResult<std::string> writeJson(std::string_view mimeType, const std::functio
   {
     return failed(*error);
   }
+
   return WriteResult<std::string>{std::nullopt, std::nullopt, json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)};
 }
 
@@ -67,8 +69,10 @@ writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::f
     {
       return failed("[" + std::to_string(i) + "] " + *error);
     }
+
     list.push_back(std::move(element));
   }
+
   return WriteResult<std::string>{std::nullopt, std::nullopt, list.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)};
 }
 

@@ -83,6 +83,7 @@ TEST(TelegramModelsTest, WhatIsNotAnAnswerIsAnError)
     EXPECT_FALSE(answer) << text;
     EXPECT_TRUE(error.has_value()) << text;
   }
+
   const auto [me, error] = TelegramMeValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"ok": true, "result": {"id": "not a number"}})"));
   EXPECT_FALSE(me);
   EXPECT_TRUE(error.has_value());

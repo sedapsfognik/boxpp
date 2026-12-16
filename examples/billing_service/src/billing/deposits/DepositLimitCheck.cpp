@@ -28,12 +28,14 @@ boxpp::Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
   {
     return boxpp::Outcome<DepositLimitVerdict>::fail(*hints.failure);
   }
+
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
   const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, transactions::depositTypes(), std::nullopt);
   if (!rows.ok())
   {
     return boxpp::Outcome<DepositLimitVerdict>::fail(*rows.failure);
   }
+
   const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create({
                                                      .money_type_id = requested.money_type_id(),
                                                      .currency_id   = requested.currency_id(),

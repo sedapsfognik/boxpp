@@ -21,6 +21,7 @@ std::optional<double> numberOf(std::string_view text) noexcept
   {
     return std::nullopt;
   }
+
   return value;
 }
 
@@ -35,6 +36,7 @@ std::string decimalText(std::int64_t cents) noexcept
   {
     return "0.00";
   }
+
   return std::string(buffer.begin(), written.ptr);
 }
 
@@ -50,6 +52,7 @@ std::optional<std::int64_t> centsTruncated(std::string_view text) noexcept
   {
     return std::nullopt;
   }
+
   return static_cast<std::int64_t>(*value * 100);
 }
 
@@ -60,6 +63,7 @@ std::optional<std::int64_t> centsRounded(std::string_view text) noexcept
   {
     return std::nullopt;
   }
+
   return centsOfMajor(*value);
 }
 

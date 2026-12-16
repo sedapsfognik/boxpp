@@ -14,6 +14,7 @@ std::string maskedPocketAddress(const std::string& pocketAddress) noexcept
   {
     return std::string(size, '*');
   }
+
   return std::string(boxpp::slice(pocketAddress, 0, 6)) + "+" + std::string(boxpp::slice(pocketAddress, size - 4, 4));
 }
 

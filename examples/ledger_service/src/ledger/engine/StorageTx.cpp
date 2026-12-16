@@ -31,12 +31,14 @@ StorageResult<LockedAccountsData> StorageTx::lockAccountsAndFindPosted(const std
   {
     return StorageResult<LockedAccountsData>::fail(failureOf(locked));
   }
+
   const StorageResult<std::optional<JournalEntryHeaderData>> found = findByIdempotencyKey(key);
   const std::optional<JournalEntryHeaderData>* const header        = valueOf(found);
   if (!header)
   {
     return StorageResult<LockedAccountsData>::fail(failureOf(found));
   }
+
   const std::optional<PostedEntryData> postedBefore = *header ? std::optional<PostedEntryData>(postedEntryOf(**header)) : std::nullopt;
   return StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
                                                              .accounts      = *lockedRows,

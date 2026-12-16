@@ -61,6 +61,7 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig moneyConfig  = moneyConfigOf(funds);
   const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
@@ -87,6 +88,7 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig moneyConfig  = moneyConfigOf(funds);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
@@ -105,11 +107,13 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
       },
       nothingToMove);
   }
+
   const Result<TransferLine> win = transfer(clearingAccount, availableAccount, asCents(funds.amount()));
   if (!win.value)
   {
     return Result<JournalEntrySpec>::fail(win.error);
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::CasinoWinPaid,
     .operation_version = chart::version1(),
@@ -129,6 +133,7 @@ Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
   {
     return bonusWin(round, request.funds(), *bonusId);
   }
+
   return plainWin(round, request.funds());
 }
 

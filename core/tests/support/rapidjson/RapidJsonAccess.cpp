@@ -9,6 +9,7 @@ const rapidjson::Value* memberOf(const rapidjson::Value* const value, const char
   {
     return nullptr;
   }
+
   const rapidjson::Value::ConstMemberIterator member = value->FindMember(key);
   return member == value->MemberEnd() ? nullptr : &member->value;
 }
@@ -19,6 +20,7 @@ const rapidjson::Value* elementOf(const rapidjson::Value* const value, const std
   {
     return nullptr;
   }
+
   return value->Begin() + index;
 }
 

@@ -21,6 +21,7 @@ std::string tgMenuText(const TgMenu& menu) noexcept
   {
     text += "\n/" + command + " — " + description;
   }
+
   return text;
 }
 

@@ -51,6 +51,7 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
   {
     return row.failure;
   }
+
   const NewPaymentTransactionData& newRow = *row.value;
   return billing.storage().writeStatus(
     [&billing, &newRow](BillingTx& tx) -> std::optional<boxpp::Failure>
@@ -78,6 +79,7 @@ recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTran
   {
     return row.failure;
   }
+
   return payments::record(tx,
                           settings,
                           *row.value,
@@ -110,8 +112,10 @@ boxpp::Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositCont
     {
       return boxpp::Outcome<DepositStarted>::fail(*failed);
     }
+
     return boxpp::Outcome<DepositStarted>::fail(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
+
   if (request.fail_deposit_preparation().value_or(false))
   {
     // TODO(billing): review — changed from today: today the Test provider writes the
@@ -121,11 +125,13 @@ boxpp::Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositCont
     return boxpp::Outcome<DepositStarted>::fail(
       billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed due to fail_deposit_preparation flag"));
   }
+
   if (const std::optional<boxpp::Failure> failed =
         appendDepositRow(billing_, context, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider, std::nullopt))
   {
     return boxpp::Outcome<DepositStarted>::fail(*failed);
   }
+
   // TODO(billing): the Test provider's "payment page" is the platform's site, hard-coded as today.
   // Today: TestsPspAPI.cpp:141.
   const std::optional<billing_api::Url> url = billing_api::Url::create(std::string("https://pokercasta.com")).value;
@@ -152,8 +158,10 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
     {
       return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
+
     return boxpp::Outcome<PspAnswer>::fail(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
+
   if (context.fail_withdrawal_preparation().value_or(false))
   {
     // TODO(billing): rolled back with the approval like the one above. Today: TestsPspAPI.cpp:180-202.
@@ -161,9 +169,11 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
     {
       return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
+
     return boxpp::Outcome<PspAnswer>::fail(billing::internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed,
                                                              "test payment provider responded: failed due to fail_withdrawal_preparation flag"));
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> row = testRow(original.uuid(),
                                                                 original.player_id(),
                                                                 billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
@@ -178,11 +188,13 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
   {
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
   if (!recorded.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
   }
+
   const nlohmann::json answer = {
     {"id", recorded.value->id().value()},
     {"uuid", recorded.value->uuid().value()},
@@ -201,6 +213,7 @@ std::optional<boxpp::Failure> TestIntegration::depositWebhook(const boxpp::HttpR
   {
     return badRequest("Body validation error: " + body.error.value_or("not valid"));
   }
+
   return recordDepositCallback(billing_, *body.model);
 }
 
@@ -211,6 +224,7 @@ std::optional<boxpp::Failure> TestIntegration::withdrawalWebhook(const boxpp::Ht
   {
     return badRequest("Body validation error: " + body.error.value_or("not valid"));
   }
+
   return recordWithdrawalCallback(billing_, *body.model);
 }
 

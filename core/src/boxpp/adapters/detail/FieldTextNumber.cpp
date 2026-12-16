@@ -18,10 +18,12 @@ std::optional<std::string> signedFromFieldText(const std::string_view fieldName,
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as integer: '" + text + "'";
   }
+
   if (*number < static_cast<int64_t>(std::numeric_limits<T>::min()) || *number > static_cast<int64_t>(std::numeric_limits<T>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range";
   }
+
   value = static_cast<T>(*number);
   return std::nullopt;
 }
@@ -35,10 +37,12 @@ std::optional<std::string> unsignedFromFieldText(const std::string_view fieldNam
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as unsigned integer: '" + text + "'";
   }
+
   if (*number > static_cast<uint64_t>(std::numeric_limits<T>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range";
   }
+
   value = static_cast<T>(*number);
   return std::nullopt;
 }
@@ -92,6 +96,7 @@ std::optional<std::string> numberFromFieldText(const std::string_view fieldName,
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as float: '" + text + "'";
   }
+
   value = *number;
   return std::nullopt;
 }

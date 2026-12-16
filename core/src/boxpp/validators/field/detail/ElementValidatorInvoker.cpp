@@ -18,6 +18,7 @@ bool validateScalarElement(const FieldValidator& validator, const DataReader& re
   {
     return false;
   }
+
   const std::optional<std::string> error = validator.validate(*elementReader);
   return !error.has_value();
 }

@@ -41,6 +41,7 @@ bound(const std::optional<billing_api::DateText>& day, bool end, const std::opti
   {
     return boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>>::of(otherwise);
   }
+
   const std::optional<std::chrono::system_clock::time_point> time = end ? dayEnd(*day) : dayStart(*day);
   if (!time)
   {
@@ -48,6 +49,7 @@ bound(const std::optional<billing_api::DateText>& day, bool end, const std::opti
     // (UT:59-65); here it is a 400.
     return boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>>::fail(badRequest("not a date: " + day->value()));
   }
+
   return boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>>::of(time);
 }
 
@@ -65,6 +67,7 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> searched(BillingService& bil
     // carries no code.
     return boxpp::Outcome<std::vector<PaymentTransactionData>>::fail(badRequest("'time_from' is greater than 'time_to'"));
   }
+
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
   const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().allPlayerRows(player);
@@ -72,6 +75,7 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> searched(BillingService& bil
   {
     return rows;
   }
+
   return boxpp::Outcome<std::vector<PaymentTransactionData>>::of(latestOfPayments(*rows.value, from, to, searchedStatuses(search.statuses())));
 }
 
@@ -84,6 +88,7 @@ std::vector<TransactionView> pageOf(const std::vector<PaymentTransactionData>& l
   {
     views.push_back(transactionView(latest.at(index), false));
   }
+
   return views;
 }
 
@@ -98,11 +103,13 @@ boxpp::Outcome<TransactionPage> transactionPage(BillingService& billing, const b
   {
     return boxpp::Outcome<TransactionPage>::fail(from.ok() ? *to.failure : *from.failure);
   }
+
   const boxpp::Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
   if (!latest.ok())
   {
     return boxpp::Outcome<TransactionPage>::fail(*latest.failure);
   }
+
   const std::uint64_t limit = std::min<std::uint64_t>(searchedLimit(search), limitMax);
   return boxpp::Outcome<TransactionPage>::of(expectValid(TransactionPageValidator::create({
                                                            .data      = pageOf(*latest.value, searchedOffset(search), limit),
@@ -121,6 +128,7 @@ boxpp::Outcome<TransactionReport> transactionReport(BillingService& billing, con
     // the 400 carries no code.
     return boxpp::Outcome<TransactionReport>::fail(badRequest("maximum transactions limit is: " + std::to_string(limitMax)));
   }
+
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
   const std::chrono::system_clock::time_point defaultFrom =
     now - std::chrono::seconds(static_cast<std::int64_t>(billing.settings().default_request_transactions_period_in_days()) * 86400);
@@ -130,11 +138,13 @@ boxpp::Outcome<TransactionReport> transactionReport(BillingService& billing, con
   {
     return boxpp::Outcome<TransactionReport>::fail(from.ok() ? *to.failure : *from.failure);
   }
+
   const boxpp::Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
   if (!latest.ok())
   {
     return boxpp::Outcome<TransactionReport>::fail(*latest.failure);
   }
+
   // TODO(billing): review — changed from today: today's formatter iterates the {data, meta} answer instead of its
   // data array and calls value() on an array, which throws: the formatted report always answers 500 (GE:495-528,
   // 913-916). Here it formats the page as that code means to.

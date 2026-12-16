@@ -26,6 +26,7 @@ boxpp::Outcome<NoteStored> DemoService::storeNote(const CreateNoteRequest& reque
   {
     return boxpp::Outcome<NoteStored>::fail(stored.failure.value_or(boxpp::internal("the note was not stored")));
   }
+
   return boxpp::Outcome<NoteStored>::of(NoteStoredValidator::create(*stored.value));
 }
 
@@ -36,6 +37,7 @@ boxpp::Outcome<void> DemoService::noteStored(const NoteStored& event) noexcept
   {
     return boxpp::Outcome<void>::fail(boxpp::internal(count.error.value_or("redis error")));
   }
+
   spdlog::info("[demo] note #{} stored — {} so far", event.note().id().value(), count.model->value());
   return boxpp::Outcome<void>::of();
 }
@@ -57,5 +59,6 @@ boxpp::Outcome<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
   {
     return boxpp::Outcome<Note>::fail(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
   }
+
   return boxpp::Outcome<Note>::of(*found);
 }

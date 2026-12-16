@@ -55,6 +55,7 @@ TEST(BuyInConfigValidatorTest, AllFieldsFailValidation)
     std::cout << "  \u2022 " << boxpp::slice(err, start, pos - start) << '\n';
     start = pos + 2;
   }
+
   std::cout << "  \u2022 " << boxpp::slice(err, start) << '\n';
   std::cout << "-------------------------------\n";
 }

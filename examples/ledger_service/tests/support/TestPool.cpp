@@ -22,10 +22,12 @@ pg::Lease TestPool::acquire()
       idle_.pop_back();
     }
   }
+
   if (!connection)
   {
     connection = std::make_unique<sqlpp::postgresql::connection>(config_);
   }
+
   sqlpp::postgresql::connection* const raw = connection.release();
   const std::shared_ptr<TestPool> self     = shared_from_this();
   return pg::Lease{

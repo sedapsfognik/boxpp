@@ -27,6 +27,7 @@ std::optional<std::string> ArrayFieldValidator<ElementValidator>::validate(const
     {
       return std::nullopt;
     }
+
     return *error;
   }
 
@@ -36,6 +37,7 @@ std::optional<std::string> ArrayFieldValidator<ElementValidator>::validate(const
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 

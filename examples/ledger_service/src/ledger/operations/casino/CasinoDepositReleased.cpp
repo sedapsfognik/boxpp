@@ -17,6 +17,7 @@ Result<JournalEntrySpec> depositReleased(const CasinoDepositReleased& request) n
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig& moneyConfig   = request.money_config();
   const Account reservationAccount = playerBonusDepositAccount(request.player_id(), moneyConfig, request.deposit_id());
   const Account availableAccount   = playerAvailableAccount(request.player_id(), moneyConfig);

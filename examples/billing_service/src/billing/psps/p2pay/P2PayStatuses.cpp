@@ -14,6 +14,7 @@ billing_api::TransactionType depositRowType(std::string_view status) noexcept
   {
     return billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
   }
+
   switch (*known)
   {
     case billing_api::P2PayStatus::Done:
@@ -25,6 +26,7 @@ billing_api::TransactionType depositRowType(std::string_view status) noexcept
     case billing_api::P2PayStatus::Dispute:
       return billing_api::TransactionType::DepositWebhookDispute;
   }
+
   return billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
 }
 

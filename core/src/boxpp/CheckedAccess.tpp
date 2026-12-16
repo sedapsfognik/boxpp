@@ -14,6 +14,7 @@ auto elementAt(Container& container, const std::uint64_t index) noexcept -> decl
   {
     return nullptr;
   }
+
   return &*(std::begin(container) + static_cast<std::ptrdiff_t>(index));
 }
 

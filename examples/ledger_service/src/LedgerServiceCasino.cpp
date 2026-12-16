@@ -27,6 +27,7 @@ const JournalEntryData* callbackJournalEntry(const std::vector<JournalEntryData>
       return &journalEntry;
     }
   }
+
   return nullptr;
 }
 
@@ -75,11 +76,13 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
     {
       return refusedReceipt(ledger::PostingResult::Unavailable, storageFailureText(ledger::failureOf(read)));
     }
+
     const JournalEntryData* const callback = callbackJournalEntry(*linked, callbackId.value());
     if (!callback)
     {
       return refusedReceipt(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + callbackId.value());
     }
+
     // The first account read that failed inside legsOf, which asks for the accounts it needs.
     std::optional<std::string> firstReadFailure;
     const std::vector<RolledBack> callbackLegs = ledger::operations::casino::legsOf(*callback,
@@ -91,9 +94,11 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
     {
       return refusedReceipt(ledger::PostingResult::Unavailable, *firstReadFailure);
     }
+
     legs.insert(legs.end(), callbackLegs.begin(), callbackLegs.end());
     journalEntries.push_back(callback->id());
   }
+
   return receiptOfPosting(ledger::operations::casino::rolledBack(request, legs, journalEntries));
 }
 

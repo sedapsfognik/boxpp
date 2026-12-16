@@ -24,6 +24,7 @@ Failure failure(const FailureKind kind, const std::string& message, const std::o
     // Failure's fields have no constraints: every kind, message and code is valid.
     fatal("boxpp::failure: Failure refused: " + made.error.value_or("no model"));
   }
+
   return *made.model;
 }
 
@@ -74,6 +75,7 @@ std::uint16_t failureStatus(const FailureKind kind) noexcept
     case FailureKind::Internal:
       return 500;
   }
+
   return 500;
 }
 

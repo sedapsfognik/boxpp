@@ -35,6 +35,7 @@ std::chrono::system_clock::duration windowLength(billing_api::GlobalLimitWindow 
     case billing_api::GlobalLimitWindow::Invalid:
       return std::chrono::days(0);
   }
+
   return std::chrono::days(0);
 }
 
@@ -52,16 +53,19 @@ globalLimitUsage(const std::vector<PaymentTransactionData>& depositRows, const M
     {
       continue;
     }
+
     if (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider && row.created_at() > since)
     {
       approved += row.amount().value();
     }
+
     const auto found = latest.find(row.uuid().value());
     if (found == latest.end() || found->second->id().value() < row.id().value())
     {
       latest.insert_or_assign(row.uuid().value(), &row);
     }
   }
+
   std::int64_t pendingTotal = 0;
   for (const auto& [uuid, row] : latest)
   {
@@ -70,6 +74,7 @@ globalLimitUsage(const std::vector<PaymentTransactionData>& depositRows, const M
       pendingTotal += row->amount().value();
     }
   }
+
   return expectValid(GlobalLimitUsageDataValidator::create({
                        .approved = anyCents(approved),
                        .pending  = anyCents(pendingTotal),

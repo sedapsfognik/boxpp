@@ -23,6 +23,7 @@ boxpp::Outcome<NewPaymentTransactionData> internalRow(billing_api::PspId psp,
   {
     return boxpp::Outcome<NewPaymentTransactionData>::fail(billing::internal("an Internal payment row refused its amount " + std::to_string(amount)));
   }
+
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = uuid,
     .player_id                = player,

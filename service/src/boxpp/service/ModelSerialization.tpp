@@ -32,6 +32,7 @@ WriteResult<std::string> serializeOneOrList(const Model& model, const std::strin
                        return Validator::write(model, writer);
                      });
   }
+
   // Protobuf or another MIME type: the validator writes it.
   WriteResult<std::string> written = Validator::template write<std::string>(model, mimeType);
   if (written.error)
@@ -42,6 +43,7 @@ WriteResult<std::string> serializeOneOrList(const Model& model, const std::strin
   {
     written.error = "Serialization error: nothing written for " + std::string(mimeType);
   }
+
   return written;
 }
 

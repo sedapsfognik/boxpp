@@ -55,6 +55,7 @@ std::string jsonEscape(const std::string_view text) noexcept
       out.push_back(c);
     }
   }
+
   return out;
 }
 
@@ -74,6 +75,7 @@ std::optional<std::string> convertNumber(const Source& source, std::optional<Tar
     {
       return "Value cannot be exactly represented in target integer type";
     }
+
     result = converted;
     return std::nullopt;
   }
@@ -83,10 +85,12 @@ std::optional<std::string> convertNumber(const Source& source, std::optional<Tar
     {
       return "Negative value cannot be stored in unsigned type";
     }
+
     if (static_cast<uint64_t>(source) > static_cast<uint64_t>(std::numeric_limits<Target>::max()))
     {
       return "Value out of range for target type";
     }
+
     result = static_cast<Target>(source);
     return std::nullopt;
   }
@@ -96,6 +100,7 @@ std::optional<std::string> convertNumber(const Source& source, std::optional<Tar
     {
       return "Value out of range for target type";
     }
+
     result = static_cast<Target>(source);
     return std::nullopt;
   }
@@ -107,6 +112,7 @@ std::optional<std::string> convertNumber(const Source& source, std::optional<Tar
     {
       return "Value out of range for target type";
     }
+
     result = static_cast<Target>(source);
     return std::nullopt;
   }
@@ -129,6 +135,7 @@ std::optional<std::string> SqlppRowReaderBase::getNumericField(const std::string
     value = std::nullopt;
     return std::nullopt;
   }
+
   const std::optional<std::string> error = std::visit(
     [&value](const auto& source)
     {
@@ -139,6 +146,7 @@ std::optional<std::string> SqlppRowReaderBase::getNumericField(const std::string
   {
     return "Field '" + std::string(fieldName) + "': " + *error;
   }
+
   return std::nullopt;
 }
 
@@ -219,6 +227,7 @@ std::optional<std::string> SqlppRowReaderBase::hasField(const std::string_view f
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   return std::nullopt;
 }
 
@@ -230,6 +239,7 @@ std::optional<std::string> SqlppRowReaderBase::isNullField(const std::string_vie
   {
     return error;
   }
+
   return "Field '" + std::string(fieldName) + "' is not null";
 }
 
@@ -290,10 +300,12 @@ std::optional<std::string> SqlppRowReaderBase::isStringField(const std::string_v
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   if (!std::holds_alternative<std::string>(it->second))
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
   }
+
   return std::nullopt;
 }
 
@@ -305,11 +317,13 @@ std::optional<std::string> SqlppRowReaderBase::getStringField(const std::string_
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (const auto* s = std::get_if<std::string>(&it->second))
   {
     value = *s;
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not a string";
 }
 
@@ -320,10 +334,12 @@ std::optional<std::string> SqlppRowReaderBase::isBoolField(const std::string_vie
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   if (!std::holds_alternative<bool>(it->second))
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
   }
+
   return std::nullopt;
 }
 
@@ -335,11 +351,13 @@ std::optional<std::string> SqlppRowReaderBase::getBoolField(const std::string_vi
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (const auto* flag = std::get_if<bool>(&it->second))
   {
     value = *flag;
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not a boolean";
 }
 
@@ -354,6 +372,7 @@ std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(const std::string
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   const auto* text = std::get_if<std::string>(scalar);
   if (!text)
   {
@@ -366,6 +385,7 @@ std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(const std::string
   {
     return "Field '" + std::string(fieldName) + "' is not valid JSON";
   }
+
   reader = std::move(json);
   return std::nullopt;
 }
@@ -377,6 +397,7 @@ std::optional<std::string> SqlppRowReaderBase::isArrayField(const std::string_vi
   {
     return error;
   }
+
   return json->isArrayField(fieldName);
 }
 
@@ -387,6 +408,7 @@ std::optional<std::string> SqlppRowReaderBase::getArrayFieldSize(const std::stri
   {
     return error;
   }
+
   return json->getArrayFieldSize(fieldName, size);
 }
 
@@ -397,6 +419,7 @@ std::unique_ptr<DataReader> SqlppRowReaderBase::getArrayFieldElement(const std::
   {
     return nullptr;
   }
+
   return json->getArrayFieldElement(fieldName, index);
 }
 
@@ -407,10 +430,12 @@ std::optional<std::string> SqlppRowReaderBase::isNestedObjectField(const std::st
   {
     return error;
   }
+
   if (json->isNestedObjectField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' is not a JSON object";
   }
+
   return std::nullopt;
 }
 
@@ -421,6 +446,7 @@ std::unique_ptr<DataReader> SqlppRowReaderBase::getNestedObjectField(const std::
   {
     return nullptr;
   }
+
   return json->getNestedObjectField(fieldName);
 }
 

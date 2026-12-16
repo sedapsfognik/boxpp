@@ -19,6 +19,7 @@ std::vector<JournalEntryLink> roundLinks(const CasinoRound& round) noexcept
   {
     return {gameRoundLink(round.round_id()), aggregatorTxLink(round.aggregator_tx_id()), bonusLink(*bonusId)};
   }
+
   return {gameRoundLink(round.round_id()), aggregatorTxLink(round.aggregator_tx_id())};
 }
 

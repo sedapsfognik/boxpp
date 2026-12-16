@@ -36,6 +36,7 @@ boxpp::Outcome<boxpp::HttpClientResponse> postForm(const BillingService& billing
   {
     return boxpp::Outcome<boxpp::HttpClientResponse>::fail(internal("GumBallPay: no HTTP transport"));
   }
+
   const std::string url                    = std::string(settings.base_url().value()) + "/" + std::string(operation) + "/group/" + settings.group_id();
   const boxpp::HttpClientResponse response = transport->post(url,
                                                              multipartBody(fields, multipartBoundary),
@@ -46,6 +47,7 @@ boxpp::Outcome<boxpp::HttpClientResponse> postForm(const BillingService& billing
   {
     return boxpp::Outcome<boxpp::HttpClientResponse>::fail(internal("GumBallPay " + std::string(operation) + ": no answer"));
   }
+
   return boxpp::Outcome<boxpp::HttpClientResponse>::of(response);
 }
 
@@ -58,6 +60,7 @@ std::string multipartBody(const std::map<std::string, std::string>& fields, std:
     body += "Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n";
     body += value + "\r\n";
   }
+
   body += "--" + std::string(boundary) + "--\r\n";
   return body;
 }
@@ -79,13 +82,16 @@ boxpp::Outcome<std::map<std::string, std::string>> parseAnswer(std::string_view 
       return boxpp::Outcome<std::map<std::string, std::string>>::fail(
         internal(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, std::string(pair)));
     }
+
     fields.insert_or_assign(std::string(boxpp::slice(pair, 0, equals)), std::string(boxpp::slice(pair, equals + 1)));
     if (ampersand == std::string::npos)
     {
       break;
     }
+
     start = ampersand + 1;
   }
+
   return boxpp::Outcome<std::map<std::string, std::string>>::of(fields);
 }
 
@@ -98,6 +104,7 @@ std::map<std::string, std::string> modelKeys(const std::map<std::string, std::st
     std::replace(name.begin(), name.end(), '-', '_');
     fields.insert_or_assign(name, value);
   }
+
   return fields;
 }
 

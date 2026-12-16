@@ -113,6 +113,7 @@ boxpp::Failure BillingService::as400Or503(const boxpp::Failure& failure) noexcep
     case boxpp::FailureKind::Internal:
       return boxpp::failure(boxpp::FailureKind::Unavailable, failure.message(), failure.code());
   }
+
   return boxpp::failure(boxpp::FailureKind::Unavailable, failure.message(), failure.code());
 }
 
@@ -142,5 +143,6 @@ boxpp::Outcome<void> BillingService::answered(const std::optional<boxpp::Failure
   {
     return boxpp::Outcome<void>::fail(fold(*failed));
   }
+
   return boxpp::Outcome<void>::of();
 }

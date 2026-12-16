@@ -28,6 +28,7 @@ bool hasViolation(const ReconcileReport& report, const std::string& invariant) n
       return true;
     }
   }
+
   return false;
 }
 } // namespace

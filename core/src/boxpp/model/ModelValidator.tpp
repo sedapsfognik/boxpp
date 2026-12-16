@@ -15,6 +15,7 @@ typename ModelValidator<ModelT>::CreateResult ModelValidator<ModelT>::create(con
   {
     return {nullptr, noCodecRegistered("reader", mimeType)};
   }
+
   return create(*reader);
 }
 

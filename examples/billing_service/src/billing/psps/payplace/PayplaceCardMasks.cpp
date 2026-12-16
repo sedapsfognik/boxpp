@@ -39,12 +39,15 @@ std::string starsAsPlus(std::string_view mask) noexcept
       {
         replaced.push_back('+');
       }
+
       inStars = true;
       continue;
     }
+
     inStars = false;
     replaced.push_back(character);
   }
+
   return replaced;
 }
 
@@ -60,10 +63,12 @@ std::string normalizedCardMask(std::string_view payplaceMask) noexcept
   {
     ++index;
   }
+
   if (index < kept || boxpp::charAt(mask, index) != '+')
   {
     return mask;
   }
+
   return std::string(boxpp::slice(mask, 0, kept)) + "+" + std::string(boxpp::slice(mask, index + 1));
 }
 
@@ -85,12 +90,14 @@ bool cardMaskMatches(std::string_view storedMask, std::string_view prefix, std::
   {
     return false;
   }
+
   const std::string_view storedPrefix = maskPrefix(storedMask);
   const std::string_view storedSuffix = maskSuffix(storedMask);
   if (storedPrefix.empty() && storedSuffix.empty())
   {
     return false;
   }
+
   const bool prefixMatches = storedPrefix.empty() || startsWith(prefix, storedPrefix);
   const bool suffixMatches = storedSuffix.empty() || endsWith(suffix, storedSuffix);
   return prefixMatches && suffixMatches;
@@ -112,10 +119,12 @@ std::string maskedIban(std::string_view iban) noexcept
       clean.push_back(character);
     }
   }
+
   if (clean.size() < 12)
   {
     return clean;
   }
+
   return std::string(boxpp::slice(clean, 0, 8)) + "+" + std::string(boxpp::slice(clean, clean.size() - 4));
 }
 
@@ -125,6 +134,7 @@ std::string maskedCardNumber(std::string_view cardNumber) noexcept
   {
     return std::string(cardNumber.size(), '*');
   }
+
   return std::string(boxpp::slice(cardNumber, 0, 6)) + std::string(cardNumber.size() - 10, '*') + std::string(boxpp::slice(cardNumber, cardNumber.size() - 4));
 }
 

@@ -19,6 +19,7 @@ void finishRmqMessage<void, void>(
     detail::nackRmqMessage(service, route, deliveryTag, result.getError().value_or(""), result.shouldRequeue());
     return;
   }
+
   service.getRmq(route.connection).ack(deliveryTag);
 }
 
@@ -45,6 +46,7 @@ void publishRmqResponse(BaseService& service,
     service.getRmq(route.connection).nack(deliveryTag, /*requeue=*/false);
     return;
   }
+
   service.getRmq(route.responseConnection).publish(exchange, routingKey, injectDebugData(*written.data, handlerMilliseconds));
   service.getRmq(route.connection).ack(deliveryTag);
 }

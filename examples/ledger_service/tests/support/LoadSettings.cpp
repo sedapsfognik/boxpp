@@ -47,6 +47,7 @@ std::vector<std::uint32_t> threadCounts() noexcept
       counts.push_back(count);
     }
   }
+
   return counts;
 }
 

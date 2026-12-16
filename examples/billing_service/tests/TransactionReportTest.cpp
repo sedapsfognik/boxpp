@@ -49,6 +49,7 @@ boxpp::Uuid uuidOf(const std::string& text)
   {
     boxpp::fatal("a test uuid isn't one");
   }
+
   return *made;
 }
 
@@ -59,6 +60,7 @@ billing_api::DateText dateOf(const std::string& text)
   {
     boxpp::fatal("a test date isn't a DateText");
   }
+
   return *made;
 }
 
@@ -77,6 +79,7 @@ PaymentTransactionData row(std::int64_t id,
   {
     boxpp::fatal("a test row breaks its types");
   }
+
   return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = *rowId,
                                 .uuid                     = uuidOf(uuid),

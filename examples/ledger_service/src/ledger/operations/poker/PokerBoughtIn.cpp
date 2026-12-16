@@ -62,6 +62,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
       {
         return rejected("waitlist entry: already closed");
       }
+
       const Cents held = balances.balance(waitlistAccount);
       const Cents used = std::min(held, asCents(chips));
       return moves({transferIfAny(waitlistAccount, inPlayAccount, used),

@@ -28,6 +28,7 @@ std::uint64_t digitsAt(std::string_view text, std::uint64_t position) noexcept
   {
     ++count;
   }
+
   return count;
 }
 
@@ -43,8 +44,10 @@ std::string ibanInPurpose(std::string_view purpose) noexcept
     {
       return std::string(boxpp::slice(purpose, position, 2 + ibanDigits));
     }
+
     position = purpose.find("UA", position + 1);
   }
+
   return {};
 }
 
@@ -59,8 +62,10 @@ std::string taxIdInPurpose(std::string_view purpose) noexcept
     {
       return std::string(boxpp::slice(purpose, position, taxIdDigits));
     }
+
     position += run > 0 ? run : 1;
   }
+
   return {};
 }
 
@@ -78,15 +83,18 @@ std::string fullNameInPurpose(std::string_view purpose, std::string_view storedN
       return trimmed(boxpp::slice(purpose, nameStart, nameEnd - nameStart));
     }
   }
+
   const std::uint64_t slash = purpose.find('/');
   if (slash != std::string_view::npos && slash > 0)
   {
     return trimmed(boxpp::slice(purpose, 0, slash));
   }
+
   if (!storedName.empty() && purpose.find(storedName) != std::string_view::npos)
   {
     return std::string(storedName);
   }
+
   return {};
 }
 
@@ -97,11 +105,13 @@ std::string trimmed(std::string_view text) noexcept
   {
     ++begin;
   }
+
   std::uint64_t end = text.size();
   while (end > begin && isSpace(boxpp::charAt(text, end - 1)))
   {
     --end;
   }
+
   return std::string(boxpp::slice(text, begin, end - begin));
 }
 

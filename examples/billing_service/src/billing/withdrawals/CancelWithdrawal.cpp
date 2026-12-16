@@ -23,11 +23,13 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*original.failure);
   }
+
   if (!*original.value)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
+
   const PaymentTransactionData& request = **original.value;
 
   // Lock the payment before checking the transition, so an approval can't race the cancel into
@@ -37,11 +39,13 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
   }
+
   if (!*latest.value)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
+
   if (const std::optional<boxpp::Failure> refused = checkTransition(type, *latest.value))
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*refused);
@@ -55,6 +59,7 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   const std::int64_t returned                           = request.amount().value() + request.fee().value() + request.country_tax().value();
   const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx,
                                                                            settings,
@@ -67,6 +72,7 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   {
     return recorded;
   }
+
   if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx,
                                                                          settings,
                                                                          BalanceUpdated::Fields{
@@ -78,6 +84,7 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*noticed);
   }
+
   return recorded;
 }
 

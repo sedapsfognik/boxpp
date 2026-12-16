@@ -45,32 +45,39 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
     {
       return "player " + player + " listed twice";
     }
+
     if (moneyConfigOf(handPlayer.net()) != moneyConfig)
     {
       return "the net of player " + player + " isn't in the rake's money type and currency";
     }
+
     const std::optional<Cents> nextSum            = checked::add(sum, handPlayer.net().amount());
     const std::optional<std::int64_t> nextWeights = checked::add(weights, handPlayer.participation().value());
     if (!nextSum || !nextWeights || !checked::neg(handPlayer.net().amount()))
     {
       return "the results or participations of the hand overflow";
     }
+
     sum     = *nextSum;
     weights = *nextWeights;
   }
+
   if (rakeAmount > std::numeric_limits<std::int64_t>::max() / chart::kRakePointsPerMinor)
   {
     return "the rake is too large to count in points";
   }
+
   const std::optional<Cents> total = checked::add(sum, rakeAmount);
   if (!total || *total != 0)
   {
     return "results don't balance the rake: they sum to " + sum.toString() + ", rake is " + rakeAmount.toString();
   }
+
   if (rakeAmount > 0 && weights == 0)
   {
     return "the hand has rake but no participation";
   }
+
   return std::nullopt;
 }
 
@@ -94,10 +101,12 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
       winners.emplace_back(handPlayer.player_id(), net);
     }
   }
+
   if (rakeAmount > 0)
   {
     winners.emplace_back(std::nullopt, rakeAmount);
   }
+
   std::vector<TransferLine> transfers;
   std::uint64_t winnerIndex = 0;
   for (auto& [loser, owes] : losers)
@@ -109,6 +118,7 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
       {
         return Result<std::vector<TransferLine>>::fail("the losers owe more than the winners and the rake take");
       }
+
       auto& [winner, due]             = *next;
       const Cents moved               = std::min(owes, due);
       const Account fromAccount       = playerInPlayAccount(loser, moneyConfig, tableId);
@@ -118,6 +128,7 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
       {
         return Result<std::vector<TransferLine>>::fail(line.error);
       }
+
       transfers.push_back(*line.value);
       owes = asCents(owes - moved);
       due  = asCents(due - moved);
@@ -127,6 +138,7 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
       }
     }
   }
+
   return Result<std::vector<TransferLine>>::of(transfers);
 }
 
@@ -145,13 +157,16 @@ Result<std::vector<TransferLine>> rakePointsTransfers(const PokerHandNetsSettled
     {
       continue;
     }
+
     const Result<TransferLine> line = transfer(rakePointsIssuerAccount, playerRakePointsAccount(handPlayer.player_id(), rakePointsMoneyConfig), *mine);
     if (!line.value)
     {
       return Result<std::vector<TransferLine>>::fail(line.error);
     }
+
     transfers.push_back(*line.value);
   }
+
   return Result<std::vector<TransferLine>>::of(transfers);
 }
 
@@ -166,6 +181,7 @@ std::vector<std::pair<Account, Cents>> leavingPlayers(const PokerHandNetsSettled
       leaving.emplace_back(playerInPlayAccount(handPlayer.player_id(), moneyConfig, request.table_id()), handPlayer.net().amount());
     }
   }
+
   return leaving;
 }
 
@@ -180,6 +196,7 @@ std::string leavingPlannerInput(const PokerHandNetsSettled& request) noexcept
       plannerInput += handPlayer.player_id().toString() + ";";
     }
   }
+
   return plannerInput;
 }
 
@@ -191,6 +208,7 @@ Planner closeLeavers(const std::vector<std::pair<Account, Cents>>& leaving) noex
   {
     return Planner{};
   }
+
   return [leaving](const BalanceView& balances) noexcept
   {
     std::vector<Account> close;
@@ -201,6 +219,7 @@ Planner closeLeavers(const std::vector<std::pair<Account, Cents>>& leaving) noex
         close.push_back(inPlayAccount);
       }
     }
+
     return planned({}, std::move(close));
   };
 }
@@ -213,11 +232,13 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   {
     return Result<JournalEntrySpec>::fail("hand has no players");
   }
+
   const MoneyConfig moneyConfig = moneyConfigOf(request.rake());
   if (const std::optional<std::string> error = checkHand(request, moneyConfig))
   {
     return Result<JournalEntrySpec>::fail(*error);
   }
+
   const std::optional<MoneyConfig> rakePointsMoneyConfig = chart::rakePointsMoneyConfig(moneyConfig);
   if (request.rake().amount().value() > 0 && !rakePointsMoneyConfig)
   {
@@ -229,6 +250,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   {
     return Result<JournalEntrySpec>::fail(payouts.error);
   }
+
   std::vector<TransferLine> transfers = *payouts.value;
   if (rakePointsMoneyConfig)
   {
@@ -237,8 +259,10 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
     {
       return Result<JournalEntrySpec>::fail(points.error);
     }
+
     transfers.insert(transfers.end(), points.value->begin(), points.value->end());
   }
+
   if (transfers.empty())
   {
     return Result<JournalEntrySpec>::fail("hand moves no money");
@@ -250,6 +274,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   {
     reads.push_back(inPlayAccount);
   }
+
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::PokerHandNetsSettled,

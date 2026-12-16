@@ -11,6 +11,7 @@ nlohmann::json memberOf(const nlohmann::json& object, const std::string& key)
   {
     return nlohmann::json(nlohmann::json::value_t::discarded);
   }
+
   const auto member = object.find(key);
   return member == object.end() ? nlohmann::json(nlohmann::json::value_t::discarded) : *member;
 }

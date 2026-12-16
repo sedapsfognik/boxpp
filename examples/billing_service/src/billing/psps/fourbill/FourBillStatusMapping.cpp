@@ -29,6 +29,7 @@ std::optional<billing_api::FourBillStatus> statusOf(std::int64_t code) noexcept
   {
     return std::nullopt;
   }
+
   return boxpp::fromInt<billing_api::FourBillStatus>(static_cast<std::uint8_t>(code));
 }
 
@@ -40,6 +41,7 @@ boxpp::Outcome<billing_api::TransactionType> depositRowType(std::int64_t code) n
     return boxpp::Outcome<billing_api::TransactionType>::fail(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(invalidStatusText)));
   }
+
   switch (*status)
   {
     case billing_api::FourBillStatus::Success:
@@ -58,6 +60,7 @@ boxpp::Outcome<billing_api::TransactionType> depositRowType(std::int64_t code) n
     case billing_api::FourBillStatus::Authorized:
       break;
   }
+
   return boxpp::Outcome<billing_api::TransactionType>::fail(
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(unhandledStatusText)));
 }
@@ -70,6 +73,7 @@ boxpp::Outcome<billing_api::TransactionType> withdrawalRowType(std::int64_t code
     return boxpp::Outcome<billing_api::TransactionType>::fail(
       badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(invalidStatusText)));
   }
+
   switch (*status)
   {
     case billing_api::FourBillStatus::Success:
@@ -88,6 +92,7 @@ boxpp::Outcome<billing_api::TransactionType> withdrawalRowType(std::int64_t code
     case billing_api::FourBillStatus::Authorized:
       break;
   }
+
   return boxpp::Outcome<billing_api::TransactionType>::fail(
     badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(unhandledStatusText)));
 }

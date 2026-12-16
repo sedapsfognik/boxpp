@@ -41,6 +41,7 @@ std::optional<AccountType> unknownLeg(const std::map<AccountType, Cents>& sums, 
       return type;
     }
   }
+
   return std::nullopt;
 }
 
@@ -62,6 +63,7 @@ std::optional<std::map<AccountType, Cents>> legSums(const std::vector<RolledBack
     {
       continue;
     }
+
     const std::optional<Cents> size = stakes ? checked::neg(toPlayer) : std::optional<Cents>(toPlayer);
     Cents& sum                      = sums.try_emplace(leg.type_id(), asCents(0)).first->second;
     const std::optional<Cents> next = size ? checked::add(sum, *size) : std::nullopt;
@@ -69,8 +71,10 @@ std::optional<std::map<AccountType, Cents>> legSums(const std::vector<RolledBack
     {
       return std::nullopt;
     }
+
     sum = *next;
   }
+
   return sums;
 }
 
@@ -82,6 +86,7 @@ std::string legsPlannerInput(const std::vector<RolledBack>& legs) noexcept
   {
     plannerInput += std::to_string(ledger_api::toInt(leg.type_id())) + ":" + leg.to_player().toString() + ";";
   }
+
   return plannerInput;
 }
 
@@ -95,8 +100,10 @@ std::vector<JournalEntryLink> rollbackLinks(const CasinoRound& round, const Casi
     {
       continue;
     }
+
     links.push_back(aggregatorTxLink(target));
   }
+
   return links;
 }
 
@@ -118,6 +125,7 @@ Plan rollBack(const BalanceView& balances,
       return rejected("a target moved money this rollback can't return (account type " + ledger_api::toStringStd(*unknown) + "): reverse it instead");
     }
   }
+
   const Cents depositStakes = sumOf(stakes, AccountType::PlayerBonusDeposit);
   const Cents heldStakes    = sumOf(stakes, AccountType::PlayerBonusWinnings);
   const Cents heldWins      = sumOf(wins, AccountType::PlayerBonusWinnings);
@@ -126,15 +134,18 @@ Plan rollBack(const BalanceView& balances,
   {
     return rejected("the targets belong to a casino bonus: name it");
   }
+
   const CasinoBonusState state = wallet ? bonusStateOf(balances, *wallet) : CasinoBonusState::NotActive;
   if (walletLegs && state == CasinoBonusState::NotActive)
   {
     return rejected("the bonus is not active");
   }
+
   if (heldWins > 0 && state == CasinoBonusState::Completed)
   {
     return rejected("the win was settled with a completed bonus: needs review");
   }
+
   const bool active = state == CasinoBonusState::Active;
   // Once the bonus settled, its principal comes back free, and what stakes took from held winnings
   // is paid within the allowance after a completion (the rest forfeited).
@@ -175,6 +186,7 @@ Planner rollBackOnLockedBalances(const std::optional<std::map<AccountType, Cents
     {
       return rejected("the targets' amounts overflow");
     }
+
     return rollBack(balances, *stakes, *wins, wallet, availableAccount, debtAccount, clearingAccount, forfeitAccount);
   };
 }
@@ -190,6 +202,7 @@ rolledBack(const CasinoRolledBack& request, const std::vector<RolledBack>& legs,
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig& moneyConfig = request.money_config();
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(round.player_id(), moneyConfig);

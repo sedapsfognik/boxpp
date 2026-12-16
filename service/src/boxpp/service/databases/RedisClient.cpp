@@ -67,6 +67,7 @@ sw::redis::Redis& RedisClient::getClient() noexcept
   {
     fatal("RedisClient::getClient() before connect() succeeded");
   }
+
   return *redis_;
 }
 
@@ -76,6 +77,7 @@ const sw::redis::Redis& RedisClient::getClient() const noexcept
   {
     fatal("RedisClient::getClient() before connect() succeeded");
   }
+
   return *redis_;
 }
 

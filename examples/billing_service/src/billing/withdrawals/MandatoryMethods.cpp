@@ -22,6 +22,7 @@ std::optional<FundsOrZero> fundsOrZero(billing_api::MoneyType moneyType, billing
   {
     return std::nullopt;
   }
+
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = moneyType,
     .currency_id   = currency,
@@ -59,12 +60,14 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
     {
       continue;
     }
+
     const std::int64_t methodId = row.player_payment_method_id()->value();
     const std::string* data     = boxpp::valueAt(dataByMethod, methodId);
     if (!data)
     {
       continue; // today's inner join
     }
+
     if (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
     {
       const std::optional<FundsOrZero> funds = fundsOrZero(row.money_type_id(), row.currency_id(), row.amount().value());
@@ -72,6 +75,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
       {
         return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("deposit row " + std::to_string(row.id().value()) + " has a negative amount"));
       }
+
       const boxpp::CreateResult<WithdrawalMethod> method = WithdrawalMethodValidator::create({
         .deposit_id               = row.id(),
         .player_payment_method_id = *row.player_payment_method_id(),
@@ -83,6 +87,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
       {
         return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + method.error.value_or("")));
       }
+
       methods.push_back(*method.model);
     }
     else if (row.type_id() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider)
@@ -95,6 +100,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
         {
           break;
         }
+
         const std::int64_t frontAmount = front->funds().amount().value();
         if (frontAmount <= paidOut)
         {
@@ -108,6 +114,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
           {
             break;
           }
+
           methods.erase(methods.begin());
           methods.insert(methods.begin(), *rest);
           paidOut = 0;
@@ -115,6 +122,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
       }
     }
   }
+
   return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(methods));
 }
 
@@ -125,6 +133,7 @@ std::int64_t remainingAmount(const std::vector<WithdrawalMethod>& methods, std::
   {
     total += method.funds().amount().value();
   }
+
   return amount - total;
 }
 
@@ -138,6 +147,7 @@ std::vector<WithdrawalMethod> coverAmount(const std::vector<WithdrawalMethod>& m
     {
       continue;
     }
+
     const std::int64_t methodAmount = method.funds().amount().value();
     if (left > methodAmount)
     {
@@ -145,12 +155,15 @@ std::vector<WithdrawalMethod> coverAmount(const std::vector<WithdrawalMethod>& m
       kept.push_back(method);
       continue;
     }
+
     if (const std::optional<WithdrawalMethod> cut = withFunds(method, left))
     {
       kept.push_back(*cut);
     }
+
     left = 0;
   }
+
   return kept;
 }
 
@@ -161,6 +174,7 @@ std::optional<WithdrawalMethod> withFunds(const WithdrawalMethod& method, std::i
   {
     return std::nullopt;
   }
+
   WithdrawalMethod::Fields fields                  = method.fields();
   fields.funds                                     = *funds;
   const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create(fields);
@@ -174,15 +188,18 @@ std::optional<std::string> accountOfData(const std::string& data) noexcept
   {
     return std::nullopt;
   }
+
   const nlohmann::json::const_iterator account = parsed.find("account");
   if (account == parsed.end())
   {
     return std::nullopt;
   }
+
   if (const std::string* text = account->get_ptr<const std::string*>())
   {
     return *text;
   }
+
   return std::nullopt;
 }
 
@@ -197,8 +214,10 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> withParsedAccounts(const std::vect
     {
       return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(noAccount(method));
     }
+
     parsed.push_back(*named);
   }
+
   return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(parsed));
 }
 
@@ -209,6 +228,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> compressByAccount(const std::vecto
   {
     return named;
   }
+
   std::vector<WithdrawalMethod> compressed;
   for (const WithdrawalMethod& method : *named.value)
   {
@@ -220,12 +240,15 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> compressByAccount(const std::vecto
       {
         return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("merged withdrawal funds overflow"));
       }
+
       compressed.pop_back();
       compressed.push_back(*merged);
       continue;
     }
+
     compressed.push_back(method);
   }
+
   return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(compressed));
 }
 

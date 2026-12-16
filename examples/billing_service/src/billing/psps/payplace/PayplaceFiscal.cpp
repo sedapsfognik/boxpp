@@ -51,6 +51,7 @@ std::string currencySymbol(billing_api::Currency currency) noexcept
     case billing_api::Currency::USDT:
       return "₮";
   }
+
   return "E";
 }
 

@@ -34,6 +34,7 @@ billing_api::PlayerPaymentMethodId methodId(std::int64_t value)
   {
     boxpp::fatal("test value refused");
   }
+
   return *made;
 }
 
@@ -44,6 +45,7 @@ WithdrawalMethod method(std::int64_t id, const std::string& data, std::int64_t a
   {
     boxpp::fatal("test value refused");
   }
+
   return billing::expectValid(WithdrawalMethodValidator::create({
                                 .deposit_id               = std::nullopt,
                                 .player_payment_method_id = methodId(id),
@@ -69,6 +71,7 @@ PaymentTransactionData row(std::int64_t id, TransactionType type, std::int64_t m
   {
     boxpp::fatal("test values refused");
   }
+
   return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = *rowId,
                                 .uuid                     = boxpp::generateUuid(),
@@ -93,6 +96,7 @@ std::vector<std::int64_t> amountsOf(const std::vector<WithdrawalMethod>& methods
   {
     amounts.push_back(each.funds().amount().value());
   }
+
   return amounts;
 }
 

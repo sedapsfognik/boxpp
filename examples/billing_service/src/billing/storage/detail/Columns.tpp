@@ -19,6 +19,7 @@ std::optional<Enum> enumFromColumn(std::int64_t value) noexcept
   {
     return std::nullopt;
   }
+
   return boxpp::fromInt<Enum>(static_cast<Underlying>(value));
 }
 

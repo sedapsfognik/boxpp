@@ -83,6 +83,7 @@ std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
   {
     sum += memoryLedger.balance(shardAccount).value();
   }
+
   return sum;
 }
 
@@ -363,6 +364,7 @@ TEST(Payments, PaymentsSpreadOverTheShards)
     ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(1, uuid))).result(), PostingResult::Posted);
     refs.insert(clearingAccountOf(uuid).ref().value());
   }
+
   const std::uint64_t shardsUsed = refs.size();
   EXPECT_GT(shardsUsed, chart::shardCount(AccountType::PspClearing) / 2) << "200 transactions use most of the 64 shards";
   EXPECT_EQ(clearingBalance(memoryLedger), -200);

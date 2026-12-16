@@ -55,6 +55,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
       R"("fee":{"money_type_id":1,"currency_id":978,"amount":1},"chips":{"money_type_id":4,"currency_id":2001,"amount":100}})");
     ASSERT_EQ(memoryLedger.ledger.post(tournament::boughtIn(buyIn)).result(), PostingResult::Posted);
   }
+
   const Account poolAccount = tournamentPoolAccount(test::strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 30);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 3);
@@ -83,6 +84,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
                                                   R"(","tournament_id":"T1","session_id":"T1-table","money_config":{"money_type_id":4,"currency_id":2001}})");
     ASSERT_EQ(memoryLedger.ledger.post(tournament::cashedOut(cashOut)).result(), PostingResult::Posted);
   }
+
   ASSERT_EQ(memoryLedger.ledger.post(tournament::closed(close)).result(), PostingResult::Posted);
   EXPECT_EQ(test::statusOf(memoryLedger.account(poolAccount)), AccountStatus::Closed);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 2 + 5);

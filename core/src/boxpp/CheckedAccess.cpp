@@ -16,6 +16,7 @@ std::string_view slice(const std::string_view text, const std::uint64_t position
   {
     return {};
   }
+
   const std::uint64_t available = size - position;
   const std::uint64_t taken     = length < available ? length : available;
   return std::string_view(text.data() + position, static_cast<std::string_view::size_type>(taken));

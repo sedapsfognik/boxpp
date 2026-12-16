@@ -41,6 +41,7 @@ std::optional<Strong> optionalText(const Field& field, bool& broken)
   {
     return std::nullopt;
   }
+
   std::optional<Strong> value = strongFromColumn<Strong>(std::string(field.value()));
   broken                      = broken || !value;
   return value;
@@ -76,6 +77,7 @@ boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + " breaks its model"));
   }
+
   const boxpp::CreateResult<PaymentTransactionData> made = PaymentTransactionDataValidator::create({
     .id                       = *id,
     .uuid                     = *uuid.value,
@@ -100,6 +102,7 @@ boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<PaymentTransactionData>::of(*made.model);
 }
 
@@ -125,6 +128,7 @@ boxpp::Outcome<PspData> pspOf(const Row& row)
   {
     return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + " breaks its model"));
   }
+
   const boxpp::CreateResult<PspData> made = PspDataValidator::create({
     .id                    = *id,
     .name                  = *name,
@@ -144,6 +148,7 @@ boxpp::Outcome<PspData> pspOf(const Row& row)
   {
     return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<PspData>::of(*made.model);
 }
 
@@ -168,6 +173,7 @@ boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
   {
     return boxpp::Outcome<PspHintsData>::fail(internal(which + " breaks its model"));
   }
+
   const boxpp::CreateResult<PspHintsData> made = PspHintsDataValidator::create({
     .psp_id             = *psp,
     .currency_id        = *currency,
@@ -184,6 +190,7 @@ boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
   {
     return boxpp::Outcome<PspHintsData>::fail(internal(which + ": " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<PspHintsData>::of(*made.model);
 }
 
@@ -199,6 +206,7 @@ boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
     return boxpp::Outcome<CountryTaxData>::fail(
       internal("country_tax row (" + std::to_string(row.countryId.value()) + ", " + std::to_string(row.taxTypeId.value()) + ") breaks its model"));
   }
+
   const boxpp::CreateResult<CountryTaxData> made = CountryTaxDataValidator::create({
     .country_id  = *country,
     .currency_id = *currency,
@@ -209,6 +217,7 @@ boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
   {
     return boxpp::Outcome<CountryTaxData>::fail(internal("country_tax row: " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<CountryTaxData>::of(*made.model);
 }
 
@@ -228,6 +237,7 @@ boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + " breaks its model"));
   }
+
   const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create({
     .id                       = *id,
     .player_id                = *player,
@@ -242,6 +252,7 @@ boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(
       internal("player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<PlayerPaymentMethodData>::of(*made.model);
 }
 
@@ -260,6 +271,7 @@ boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
   {
     return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "' breaks its model"));
   }
+
   const boxpp::CreateResult<KycCardData> made = KycCardDataValidator::create({
     .verification_id = *id,
     .player_id       = *player,
@@ -271,6 +283,7 @@ boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
   {
     return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "': " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<KycCardData>::of(*made.model);
 }
 
@@ -285,8 +298,10 @@ boxpp::Outcome<std::vector<Data>> allOf(Result& result, const Read& read)
     {
       return boxpp::Outcome<std::vector<Data>>::fail(*data.failure);
     }
+
     rows.push_back(std::move(*data.value));
   }
+
   return boxpp::Outcome<std::vector<Data>>::of(std::move(rows));
 }
 
@@ -300,8 +315,10 @@ boxpp::Outcome<std::optional<Data>> firstOf(Result& result, const Read& read)
     {
       return boxpp::Outcome<std::optional<Data>>::fail(*data.failure);
     }
+
     return boxpp::Outcome<std::optional<Data>>::of(std::move(*data.value));
   }
+
   return boxpp::Outcome<std::optional<Data>>::of(std::nullopt);
 }
 

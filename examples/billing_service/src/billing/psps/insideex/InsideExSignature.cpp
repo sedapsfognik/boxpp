@@ -31,6 +31,7 @@ std::string signedText(const nlohmann::json& data, std::string_view apiKey) noex
       compact.push_back(character);
     }
   }
+
   return compact;
 }
 

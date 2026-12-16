@@ -19,6 +19,7 @@ std::optional<std::string> NestedObjectFieldValidator<NestedValidator>::validate
     {
       return std::nullopt; // Missing optional field is valid
     }
+
     return "Missing required field: " + fieldName_;
   }
 
@@ -30,6 +31,7 @@ std::optional<std::string> NestedObjectFieldValidator<NestedValidator>::validate
     {
       return std::nullopt; // Null nullable field is valid
     }
+
     return "Field '" + fieldName_ + "' cannot be null";
   }
 

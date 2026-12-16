@@ -42,6 +42,7 @@ bool fieldIsInteger(const google::protobuf::FieldDescriptor* field) noexcept
   {
     return false;
   }
+
   switch (field->cpp_type())
   {
     case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
@@ -61,6 +62,7 @@ bool fieldIsFloating(const google::protobuf::FieldDescriptor* field) noexcept
   {
     return false;
   }
+
   switch (field->cpp_type())
   {
     case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
@@ -198,6 +200,7 @@ std::optional<std::string> ProtobufMessageWriter::setStringField(const std::stri
   {
     return "Field '" + std::string(fieldName) + "' is not a valid string field";
   }
+
   resolved.reflection->SetString(resolved.message, field, value);
   return std::nullopt;
 }
@@ -210,6 +213,7 @@ std::optional<std::string> ProtobufMessageWriter::setBoolField(const std::string
   {
     return "Field '" + std::string(fieldName) + "' is not a valid bool field";
   }
+
   resolved.reflection->SetBool(resolved.message, field, value);
   return std::nullopt;
 }
@@ -240,6 +244,7 @@ std::optional<std::string> ProtobufMessageWriter::setSignedIntegralField(const s
       {
         return "Value out of range for int32 field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetInt32(resolved.message, field, static_cast<int32_t>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
@@ -250,6 +255,7 @@ std::optional<std::string> ProtobufMessageWriter::setSignedIntegralField(const s
       {
         return "Value out of range for uint32 field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetUInt32(resolved.message, field, static_cast<uint32_t>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
@@ -257,6 +263,7 @@ std::optional<std::string> ProtobufMessageWriter::setSignedIntegralField(const s
       {
         return "Negative value for uint64 field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetUInt64(resolved.message, field, static_cast<uint64_t>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
@@ -266,17 +273,20 @@ std::optional<std::string> ProtobufMessageWriter::setSignedIntegralField(const s
       {
         return "No enum descriptor for field \'" + std::string(fieldName) + "\'";
       }
+
       const auto* enumValue = enumType->FindValueByNumber(static_cast<std::int32_t>(value)); // protobuf: int
       if (!enumValue)
       {
         return "Invalid enum value for field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetEnum(resolved.message, field, enumValue);
       break;
     }
     default:
       break;
   }
+
   return std::nullopt;
 }
 
@@ -296,6 +306,7 @@ std::optional<std::string> ProtobufMessageWriter::setUnsignedIntegralField(const
       {
         return "Value out of range for uint32 field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetUInt32(resolved.message, field, static_cast<uint32_t>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
@@ -306,6 +317,7 @@ std::optional<std::string> ProtobufMessageWriter::setUnsignedIntegralField(const
       {
         return "Value out of range for int32 field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetInt32(resolved.message, field, static_cast<int32_t>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
@@ -313,6 +325,7 @@ std::optional<std::string> ProtobufMessageWriter::setUnsignedIntegralField(const
       {
         return "Value out of range for int64 field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetInt64(resolved.message, field, static_cast<int64_t>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
@@ -322,21 +335,25 @@ std::optional<std::string> ProtobufMessageWriter::setUnsignedIntegralField(const
       {
         return "No enum descriptor for field \'" + std::string(fieldName) + "\'";
       }
+
       if (value > static_cast<uint64_t>(std::numeric_limits<std::int32_t>::max()))
       {
         return "Enum value out of range for field \'" + std::string(fieldName) + "\'";
       }
+
       const auto* enumValue = enumType->FindValueByNumber(static_cast<std::int32_t>(value)); // protobuf: int
       if (!enumValue)
       {
         return "Invalid enum value for field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetEnum(resolved.message, field, enumValue);
       break;
     }
     default:
       break;
   }
+
   return std::nullopt;
 }
 
@@ -356,6 +373,7 @@ std::optional<std::string> ProtobufMessageWriter::setFloatingField(const std::st
       {
         return "Value out of range for float field \'" + std::string(fieldName) + "\'";
       }
+
       resolved.reflection->SetFloat(resolved.message, field, static_cast<float>(value));
       break;
     case google::protobuf::FieldDescriptor::CPPTYPE_DOUBLE:
@@ -364,6 +382,7 @@ std::optional<std::string> ProtobufMessageWriter::setFloatingField(const std::st
     default:
       break;
   }
+
   return std::nullopt;
 }
 

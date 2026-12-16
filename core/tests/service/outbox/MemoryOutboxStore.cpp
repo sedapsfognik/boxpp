@@ -45,6 +45,7 @@ Outcome<std::int64_t> MemoryOutboxStore::add(const NewOutboxCallData& call) noex
   {
     return Outcome<std::int64_t>::fail(internal(row.error.value_or("refused")));
   }
+
   calls_.insert_or_assign(id, *row.model);
   statuses_.insert_or_assign(id, OutboxStatus::Pending);
   due_.insert_or_assign(id, now_);
@@ -61,6 +62,7 @@ Outcome<std::vector<std::int64_t>> MemoryOutboxStore::dueCalls(const std::uint32
       ids.push_back(id);
     }
   }
+
   return Outcome<std::vector<std::int64_t>>::of(std::move(ids));
 }
 
@@ -71,6 +73,7 @@ Outcome<std::optional<OutboxCallData>> MemoryOutboxStore::lockDeliverable(const 
   {
     return Outcome<std::optional<OutboxCallData>>::of(std::nullopt);
   }
+
   return Outcome<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(found->second));
 }
 
@@ -81,6 +84,7 @@ std::optional<Failure> MemoryOutboxStore::markDelivered(const std::int64_t id) n
   {
     return internal("no call " + std::to_string(id));
   }
+
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, std::nullopt));
   statuses_.insert_or_assign(id, OutboxStatus::Delivered);
   return std::nullopt;
@@ -93,6 +97,7 @@ std::optional<Failure> MemoryOutboxStore::markRefused(const std::int64_t id, con
   {
     return internal("no call " + std::to_string(id));
   }
+
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, reason));
   statuses_.insert_or_assign(id, OutboxStatus::Refused);
   return std::nullopt;
@@ -105,6 +110,7 @@ std::optional<Failure> MemoryOutboxStore::markRetry(const std::int64_t id, const
   {
     return internal("no call " + std::to_string(id));
   }
+
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, error));
   due_.insert_or_assign(id, now_ + after);
   return std::nullopt;
@@ -174,6 +180,7 @@ bool MemoryOutboxStore::firstOfItsKey(const OutboxCallData& call) const noexcept
   {
     return true;
   }
+
   for (const auto& [id, other] : calls_)
   {
     if (id < call.id() && other.ordering_key() == call.ordering_key() && statusOf(id) == OutboxStatus::Pending)
@@ -181,6 +188,7 @@ bool MemoryOutboxStore::firstOfItsKey(const OutboxCallData& call) const noexcept
       return false;
     }
   }
+
   return true;
 }
 

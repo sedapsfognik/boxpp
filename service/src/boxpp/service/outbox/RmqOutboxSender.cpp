@@ -20,6 +20,7 @@ std::optional<std::string> textAt(const nlohmann::json& object, const char* key)
   {
     return std::nullopt;
   }
+
   return found->get<std::string>();
 }
 
@@ -41,6 +42,7 @@ Delivery RmqOutboxSender::send(const OutboxCallData& call) const noexcept
   {
     return refused("not a publish: " + call.endpoint());
   }
+
   const std::optional<std::string> exchange   = textAt(request, "exchange");
   const std::optional<std::string> routingKey = textAt(request, "routing_key");
   const std::optional<std::string> message    = textAt(request, "message");
@@ -48,6 +50,7 @@ Delivery RmqOutboxSender::send(const OutboxCallData& call) const noexcept
   {
     return refused("a publish without its exchange, routing key or message");
   }
+
   return service_.getRmq(connection_).publish(*exchange, *routingKey, *message) ? delivered() : retry("RabbitMQ didn't take it");
 }
 

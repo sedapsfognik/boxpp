@@ -14,6 +14,7 @@ Model expectValid(const boxpp::CreateResult<Model>& created, const std::string_v
   {
     boxpp::fatal(std::string(what) + ": " + created.error.value_or("invalid"));
   }
+
   return *created.model;
 }
 
@@ -24,6 +25,7 @@ T expectValid(const boxpp::ValueResult<T>& created, const std::string_view what)
   {
     boxpp::fatal(std::string(what) + ": " + created.error.value_or("invalid"));
   }
+
   return *created.value;
 }
 

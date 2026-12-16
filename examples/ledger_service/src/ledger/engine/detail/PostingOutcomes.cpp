@@ -16,6 +16,7 @@ PostingOutcome outcomeOf(const PostingOutcome::Fields& fields) noexcept
   {
     return *built.model;
   }
+
   return expectValid(PostingOutcomeValidator::create({
                        .result = PostingResult::Invalid,
                        .error  = asRefusal("the posting's outcome breaks its model: " + built.error.value_or("invalid")),

@@ -116,6 +116,7 @@ std::map<Account, std::pair<std::int64_t, AccountStatus>> snapshot(StorageReader
     {
       return accounts;
     }
+
     for (const AccountData& account : *rows)
     {
       accounts.insert_or_assign(AccountDataValidator::toAccount(account), std::make_pair(account.balance().value(), account.status_id()));
@@ -151,20 +152,24 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
   {
     changedChart.addOwnerType(definition);
   }
+
   for (const auto& [id, definition] : catalog_->accountRefTypes())
   {
     changedChart.addAccountRefType(definition);
   }
+
   for (const auto& [id, definition] : catalog_->linkTypes())
   {
     changedChart.addLinkType(definition);
   }
+
   for (const auto& [id, definition] : catalog_->accountTypes())
   {
     AccountTypeDef::Fields fields = definition.fields();
     fields.notes                  = id == AccountType::HouseRake ? strong<ledger_api::CatalogNotes>("changed") : definition.notes();
     changedChart.addAccountType(test::make<AccountTypeDefValidator>(fields));
   }
+
   const StorageResult<std::vector<std::string>> diffs = storage_->verifyCatalog(changedChart);
   ASSERT_TRUE(diffs.ok()) << failureOf(diffs).message().value();
   ASSERT_EQ(diffs.value->size(), 1u);
@@ -275,6 +280,7 @@ TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
     ASSERT_EQ(posted.result(), PostingResult::Posted) << test::refusalWords(posted);
     EXPECT_TRUE(transaction->commit()) << "the caller owns the transaction";
   }
+
   pg::execute(caller, "ROLLBACK");
   EXPECT_EQ(reads().balance(availableAccount(2)), 0);
   EXPECT_EQ(paymentRows(caller), 0);
@@ -286,6 +292,7 @@ TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
     ASSERT_TRUE(transaction);
     ASSERT_EQ(ledger_->postInTransaction(*transaction, p2pSpec(1, 2, 10, "w1:requested")).result(), PostingResult::Posted);
   }
+
   pg::execute(caller, "COMMIT");
   EXPECT_EQ(reads().balance(availableAccount(2)), 10);
   EXPECT_EQ(paymentRows(caller), 1);
@@ -323,6 +330,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
   {
     fund(player, 10'000);
   }
+
   std::atomic<std::uint32_t> posted{0};
   std::atomic<std::uint32_t> gaveUp{0};
   std::vector<std::thread> threads;
@@ -346,10 +354,12 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
                 must(operations::transfer(availableAccount(from), availableAccount(to), asCents(static_cast<std::int64_t>(random() % 20) + 1))));
             }
           }
+
           if (transfers.empty())
           {
             continue;
           }
+
           const PostingResult result = ledger_
                                          ->post(must(operations::journalEntrySpec({
                                            .operation_id      = LedgerOperation::P2pTransferred,
@@ -362,6 +372,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
           {
             ++posted;
           }
+
           if (result == PostingResult::Unavailable)
           {
             ++gaveUp;
@@ -369,15 +380,18 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   std::int64_t total = 0;
   for (std::uint64_t player = 1; player <= kPlayers; ++player)
   {
     total += reads().balance(availableAccount(player)).value();
   }
+
   EXPECT_EQ(total, static_cast<std::int64_t>(kPlayers) * 10'000);
   EXPECT_GT(posted.load(), 2000u);
   EXPECT_EQ(gaveUp.load(), 0u);
@@ -401,16 +415,19 @@ TEST_F(PostgresLedgerTest, IdempotencyKeyRaceYieldsExactlyOnePosting)
         {
           ++posted;
         }
+
         if (result == PostingResult::AlreadyPosted)
         {
           ++already;
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   EXPECT_EQ(posted.load(), 1u);
   EXPECT_EQ(already.load(), 11u);
   EXPECT_EQ(reads().balance(availableAccount(2)), 7);
@@ -446,16 +463,19 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
         {
           ++posted;
         }
+
         if (result == PostingResult::PreconditionFailed)
         {
           ++refused;
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   EXPECT_EQ(posted.load(), 1u);
   EXPECT_EQ(refused.load(), 11u);
   EXPECT_EQ(reads().balance(availableAccount(1)), 1000);
@@ -470,6 +490,7 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
   {
     fund(player, 100);
   }
+
   std::vector<std::thread> threads;
   std::atomic<std::uint32_t> posted{0};
   for (std::uint32_t t = 0; t < 8; ++t)
@@ -489,10 +510,12 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   EXPECT_EQ(posted.load(), 80u);
   EXPECT_EQ(reads().balance(operations::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("same-new-campaign"))), -80);
 }
@@ -527,16 +550,19 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   // 80 bets of 5 against 300 (200 of it the bonus's deposit): 60 post, the deposit first.
   std::int64_t clearing = 0; // the aggregator's balance: the sum of its shards (every bet here is round r, one shard)
   for (const Account& shardAccount : test::aggregatorClearingAccounts("slotegrator"))
   {
     clearing += reads().balance(shardAccount).value();
   }
+
   EXPECT_EQ(clearing, 300);
   EXPECT_EQ(reads().balance(operations::playerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("bonus-x"))), 0);
   EXPECT_EQ(reads().balance(availableAccount(1)), 0);

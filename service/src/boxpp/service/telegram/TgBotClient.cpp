@@ -78,6 +78,7 @@ std::string whyNot(const std::optional<std::string>& description, const std::opt
   {
     return "unreadable answer (" + *error + "): " + bodyPreview(answer, 512);
   }
+
   return description.value_or("no description");
 }
 
@@ -124,6 +125,7 @@ TgMenu TgBotClient::menu() const noexcept
   {
     commands.emplace_back(command, registered.description.empty() ? command : registered.description);
   }
+
   return commands;
 }
 
@@ -138,8 +140,10 @@ void TgBotClient::publishMenu() noexcept
       spdlog::warn("[tgbot] @{} menu not published: /{}: {}", username_, command, error.value_or(""));
       return;
     }
+
     commands.push_back(*entry);
   }
+
   const auto [request, requestError] = TelegramSetMyCommandsValidator::create(commands);
   const WriteResult<std::string> body =
     request ? requestJson<TelegramSetMyCommandsValidator>(*request) : WriteResult<std::string>{requestError, std::nullopt, std::nullopt};
@@ -148,6 +152,7 @@ void TgBotClient::publishMenu() noexcept
     spdlog::warn("[tgbot] @{} menu not published: {}", username_, body.error.value_or(""));
     return;
   }
+
   const std::string answerText = apiPost("setMyCommands", *body.data, 10000);
   const auto [answer, error]   = TelegramAnswerValidator::create<NlohmannJsonReader>(answerText);
   if (answer && answer->ok())
@@ -177,6 +182,7 @@ bool TgBotClient::start() noexcept
     spdlog::error("[tgbot] getMe failed — check network access to api.telegram.org and the bot token");
     return false;
   }
+
   const auto [answer, error] = TelegramMeValidator::create<NlohmannJsonReader>(me);
   if (!answer || !answer->ok() || !answer->result())
   {
@@ -184,6 +190,7 @@ bool TgBotClient::start() noexcept
     spdlog::error("[tgbot] getMe failed: {}", whyNot(descriptionOf(answer), error, me));
     return false;
   }
+
   const TelegramUser& bot = *answer->result();
   username_               = bot.username().value_or(std::string{});
   spdlog::info("[tgbot] connected as @{} (id={})", username_, bot.id());
@@ -223,6 +230,7 @@ void TgBotClient::pollLoop() noexcept
     {
       break;
     }
+
     if (body.empty())
     {
       // Idle long-poll timeout, abort, or transient error — just poll again.
@@ -253,6 +261,7 @@ void TgBotClient::pollLoop() noexcept
       {
         continue; // "/cmd@other_bot" in a group: not ours to answer
       }
+
       const std::optional<TelegramUser>& from = message->from();
       const TgMessage msg{
         .updateId = update.update_id(),
@@ -279,6 +288,7 @@ bool TgBotClient::isAuthorized(const std::int64_t userId) const noexcept
   {
     return true;
   }
+
   return std::find(allowed->begin(), allowed->end(), userId) != allowed->end();
 }
 
@@ -322,11 +332,13 @@ TgBotClient::CommandCallback TgBotClient::handlerOf(const TgMessage& msg) const 
   {
     return textHandler_;
   }
+
   const auto command = commands_.find(msg.command);
   if (command == commands_.end())
   {
     return nullptr;
   }
+
   return command->second.handler;
 }
 
@@ -350,11 +362,13 @@ bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text
       spdlog::warn("[tgbot] sendMessage failed (empty response), attempt {}/3, chat={}", attempt, chatId);
       continue;
     }
+
     const auto [answer, error] = TelegramAnswerValidator::create<NlohmannJsonReader>(answerText);
     if (answer && answer->ok())
     {
       return true;
     }
+
     spdlog::warn("[tgbot] sendMessage failed, attempt {}/3, chat={}: {}", attempt, chatId, whyNot(descriptionOf(answer), error, answerText));
   }
 
@@ -391,8 +405,10 @@ std::string TgBotClient::apiGet(const std::string& method, const std::string& qu
     {
       spdlog::warn("[tgbot] {} request failed: {}", method, curl_easy_strerror(result));
     }
+
     return {};
   }
+
   return response;
 }
 
@@ -427,6 +443,7 @@ std::string TgBotClient::apiPost(const std::string& method, const std::string& j
     spdlog::warn("[tgbot] {} request failed: {}", method, curl_easy_strerror(result));
     return {};
   }
+
   return response;
 }
 

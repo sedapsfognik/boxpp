@@ -27,10 +27,12 @@ std::optional<Account> confiscatedFrom(const FundsConfiscated& request, const Mo
       {
         return playerWithheldAccount(request.player_id(), moneyConfig, *request.transaction_id());
       }
+
       break;
     default:
       break;
   }
+
   return std::nullopt;
 }
 
@@ -44,6 +46,7 @@ Result<JournalEntrySpec> confiscated(const FundsConfiscated& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("a withheld confiscation names the withdrawal's transaction");
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::FundsConfiscated,
     .operation_version = chart::version1(),

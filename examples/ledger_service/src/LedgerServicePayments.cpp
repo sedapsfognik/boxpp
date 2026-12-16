@@ -94,6 +94,7 @@ boxpp::Outcome<EntryPosted> LedgerService::entryPostedOf(const PostingOutcome& o
       {
         return boxpp::Outcome<EntryPosted>::fail(boxpp::internal("idempotency key refused: " + why));
       }
+
       return boxpp::Outcome<EntryPosted>::of(EntryPostedValidator::create({
         .journal_entry_id = outcome.journal_entry_id(),
         .result           = outcome.result(),

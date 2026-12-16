@@ -51,6 +51,7 @@ void serveNotFound(const HttpSettings::CPtr& settings, const HttpRequest& req, P
   {
     spdlog::warn("[http] no matching route: {} {} -> 404", req.methodName(), req.path());
   }
+
   logHttpRequest(httpLogRequestEnabled(), req.methodName(), req.path(), req);
   const std::string body = httpErrorJson("Not Found");
   logHttpResponse(httpLog404Enabled(), 404, body);
@@ -71,10 +72,12 @@ void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, 
       spdlog::warn("[http] {} {} names no server and the service has several; not bound to '{}'", httpMethodName(route.method), route.path, server);
       continue;
     }
+
     if (!route.server.empty() && route.server != server)
     {
       continue;
     }
+
     router.addRoute(route.method,
                     route.path,
                     [&service, route, settings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
@@ -85,6 +88,7 @@ void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, 
                       return Pistache::Rest::Route::Result::Ok;
                     });
   }
+
   router.addNotFoundHandler(
     [settings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
     {

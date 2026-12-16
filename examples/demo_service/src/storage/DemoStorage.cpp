@@ -56,6 +56,7 @@ std::optional<boxpp::CreateResult<Note>> readNote(sqlpp::postgresql::connection&
   {
     return std::nullopt;
   }
+
   boxpp::PostgresSqlppRowReader reader(*row);
   return NoteValidator::read(reader);
 }
@@ -68,6 +69,7 @@ boxpp::CreateResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRe
   {
     return boxpp::CreateResult<Note>{nullptr, notesNotConnected};
   }
+
   try // nothrow: sqlpp11
   {
     const db::notes::Notes notes{};
@@ -81,6 +83,7 @@ boxpp::CreateResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRe
     {
       return boxpp::CreateResult<Note>{nullptr, "failed to store the note: " + *written.error};
     }
+
     if (!written.id || *written.id <= 0)
     {
       return boxpp::CreateResult<Note>{nullptr, "failed to store the note: the database returned no row id"};
@@ -92,6 +95,7 @@ boxpp::CreateResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRe
     {
       return boxpp::CreateResult<Note>{nullptr, "stored note " + std::to_string(*written.id) + " was not found"};
     }
+
     return std::move(*stored);
   }
   catch (const std::exception& error)
@@ -108,6 +112,7 @@ std::optional<std::string> auditCreated(DemoServiceBase& service, const std::str
   {
     return "MySQL 'audit' is not connected";
   }
+
   try // nothrow: sqlpp11
   {
     const db::audit::NoteAudit audit{};
@@ -157,6 +162,7 @@ boxpp::CreateResult<Note> DemoStorage::createNote(const CreateNoteRequest& reque
   {
     spdlog::error("[demo] note {} stored, but writing its audit row to mysql 'audit' failed: {}", publicId, *auditFailure);
   }
+
   return stored;
 }
 
@@ -167,6 +173,7 @@ boxpp::CreateResult<NoteList> DemoStorage::listNotes() noexcept
   {
     return boxpp::CreateResult<NoteList>{nullptr, notesNotConnected};
   }
+
   try // nothrow: sqlpp11
   {
     const db::notes::Notes notes{};
@@ -186,6 +193,7 @@ boxpp::CreateResult<NoteList> DemoStorage::latestNotes(const std::uint32_t limit
   {
     return boxpp::CreateResult<NoteList>{nullptr, notesNotConnected};
   }
+
   try // nothrow: sqlpp11
   {
     const db::notes::Notes notes{};
@@ -206,6 +214,7 @@ std::optional<boxpp::CreateResult<Note>> DemoStorage::findNote(const boxpp::Uuid
   {
     return boxpp::CreateResult<Note>{nullptr, notesNotConnected};
   }
+
   try // nothrow: sqlpp11
   {
     const db::notes::Notes notes{};
@@ -215,6 +224,7 @@ std::optional<boxpp::CreateResult<Note>> DemoStorage::findNote(const boxpp::Uuid
     {
       return std::nullopt;
     }
+
     boxpp::PostgresSqlppRowReader reader(*row);
     return NoteValidator::read(reader);
   }

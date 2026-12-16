@@ -26,6 +26,7 @@ std::optional<Enum> wireValueOf(std::string_view text) noexcept
   {
     return std::nullopt;
   }
+
   return parsed;
 }
 
@@ -37,11 +38,13 @@ std::optional<billing_api::PayplaceTrxStatus> statusOf(const std::optional<std::
   {
     return std::nullopt;
   }
+
   const std::optional<billing_api::PayplaceTrxStatus> status = wireValueOf<billing_api::PayplaceTrxStatus>(*text);
   if (!status)
   {
     return std::nullopt;
   }
+
   // TODO(billing): partially_processed and terminated are missing from today's string maps (bug B3): a payout
   // callback with them answers 400 and a terminated payout is never returned to the player; kept.
   // Today: PayplaceTrxStatus.cpp:9-57, PayplacePp.cpp:1024,1092.
@@ -49,6 +52,7 @@ std::optional<billing_api::PayplaceTrxStatus> statusOf(const std::optional<std::
   {
     return std::nullopt;
   }
+
   return status;
 }
 
@@ -60,6 +64,7 @@ std::optional<billing_api::PayplaceResolution> resolutionOf(const std::optional<
   {
     return std::nullopt;
   }
+
   return wireValueOf<billing_api::PayplaceResolution>(*text);
 }
 
@@ -184,6 +189,7 @@ billing_api::PaymentResolution paymentResolutionOf(billing_api::PayplaceResoluti
     case billing_api::PayplaceResolution::InvalidExpireDate:
       return billing_api::PaymentResolution::InvalidExpireDate;
   }
+
   // Every value is a case above: a resolution comes only from its spec's values.
   boxpp::fatal("a PayplaceResolution outside its spec");
 }
@@ -195,6 +201,7 @@ std::optional<billing_api::PaymentResolution> storedResolutionOf(const std::opti
   {
     return std::nullopt;
   }
+
   return paymentResolutionOf(*resolution);
 }
 
@@ -204,6 +211,7 @@ billing_api::PayplaceFailureReason failureReasonOf(const std::optional<std::stri
   {
     return billing_api::PayplaceFailureReason::Invalid;
   }
+
   // "unknown" itself has no wire string: it is Unknown by the fallback, as today.
   return wireValueOf<billing_api::PayplaceFailureReason>(*text).value_or(billing_api::PayplaceFailureReason::Unknown);
 }
@@ -219,16 +227,19 @@ billing_api::PayplacePaymentNetwork networkOf(const std::optional<std::string>& 
   {
     return billing_api::PayplacePaymentNetwork::Unknown;
   }
+
   // TODO(billing): boost::to_lower_copy, ASCII only, as crypto::toLower; kept. Today: PlayerData.cpp:2567-2574.
   const std::string lower = crypto::toLower(*text);
   if (lower == "mastercard")
   {
     return billing_api::PayplacePaymentNetwork::Mastercard;
   }
+
   if (lower == "visa")
   {
     return billing_api::PayplacePaymentNetwork::Visa;
   }
+
   return billing_api::PayplacePaymentNetwork::Unknown;
 }
 

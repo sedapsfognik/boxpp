@@ -38,6 +38,7 @@ bool HttpServiceBase::start() noexcept
   {
     return false;
   }
+
   try // nothrow: Pistache
   {
     httpEndpoint_->setHandler(router_.handler());
@@ -57,6 +58,7 @@ void HttpServiceBase::shutdown() noexcept
   {
     return;
   }
+
   try // nothrow: Pistache
   {
     httpEndpoint_->shutdown();

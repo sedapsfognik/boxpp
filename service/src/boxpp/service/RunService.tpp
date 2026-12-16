@@ -20,12 +20,14 @@ std::int32_t runService(const std::int32_t argc, char** const argv) noexcept
   {
     return EXIT_FAILURE;
   }
+
   const CreateResult<typename Service::SettingsModel> settings = Service::readSettings(*json);
   if (!settings.ok() || !settings.model)
   {
     detail::reportRefusedSettings(settings.error.value_or("refused"));
     return EXIT_FAILURE;
   }
+
   detail::initGlobalLibraries();
   const bool served = detail::serveService<Service>(*settings.model);
   detail::cleanupGlobalLibraries();
@@ -34,6 +36,7 @@ std::int32_t runService(const std::int32_t argc, char** const argv) noexcept
     detail::reportStartFailure();
     return EXIT_FAILURE;
   }
+
   return EXIT_SUCCESS;
 }
 

@@ -19,6 +19,7 @@ std::string cardWithoutSpaces(const std::string& cardNumber) noexcept
       digits.push_back(character);
     }
   }
+
   return digits;
 }
 
@@ -29,6 +30,7 @@ std::string maskedCard(const std::string& cardNumber) noexcept
   {
     return std::string(size, '*');
   }
+
   return std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, size - 4, 4));
 }
 

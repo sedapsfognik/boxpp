@@ -23,6 +23,7 @@ std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::string& text
   {
     return WsEnvelopeError{std::nullopt, std::nullopt, "'id' must be a non-negative integer"};
   }
+
   const std::optional<std::uint64_t> id = idField != envelope.end() ? std::optional<std::uint64_t>(idField->get<std::uint64_t>()) : std::nullopt;
 
   const auto typeIdField = envelope.find("type_id");
@@ -30,11 +31,13 @@ std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::string& text
   {
     return WsEnvelopeError{std::nullopt, id, "'type_id' is missing"};
   }
+
   if (!typeIdField->is_number_unsigned() || typeIdField->get<std::uint64_t>() == 0 ||
       typeIdField->get<std::uint64_t>() > std::numeric_limits<std::uint32_t>::max())
   {
     return WsEnvelopeError{std::nullopt, id, "'type_id' must be a positive integer"};
   }
+
   const std::uint32_t typeId = static_cast<std::uint32_t>(typeIdField->get<std::uint64_t>());
 
   const auto data   = envelope.find("data");
@@ -43,6 +46,7 @@ std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::string& text
   {
     return WsEnvelopeError{typeId, id, "'data' must be a JSON object"};
   }
+
   return WsMessage{
     .typeId = typeId,
     .id     = id,
@@ -57,6 +61,7 @@ std::string wsReply(const WsMessage& to, const std::string& dataJson) noexcept
   {
     reply += ",\"id\":" + std::to_string(*to.id);
   }
+
   reply += ",\"data\":" + dataJson + "}";
   return reply;
 }
@@ -69,10 +74,12 @@ wsError(const std::optional<std::uint32_t> typeId, const std::optional<std::uint
   {
     reply.emplace("type_id", *typeId);
   }
+
   if (id)
   {
     reply.emplace("id", *id);
   }
+
   reply.emplace("error", nlohmann::json{{"code", code}, {"message", message}});
   return reply.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }

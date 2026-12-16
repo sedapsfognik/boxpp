@@ -126,6 +126,7 @@ TEST(OutboxDeliveryTest, ACallNeverGivesUpOnItsOwn)
     store.advance(milliseconds(1000));
     delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer));
   }
+
   EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
   EXPECT_EQ(store.attemptsOf(id), 25u);
   EXPECT_TRUE(refusedCalls.empty());
@@ -249,6 +250,7 @@ TEST(OutboxDeliveryTest, TheRetryJobTakesAtMostItsBatch)
   {
     written(store, kLedger, std::nullopt);
   }
+
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 10u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 10u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 5u);

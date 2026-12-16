@@ -12,16 +12,19 @@ void keepConnectionAlive(const HttpRequest& req, Pistache::Http::ResponseWriter&
   {
     return;
   }
+
   thread_local std::uint32_t answered = 0; // this worker thread's answers since it last closed one
   const bool closes                   = requestsPerConnection.has_value() && ++answered >= *requestsPerConnection;
   if (closes)
   {
     answered = 0;
   }
+
   if (!closes && req.header("connection").has_value())
   {
     return;
   }
+
   try // nothrow: Pistache
   {
     res.headers().remove<Pistache::Http::Header::Connection>();

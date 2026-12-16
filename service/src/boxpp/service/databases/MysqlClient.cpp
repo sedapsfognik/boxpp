@@ -65,6 +65,7 @@ bool MysqlClient::connect() noexcept
       availableConnections_.clear();
       return false;
     }
+
     pool_.push_back(connection);
     availableConnections_.push_back(connection);
   }
@@ -108,6 +109,7 @@ std::optional<MysqlConnectionGuard> MysqlClient::acquireConnection() noexcept
   {
     return std::nullopt;
   }
+
   const std::shared_ptr<sqlpp::mysql::connection> connection = std::move(*last);
   availableConnections_.pop_back();
 
@@ -133,6 +135,7 @@ bool MysqlClient::execute(const std::string& query) noexcept
     spdlog::error("Cannot execute query: not connected to MySQL");
     return false;
   }
+
   try // nothrow: sqlpp11
   {
     (*connection)->execute(query);
@@ -142,6 +145,7 @@ bool MysqlClient::execute(const std::string& query) noexcept
     spdlog::error("MySQL query failed: {}", e.what());
     return false;
   }
+
   return true;
 }
 

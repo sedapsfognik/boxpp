@@ -42,6 +42,7 @@ std::shared_ptr<billing_api::P2PayApiApiClient> clientOf(BillingService& billing
   {
     return nullptr;
   }
+
   return std::make_shared<billing_api::P2PayApiApiClient>(billing.clientTransport(),
                                                           pspClientSettings(settings->deposit_api_address(), std::chrono::milliseconds(30000)));
 }
@@ -62,12 +63,14 @@ boxpp::Outcome<PspData> p2payPsp(BillingTx& tx) noexcept
   {
     return boxpp::Outcome<PspData>::fail(*hints.failure);
   }
+
   if (hints.value->empty())
   {
     // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
     // DepositPreparationFailed like any throw; the code is lost there too. Today: P2PayPp.cpp:97-100.
     return boxpp::Outcome<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
   }
+
   const bool takesUah = std::any_of(hints.value->begin(),
                                     hints.value->end(),
                                     [](const PspHintsData& row)
@@ -79,15 +82,18 @@ boxpp::Outcome<PspData> p2payPsp(BillingTx& tx) noexcept
     return boxpp::Outcome<PspData>::fail(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
+
   const boxpp::Outcome<std::optional<PspData>> row = tx.psp(billing_api::PspId::P2Pay);
   if (!row.ok())
   {
     return boxpp::Outcome<PspData>::fail(*row.failure);
   }
+
   if (!*row.value)
   {
     return boxpp::Outcome<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider P2Pay"));
   }
+
   return boxpp::Outcome<PspData>::of(**row.value);
 }
 
@@ -99,10 +105,12 @@ boxpp::Outcome<PaymentTransactionData> depositRow(BillingTx& tx, const boxpp::Uu
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
   }
+
   if (!*latest.value)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("no payment transaction " + uuid.value()));
   }
+
   return boxpp::Outcome<PaymentTransactionData>::of(**latest.value);
 }
 
@@ -123,12 +131,14 @@ boxpp::Outcome<DepositStarted> conversionFailed(BillingService& billing,
       {
         return previous;
       }
+
       return recordConversionFailure(tx, billing.settings(), *previous.value, currency, cents, requestJson, text);
     });
   if (!recorded.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*recorded.failure);
   }
+
   return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
 }
 
@@ -150,6 +160,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return thrown("P2Pay is not configured");
   }
+
   // TODO(billing): today BadRequestException(DepositEmptyXRealIp) thrown here, which the core records and
   // answers as 500 DepositPreparationFailed like any throw; kept. "Required" is today's ip_data.api_key !=
   // "INVALID_IP_DATA_API_KEY" (require_real_ip). The IP is not sent to P2Pay. Today: P2PayPp.cpp:52-55.
@@ -157,6 +168,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return thrown("X-Real-Ip is empty");
   }
+
   const boxpp::Outcome<PspData> catalogRow = billing_.storage().read<PspData>(
     [](BillingTx& tx)
     {
@@ -178,6 +190,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return conversionFailed(billing_, uuid, requestJson, requested.currency_id(), requestedCents, "to payment currency funds: " + converted.failure->message());
   }
+
   const std::int64_t fee = money::pspFee(*catalogRow.value, *converted.value, true, true);
 
   const boxpp::CreateResult<P2PaySearchRequest> search = P2PaySearchRequestValidator::create({
@@ -194,6 +207,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return thrown("P2Pay deposit error: " + search.error.value_or(""));
   }
+
   // TODO(billing): today the call is made with TLS certificate validation off (bug 8); boxpp's transport
   // verifies. Today: P2PayPp.cpp:122.
   const boxpp::ClientResult<P2PaySearchRequestCreated> answer = client_->createSearchRequest(search.model->fields());
@@ -201,6 +215,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return thrown("P2Pay deposit error: " + answer.error.value_or("HTTP " + std::to_string(answer.statusCode)));
   }
+
   const P2PaySearchRequestCreated& created = *answer.data;
   const std::string redirectUrl = widgetUrl(created.paymentUrl().value_or(""), widgetLanguage(settings->available_languages(), context.profile().language()));
 
@@ -211,6 +226,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return conversionFailed(billing_, uuid, requestJson, depositCurrency, *converted.value, "to base currency funds: " + baseAmount.failure->message());
   }
+
   const boxpp::Outcome<std::int64_t> baseFee = billing_.exchange().toBase(fee, depositCurrency);
   if (!baseFee.ok())
   {
@@ -227,6 +243,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
       {
         return previous;
       }
+
       const std::optional<billing_api::Cents> rowAmount    = payments::cents(*baseAmount.value);
       const std::optional<billing_api::CentsOrZero> rowFee = payments::centsOrZero(*baseFee.value);
       if (!rowAmount || !rowFee)
@@ -234,6 +251,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
         return boxpp::Outcome<PaymentTransactionData>::fail(
           internal("P2Pay link amounts are out of range: " + std::to_string(*baseAmount.value) + ", fee " + std::to_string(*baseFee.value)));
       }
+
       NewPaymentTransactionData::Fields fields = payments::nextRowFields(*previous.value, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
       fields.currency_id                       = billing_.exchange().baseCurrency();
       fields.amount                            = *rowAmount;
@@ -249,12 +267,14 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
       }
+
       return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
   }
+
   // TODO(billing): a widget URL that isn't a Url (no paymentUrl in the answer gives "&lang=…") is answered
   // without one; today the text was answered as it was. Today: P2PayPp.cpp:144, 156, 198.
   const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create({
@@ -266,6 +286,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   {
     return boxpp::Outcome<DepositStarted>::fail(internal("DepositStarted: " + started.error.value_or("")));
   }
+
   return boxpp::Outcome<DepositStarted>::of(*started.model);
 }
 
@@ -276,17 +297,20 @@ std::optional<boxpp::Failure> P2PayIntegration::checkDepositSignature(const boxp
   {
     return internal("P2Pay is not configured");
   }
+
   const boxpp::Outcome<P2PayDepositWebhook> webhook = webhookOf(request.body());
   if (!webhook.ok())
   {
     return webhook.failure;
   }
+
   // TODO(billing): review — changed from today: the check was inverted, so any unsigned webhook credited
   // its deposit (bug 1); here a webhook must carry P2Pay's signature. Today: P2PayPp.cpp:283-286.
   if (!signedByP2Pay(webhook.value->data().value_or(""), webhook.value->signature().value_or(""), settings->public_key()))
   {
     return badRequest("failed signature check");
   }
+
   return std::nullopt;
 }
 
@@ -297,17 +321,20 @@ std::optional<boxpp::Failure> P2PayIntegration::depositWebhook(const boxpp::Http
   {
     return webhook.failure;
   }
+
   const boxpp::Outcome<P2PayDepositWebhookData> signedData = signedDataOf(*webhook.value);
   if (!signedData.ok())
   {
     return signedData.failure;
   }
+
   const std::string searchRequestId               = signedData.value->searchRequestId().value_or("");
   const std::optional<billing_api::PspTxId> pspId = payments::pspTxId(searchRequestId);
   if (!pspId)
   {
     return badRequest("failed to find transaction by uuid: " + searchRequestId);
   }
+
   return recordDepositCallback(billing_, *pspId, signedData.value->status().value_or(""), request.body());
 }
 

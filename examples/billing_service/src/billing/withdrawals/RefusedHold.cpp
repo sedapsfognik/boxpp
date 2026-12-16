@@ -18,22 +18,26 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
   {
     return std::nullopt;
   }
+
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(*call.ordering_key()).value;
   if (!uuid)
   {
     return std::nullopt;
   }
+
   const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
     return latest.failure;
   }
+
   // Only a request still waiting: a manager may have acted on it meanwhile (the ledger then refuses that
   // action's posting too, and the outbox logs it).
   if (!*latest.value || (*latest.value)->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
   {
     return std::nullopt;
   }
+
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
   fields.psp_response                      = payments::payload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
   const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
@@ -41,6 +45,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
   {
     return row.failure;
   }
+
   return payments::record(tx, settings, *row.value).failure;
 }
 

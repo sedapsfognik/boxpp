@@ -18,6 +18,7 @@ boxpp::Outcome<ExchangeRateAnswer> exchangeRate(BillingService& billing, const E
   {
     return boxpp::Outcome<ExchangeRateAnswer>::fail(badRequest("Similar currency types provided"));
   }
+
   const boxpp::Outcome<double> rate = billing.exchange().rate(query.from_currency(), query.to_currency());
   const std::optional<billing_api::ExchangeRate> typed =
     rate.ok() ? billing_api::ExchangeRate::create(*rate.value).value : std::optional<billing_api::ExchangeRate>();
@@ -28,11 +29,13 @@ boxpp::Outcome<ExchangeRateAnswer> exchangeRate(BillingService& billing, const E
       badRequest("No exchange rate found for 'from_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.from_currency()))) +
                  " and 'to_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.to_currency()))) + ". Error: " + error));
   }
+
   const boxpp::CreateResult<ExchangeRateAnswer> answer = ExchangeRateAnswerValidator::create({.rate = *typed});
   if (!answer.model)
   {
     return boxpp::Outcome<ExchangeRateAnswer>::fail(internal("ExchangeRateAnswer: " + answer.error.value_or("")));
   }
+
   return boxpp::Outcome<ExchangeRateAnswer>::of(*answer.model);
 }
 

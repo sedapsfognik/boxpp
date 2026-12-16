@@ -50,6 +50,7 @@ LedgerOptions ledgerOptions(const std::uint32_t maxRetries) noexcept
   {
     boxpp::fatal("ledger_service is not a ServiceName");
   }
+
   return ledger::expectValid(LedgerOptionsValidator::create({
                                .service     = *service,
                                .max_retries = maxRetries,
@@ -67,6 +68,7 @@ ledger::pg::Lease leaseConnection(boxpp::PostgresClient& database) noexcept
   {
     return ledger::pg::Lease{};
   }
+
   const auto held                           = std::make_shared<boxpp::PostgresConnectionGuard>(std::move(*guard));
   sqlpp::postgresql::connection& connection = **held;
   return ledger::pg::Lease{
@@ -83,10 +85,12 @@ bool chartIsValid(const ledger::Catalog* catalog) noexcept
     spdlog::error("[ledger] no chart");
     return false;
   }
+
   for (const std::string& error : catalog->errors())
   {
     spdlog::error("[ledger] chart error: {}", error);
   }
+
   return catalog->ok();
 }
 
@@ -127,6 +131,7 @@ bool LedgerService::onInit() noexcept
   {
     return false;
   }
+
   const ledger::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
   const std::vector<std::string>* const differences              = ledger::valueOf(verified);
   if (!differences)
@@ -134,15 +139,18 @@ bool LedgerService::onInit() noexcept
     spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(ledger::failureOf(verified)));
     return false;
   }
+
   if (!differences->empty())
   {
     for (const std::string& difference : *differences)
     {
       spdlog::error("[ledger] catalog differs from the chart: {}", difference);
     }
+
     spdlog::error("[ledger] refusing to start: run the migrations (db/ledger/migrations) that match this build");
     return false;
   }
+
   spdlog::info(
     "[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog_->accountTypes().size(), catalog_->operations().size());
   return true;

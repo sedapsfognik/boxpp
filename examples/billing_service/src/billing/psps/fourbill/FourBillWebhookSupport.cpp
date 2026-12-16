@@ -35,6 +35,7 @@ std::optional<billing_api::Currency> currencyOf(const std::optional<std::string>
   {
     return std::nullopt;
   }
+
   return boxpp::fromString<billing_api::Currency>(*code);
 }
 
@@ -45,6 +46,7 @@ std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t
   {
     return std::nullopt;
   }
+
   return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = billing_api::MoneyType::RealMoney,
                        .currency_id   = billing.settings().base_currency(),

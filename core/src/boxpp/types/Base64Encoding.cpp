@@ -21,22 +21,27 @@ std::int32_t decodeChar(const char character) noexcept
   {
     return character - 'A';
   }
+
   if (character >= 'a' && character <= 'z')
   {
     return character - 'a' + 26;
   }
+
   if (character >= '0' && character <= '9')
   {
     return character - '0' + 52;
   }
+
   if (character == '+')
   {
     return 62;
   }
+
   if (character == '/')
   {
     return 63;
   }
+
   return -1;
 }
 
@@ -70,6 +75,7 @@ std::string encodeBytes(const Bytes& bytes) noexcept
     text += left > 1 ? sextet(group, 6) : '=';
     text += left > 2 ? sextet(group, 0) : '=';
   }
+
   return text;
 }
 
@@ -99,6 +105,7 @@ std::vector<uint8_t> decodeBase64(const Base64& text) noexcept
     {
       break; // '=' padding: the end
     }
+
     buffer = (buffer << 6) | static_cast<uint32_t>(sixBits);
     bits += 6;
     if (bits >= 8)
@@ -107,6 +114,7 @@ std::vector<uint8_t> decodeBase64(const Base64& text) noexcept
       bytes.push_back(static_cast<uint8_t>((buffer >> bits) & 0xFF));
     }
   }
+
   return bytes;
 }
 

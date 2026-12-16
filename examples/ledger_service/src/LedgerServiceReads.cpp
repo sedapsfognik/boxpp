@@ -47,6 +47,7 @@ std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, co
                                         }),
                                         "a stored transfer's line"));
   }
+
   return lines;
 }
 
@@ -65,6 +66,7 @@ std::optional<std::string> addPostingLines(const JournalEntryData& stored,
     {
       return logCorrupt(named + " posts to account " + posting.account_id().toString() + " outside its transfers");
     }
+
     postings.push_back(ledger::expectValid(PostingLineValidator::create({
                                              .account       = account->second,
                                              .seq           = posting.seq(),
@@ -73,6 +75,7 @@ std::optional<std::string> addPostingLines(const JournalEntryData& stored,
                                            }),
                                            "a stored posting's line"));
   }
+
   return std::nullopt;
 }
 
@@ -106,18 +109,21 @@ boxpp::Outcome<PlayerBalances> LedgerService::playerBalances(const ledger_api::P
   {
     return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
+
   const ledger::ReadResult<std::vector<AccountData>> read = engine().balancesOf(ledger::OwnerType::Player, *owner);
   const std::vector<AccountData>* const accounts          = ledger::valueOf(read);
   if (!accounts)
   {
     return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(storageFailureText(ledger::failureOf(read))));
   }
+
   std::vector<AccountBalance> balances;
   balances.reserve(accounts->size());
   for (const AccountData& account : *accounts)
   {
     balances.push_back(AccountDataValidator::toAccountBalance(account));
   }
+
   return boxpp::Outcome<PlayerBalances>::of(ledger::expectValid(PlayerBalancesValidator::create({
                                                                   .player_id = player,
                                                                   .accounts  = balances,
@@ -132,6 +138,7 @@ boxpp::Outcome<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const
   {
     return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
+
   const ledger::ReadResult<std::optional<ledger::JournalEntryId>> read =
     engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
   const std::optional<ledger::JournalEntryId>* const revision = ledger::valueOf(read);
@@ -139,6 +146,7 @@ boxpp::Outcome<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const
   {
     return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(storageFailureText(ledger::failureOf(read))));
   }
+
   return boxpp::Outcome<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
                                                                       .player_id = player,
                                                                       .revision  = *revision,
@@ -155,21 +163,25 @@ boxpp::Outcome<JournalEntry> LedgerService::journalEntry(const ledger_api::Journ
   {
     return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(storageFailureText(ledger::failureOf(read))));
   }
+
   if (!*found)
   {
     return boxpp::Outcome<JournalEntry>::fail(boxpp::notFound("no " + named));
   }
+
   const JournalEntryData& stored = **found;
   std::map<ledger::AccountId, Account> accounts;
   if (const std::optional<std::string> unavailable = readTransferAccounts(stored, named, accounts))
   {
     return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(*unavailable));
   }
+
   std::vector<PostingLine> postings;
   if (const std::optional<std::string> unavailable = addPostingLines(stored, named, accounts, postings))
   {
     return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(*unavailable));
   }
+
   return boxpp::Outcome<JournalEntry>::of(journalEntryAnswer(stored, accounts, postings));
 }
 
@@ -184,19 +196,23 @@ LedgerService::readTransferAccounts(const JournalEntryData& stored, const std::s
       {
         continue;
       }
+
       const ledger::ReadResult<std::optional<AccountData>> read = storedAccount(accountId);
       const std::optional<AccountData>* const account           = ledger::valueOf(read);
       if (!account)
       {
         return storageFailureText(ledger::failureOf(read));
       }
+
       if (!*account)
       {
         return logCorrupt(named + " names account " + accountId.toString() + ", which isn't stored");
       }
+
       accounts.emplace(accountId, AccountDataValidator::toAccount(**account));
     }
   }
+
   return std::nullopt;
 }
 
@@ -210,7 +226,9 @@ std::optional<Account> LedgerService::accountForLegs(const ledger::AccountId& id
     {
       firstReadFailure = storageFailureText(ledger::failureOf(read));
     }
+
     return std::nullopt;
   }
+
   return *account ? std::optional<Account>(AccountDataValidator::toAccount(**account)) : std::nullopt;
 }

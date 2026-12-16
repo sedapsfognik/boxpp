@@ -31,14 +31,17 @@ Planner reservationIntoBonus(const CasinoWallet& wallet, const std::optional<Acc
     {
       return rejected("the bonus already settled");
     }
+
     if (balances.balance(wallet.slot()) > 0)
     {
       return rejected("another casino bonus of the player is live");
     }
+
     if (!depositAccount)
     {
       return planned({});
     }
+
     return balances.status(*depositAccount) == AccountStatus::Open
              ? moves({transferIfAny(*depositAccount, wallet.restricted(), balances.balance(*depositAccount))})
              : rejected("the deposit's reservation was released or used by another bonus");
@@ -56,11 +59,13 @@ Result<JournalEntrySpec> bonusActivated(const CasinoBonusActivated& request) noe
   {
     return Result<JournalEntrySpec>::fail(notInBonusMoneyConfig());
   }
+
   const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":activate"));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const CasinoWallet wallet = walletOf(request.player_id(), moneyConfig, request.bonus_id());
   const std::optional<Account> depositAccount =
     depositId ? std::optional<Account>(playerBonusDepositAccount(request.player_id(), moneyConfig, *depositId)) : std::nullopt;

@@ -26,6 +26,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*newestFirst.failure);
   }
+
   std::vector<PaymentTransactionData> rows = *newestFirst.value;
   std::sort(rows.begin(),
             rows.end(),
@@ -42,16 +43,19 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
     {
       continue;
     }
+
     const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
     if (!method.ok())
     {
       return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*method.failure);
     }
+
     if (*method.value)
     {
       dataByMethod.emplace(row.player_payment_method_id()->value(), (*method.value)->data().value());
     }
   }
+
   return mandatoryMethods(rows, dataByMethod, moneyConfig);
 }
 
@@ -64,16 +68,19 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*deposits.failure);
   }
+
   const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
   if (!methods.ok())
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*methods.failure);
   }
+
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::of({});
   }
+
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = moneyConfig.money_type_id(),
     .currency_id   = moneyConfig.currency_id(),
@@ -83,6 +90,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
+
   // TODO(billing): today the deposits are filtered by the method's owner, not the row's player; the two
   // are the same player but for the Test webhook's hard-coded method. Today: WithdrawalAPI.cpp:2731-2735.
   std::vector<WithdrawalMethod> offered;
@@ -94,6 +102,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     {
       continue;
     }
+
     const std::vector<PlayerPaymentMethodData>::const_iterator method = std::find_if(methods.value->begin(),
                                                                                      methods.value->end(),
                                                                                      [&deposit](const PlayerPaymentMethodData& candidate)
@@ -104,6 +113,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     {
       continue;
     }
+
     const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
       .deposit_id               = deposit.id(),
       .player_payment_method_id = method->id(),
@@ -115,8 +125,10 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     {
       return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
     }
+
     offered.push_back(*made.model);
   }
+
   return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(offered));
 }
 

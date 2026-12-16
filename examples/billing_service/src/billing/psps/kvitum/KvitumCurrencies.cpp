@@ -16,14 +16,17 @@ std::optional<billing_api::KvitumCurrencyCode> kvitumCodeOf(billing_api::Currenc
   {
     return billing_api::KvitumCurrencyCode::UAH;
   }
+
   if (currency == billing_api::Currency::USD)
   {
     return billing_api::KvitumCurrencyCode::USD;
   }
+
   if (currency == billing_api::Currency::EUR)
   {
     return billing_api::KvitumCurrencyCode::EUR;
   }
+
   return std::nullopt;
 }
 
@@ -38,6 +41,7 @@ billing_api::Currency currencyOf(billing_api::KvitumCurrencyCode code) noexcept
     case billing_api::KvitumCurrencyCode::EUR:
       return billing_api::Currency::EUR;
   }
+
   return billing_api::Currency::UAH;
 }
 
@@ -52,11 +56,13 @@ std::optional<billing_api::Currency> currencyOfCodeText(std::string_view text) n
   {
     return std::nullopt;
   }
+
   const std::optional<billing_api::KvitumCurrencyCode> code = boxpp::fromInt<billing_api::KvitumCurrencyCode>(number);
   if (!code)
   {
     return std::nullopt;
   }
+
   return currencyOf(*code);
 }
 

@@ -23,12 +23,14 @@ std::optional<std::string> settingsJsonOf(const std::int32_t argc, char** const 
     std::cerr << "Usage: " << (program != nullptr && *program != nullptr ? *program : "service") << " <settings.json>" << std::endl;
     return std::nullopt;
   }
+
   std::ifstream file(*path);
   if (!file.is_open())
   {
     std::cerr << "Error: Could not open settings file: " << *path << std::endl;
     return std::nullopt;
   }
+
   return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 }
 

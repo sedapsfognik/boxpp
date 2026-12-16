@@ -21,6 +21,7 @@ boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("a conversion failure's amount is not Cents: " + std::to_string(cents)));
   }
+
   NewPaymentTransactionData::Fields fields            = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
   fields.currency_id                                  = currency;
   fields.amount                                       = *amount;
@@ -35,6 +36,7 @@ boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   return payments::record(tx, settings, *row.value);
 }
 

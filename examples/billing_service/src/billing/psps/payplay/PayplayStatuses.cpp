@@ -21,6 +21,7 @@ std::optional<billing_api::TransactionType> depositRowType(billing_api::PayplayS
     case billing_api::PayplayStatus::PendingWithdrawal:
       return std::nullopt;
   }
+
   return std::nullopt;
 }
 
@@ -38,6 +39,7 @@ std::optional<billing_api::TransactionType> withdrawalRowType(billing_api::Paypl
     case billing_api::PayplayStatus::Open:
       return std::nullopt;
   }
+
   return std::nullopt;
 }
 

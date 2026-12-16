@@ -58,6 +58,7 @@ std::string handJson(const std::uint32_t table, const std::string& handId, const
     players += (players.empty() ? "" : ",") + std::string(R"({"player_id":)") + std::to_string(seatedPlayer(table, seat)) + R"(,"net":)" +
                fundsJson(kEur, won ? 4 : -1) + R"(,"participation":)" + (won ? "0" : "200000") + R"(,"left_table":false})";
   }
+
   return R"({"idempotency_key":)" + quoted("hand:" + tableId(table) + ":" + handId) + R"(,"table_id":)" + quoted(tableId(table)) + R"(,"hand_id":)" +
          quoted(handId) + R"(,"rake":)" + fundsJson(kEur, 1) + R"(,"players":[)" + players + R"(],"reason_id":)" + reasonNumber(UpdateBalanceReason::WinLoss) +
          "}";

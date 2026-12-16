@@ -49,6 +49,7 @@ boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxp
   {
     return boxpp::Outcome<InterkassaRedirect>::fail(preparationFailed("no HTTP transport"));
   }
+
   // Today's callApi was told multipart/form-data but, with no file, sent the fields form-urlencoded
   // (interkassa.md §2, ApiClient.cpp:117-160).
   const boxpp::HttpClientResponse response = transport->post(
@@ -60,11 +61,13 @@ boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxp
     return boxpp::Outcome<InterkassaRedirect>::fail(preparationFailed(
       "Interkassa deposit preparation error: error while creating Interkassa deposit URL: HTTP " + std::to_string(response.statusCode) + " " + response.body));
   }
+
   const nlohmann::json body = nlohmann::json::parse(response.body, nullptr, false);
   if (body.is_discarded())
   {
     return boxpp::Outcome<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: the answer is not JSON: " + response.body));
   }
+
   const boxpp::CreateResult<InterkassaPaymentAnswer> answer = modelOfJson<InterkassaPaymentAnswer, InterkassaPaymentAnswerValidator>(response.body);
   if (!answer.model)
   {
@@ -72,6 +75,7 @@ boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxp
     // DepositPreparationFailed, with nlohmann's text).
     return boxpp::Outcome<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: " + answer.error.value_or("")));
   }
+
   const std::int64_t code   = answer.model->resultCode().value_or(-1);
   const std::string message = answer.model->resultMsg().value_or("");
   const bool succeeded      = message == billing_api::toStringStd(billing_api::InterkassaResultMessage::Success) &&
@@ -81,6 +85,7 @@ boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxp
     return boxpp::Outcome<InterkassaRedirect>::fail(
       preparationFailed("Failed to generate payment redirect URL. Code: " + std::to_string(code) + ". Message: " + message));
   }
+
   const std::optional<InterkassaPaymentResult>& result = answer.model->resultData();
   const std::optional<std::string> action              = result && result->paymentForm() ? result->paymentForm()->action() : std::nullopt;
   if (!action)
@@ -89,6 +94,7 @@ boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxp
     // with nlohmann's text).
     return boxpp::Outcome<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: no resultData.paymentForm.action"));
   }
+
   return boxpp::Outcome<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
                                                               .action = *action,
                                                               .answer = body.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
@@ -105,6 +111,7 @@ boxpp::Outcome<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_ptr<bo
   {
     return boxpp::Outcome<InterkassaWithdrawAnswer>::fail(internal("no HTTP transport"));
   }
+
   // TODO(billing): the base already ends in /v1/withdraw in today's template, so the path doubles (bug B4);
   // kept: check the production value before going live.
   const boxpp::HttpClientResponse response = transport->post(std::string(settings.withdrawal_api_address().value()) + "/v1/withdraw",
@@ -117,11 +124,13 @@ boxpp::Outcome<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_ptr<bo
     return boxpp::Outcome<InterkassaWithdrawAnswer>::fail(
       internal("error calling requestInterkassaWithdrawal: HTTP " + std::to_string(response.statusCode) + " " + response.body));
   }
+
   const boxpp::CreateResult<InterkassaWithdrawAnswer> answer = modelOfJson<InterkassaWithdrawAnswer, InterkassaWithdrawAnswerValidator>(response.body);
   if (!answer.model)
   {
     return boxpp::Outcome<InterkassaWithdrawAnswer>::fail(internal("error calling requestInterkassaWithdrawal: " + answer.error.value_or("")));
   }
+
   return boxpp::Outcome<InterkassaWithdrawAnswer>::of(*answer.model);
 }
 

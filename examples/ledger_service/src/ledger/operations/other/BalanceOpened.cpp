@@ -24,6 +24,7 @@ opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBa
   {
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::BalanceOpened,
     .operation_version = chart::version1(),

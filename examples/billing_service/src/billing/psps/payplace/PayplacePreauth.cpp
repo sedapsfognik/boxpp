@@ -38,6 +38,7 @@ std::string joined(const std::vector<std::string>& ids) noexcept
   {
     text += (text.empty() ? "" : ", ") + id;
   }
+
   return text;
 }
 
@@ -51,12 +52,14 @@ baseCentsOf(BillingService& billing, const std::optional<std::int64_t>& cents, c
     spdlog::error("[payplace] preauth check: currency conversion failed for uuid: {}: unknown amount or currency", uuid);
     return std::nullopt;
   }
+
   const boxpp::Outcome<std::int64_t> base = billing.exchange().toBase(*cents, *currency);
   if (!base.ok())
   {
     spdlog::error("[payplace] preauth check: currency conversion failed for uuid: {}: {}", uuid, base.failure->message());
     return std::nullopt;
   }
+
   return *base.value;
 }
 
@@ -77,6 +80,7 @@ bool settleHold(billing_api::PayplaceApiApiClient& client, const PayplaceInvoice
     spdlog::error("[payplace] preauth check: {} failed for uuid: {}: {}", capture ? "capture" : "void", uuid, settled.error.value_or(""));
     return false;
   }
+
   return true;
 }
 
@@ -102,10 +106,12 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
       }
+
       if (!*latest.value || (*latest.value)->type_id() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(badRequest("the deposit is no longer waiting for its hold"));
       }
+
       NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, type);
       fields.money_type_id                     = billing_api::MoneyType::RealMoney;
       fields.currency_id                       = billing.exchange().baseCurrency();
@@ -122,6 +128,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       {
         return row;
       }
+
       if (const std::optional<boxpp::Failure> notNotified = notifyBalance(tx,
                                                                           billing.settings(),
                                                                           BalanceUpdated::Fields{
@@ -134,6 +141,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*notNotified);
       }
+
       return row;
     });
   if (!written.ok())
@@ -141,6 +149,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
     spdlog::error("[payplace] preauth check: no row for uuid: {}: {}", uuid, written.failure->message());
     return std::nullopt;
   }
+
   return *written.value;
 }
 
@@ -154,6 +163,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
     spdlog::warn("[payplace] preauth check: empty externalId for uuid: {}", uuid);
     return std::nullopt;
   }
+
   const PayplaceInvoicePath::Fields path{.id = std::string(pending.psp_transaction_id()->value())};
   const boxpp::ClientResult<PayplaceInvoice> found = client.getPaymentInvoice(path);
   if (!found.ok() || !found.data)
@@ -161,11 +171,13 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
     spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, found.error.value_or("no answer"));
     return std::nullopt;
   }
+
   if (!found.data->data().attributes())
   {
     spdlog::warn("[payplace] preauth check: invalid response structure for uuid: {}", uuid);
     return std::nullopt;
   }
+
   const PayplaceInvoiceAttributes& attributes = *found.data->data().attributes();
   // TODO(billing): today the GET's body is stored as received; the client gives its model (TODO(boxpp): a client's raw
   // answer body), which keeps what a PRM's approval reads back (rrn, approval_code).
@@ -180,6 +192,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
       spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, cards.failure->message());
       return std::nullopt;
     }
+
     const PayplaceMatch match                   = cardMatch(attributes, *cards.value);
     const bool checksOk                         = !match.held_as();
     const std::optional<std::int64_t> baseCents = baseCentsOf(billing, paidCents(attributes), attributes, uuid);
@@ -189,11 +202,13 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
       settleHold(client, path, false, uuid);
       return std::nullopt;
     }
+
     const std::optional<std::int64_t> fee = feeCents(attributes);
     if (!settleHold(client, path, checksOk, uuid))
     {
       return std::nullopt;
     }
+
     return appendHoldRow(billing,
                          pending,
                          checksOk ? billing_api::TransactionType::DepositWebhookAuthorized : billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard,
@@ -203,6 +218,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
                          fee.value_or(0),
                          answer);
   }
+
   if (status == billing_api::PayplaceTrxStatus::Voided || status == billing_api::PayplaceTrxStatus::AuthorizeFailed)
   {
     const std::optional<std::int64_t> baseCents = baseCentsOf(billing, invoiceCents(attributes), attributes, uuid);
@@ -210,6 +226,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
     {
       return std::nullopt;
     }
+
     return appendHoldRow(billing,
                          pending,
                          billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider,
@@ -218,6 +235,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
                          0,
                          answer);
   }
+
   // TODO(billing): any other status (created, authorize_pending, processed, expired, …) is polled again every run,
   // forever, one GET each, one after another (bug B15); kept. Today: PayplaceCardPp.cpp:255-256.
   return std::nullopt;
@@ -233,6 +251,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
   {
     return std::nullopt;
   }
+
   // Card payin credentials for every hold, Apple/Google Pay's too (PayplaceCardPp.cpp:48).
   const std::shared_ptr<billing_api::PayplaceApiApiClient> client = clientFor(billing.clientTransport(), *settings, settings->card().payin());
 
@@ -244,6 +263,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
   {
     return latest.failure;
   }
+
   std::vector<PaymentTransactionData> pending;
   std::vector<std::string> externalIds;
   for (const PaymentTransactionData& row : *latest.value)
@@ -254,10 +274,12 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
       externalIds.push_back(row.psp_transaction_id() ? std::string(row.psp_transaction_id()->value()) : std::string());
     }
   }
+
   if (pending.empty())
   {
     return std::nullopt;
   }
+
   spdlog::info("[payplace] preauth check: found {} pending transaction(s), externalIds: [{}]", pending.size(), joined(externalIds));
 
   std::vector<std::string> captured;
@@ -270,6 +292,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
     {
       continue;
     }
+
     const std::string externalId = hold.psp_transaction_id() ? std::string(hold.psp_transaction_id()->value()) : std::string();
     if (written->type_id() == billing_api::TransactionType::DepositWebhookAuthorized)
     {
@@ -284,6 +307,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
       declined.push_back(externalId);
     }
   }
+
   const std::int64_t elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
   spdlog::info("[payplace] preauth check: processed {} deposit(s) in {}ms | captured: {} [{}] | voided (mismatch): {} [{}] | declined by PP: {} [{}]",
                pending.size(),

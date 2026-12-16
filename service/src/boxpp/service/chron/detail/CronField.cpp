@@ -76,15 +76,18 @@ CronField CronField::parse(const std::string_view text, const std::int32_t lowes
     {
       return failed("cron value out of range [" + std::to_string(lowest) + "," + std::to_string(highest) + "] in '" + std::string(element) + "'");
     }
+
     if (from > to)
     {
       return failed("cron range start greater than end in '" + std::string(element) + "'");
     }
+
     for (std::int32_t value = from; value <= to; value += *step)
     {
       allowed |= (std::uint64_t{1} << value);
     }
   }
+
   return CronField{
     .allowed    = allowed,
     .restricted = field != "*",

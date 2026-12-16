@@ -22,6 +22,7 @@ std::optional<std::int64_t> paidCents(std::string_view clientPrice) noexcept
   {
     return std::nullopt;
   }
+
   const double cents = price * 100;
   // 2^63 as a double: anything at or past it doesn't fit an int64.
   static constexpr double limit = 9223372036854775808.0;
@@ -29,6 +30,7 @@ std::optional<std::int64_t> paidCents(std::string_view clientPrice) noexcept
   {
     return std::nullopt;
   }
+
   return static_cast<std::int64_t>(cents);
 }
 

@@ -39,14 +39,17 @@ InterkassaPayoutDecision payoutDecision(const std::optional<InterkassaWithdrawAn
   {
     return decided(false, postedJson + "\n" + postFailure);
   }
+
   if (!posted)
   {
     return decided(false, "\nwithdrawal request status is not \"ok\": \n" + postFailure);
   }
+
   if (!isOk(posted->status()))
   {
     return decided(false, postedJson + "\nwithdrawal request status is not \"ok\": \n" + postedJson);
   }
+
   return decided(true, jsonOf<InterkassaWithdrawalList, InterkassaWithdrawalListValidator>(*found));
 }
 

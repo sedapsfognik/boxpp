@@ -14,10 +14,12 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
   {
     return stored;
   }
+
   if (const std::optional<boxpp::Failure> evented = events::rowRecorded(tx, settings, *stored.value))
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*evented);
   }
+
   const ledger::LedgerPosting posting = effect ? effect(*stored.value) : ledger::LedgerPosting{};
   if (posting)
   {
@@ -26,6 +28,7 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
       return boxpp::Outcome<PaymentTransactionData>::fail(*owed);
     }
   }
+
   return stored;
 }
 

@@ -24,6 +24,7 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const Cents amount            = asCents(request.funds().amount());
   const Account poolAccount     = tournamentPoolAccount(request.tournament_id(), moneyConfig);
@@ -47,6 +48,7 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
       {
         return rejected("tournament pool: a balance out of range");
       }
+
       return moves({transferIfAny(overlayAccount, poolAccount, std::max(asCents(0), *lacking)), transferIfAny(poolAccount, winnerAccount, amount)});
     });
 }

@@ -50,6 +50,7 @@ CommitResult MysqlSqlppRowWriter::insert(const SqlppRowWriterBase& writer, Conne
   {
     return CommitResult{std::nullopt, error};
   }
+
   // The MySQL connector returns mysql_insert_id() for an INSERT.
   return CommitResult{static_cast<int64_t>(conn(statement)), std::nullopt};
 }
