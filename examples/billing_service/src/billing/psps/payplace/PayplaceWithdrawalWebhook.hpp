@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/psps/PayplaceInvoice.hpp"
 
@@ -20,7 +20,7 @@ namespace billing::psps::payplace
 /// the player), the notification and, when paid, the fiscal receipt (IBAN included); `document` is the body as
 /// JSON, `rawBody` stored as the row's response. The ledger posting is delivered after the commit. std::nullopt:
 /// answered 200; a failed conversion is answered after its row is committed.
-std::optional<boxpp::Failure> recordPayoutCallback(
+std::optional<boxpp::ServiceError> recordPayoutCallback(
   BillingService& billing, billing_api::PspId psp, const PayplaceInvoice& invoice, const nlohmann::json& document, const std::string& rawBody) noexcept;
 
 } // namespace billing::psps::payplace

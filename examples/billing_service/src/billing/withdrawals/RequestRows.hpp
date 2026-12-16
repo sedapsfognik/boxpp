@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
@@ -51,6 +51,6 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
 /// BillingService::onRefused) and the answer is today's for "not enough money" (Internal; today a 500 from
 /// BalanceController::withdrawalRequestByPlayer, thrown before any row was written). Nothing when the
 /// ledger took it or is unavailable.
-std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
+std::optional<boxpp::ServiceError> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
 
 } // namespace billing::withdrawals

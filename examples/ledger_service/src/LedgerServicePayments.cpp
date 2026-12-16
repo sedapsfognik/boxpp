@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <spdlog/spdlog.h>
 
 // Payments: deposits, withdrawals, debts and confiscations (src/ledger/operations/payments/), over
@@ -92,7 +92,7 @@ boxpp::ServiceResult<EntryPosted> LedgerService::entryPostedOf(const PostingOutc
       const std::optional<ledger_api::IdempotencyKey> key = ledger_api::IdempotencyKey::create(idempotencyKey).value;
       if (!key)
       {
-        return boxpp::ServiceResult<EntryPosted>::fail(boxpp::internal("idempotency key refused: " + why));
+        return boxpp::ServiceResult<EntryPosted>::ofError(boxpp::internal("idempotency key refused: " + why));
       }
 
       return boxpp::ServiceResult<EntryPosted>::of(EntryPostedValidator::create({
@@ -103,9 +103,9 @@ boxpp::ServiceResult<EntryPosted> LedgerService::entryPostedOf(const PostingOutc
     }
     case ledger_api::PostingResult::Unavailable:
     case ledger_api::PostingResult::RetryTransaction:
-      return boxpp::ServiceResult<EntryPosted>::fail(boxpp::unavailable(why));
+      return boxpp::ServiceResult<EntryPosted>::ofError(boxpp::unavailable(why));
     default:
       spdlog::error("[ledger] payment event {} refused: {}", idempotencyKey, why);
-      return boxpp::ServiceResult<EntryPosted>::fail(boxpp::conflict(why));
+      return boxpp::ServiceResult<EntryPosted>::ofError(boxpp::conflict(why));
   }
 }

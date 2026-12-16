@@ -1,7 +1,7 @@
 #include "billing/psps/fourbill/FourBillRequests.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/psps/FourBillPayeeNameValidator.hpp"
 #include "generated/cpp/models/psps/FourBillPayoutFieldsValidator.hpp"
 
@@ -71,7 +71,8 @@ boxpp::ServiceResult<FourBillPayoutFields> payoutFields(const std::string& pix,
   const std::optional<FourBillPayeeName> name = cardHolderName.empty() ? std::optional<FourBillPayeeName>() : payeeName(cardHolderName);
   if (!cardHolderName.empty() && !name)
   {
-    return boxpp::ServiceResult<FourBillPayoutFields>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "Invalid full name provided"));
+    return boxpp::ServiceResult<FourBillPayoutFields>::ofError(
+      badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "Invalid full name provided"));
   }
 
   // Today's "TODO: make better": the e-mail only for a payout without a pix key.

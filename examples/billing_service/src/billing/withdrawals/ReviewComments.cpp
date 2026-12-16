@@ -1,7 +1,7 @@
 #include "billing/withdrawals/ReviewComments.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/RiskManagerReviewActionConversions.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 
@@ -77,7 +77,7 @@ boxpp::ServiceResult<std::optional<ReviewComment>> notAString() noexcept
 {
   // TODO(billing): review — changed from today: a comment whose `text` isn't a string threw a JSON
   // type_error (a 500); here it is a 400. Today: WithdrawalAPI.cpp:173, 186.
-  return boxpp::ServiceResult<std::optional<ReviewComment>>::fail(
+  return boxpp::ServiceResult<std::optional<ReviewComment>>::ofError(
     badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "comment text is not a string"));
 }
 

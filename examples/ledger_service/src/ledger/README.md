@@ -72,7 +72,7 @@ narrowed back to an ancestor only with `XValidator::toAncestor()` (`AccountDataV
 
 Nothing in the library throws (boxpp's error model): an operation that can refuse returns
 `Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read and the storage a
-`boxpp::StorageResult` with a `boxpp::StorageFault` (boxpp's, `<boxpp/service/storage/StorageResult.hpp>`). sqlpp11's exceptions are caught at one boundary, boxpp's `guardedPostgres` (`<boxpp/service/storage/postgres/GuardedPostgres.hpp>`).
+`boxpp::StorageResult` with a `boxpp::StorageErrorType` (boxpp's, `<boxpp/service/storage/StorageResult.hpp>`). sqlpp11's exceptions are caught at one boundary, boxpp's `guardedPostgres` (`<boxpp/service/storage/postgres/GuardedPostgres.hpp>`).
 
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
 account → `SELECT … FOR UPDATE` in id order → idempotency check (locking read; same key with a
@@ -111,7 +111,7 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 - Reconciliation reads and saves checkpoints a batch of accounts at a time and reads postings only
   for the accounts that moved since their checkpoint: a few round trips per batch.
 - Deadlocks (`40P01`) and serialization failures (`40001`) become a `Retryable` failure, a unique
-  violation a `Duplicate` one (`boxpp::StorageFault`).
+  violation a `Duplicate` one (`boxpp::StorageErrorType`).
 - A posting waits at most 500 ms for an account another posting holds (`SET LOCAL lock_timeout`
   in the `BEGIN`, one round trip): a request over a second is critically bad, so a lock timeout
   answers `Unavailable` for the item at once instead of retrying and queueing again.

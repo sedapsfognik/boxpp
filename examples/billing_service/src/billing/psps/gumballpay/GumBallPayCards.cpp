@@ -44,7 +44,7 @@ boxpp::ServiceResult<std::optional<std::string>> cardRefId(BillingTx& tx, const 
   const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(boxpp::failureOf(cards));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(cards));
   }
 
   const std::optional<KycCardData> card = cardWithMask(*cards.value, mask);
@@ -56,7 +56,7 @@ boxpp::ServiceResult<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId
   const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::ServiceResult<bool>::fail(boxpp::failureOf(cards));
+    return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(cards));
   }
 
   return boxpp::ServiceResult<bool>::of(cardWithMask(*cards.value, mask).has_value());

@@ -55,7 +55,7 @@ void callUntilStopped(const Load& load, GroupTotals& totals, const std::atomic<b
     if (step.failed > 0 && totals.failed.fetch_add(step.failed) == 0)
     {
       const std::lock_guard<std::mutex> lock(totals.mutex);
-      totals.firstFailure = step.failure;
+      totals.firstFailure = step.error;
     }
   }
 

@@ -1,8 +1,8 @@
 #include "billing/psps/interkassa/InterkassaCalls.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/transport/FormEncoding.hpp"
 #include "generated/cpp/enums/InterkassaResultCode.hpp"
 #include "generated/cpp/enums/InterkassaResultCodeConversions.hpp"
@@ -27,7 +27,7 @@ constexpr std::int32_t httpOk         = 200;
 constexpr std::int32_t firstHttpError = 400;
 constexpr std::string_view formType   = "application/x-www-form-urlencoded";
 
-boxpp::Failure preparationFailed(const std::string& text) noexcept
+boxpp::ServiceError preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -47,7 +47,7 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
 {
   if (!transport)
   {
-    return boxpp::ServiceResult<InterkassaRedirect>::fail(preparationFailed("no HTTP transport"));
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(preparationFailed("no HTTP transport"));
   }
 
   // Today's callApi was told multipart/form-data but, with no file, sent the fields form-urlencoded
@@ -58,14 +58,15 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
   {
     // TODO(billing): today's text names the reason phrase, which the transport doesn't give; the status and
     // the body are named here.
-    return boxpp::ServiceResult<InterkassaRedirect>::fail(preparationFailed(
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(preparationFailed(
       "Interkassa deposit preparation error: error while creating Interkassa deposit URL: HTTP " + std::to_string(response.statusCode) + " " + response.body));
   }
 
   const nlohmann::json body = nlohmann::json::parse(response.body, nullptr, false);
   if (body.is_discarded())
   {
-    return boxpp::ServiceResult<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: the answer is not JSON: " + response.body));
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(
+      preparationFailed("Interkassa deposit preparation error: the answer is not JSON: " + response.body));
   }
 
   const boxpp::CreateResult<InterkassaPaymentAnswer> answer = modelOfJson<InterkassaPaymentAnswer, InterkassaPaymentAnswerValidator>(response.body);
@@ -73,7 +74,7 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
   {
     // TODO(billing): today a field of another JSON type threw nlohmann's type_error (still a 500
     // DepositPreparationFailed, with nlohmann's text).
-    return boxpp::ServiceResult<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: " + answer.error.value_or("")));
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(preparationFailed("Interkassa deposit preparation error: " + answer.error.value_or("")));
   }
 
   const std::int64_t code   = answer.model->resultCode().value_or(-1);
@@ -82,7 +83,7 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
                          code == static_cast<std::int64_t>(billing_api::toInt(billing_api::InterkassaResultCode::Success));
   if (!succeeded)
   {
-    return boxpp::ServiceResult<InterkassaRedirect>::fail(
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(
       preparationFailed("Failed to generate payment redirect URL. Code: " + std::to_string(code) + ". Message: " + message));
   }
 
@@ -92,7 +93,7 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
   {
     // TODO(billing): today nlohmann threw converting the missing action (a 500 DepositPreparationFailed
     // with nlohmann's text).
-    return boxpp::ServiceResult<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: no resultData.paymentForm.action"));
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(preparationFailed("Interkassa deposit preparation error: no resultData.paymentForm.action"));
   }
 
   return boxpp::ServiceResult<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
@@ -109,7 +110,7 @@ boxpp::ServiceResult<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_
 {
   if (!transport)
   {
-    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::fail(internal("no HTTP transport"));
+    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::ofError(internal("no HTTP transport"));
   }
 
   // TODO(billing): the base already ends in /v1/withdraw in today's template, so the path doubles (bug B4);
@@ -121,14 +122,14 @@ boxpp::ServiceResult<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_
                                                              settings.timeout());
   if (response.statusCode == 0 || response.statusCode >= firstHttpError)
   {
-    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::fail(
+    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::ofError(
       internal("error calling requestInterkassaWithdrawal: HTTP " + std::to_string(response.statusCode) + " " + response.body));
   }
 
   const boxpp::CreateResult<InterkassaWithdrawAnswer> answer = modelOfJson<InterkassaWithdrawAnswer, InterkassaWithdrawAnswerValidator>(response.body);
   if (!answer.model)
   {
-    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::fail(internal("error calling requestInterkassaWithdrawal: " + answer.error.value_or("")));
+    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::ofError(internal("error calling requestInterkassaWithdrawal: " + answer.error.value_or("")));
   }
 
   return boxpp::ServiceResult<InterkassaWithdrawAnswer>::of(*answer.model);

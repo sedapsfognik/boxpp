@@ -9,7 +9,7 @@
 #include "PostingLegData.hpp"
 #include "PostingOutcome.hpp"
 #include "TransferLine.hpp"
-#include "generated/cpp/boxpp/StorageFailure.hpp"
+#include "generated/cpp/boxpp/StorageError.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -75,7 +75,7 @@ private:
   PostingOutcome write() noexcept;
   Result<NewJournalEntryData> newJournalEntry() const noexcept;
   // The answer when the journal entry couldn't be written: a concurrent twin's, or the failure's.
-  PostingOutcome answerToFailedInsert(const boxpp::StorageFailure& failure) noexcept;
+  PostingOutcome answerToFailedInsert(const boxpp::StorageError& failure) noexcept;
   // Everything the posting writes, for the storage's one call: the journal entry, its links (the
   // spec's and one per journal entry it acts on), its transfers with their postings, the accounts.
   Result<JournalEntryWriteData> journalEntryWrite() const noexcept;

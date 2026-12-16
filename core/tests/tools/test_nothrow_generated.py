@@ -84,7 +84,7 @@ class TestGeneratedCodeIsSafe(unittest.TestCase):
             _protocol(_ROOT / "examples/ledger_service/protocol/spec", out / "ledger/generated", "ledger_api")
             _boxpp("models", *sorted((_ROOT / "service/settings").glob("*.yaml")), "-o", out / "settings")
             _boxpp("models", *sorted((_ROOT / "service/telegram").glob("*.yaml")), "-o", out / "telegram")
-            # boxpp's own models (boxpp::Failure) and enums, as service/CMakeLists.txt generates them
+            # boxpp's own models (boxpp::ServiceError) and enums, as service/CMakeLists.txt generates them
             _boxpp("enums", *sorted((_ROOT / "service/spec/enums").glob("*.yaml")), "-o", out / "boxpp_models/enums")
             _boxpp("models", *sorted((_ROOT / "service/spec/models").glob("*.yaml")), "-o", out / "boxpp_models/boxpp",
                    "--model-namespace", "boxpp")

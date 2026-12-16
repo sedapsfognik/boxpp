@@ -81,7 +81,7 @@ boxpp::StorageResult<void> addLinks(sqlpp::postgresql::connection& connection,
                                                          boxpp::idFrom<JournalEntryId>(row.journalEntryId.value(), "ledger_journal_entry_link");
                                                        if (!owner.ok())
                                                        {
-                                                         return boxpp::StorageResult<void>::fail(failureOf(owner));
+                                                         return boxpp::StorageResult<void>::ofError(errorOf(owner));
                                                        }
 
                                                        if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, *owner.value))
@@ -148,7 +148,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std
     const Result<JournalEntryData> journalEntry = asResult(JournalEntryDataValidator::create(fields));
     if (!journalEntry.value)
     {
-      return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(boxpp::corrupt("ledger_journal_entry", journalEntry.error));
+      return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(boxpp::corrupt("ledger_journal_entry", journalEntry.error));
     }
 
     journalEntries.push_back(*journalEntry.value);
@@ -201,7 +201,7 @@ boxpp::StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connectio
   const auto* const row = boxpp::firstRow(again);
   if (!row)
   {
-    return boxpp::StorageResult<AccountId>::fail(boxpp::StorageFault::Failed, "ledger account " + account.toJson() + " neither created nor found");
+    return boxpp::StorageResult<AccountId>::ofError(boxpp::StorageErrorType::Unavailable, "ledger account " + account.toJson() + " neither created nor found");
   }
 
   return boxpp::idFrom<AccountId>(row->id.value(), "ledger_account");
@@ -226,17 +226,17 @@ boxpp::StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql:
 
   if (const boxpp::StorageResult<void> failed = addLinks(connection, lowestId, highestId, fieldsById); !failed.ok())
   {
-    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(failed));
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(failed));
   }
 
   if (const boxpp::StorageResult<void> failed = addTransfers(connection, lowestId, highestId, fieldsById); !failed.ok())
   {
-    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(failed));
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(failed));
   }
 
   if (const boxpp::StorageResult<void> failed = addPostings(connection, lowestId, highestId, fieldsById); !failed.ok())
   {
-    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(failed));
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(failed));
   }
 
   return journalEntriesFrom(fieldsById);
@@ -249,7 +249,7 @@ boxpp::StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp:
     connection(sqlpp::select(sqlpp::all_of(journalEntries)).from(journalEntries).where(journalEntries.id == boxpp::bigintOf(id))), "ledger_journal_entry");
   if (!header.ok())
   {
-    return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(header));
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::ofError(errorOf(header));
   }
 
   if (!header.value->has_value())
@@ -260,7 +260,7 @@ boxpp::StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp:
   const boxpp::StorageResult<std::vector<JournalEntryData>> whole = withParts(connection, {**header.value});
   if (!whole.ok())
   {
-    return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(whole));
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::ofError(errorOf(whole));
   }
 
   const JournalEntryData* const journalEntry = boxpp::firstOf(*whole.value);

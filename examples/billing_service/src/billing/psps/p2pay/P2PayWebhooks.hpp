@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhook.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhookData.hpp"
 #include "generated/cpp/types/PspTxId.hpp"
@@ -31,7 +31,7 @@ boxpp::ServiceResult<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWeb
 /// DepositWebhookDeclinedByPaymentProvider, with the player's BalanceUpdated event for an approval or a
 /// decline; `requestBody`, as nlohmann writes it back, is the row's answer. The ledger posting is delivered
 /// after the commit. std::nullopt: answered 200.
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordDepositCallback(BillingService& billing, const billing_api::PspTxId& searchRequestId, const std::string& status, const std::string& requestBody) noexcept;
 
 } // namespace billing::psps::p2pay

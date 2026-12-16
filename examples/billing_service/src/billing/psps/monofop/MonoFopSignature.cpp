@@ -1,7 +1,7 @@
 #include "billing/psps/monofop/MonoFopSignature.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/crypto/Hashing.hpp"
 #include "billing/transport/HeaderTransport.hpp"
 #include "billing/transport/PspClientSettings.hpp"
@@ -49,7 +49,7 @@ boxpp::ServiceResult<std::string> fetchPublicKey(const BillingService& billing, 
   const boxpp::ClientResult<MonoFopPublicKey> answer = monobank.publicKey();
   if (!answer.ok() || !answer.data)
   {
-    return boxpp::ServiceResult<std::string>::fail(internal("error while acquiring Mono public key: " + answer.error.value_or("no answer")));
+    return boxpp::ServiceResult<std::string>::ofError(internal("error while acquiring Mono public key: " + answer.error.value_or("no answer")));
   }
 
   return boxpp::ServiceResult<std::string>::of(answer.data->key());

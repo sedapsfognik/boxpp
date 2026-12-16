@@ -9,7 +9,7 @@
 //   return boxpp::guardedPostgres<std::vector<NoteData>>("postgres 'notes'",
 //     [&] { return boxpp::modelsFrom<NoteDataValidator>(connection(select(all_of(notes)).from(notes)…), "notes"); });
 
-#include "generated/cpp/boxpp/StorageFailure.hpp"
+#include "generated/cpp/boxpp/StorageError.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -25,7 +25,7 @@ namespace boxpp
 {
 
 /// A row of `table` that breaks its model.
-StorageFailure corrupt(std::string_view table, const std::string& why) noexcept;
+StorageError corrupt(std::string_view table, const std::string& why) noexcept;
 
 /// A row id (BIGINT) as its strong type; a negative one or one the type refuses is Corrupt.
 template<typename Id>

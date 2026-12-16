@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillStatusMapping.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/FourBillStatusConversions.hpp"
 
 #include <limits>
@@ -38,7 +38,7 @@ boxpp::ServiceResult<billing_api::TransactionType> depositRowType(std::int64_t c
   const std::optional<billing_api::FourBillStatus> status = statusOf(code);
   if (!status)
   {
-    return boxpp::ServiceResult<billing_api::TransactionType>::fail(
+    return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(invalidStatusText)));
   }
 
@@ -61,7 +61,7 @@ boxpp::ServiceResult<billing_api::TransactionType> depositRowType(std::int64_t c
       break;
   }
 
-  return boxpp::ServiceResult<billing_api::TransactionType>::fail(
+  return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(unhandledStatusText)));
 }
 
@@ -70,7 +70,7 @@ boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType(std::int64_
   const std::optional<billing_api::FourBillStatus> status = statusOf(code);
   if (!status)
   {
-    return boxpp::ServiceResult<billing_api::TransactionType>::fail(
+    return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(invalidStatusText)));
   }
 
@@ -93,7 +93,7 @@ boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType(std::int64_
       break;
   }
 
-  return boxpp::ServiceResult<billing_api::TransactionType>::fail(
+  return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
     badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(unhandledStatusText)));
 }
 

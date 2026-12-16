@@ -1,7 +1,7 @@
 #pragma once
 
 #include "billing/storage/BillingTx.hpp"
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/enums/Currency.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalFunds.hpp"
@@ -27,6 +27,6 @@ std::string currencySymbol(billing_api::Currency currency) noexcept;
 /// Asks for the receipt in the caller's transaction (events::fiscalReceiptRequested).
 /// TODO(billing): review — changed from today: today a failed push is only logged CRITICAL and the payment
 /// goes on; here the receipt is an outbox row of the same transaction, so it is never lost.
-std::optional<boxpp::Failure> requestFiscalReceipt(BillingTx& tx, const BillingSettings& settings, const PayplaceFiscalReceipt& receipt) noexcept;
+std::optional<boxpp::ServiceError> requestFiscalReceipt(BillingTx& tx, const BillingSettings& settings, const PayplaceFiscalReceipt& receipt) noexcept;
 
 } // namespace billing::psps::payplace

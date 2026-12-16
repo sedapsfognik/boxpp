@@ -694,7 +694,7 @@ if (auto err = reader.getInt64Field("userId", value)) {
 > exception being thrown.
 
 **Handlers never need a try/catch, and never take the service down.** A handler returns
-its error (`Result::of(outcome)` with the `boxpp::Failure` the service returned,
+its error (`Result::of(outcome)` with the `boxpp::ServiceError` the service returned,
 `Result::notFound(…)`, `makeError`, `ChronResult::error`), and code it calls returns errors
 too — a database call goes through the service's storage class, which catches its driver at
 the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
@@ -778,7 +778,7 @@ the database commands, or to generate outside that CMake function:
 
 | Command | Writes |
 | --- | --- |
-| `models <spec>… -o <dir> [--namespace <ns>] [--model-namespace <ns>]` | five files per model: `<Model>.hpp` / `.cpp`, `<Model>Validator.hpp` / `.tpp` / `.cpp` (an enum spec: as `enums`); a project's models are global, `--model-namespace` puts them in a namespace (boxpp's own: `boxpp::Failure`) |
+| `models <spec>… -o <dir> [--namespace <ns>] [--model-namespace <ns>]` | five files per model: `<Model>.hpp` / `.cpp`, `<Model>Validator.hpp` / `.tpp` / `.cpp` (an enum spec: as `enums`); a project's models are global, `--model-namespace` puts them in a namespace (boxpp's own: `boxpp::ServiceError`) |
 | `enums <spec>… -o <dir> [--namespace <ns>] [--list]` | `<Enum>.hpp` (the enum), `<Enum>Conversions.hpp` / `.cpp`, and `<Enum>Groups.hpp` / `.cpp` when the spec groups values |
 | `types <spec/types> -o <dir> [--namespace <ns>] [--list]` | the project's strong types: `<Type>.hpp` / `.cpp`, `<Type>Hash.hpp` / `.cpp` |
 | `proto <spec>… -o <dir> [--namespace <ns> \| --package <pkg>]` | `<Model>.proto` (then run `protoc`) |
@@ -1662,11 +1662,11 @@ The forms: `BOXPP_HTTP(S, S& service[, Model kind]…)` (up to four after the se
 `BOXPP_CHRON(S, S& service)`. A first parameter that isn't `S& service` doesn't compile. A
 handler is a plain function: no storage, no SQL, no logic in it.
 
-### Failures: `boxpp::Failure`, `boxpp::ServiceResult<T>`, `Result::of`
+### ServiceErrors: `boxpp::ServiceError`, `boxpp::ServiceResult<T>`, `Result::of`
 
 An operation that may not give its value returns a `boxpp::ServiceResult<T>`: the value, or a
-`boxpp::Failure` (boxpp's own model, `service/spec/models/Failure.yaml`): a `kind`, a `message`
-and an optional `code`. The builders make one, `<boxpp/service/Failures.hpp>`:
+`boxpp::ServiceError` (boxpp's own model, `service/spec/models/ServiceError.yaml`): a `kind`, a `message`
+and an optional `code`. The builders make one, `<boxpp/service/ServiceErrors.hpp>`:
 
 ```cpp
 boxpp::ServiceResult<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
@@ -1674,13 +1674,13 @@ boxpp::ServiceResult<Note> DemoService::findNote(const boxpp::Uuid& publicId) no
   const std::optional<boxpp::CreateResult<Note>> found = storage_.findNote(publicId);
   if (!found)
   {
-    return boxpp::ServiceResult<Note>::fail(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
+    return boxpp::ServiceResult<Note>::ofError(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
   }
   return boxpp::ServiceResult<Note>::of(*found);   // a model its validator refused: an Internal failure
 }
 ```
 
-| Kind (`boxpp::FailureKind`) | Builder | HTTP | WebSocket | RabbitMQ |
+| Kind (`boxpp::ServiceErrorType`) | Builder | HTTP | WebSocket | RabbitMQ |
 | --- | --- | --- | --- | --- |
 | `BadRequest` | `badRequest(message[, code])` | 400 | error 400 | nack |
 | `NotFound` | `notFound(…)` | 404 | error 404 | nack |
@@ -1689,22 +1689,22 @@ boxpp::ServiceResult<Note> DemoService::findNote(const boxpp::Uuid& publicId) no
 | `BadGateway` | `badGateway(…)` | 502 | error 502 | nack |
 | `Internal` | `internal(…)` | boxpp's 500, logged | error 500 "internal error", logged | nack |
 
-Every transport's result answers an outcome: the generated HTTP `Result::of(outcome)` sends the
-value as the endpoint's 2xx and the failure through `Result::failed(failure)`, which answers the
-status its kind maps to **when the spec declares it** (with the message and code in the `Error`)
-and boxpp's 500 otherwise, the failure logged. `boxpp::WsResult<T>::of` / `failed`,
-`boxpp::RmqResult<T>::of` / `failed` (`RmqAck` too) and `boxpp::ChronResult::of` do the same
+Every transport's result answers a ServiceResult: the generated HTTP `Result::of(result)` sends the
+value as the endpoint's 2xx and the error through `Result::ofError(error)`, which answers the
+status its type maps to **when the spec declares it** (with the message and code in the `Error`)
+and boxpp's 500 otherwise, the error logged. `boxpp::WsResult<T>::of` / `ofError`,
+`boxpp::RmqResult<T>::of` / `ofError` (`RmqAck` too) and `boxpp::ChronResult::of` do the same
 for their transports. `boxpp::ServiceResult<void>` is an operation with no value (an HTTP `none` 2xx,
 an `RmqAck`, a job). `ServiceResult<T>::of({})` is T's empty value (an empty list): only `of(T)` takes a
 braced value, so it never means the `CreateResult` overload.
 
 A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageResult.hpp>`): the
-value, or a `boxpp::StorageFailure` (boxpp's model: a `StorageFault` — `Failed`, `Retryable`,
-`Duplicate`, `ConcurrencyViolation`, `Corrupt` — and a message); `StorageResult<void>` for a call with
-no value. The business code keeps what the storage answered and turns only its failure into its
-outcome's, `ServiceResult<T>::fail(failureOf(result))`; an operation whose whole answer is one storage call
-is `ServiceResult<T>::of(result)`. The failure is what `boxpp::asFailure()` makes of its fault
-(`Failed`/`Retryable`/`Duplicate` Unavailable, `ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
+value, or a `boxpp::StorageError` (boxpp's model: a `StorageErrorType` — `Unavailable`, `Retryable`,
+`Duplicate`, `ConcurrencyViolation`, `Corrupt`, `Rejected` — and a message); `StorageResult<void>` for a call with
+no value. The business code keeps what the storage answered and turns only its error into its
+ServiceResult's, `ServiceResult<T>::ofError(errorOf(result))`; an operation whose whole answer is one storage call
+is `ServiceResult<T>::of(result)`. The error is what `boxpp::asServiceError()` makes of its type
+(`Unavailable`/`Retryable`/`Duplicate` Unavailable, `ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
 
 ```cpp
 boxpp::ServiceResult<Note> DemoService::note(const boxpp::Uuid& publicId) noexcept
@@ -1717,7 +1717,7 @@ boxpp::ServiceResult<bool> DemoService::hasPinned() noexcept
   const boxpp::StorageResult<NoteList> notes = storage_.listNotes();
   if (!notes.ok())
   {
-    return boxpp::ServiceResult<bool>::fail(boxpp::failureOf(notes));   // only the failure becomes the ServiceResult's
+    return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(notes));   // only the failure becomes the ServiceResult's
   }
 
   …   // *notes.value, read where the storage left it
@@ -2240,7 +2240,7 @@ commit, retried until it is done (docs/proposals/OUTBOX.md). It reads like the c
 const boxpp::ClientResult<std::vector<Receipt>> receipts = ledgerAdmin_.httpAdminPostDepositApprove({…});
 
 // at least once: inside storage().write(…), committed or rolled back with the business rows
-if (const std::optional<boxpp::Failure> written = tx.atLeastOnce(ledgerAdmin_, payment.value()).httpAdminPostDepositApprove({…})) { … }
+if (const std::optional<boxpp::ServiceError> written = tx.atLeastOnce(ledgerAdmin_, payment.value()).httpAdminPostDepositApprove({…})) { … }
 
 // a RabbitMQ publish, the same way
 tx.atLeastOnce(eventsRmq()).publish(exchange, routingKey, message);
@@ -2301,7 +2301,7 @@ my_service/
 - **A PostgreSQL unit of work is a `boxpp::SqlTransaction`**
   (`<boxpp/service/databases/SqlTransaction.hpp>`): a connection borrowed from the pool,
   `begin(lockTimeout)` (BEGIN and `SET LOCAL lock_timeout`), the storage's sqlpp11 statements run
-  through `run<T>(…)` / `guarded(…)`, which turn what sqlpp11 throws into a `boxpp::Failure`
+  through `run<T>(…)` / `guarded(…)`, which turn what sqlpp11 throws into a `boxpp::ServiceError`
   (Unavailable for a broken connection or a deadlock / serialization failure / lock timeout,
   Internal otherwise), then `commit()` or `rollback()` (and a rollback when it goes out of scope
   still open). Without `begin()` it is several reads on one connection. Billing's

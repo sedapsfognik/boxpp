@@ -1,0 +1,10 @@
+name: StorageError
+type: object
+description: >
+  Why a storage call didn't go through: what boxpp::StorageResult carries instead of a value. The type
+  says what the service may do about it (retry a Retryable transaction, read again after a Duplicate);
+  the message is for logs and people. boxpp::asServiceError() turns it into the ServiceError a handler
+  answers.
+properties:
+  type: StorageErrorType
+  message: string

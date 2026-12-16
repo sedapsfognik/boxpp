@@ -21,7 +21,7 @@
 #include <boxpp/service/databases/MysqlClient.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/databases/RedisClient.hpp>
-#include <boxpp/service/storage/StorageFailures.hpp>
+#include <boxpp/service/storage/StorageErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/mysql/GuardedMysql.hpp>
 #include <boxpp/service/storage/postgres/LentConnection.hpp>
@@ -53,7 +53,7 @@ boxpp::StorageResult<NoteList> noteListFrom(Rows&& rows)
   boxpp::PostgresSqlppResultReader reader(std::forward<Rows>(rows));
   const boxpp::CreateResult<NoteList> made = NoteListValidator::read(reader);
   return made.model ? boxpp::StorageResult<NoteList>::of(*made.model)
-                    : boxpp::StorageResult<NoteList>::fail(boxpp::corrupt(notesTable, made.error.value_or("refused")));
+                    : boxpp::StorageResult<NoteList>::ofError(boxpp::corrupt(notesTable, made.error.value_or("refused")));
 }
 
 /// INSERTs the note with a new public id into the `notes` database and reads it back: its id and
@@ -74,12 +74,12 @@ boxpp::StorageResult<Note> storeNote(const boxpp::PostgresConnectionGuard::Lende
       const boxpp::WriteResult<> written = CreateNoteRequestValidator::write(request, writer);
       if (written.error)
       {
-        return boxpp::StorageResult<Note>::fail(boxpp::StorageFault::Rejected, "failed to store the note: " + *written.error);
+        return boxpp::StorageResult<Note>::ofError(boxpp::StorageErrorType::Rejected, "failed to store the note: " + *written.error);
       }
 
       if (!written.id || *written.id <= 0)
       {
-        return boxpp::StorageResult<Note>::fail(boxpp::StorageFault::Failed, "the database returned no row id for the note");
+        return boxpp::StorageResult<Note>::ofError(boxpp::StorageErrorType::Unavailable, "the database returned no row id for the note");
       }
 
       const boxpp::StorageResult<std::optional<Note>> stored =
@@ -87,11 +87,11 @@ boxpp::StorageResult<Note> storeNote(const boxpp::PostgresConnectionGuard::Lende
       const std::optional<Note>* const note = boxpp::valueOf(stored);
       if (!note)
       {
-        return boxpp::StorageResult<Note>::fail(boxpp::failureOf(stored));
+        return boxpp::StorageResult<Note>::ofError(boxpp::errorOf(stored));
       }
 
       return *note ? boxpp::StorageResult<Note>::of(**note)
-                   : boxpp::StorageResult<Note>::fail(boxpp::StorageFault::Failed, "stored note " + std::to_string(*written.id) + " was not found");
+                   : boxpp::StorageResult<Note>::ofError(boxpp::StorageErrorType::Unavailable, "stored note " + std::to_string(*written.id) + " was not found");
     });
 }
 
@@ -101,7 +101,7 @@ boxpp::StorageResult<void> auditCreated(DemoServiceBase& service, const std::str
   std::optional<boxpp::MysqlConnectionGuard> connection = service.auditMysql().acquireConnection();
   if (!connection)
   {
-    return boxpp::StorageResult<void>::fail(boxpp::notConnected(auditDatabase));
+    return boxpp::StorageResult<void>::ofError(boxpp::notConnected(auditDatabase));
   }
 
   sqlpp::mysql::connection& audit = **connection;
@@ -125,7 +125,7 @@ boxpp::StorageResult<CounterData> increment(DemoServiceBase& service, const std:
                                             const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
                                             const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
                                             return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
-                                                              : boxpp::StorageResult<CounterData>::fail(boxpp::corrupt(key, made.error.value_or("refused")));
+                                                              : boxpp::StorageResult<CounterData>::ofError(boxpp::corrupt(key, made.error.value_or("refused")));
                                           });
 }
 
@@ -156,7 +156,7 @@ boxpp::StorageResult<Note> DemoStorage::createNote(const CreateNoteRequest& requ
   const boxpp::StorageResult<void> audited = auditCreated(service_, publicId);
   if (!audited.ok())
   {
-    spdlog::error("[demo] note {} stored, but writing its audit row failed: {}", publicId, boxpp::failureOf(audited).message());
+    spdlog::error("[demo] note {} stored, but writing its audit row failed: {}", publicId, boxpp::errorOf(audited).message());
   }
 
   return stored;

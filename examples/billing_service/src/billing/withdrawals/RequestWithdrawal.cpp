@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/RequestRows.hpp"
 #include "billing/withdrawals/StoredRequest.hpp"
@@ -43,30 +43,30 @@ methodRequisite(const BillingService& billing, const billing_api::PlayerId& play
   const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> method = billing.storage().paymentMethod(id);
   if (!method.ok())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(boxpp::failureOf(method));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(method));
   }
 
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
   if (!*method.value || (*method.value)->player_id() != player)
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(badRequest(code, "payment method not found for this player"));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(badRequest(code, "payment method not found for this player"));
   }
 
   const PlayerPaymentMethodData& found = **method.value;
   if (found.psp_id() != request.psp_id())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(badRequest(code, "payment method's provider does not match \"psp_id\""));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(badRequest(code, "payment method's provider does not match \"psp_id\""));
   }
 
   if (!found.payment_account() || found.payment_account()->value().empty())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(badRequest(code, "payment method has no stored requisite"));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(badRequest(code, "payment method has no stored requisite"));
   }
 
   // The stored requisite goes to the provider as is, so it must be a full account, not a "prefix+suffix" mask.
   if (found.payment_account()->value().find('+') != std::string::npos)
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(
       badRequest(code, "payment method has no full stored requisite, please provide it explicitly"));
   }
 
@@ -86,7 +86,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestToKeep(const WithdrawalRequest& r
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(fields);
   if (!made.model)
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(internal("the withdrawal request breaks its model: " + made.error.value_or("")));
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("the withdrawal request breaks its model: " + made.error.value_or("")));
   }
 
   return boxpp::ServiceResult<WithdrawalRequest>::of(*made.model);
@@ -109,7 +109,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
   const boxpp::ServiceResult<std::optional<std::string>> requisite = methodRequisite(billing, player, request);
   if (!requisite.ok())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*requisite.failure);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*requisite.error);
   }
 
   const bool ibanPsp           = usesIbanRequisite(psp);
@@ -117,7 +117,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
   const std::string iban       = ibanPsp && *requisite.value ? **requisite.value : request.iban() ? std::string(request.iban()->value()) : std::string();
   if (psp == billing_api::PspId::Internal && cardNumber.empty())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalInvalidCardNumber, "invalid \"card_number\" field"));
   }
 
@@ -125,7 +125,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
   {
     // TODO(billing): today's code for a missing IBAN is DepositErrorCode::InvalidCardNumber (15), which
     // collides with WithdrawalErrorCode 15 (bug B25); kept. Today: WithdrawalAPI.cpp:706-709.
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid \"iban\" field"));
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid \"iban\" field"));
   }
 
   const MoneyConfig moneyConfig = expectValid(MoneyConfigValidator::create({
@@ -138,13 +138,13 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
   const boxpp::ServiceResult<billing_api::Cents> available = billing.ledger().availableBalance(player, moneyConfig);
   if (!available.ok())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*available.failure);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*available.error);
   }
 
   const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*profile.failure);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*profile.error);
   }
 
   const std::string externalId                               = ibanPsp ? iban : cardNumber;
@@ -156,13 +156,13 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
     });
   if (!verdict.ok())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*verdict.failure);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*verdict.error);
   }
 
   const boxpp::ServiceResult<WithdrawalRequest> kept = requestToKeep(request, cardNumber, iban);
   if (!kept.ok())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*kept.failure);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*kept.error);
   }
 
   const std::string storedRequest = storedRequestJson(*kept.value);
@@ -179,12 +179,12 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
       recordLimitFailure(billing, player, moneyConfig, amount, psp, std::nullopt, storedRequest, description);
     if (!failed.ok())
     {
-      return boxpp::ServiceResult<WithdrawalStarted>::fail(*failed.failure);
+      return boxpp::ServiceResult<WithdrawalStarted>::ofError(*failed.error);
     }
 
     // TODO(boxpp): today's 400 also carries the failure row's `id` and `uuid` beside the error; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:767-771.
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(code ? badRequest(*code, description) : badRequest(description));
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(code ? badRequest(*code, description) : badRequest(description));
   }
 
   const boxpp::Uuid uuid = boxpp::generateUuid();
@@ -203,12 +203,12 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
     recordRequest(billing, uuid, player, moneyConfig, amount, psp, std::nullopt, storedRequest, notice);
   if (!requested.ok())
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*requested.failure);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*requested.error);
   }
 
-  if (const std::optional<boxpp::Failure> refused = settleRequest(billing, *requested.value, availableCents))
+  if (const std::optional<boxpp::ServiceError> refused = settleRequest(billing, *requested.value, availableCents))
   {
-    return boxpp::ServiceResult<WithdrawalStarted>::fail(*refused);
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(*refused);
   }
 
   return boxpp::ServiceResult<WithdrawalStarted>::of(expectValid(WithdrawalStartedValidator::create({

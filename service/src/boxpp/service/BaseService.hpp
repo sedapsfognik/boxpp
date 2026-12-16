@@ -1,8 +1,8 @@
 #pragma once
 
 #include "generated/cpp/boxpp/Delivery.hpp"
-#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/boxpp/OutboxCallData.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <memory>
 #include <optional>
@@ -155,7 +155,7 @@ public:
    * with it. A failure rolls both back: the call stays pending and is sent again later. Default: nothing
    * more.
    */
-  virtual std::optional<Failure> onRefused(SqlTransaction& tx, const OutboxCallData& call, const Delivery& refusal) noexcept;
+  virtual std::optional<ServiceError> onRefused(SqlTransaction& tx, const OutboxCallData& call, const Delivery& refusal) noexcept;
 
 protected:
   /**

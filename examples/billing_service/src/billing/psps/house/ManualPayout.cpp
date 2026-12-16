@@ -1,7 +1,7 @@
 #include "billing/psps/house/ManualPayout.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/house/InternalRows.hpp"
@@ -12,19 +12,19 @@
 #include <cstdint>
 #include <vector>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::house
 {
 
-std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
+std::optional<boxpp::ServiceError> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
   const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp);
   if (!hints.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(hints));
+    return boxpp::asServiceError(boxpp::errorOf(hints));
   }
 
   // TODO(billing): today's code throws InternalErrorException(FundsInvalidCurrency) and its own catch-all
@@ -65,13 +65,13 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
                                                                                std::string());
   if (!accepted.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*accepted.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*accepted.error);
   }
 
   const boxpp::ServiceResult<PaymentTransactionData> acceptedRow = payments::record(tx, settings, *accepted.value);
   if (!acceptedRow.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*acceptedRow.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*acceptedRow.error);
   }
 
   const boxpp::ServiceResult<NewPaymentTransactionData> paid = internalRow(psp,
@@ -86,7 +86,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
                                                                            std::string());
   if (!paid.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*paid.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*paid.error);
   }
 
   // TODO(billing): review — changed from today: the payout takes amount + fee + tax of the original request
@@ -105,7 +105,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
                                                                                 });
   if (!paidRow.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*paidRow.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*paidRow.error);
   }
 
   const nlohmann::json answer = {

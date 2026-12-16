@@ -1,7 +1,7 @@
 #include <optional>
 #include <utility>
 
-#include <boxpp/service/storage/StorageFailures.hpp>
+#include <boxpp/service/storage/StorageErrors.hpp>
 #include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
 #include <boxpp/service/storage/postgres/LentConnection.hpp>
 
@@ -15,7 +15,7 @@ StorageResult<PostgresConnectionGuard> lentConnection(const std::string_view dat
                                                   {
                                                     std::optional<PostgresConnectionGuard> guard = lend ? lend() : std::nullopt;
                                                     return guard ? StorageResult<PostgresConnectionGuard>::of(std::move(*guard))
-                                                                 : StorageResult<PostgresConnectionGuard>::fail(notConnected(database));
+                                                                 : StorageResult<PostgresConnectionGuard>::ofError(notConnected(database));
                                                   });
 }
 

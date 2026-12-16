@@ -10,7 +10,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
@@ -34,7 +34,7 @@ bool onlyDigits(std::string_view text) noexcept
 }
 
 /// Today's savePaymentMethod(player, provider, "", account) (PspMysqlImpl.cpp:171-204).
-std::optional<boxpp::Failure> saveAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const std::string& account) noexcept
+std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const std::string& account) noexcept
 {
   const std::optional<billing_api::PaymentAccount> paymentAccount = billing_api::PaymentAccount::create(account).value;
   if (!paymentAccount)
@@ -56,10 +56,10 @@ std::optional<boxpp::Failure> saveAccount(BillingTx& tx, billing_api::PspId psp,
   }
 
   const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
-  return saved.ok() ? std::nullopt : std::optional<boxpp::Failure>(boxpp::asFailure(boxpp::failureOf(saved)));
+  return saved.ok() ? std::nullopt : std::optional<boxpp::ServiceError>(boxpp::asServiceError(boxpp::errorOf(saved)));
 }
 
-std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   const std::optional<std::string> rawMask =
     attributes.payload() && attributes.payload()->payment_card() ? attributes.payload()->payment_card()->mask() : std::nullopt;
@@ -76,7 +76,7 @@ std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerI
     return std::nullopt;
   }
 
-  if (const std::optional<boxpp::Failure> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
+  if (const std::optional<boxpp::ServiceError> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
   {
     return failed;
   }
@@ -85,7 +85,7 @@ std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerI
   const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(cards));
+    return boxpp::asServiceError(boxpp::errorOf(cards));
   }
 
   for (const KycCardData& card : *cards.value)
@@ -105,7 +105,7 @@ std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerI
   return std::nullopt;
 }
 
-std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (!attributes.payload())
   {
@@ -130,7 +130,7 @@ std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerI
   }
 
   // The full IBAN, so a withdrawal matches it exactly; billing masks it wherever it shows it (PayplacePp.cpp:903-905).
-  if (const std::optional<boxpp::Failure> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
+  if (const std::optional<boxpp::ServiceError> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
   {
     return failed;
   }
@@ -140,7 +140,7 @@ std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerI
   const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(cards));
+    return boxpp::asServiceError(boxpp::errorOf(cards));
   }
 
   for (const KycCardData& card : *cards.value)
@@ -158,7 +158,7 @@ std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerI
 
 } // namespace
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 saveApprovedAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (psp == billing_api::PspId::PayplaceCard)

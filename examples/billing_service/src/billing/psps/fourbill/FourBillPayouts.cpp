@@ -2,8 +2,8 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/fourbill/FourBillAmounts.hpp"
@@ -44,7 +44,7 @@ std::string jsonText(const nlohmann::json& document) noexcept
 boxpp::ServiceResult<PspAnswer> unknownFailure(const std::string& reason) noexcept
 {
   spdlog::error("[billing] FourBill withdrawal creation failed before the call: {}", reason);
-  return boxpp::ServiceResult<PspAnswer>::fail(internal("unknown error occurred during withdrawal creation"));
+  return boxpp::ServiceResult<PspAnswer>::ofError(internal("unknown error occurred during withdrawal creation"));
 }
 
 // Why 4bill didn't create the payout, in today's words (FourBillPp.cpp:203-218), or nothing when it did.
@@ -74,12 +74,12 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.psp(gateway.method());
   if (!pspRow.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(boxpp::failureOf(pspRow));
+    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(pspRow));
   }
 
   if (!*pspRow.value)
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(
+    return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
   }
 
@@ -92,12 +92,12 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     // TODO(billing): today this writes WithdrawalConversionToPaymentProviderCurrencyFailed (refunding the
     // player) and then throws (Pix.cpp:286-291); the approval's rollback discards both and the manager gets a
     // 500 with the error JSON. Here nothing is written and the same failure rolls the approval back.
-    const std::string errorText = "to payment currency funds: " + converted.failure->message();
+    const std::string errorText = "to payment currency funds: " + converted.error->message();
     const nlohmann::json error  = {
       {"code", billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed)},
       {"description", errorText},
     };
-    return boxpp::ServiceResult<PspAnswer>::fail(
+    return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, jsonText(nlohmann::json{{"error", error}})));
   }
 
@@ -105,7 +105,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const std::optional<std::int64_t> total = payoutTotal(*converted.value, fee);
   if (!total)
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(internal("the payout's amount less its fee overflows"));
+    return boxpp::ServiceResult<PspAnswer>::ofError(internal("the payout's amount less its fee overflows"));
   }
 
   const std::string customerIp = context.customer_ip() ? std::string(context.customer_ip()->value()) : std::string();
@@ -127,7 +127,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
                                                                         request.card_holder_name().value_or(""));
   if (!payer.ok())
   {
-    return unknownFailure(payer.failure->message());
+    return unknownFailure(payer.error->message());
   }
 
   const std::optional<FourBillAuth> auth = gateway.auth();
@@ -181,14 +181,14 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     // (WithdrawalAPI.cpp:1357), so a refused payout was committed with its decline row and refund, notified to
     // the player as WithdrawalRequestApproveByPp and answered 200 (bug 2): a failed payout reported as a
     // success. Here it is badGateway and the approval rolls back, as for Pix.
-    return boxpp::ServiceResult<PspAnswer>::fail(badGateway("failed to create Fourbill withdrawal transaction: " + jsonText(nlohmann::json(*refusal))));
+    return boxpp::ServiceResult<PspAnswer>::ofError(badGateway("failed to create Fourbill withdrawal transaction: " + jsonText(nlohmann::json(*refusal))));
   }
 
   const std::optional<FourBillPayoutAnswer>& created = answer.data->response();
   if (!created)
   {
     // Today response.at("response") throws past the method (Pix.cpp:343): a 500, the approval rolled back.
-    return boxpp::ServiceResult<PspAnswer>::fail(internal("FourBill withdrawal answer has no 'response'"));
+    return boxpp::ServiceResult<PspAnswer>::ofError(internal("FourBill withdrawal answer has no 'response'"));
   }
 
   const std::string received         = jsonOf<FourBillCreatePayoutResponse, FourBillCreatePayoutResponseValidator>(*answer.data);
@@ -206,14 +206,14 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
                                                                       received);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*row.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
   }
 
   // WithdrawalRequestApproveByPp: the row alone, no balance effect (BalanceController.cpp:274-297).
   const boxpp::ServiceResult<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
   if (!stored.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*stored.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*stored.error);
   }
 
   // Today the dispatch notifies after its commit (WithdrawalAPI.cpp:1318-1328); here in the same transaction.
@@ -233,9 +233,9 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
                                                     .bonuses_updated   = false,
                                                   }),
                                                   "BalanceUpdated");
-  if (const std::optional<boxpp::Failure> evented = events::balanceUpdated(tx, billing.settings(), notification))
+  if (const std::optional<boxpp::ServiceError> evented = events::balanceUpdated(tx, billing.settings(), notification))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*evented);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*evented);
   }
 
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({

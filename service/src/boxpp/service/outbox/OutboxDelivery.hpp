@@ -1,8 +1,8 @@
 #pragma once
 
 #include "generated/cpp/boxpp/Delivery.hpp"
-#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/boxpp/OutboxCallData.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -31,7 +31,7 @@ class OutboxDelivery
 public:
   /// What a refusal does, inside the transaction that records it (the service's onRefused, bound to that
   /// transaction): its failure rolls the refusal back, so the call is sent again later.
-  using RefusalHook = std::function<std::optional<Failure>(const OutboxCallData& call, const Delivery& refusal)>;
+  using RefusalHook = std::function<std::optional<ServiceError>(const OutboxCallData& call, const Delivery& refusal)>;
 
   /// `senders` (one per client the calls name) outlive the delivery.
   OutboxDelivery(OutboxSettings settings, std::vector<const OutboxSender*> senders) noexcept;

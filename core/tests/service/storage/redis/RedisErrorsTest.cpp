@@ -1,4 +1,4 @@
-// What each Redis failure becomes: every kind redis++ throws (redisFailure), and guardedRedis against
+// What each Redis failure becomes: every kind redis++ throws (redisError), and guardedRedis against
 // the Redis the Docker tester stage runs at 127.0.0.1:6379 (as adapters/redis/RedisHashRoundtripTest.cpp)
 // and against a port nothing listens on.
 
@@ -10,7 +10,7 @@
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/redis/GuardedRedis.hpp>
-#include <boxpp/service/storage/redis/RedisFailures.hpp>
+#include <boxpp/service/storage/redis/RedisErrors.hpp>
 #include <gtest/gtest.h>
 #include <sw/redis++/redis++.h>
 
@@ -34,16 +34,16 @@ sw::redis::Redis redisAt(const std::int32_t port)
 
 } // namespace
 
-TEST(RedisFailure, EachKindOfErrorHasItsFault)
+TEST(RedisError, EachKindOfErrorHasItsFault)
 {
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::ReplyError("WRONGTYPE")).fault(), boxpp::StorageFault::Rejected);
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::WatchError()).fault(), boxpp::StorageFault::Retryable);
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::IoError("refused")).fault(), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::TimeoutError("slow")).fault(), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::ClosedError("closed")).fault(), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::ProtoError("garbled")).fault(), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::redisFailure(store, std::runtime_error("anything")).fault(), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::redisFailure(store, sw::redis::ReplyError("WRONGTYPE")).message(), "redis 'test': WRONGTYPE");
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::ReplyError("WRONGTYPE")).type(), boxpp::StorageErrorType::Rejected);
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::WatchError()).type(), boxpp::StorageErrorType::Retryable);
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::IoError("refused")).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::TimeoutError("slow")).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::ClosedError("closed")).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::ProtoError("garbled")).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::redisError(store, std::runtime_error("anything")).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::redisError(store, sw::redis::ReplyError("WRONGTYPE")).message(), "redis 'test': WRONGTYPE");
 }
 
 TEST(GuardedRedis, AnAnswerPassesThrough)
@@ -76,7 +76,7 @@ TEST(GuardedRedis, ACommandOnTheWrongTypeIsRejected)
                                                                       });
   redis.del(key);
   ASSERT_FALSE(pushed.ok());
-  EXPECT_EQ(boxpp::failureOf(pushed).fault(), boxpp::StorageFault::Rejected) << boxpp::failureOf(pushed).message();
+  EXPECT_EQ(boxpp::errorOf(pushed).type(), boxpp::StorageErrorType::Rejected) << boxpp::errorOf(pushed).message();
 }
 
 TEST(GuardedRedis, AnUnreachableServerIsFailed)
@@ -90,5 +90,5 @@ TEST(GuardedRedis, AnUnreachableServerIsFailed)
                                                                         return boxpp::StorageResult<void>::of();
                                                                       });
   ASSERT_FALSE(pinged.ok());
-  EXPECT_EQ(boxpp::failureOf(pinged).fault(), boxpp::StorageFault::Failed) << boxpp::failureOf(pinged).message();
+  EXPECT_EQ(boxpp::errorOf(pinged).type(), boxpp::StorageErrorType::Unavailable) << boxpp::errorOf(pinged).message();
 }

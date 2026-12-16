@@ -17,7 +17,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> journalEntryIdsFrom(Rows&& res
     const boxpp::StorageResult<JournalEntryId> id = boxpp::idFrom<JournalEntryId>(row.journalEntryId.value(), "ledger_journal_entry_link");
     if (!id.ok())
     {
-      return boxpp::StorageResult<std::vector<JournalEntryId>>::fail(failureOf(id));
+      return boxpp::StorageResult<std::vector<JournalEntryId>>::ofError(errorOf(id));
     }
 
     ids.push_back(*id.value);

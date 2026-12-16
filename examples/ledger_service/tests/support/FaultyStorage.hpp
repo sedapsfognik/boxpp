@@ -19,8 +19,8 @@ class FaultyStorage final : public Storage
 public:
   explicit FaultyStorage(std::shared_ptr<MemoryStorage> inner) noexcept;
 
-  // The next transaction fails at call `failAt` with `fault`; the ones after it don't.
-  void failNextAt(std::uint32_t failAt, boxpp::StorageFault fault) noexcept;
+  // The next transaction fails at call `failAt` with `type`; the ones after it don't.
+  void failNextAt(std::uint32_t failAt, boxpp::StorageErrorType type) noexcept;
 
   // Storage calls the last transaction made.
   std::uint32_t calls() const noexcept;
@@ -45,9 +45,9 @@ public:
 
 private:
   std::shared_ptr<MemoryStorage> inner_;
-  std::uint32_t calls_       = 0;
-  std::uint32_t failAt_      = 0;
-  boxpp::StorageFault fault_ = boxpp::StorageFault::Failed;
+  std::uint32_t calls_           = 0;
+  std::uint32_t failAt_          = 0;
+  boxpp::StorageErrorType fault_ = boxpp::StorageErrorType::Unavailable;
 };
 
 } // namespace ledger::test

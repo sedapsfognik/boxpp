@@ -28,14 +28,14 @@ boxpp::ServiceResult<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
   const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
   if (!hints.ok())
   {
-    return boxpp::ServiceResult<DepositLimitVerdict>::fail(boxpp::failureOf(hints));
+    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::errorOf(hints));
   }
 
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, transactions::depositTypes(), std::nullopt);
   if (!rows.ok())
   {
-    return boxpp::ServiceResult<DepositLimitVerdict>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::errorOf(rows));
   }
 
   const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create({

@@ -30,7 +30,7 @@ namespace ledger::pg
 class PostgresStorage final : public Storage
 {
 public:
-  // Its connections come from `lend` (a pool's: none when it isn't connected, a Failed result). `lend`
+  // Its connections come from `lend` (a pool's: none when it isn't connected, an Unavailable result). `lend`
   // may connect through sqlpp11, which throws (the tests' pool): boxpp::lentConnection calls it inside
   // the boundary that turns sqlpp11's exceptions into failures, so nothing escapes.
   // `dbLockTimeout`: how long a transaction it begins waits for a row lock (LedgerSettings).

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/requests/TestDepositWebhook.hpp"
 #include "generated/cpp/models/requests/TestWithdrawalWebhook.hpp"
 
@@ -16,9 +16,9 @@ namespace billing::psps::test
 // and posts it.
 
 /// A deposit's approval, decline or queueing, the payment found by its row id.
-std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, const TestDepositWebhook& body) noexcept;
+std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing, const TestDepositWebhook& body) noexcept;
 
 /// A withdrawal's payout, decline or queueing, the payment found by its uuid.
-std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, const TestWithdrawalWebhook& body) noexcept;
+std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& billing, const TestWithdrawalWebhook& body) noexcept;
 
 } // namespace billing::psps::test

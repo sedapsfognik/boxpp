@@ -1,7 +1,7 @@
 #include "billing/withdrawals/FinalizeApproval.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
@@ -28,7 +28,7 @@ boxpp::ServiceResult<WithdrawalRequest> payoutRequest(const WithdrawalRequest& r
   {
     if (!profile.kyc())
     {
-      return boxpp::ServiceResult<WithdrawalRequest>::fail(
+      return boxpp::ServiceResult<WithdrawalRequest>::ofError(
         badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData,
                    "missing KYC personal data for playerId: " + std::to_string(profile.player_id().value())));
     }
@@ -42,7 +42,7 @@ boxpp::ServiceResult<WithdrawalRequest> payoutRequest(const WithdrawalRequest& r
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(fields);
   if (!made.model)
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(internal("the payout request breaks its model: " + made.error.value_or("")));
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("the payout request breaks its model: " + made.error.value_or("")));
   }
 
   return boxpp::ServiceResult<WithdrawalRequest>::of(*made.model);
@@ -90,8 +90,8 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return boxpp::ServiceResult<PspAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
-                                                          "] available for transaction id: " + std::to_string(original.id().value())));
+    return boxpp::ServiceResult<PspAnswer>::ofError(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+                                                             "] available for transaction id: " + std::to_string(original.id().value())));
   }
 
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
@@ -100,13 +100,13 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(original.player_id());
   if (!profile.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*profile.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
   const boxpp::ServiceResult<WithdrawalRequest> payout = payoutRequest(request, *profile.value, psp);
   if (!payout.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*payout.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*payout.error);
   }
 
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
@@ -122,7 +122,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   });
   if (!context.model)
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
+    return boxpp::ServiceResult<PspAnswer>::ofError(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
   }
 
   // TODO(billing): today the provider classes are called inside the database transaction; so are they here,
@@ -147,9 +147,9 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
     return answer;
   }
 
-  if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
+  if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*noticed);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*noticed);
   }
 
   return answer;

@@ -1,6 +1,6 @@
 #include "billing/withdrawals/WithdrawalRows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Rows.hpp"
 
 namespace billing::withdrawals
@@ -16,7 +16,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> decisionRow(const PaymentTransac
   const std::optional<billing_api::CentsOrZero> taxCents = payments::centsOrZero(countryTax);
   if (!feeCents || !taxCents)
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("a withdrawal row's fee or tax is negative"));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("a withdrawal row's fee or tax is negative"));
   }
 
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(from, type);

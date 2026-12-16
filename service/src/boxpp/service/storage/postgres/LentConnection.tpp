@@ -14,7 +14,7 @@ StorageResult<T> onLentConnection(const std::string_view database,
   StorageResult<PostgresConnectionGuard> lent = lentConnection(database, lend);
   if (!lent.value)
   {
-    return StorageResult<T>::fail(failureOf(lent));
+    return StorageResult<T>::ofError(errorOf(lent));
   }
 
   PostgresConnectionGuard& guard = *lent.value;

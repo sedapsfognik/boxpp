@@ -16,7 +16,7 @@
 // Nothing here throws, and every member answers a boxpp::StorageResult: PostgreSQL runs on a connection
 // boxpp lends (onLentConnection, inside guardedPostgres: boxpp's one catch of sqlpp11), the rows read
 // with boxpp's generic readers (PostgresRows.hpp); MySQL runs inside guardedMysql and Redis inside
-// guardedRedis, which turn what their drivers throw into a StorageFailure the same way.
+// guardedRedis, which turn what their drivers throw into a StorageError the same way.
 //
 // Written by AI and performance-tested, like every boxpp storage (.claude/rules/service-runtime.md,
 // "Storage"). The tables come from the migrations in db/<resource>/migrations; their sqlpp11

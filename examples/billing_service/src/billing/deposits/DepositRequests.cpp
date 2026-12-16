@@ -2,8 +2,8 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/deposits/DepositLimitCheck.hpp"
 #include "billing/deposits/DepositLimits.hpp"
@@ -24,7 +24,7 @@
 #include <string>
 
 #include <boxpp/CheckedAccess.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
@@ -91,28 +91,28 @@ boxpp::ServiceResult<NewPaymentTransactionData> depositRow(const billing_api::Pl
 
 // One status row of the deposit in its own transaction (today's failure rows after the request was committed,
 // DA:512-538, 540-573). No balance effect.
-std::optional<boxpp::Failure> recordAlone(BillingService& billing, const NewPaymentTransactionData& row) noexcept
+std::optional<boxpp::ServiceError> recordAlone(BillingService& billing, const NewPaymentTransactionData& row) noexcept
 {
   return billing.storage().writeStatus(
-    [&billing, &row](BillingTx& tx) -> std::optional<boxpp::Failure>
+    [&billing, &row](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      return payments::record(tx, billing.settings(), row).failure;
+      return payments::record(tx, billing.settings(), row).error;
     });
 }
 
 // Records a failure row after the request was committed; `answer` is what the request answers either way (a
 // row that can't be written is logged: the answer is the provider's failure, as today's).
-boxpp::Failure failedAfterRequest(BillingService& billing,
-                                  const billing_api::PlayerId& player,
-                                  const DepositRequest& request,
-                                  const boxpp::Uuid& uuid,
-                                  billing_api::TransactionType type,
-                                  const std::string& kept,
-                                  const std::string& reason,
-                                  const boxpp::Failure& answer) noexcept
+boxpp::ServiceError failedAfterRequest(BillingService& billing,
+                                       const billing_api::PlayerId& player,
+                                       const DepositRequest& request,
+                                       const boxpp::Uuid& uuid,
+                                       billing_api::TransactionType type,
+                                       const std::string& kept,
+                                       const std::string& reason,
+                                       const boxpp::ServiceError& answer) noexcept
 {
   const boxpp::ServiceResult<NewPaymentTransactionData> row = depositRow(player, request, uuid, type, kept, reason);
-  const std::optional<boxpp::Failure> written               = row.ok() ? recordAlone(billing, *row.value) : row.failure;
+  const std::optional<boxpp::ServiceError> written          = row.ok() ? recordAlone(billing, *row.value) : row.error;
   if (written)
   {
     spdlog::error("[billing] deposit {}: can't record its {} row: {}", uuid.value(), billing_api::toStringStd(type), written->message());
@@ -134,7 +134,7 @@ bool notifiesStart(billing_api::PspId psp) noexcept
   return psp != billing_api::PspId::Test && psp != billing_api::PspId::Internal && psp != billing_api::PspId::InternalCrypto;
 }
 
-bool isCode(const boxpp::Failure& failure, billing_api::DepositErrorCode code) noexcept
+bool isCode(const boxpp::ServiceError& failure, billing_api::DepositErrorCode code) noexcept
 {
   return failure.code() && *failure.code() == billing_api::toStringStd(code);
 }
@@ -153,7 +153,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(BillingService& billi
     {
       if (const boxpp::StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::asFailure(boxpp::failureOf(locked)));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(locked)));
       }
 
       // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
@@ -165,26 +165,26 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(BillingService& billi
           checkDepositLimits(tx, billing.settings(), player, request, profile, *account, std::chrono::system_clock::now());
         if (!verdict.ok())
         {
-          return boxpp::ServiceResult<PaymentTransactionData>::fail(*verdict.failure);
+          return boxpp::ServiceResult<PaymentTransactionData>::ofError(*verdict.error);
         }
 
         const boxpp::ServiceResult<std::optional<std::string>> refused = refusalText(*verdict.value, request.funds());
         if (!refused.ok())
         {
-          return boxpp::ServiceResult<PaymentTransactionData>::fail(*refused.failure);
+          return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused.error);
         }
 
         if (*refused.value)
         {
           const boxpp::ServiceResult<NewPaymentTransactionData> row =
             depositRow(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayerFailed, kept, **refused.value);
-          return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+          return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
         }
       }
 
       const boxpp::ServiceResult<NewPaymentTransactionData> row =
         depositRow(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayer, kept, std::nullopt);
-      return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+      return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
     });
 }
 
@@ -205,7 +205,7 @@ accountLimits(BillingService& billing, const billing_api::PlayerId& player, cons
   });
   if (!answered.ok())
   {
-    return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::fail(*answered.failure);
+    return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::ofError(*answered.error);
   }
 
   return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(*answered.value);
@@ -223,8 +223,8 @@ void notifyStarted(BillingService& billing, const billing_api::PlayerId& player,
                                            "BalanceUpdated");
   // TODO(billing): today's notification is in memory and can't fail (DA:220-230); here a failed write of the
   // event is logged and the deposit still answers its link.
-  const std::optional<boxpp::Failure> written = billing.storage().writeStatus(
-    [&billing, &event](BillingTx& tx) -> std::optional<boxpp::Failure>
+  const std::optional<boxpp::ServiceError> written = billing.storage().writeStatus(
+    [&billing, &event](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
       return events::balanceUpdated(tx, billing.settings(), event);
     });
@@ -250,13 +250,13 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
   const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*profile.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*profile.error);
   }
 
   const boxpp::ServiceResult<std::optional<LimitCheckAnswer>> account = accountLimits(billing, player, request, isBot);
   if (!account.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*account.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*account.error);
   }
 
   // TODO(billing): today's deposits don't check the provider's row at all: active, archived_at, the per-country and
@@ -266,13 +266,13 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
   const boxpp::ServiceResult<PaymentTransactionData> first = recordRequest(billing, player, request, *profile.value, *account.value, uuid, kept);
   if (!first.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*first.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*first.error);
   }
 
   if (first.value->type_id() == billing_api::TransactionType::DepositRequestedByPlayerFailed)
   {
     const std::string refusal = first.value->psp_response() ? std::string(first.value->psp_response()->value()) : std::string();
-    return boxpp::ServiceResult<DepositStarted>::fail(badRequest(billing_api::DepositErrorCode::DepositLimitError, refusal));
+    return boxpp::ServiceResult<DepositStarted>::ofError(badRequest(billing_api::DepositErrorCode::DepositLimitError, refusal));
   }
 
   const billing_api::PspId psp = request.psp_id();
@@ -281,14 +281,14 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
     // TODO(billing): today this BadRequestException is caught with every provider exception (bug B8): the row
     // below and a 500 DepositPreparationFailed instead of 400 DepositInsufficientData; kept.
     const std::string text = "missing KYC personal data for playerId: " + std::to_string(player.value());
-    return boxpp::ServiceResult<DepositStarted>::fail(failedAfterRequest(billing,
-                                                                         player,
-                                                                         request,
-                                                                         uuid,
-                                                                         billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                                         kept,
-                                                                         text,
-                                                                         internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
+    return boxpp::ServiceResult<DepositStarted>::ofError(failedAfterRequest(billing,
+                                                                            player,
+                                                                            request,
+                                                                            uuid,
+                                                                            billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
+                                                                            kept,
+                                                                            text,
+                                                                            internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
   }
 
   PspIntegration* const integration = billing.integration(psp);
@@ -297,7 +297,7 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
     // TODO(billing): today's branch for providers 1-4 builds its error as a JSON array (bug B5, DA:502-509), so its
     // DepositRequestedByPlayerFailed row is never written: the request row stays pending (and counts against the
     // global limits) and the answer is the outer default's 400; kept.
-    return boxpp::ServiceResult<DepositStarted>::fail(
+    return boxpp::ServiceResult<DepositStarted>::ofError(
       badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
                  "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(psp)))));
   }
@@ -312,11 +312,11 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
   const boxpp::ServiceResult<DepositStarted> started = integration->requestDeposit(context);
   if (!started.ok())
   {
-    const boxpp::Failure& failure = *started.failure;
+    const boxpp::ServiceError& failure = *started.error;
     if (isCode(failure, billing_api::DepositErrorCode::DepositPreparationFailed))
     {
       // Where today's provider threw (DA:512-538): the core's failure row with the exception's text.
-      return boxpp::ServiceResult<DepositStarted>::fail(failedAfterRequest(
+      return boxpp::ServiceResult<DepositStarted>::ofError(failedAfterRequest(
         billing, player, request, uuid, billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed, kept, failure.message(), failure));
     }
 

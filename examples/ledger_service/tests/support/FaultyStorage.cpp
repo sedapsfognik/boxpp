@@ -11,10 +11,10 @@ FaultyStorage::FaultyStorage(std::shared_ptr<MemoryStorage> inner) noexcept : in
 {
 }
 
-void FaultyStorage::failNextAt(const std::uint32_t failAt, const boxpp::StorageFault fault) noexcept
+void FaultyStorage::failNextAt(const std::uint32_t failAt, const boxpp::StorageErrorType type) noexcept
 {
   failAt_ = failAt;
-  fault_  = fault;
+  fault_  = type;
 }
 
 std::uint32_t FaultyStorage::calls() const noexcept

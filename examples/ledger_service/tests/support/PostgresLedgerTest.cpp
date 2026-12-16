@@ -34,7 +34,7 @@ void PostgresLedgerTest::SetUp()
   }
 
   db_ = std::move(created.db);
-  ASSERT_FALSE(db_->failure()) << db_->failure()->message();
+  ASSERT_FALSE(db_->error()) << db_->error()->message();
   catalog_ = chart::standardCatalog();
   storage_ = db_->storage();
   ledger_  = std::make_unique<Ledger>(catalog_, storage_, testOptions(20));

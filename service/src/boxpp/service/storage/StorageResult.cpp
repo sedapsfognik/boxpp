@@ -8,20 +8,20 @@ namespace boxpp
 StorageResult<void> StorageResult<void>::of() noexcept
 {
   return StorageResult{
-    .failure = std::nullopt,
+    .error = std::nullopt,
   };
 }
 
-StorageResult<void> StorageResult<void>::fail(StorageFailure failure) noexcept
+StorageResult<void> StorageResult<void>::ofError(StorageError failure) noexcept
 {
   return StorageResult{
-    .failure = std::move(failure),
+    .error = std::move(failure),
   };
 }
 
-StorageResult<void> StorageResult<void>::fail(const StorageFault fault, const std::string& message) noexcept
+StorageResult<void> StorageResult<void>::ofError(const StorageErrorType type, const std::string& message) noexcept
 {
-  return fail(storageFailure(fault, message));
+  return ofError(storageError(type, message));
 }
 
 bool StorageResult<void>::ok() const noexcept

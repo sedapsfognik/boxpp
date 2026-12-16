@@ -1,7 +1,7 @@
 #pragma once
 
 // The one catch of sqlpp11 around a storage's PostgreSQL work: `work` runs inside a try, and what it
-// throws becomes its StorageFailure (postgresFailure()). Every statement and every read of a result
+// throws becomes its StorageError (postgresError()). Every statement and every read of a result
 // runs inside a `work`; nothing else in a storage catches sqlpp11.
 //
 //   return boxpp::guardedPostgres<std::vector<NoteData>>("postgres 'notes'",

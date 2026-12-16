@@ -1,8 +1,8 @@
 #include "billing/psps/p2pay/P2PayIntegration.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/money/Fees.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -53,7 +53,7 @@ std::shared_ptr<billing_api::P2PayApiApiClient> clientOf(BillingService& billing
 /// the text and answers 500 DepositPreparationFailed (DepositAPI.cpp:512-538).
 boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 {
-  return boxpp::ServiceResult<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, text));
+  return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, text));
 }
 
 /// P2Pay's catalog row, once its currencies are known to include UAH (today's getPspCurrencies
@@ -63,14 +63,14 @@ boxpp::ServiceResult<PspData> p2payPsp(BillingTx& tx) noexcept
   const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::P2Pay);
   if (!hints.ok())
   {
-    return boxpp::ServiceResult<PspData>::fail(boxpp::failureOf(hints));
+    return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(hints));
   }
 
   if (hints.value->empty())
   {
     // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
     // DepositPreparationFailed like any throw; the code is lost there too. Today: P2PayPp.cpp:97-100.
-    return boxpp::ServiceResult<PspData>::fail(
+    return boxpp::ServiceResult<PspData>::ofError(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
   }
 
@@ -82,19 +82,19 @@ boxpp::ServiceResult<PspData> p2payPsp(BillingTx& tx) noexcept
                                     });
   if (!takesUah)
   {
-    return boxpp::ServiceResult<PspData>::fail(
+    return boxpp::ServiceResult<PspData>::ofError(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
 
   const boxpp::StorageResult<std::optional<PspData>> row = tx.psp(billing_api::PspId::P2Pay);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PspData>::fail(boxpp::failureOf(row));
+    return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(row));
   }
 
   if (!*row.value)
   {
-    return boxpp::ServiceResult<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider P2Pay"));
+    return boxpp::ServiceResult<PspData>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider P2Pay"));
   }
 
   return boxpp::ServiceResult<PspData>::of(**row.value);
@@ -106,12 +106,12 @@ boxpp::ServiceResult<PaymentTransactionData> depositRow(BillingTx& tx, const box
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
   }
 
   if (!*latest.value)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(internal("no payment transaction " + uuid.value()));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("no payment transaction " + uuid.value()));
   }
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(**latest.value);
@@ -139,10 +139,10 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing,
     });
   if (!recorded.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*recorded.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*recorded.error);
   }
 
-  return boxpp::ServiceResult<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
+  return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
 }
 
 } // namespace
@@ -179,7 +179,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
     });
   if (!catalogRow.ok())
   {
-    return thrown(catalogRow.failure->message());
+    return thrown(catalogRow.error->message());
   }
 
   const Funds& requested                      = context.request().funds();
@@ -191,7 +191,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
   const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requestedCents, requested.currency_id(), depositCurrency);
   if (!converted.ok())
   {
-    return conversionFailed(billing_, uuid, requestJson, requested.currency_id(), requestedCents, "to payment currency funds: " + converted.failure->message());
+    return conversionFailed(billing_, uuid, requestJson, requested.currency_id(), requestedCents, "to payment currency funds: " + converted.error->message());
   }
 
   const std::int64_t fee = money::pspFee(*catalogRow.value, *converted.value, true, true);
@@ -227,13 +227,13 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
   const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.exchange().toBase(*converted.value, depositCurrency);
   if (!baseAmount.ok())
   {
-    return conversionFailed(billing_, uuid, requestJson, depositCurrency, *converted.value, "to base currency funds: " + baseAmount.failure->message());
+    return conversionFailed(billing_, uuid, requestJson, depositCurrency, *converted.value, "to base currency funds: " + baseAmount.error->message());
   }
 
   const boxpp::ServiceResult<std::int64_t> baseFee = billing_.exchange().toBase(fee, depositCurrency);
   if (!baseFee.ok())
   {
-    return conversionFailed(billing_, uuid, requestJson, depositCurrency, fee, "to base currency fee funds: " + baseFee.failure->message());
+    return conversionFailed(billing_, uuid, requestJson, depositCurrency, fee, "to base currency fee funds: " + baseFee.error->message());
   }
 
   const std::string sentJson                                = jsonOf<P2PaySearchRequest, P2PaySearchRequestValidator>(*search.model);
@@ -251,7 +251,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
       const std::optional<billing_api::CentsOrZero> rowFee = payments::centsOrZero(*baseFee.value);
       if (!rowAmount || !rowFee)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           internal("P2Pay link amounts are out of range: " + std::to_string(*baseAmount.value) + ", fee " + std::to_string(*baseFee.value)));
       }
 
@@ -268,14 +268,14 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
       const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
       if (!row.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
       }
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*linked.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*linked.error);
   }
 
   // TODO(billing): a widget URL that isn't a Url (no paymentUrl in the answer gives "&lang=…") is answered
@@ -287,13 +287,13 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
   });
   if (!started.model)
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(internal("DepositStarted: " + started.error.value_or("")));
+    return boxpp::ServiceResult<DepositStarted>::ofError(internal("DepositStarted: " + started.error.value_or("")));
   }
 
   return boxpp::ServiceResult<DepositStarted>::of(*started.model);
 }
 
-std::optional<boxpp::Failure> P2PayIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+std::optional<boxpp::ServiceError> P2PayIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
   const std::optional<P2PaySettings>& settings = billing_.settings().psps().p2pay();
   if (!settings)
@@ -304,7 +304,7 @@ std::optional<boxpp::Failure> P2PayIntegration::checkDepositSignature(const boxp
   const boxpp::ServiceResult<P2PayDepositWebhook> webhook = webhookOf(request.body());
   if (!webhook.ok())
   {
-    return webhook.failure;
+    return webhook.error;
   }
 
   // TODO(billing): review — changed from today: the check was inverted, so any unsigned webhook credited
@@ -317,18 +317,18 @@ std::optional<boxpp::Failure> P2PayIntegration::checkDepositSignature(const boxp
   return std::nullopt;
 }
 
-std::optional<boxpp::Failure> P2PayIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> P2PayIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::ServiceResult<P2PayDepositWebhook> webhook = webhookOf(request.body());
   if (!webhook.ok())
   {
-    return webhook.failure;
+    return webhook.error;
   }
 
   const boxpp::ServiceResult<P2PayDepositWebhookData> signedData = signedDataOf(*webhook.value);
   if (!signedData.ok())
   {
-    return signedData.failure;
+    return signedData.error;
   }
 
   const std::string searchRequestId               = signedData.value->searchRequestId().value_or("");

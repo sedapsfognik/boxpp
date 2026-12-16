@@ -1,7 +1,7 @@
 #pragma once
 
 #include "billing/storage/BillingTx.hpp"
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
@@ -55,7 +55,7 @@ public:
 private:
   /// Appends a deposit's own failure row: DepositCurrencyConversionFailed or
   /// DepositLinkGenerationByPaymentProviderFailed, in its own transaction, as today's lambdas.
-  std::optional<boxpp::Failure> recordDepositFailure(const DepositContext& context, const NewPaymentTransactionData::Fields& fields) noexcept;
+  std::optional<boxpp::ServiceError> recordDepositFailure(const DepositContext& context, const NewPaymentTransactionData::Fields& fields) noexcept;
 
   BillingService& billing_;
   const billing_api::PspId psp_;

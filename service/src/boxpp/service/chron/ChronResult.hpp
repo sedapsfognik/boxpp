@@ -24,10 +24,10 @@ public:
   /// Success: nothing to report.
   static ChronResult ok() noexcept;
 
-  /// Failure: the reason is logged by the scheduler.
+  /// ServiceError: the reason is logged by the scheduler.
   static ChronResult error(std::string reason) noexcept;
 
-  /// Done: ok(); its failure: error() with the failure as the reason (boxpp::failureText).
+  /// Done: ok(); its failure: error() with the failure as the reason (boxpp::errorText).
   static ChronResult of(const ServiceResult<void>& outcome) noexcept;
 
   bool isError() const noexcept;

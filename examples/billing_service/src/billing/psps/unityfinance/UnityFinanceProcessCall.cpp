@@ -1,7 +1,7 @@
 #include "billing/psps/unityfinance/UnityFinanceProcessCall.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/psps/UnityFinanceRedirectValidator.hpp"
 
 #include <chrono>
@@ -18,7 +18,7 @@ namespace
 
 constexpr std::int32_t found = 302;
 
-boxpp::Failure preparationFailed(const std::string& detail) noexcept
+boxpp::ServiceError preparationFailed(const std::string& detail) noexcept
 {
   // TODO(billing): today's text is the exception's "UnityFinance deposit preparation error", with the detail
   // in its data (UnityFinancePp.cpp:513-522); the detail is in the text here.
@@ -51,7 +51,7 @@ boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_
   // the settings' each time.
   if (!transport)
   {
-    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(preparationFailed("no HTTP transport"));
+    return boxpp::ServiceResult<UnityFinanceRedirect>::ofError(preparationFailed("no HTTP transport"));
   }
 
   const std::string& boundary = settings.request_boundary();
@@ -69,22 +69,22 @@ boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_
   };
   if (response.statusCode == 0)
   {
-    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(preparationFailed("no answer: " + response.body));
+    return boxpp::ServiceResult<UnityFinanceRedirect>::ofError(preparationFailed("no answer: " + response.body));
   }
 
   if (response.statusCode != found)
   {
     // TODO(billing): today's text names the reason phrase too, which the transport doesn't give.
-    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(
+    return boxpp::ServiceResult<UnityFinanceRedirect>::ofError(
       preparationFailed("response code: '" + std::to_string(response.statusCode) + "', reason: '', response body: '" + response.body + "'"));
   }
 
   const std::string* const location = boxpp::valueAt(headers, std::string("location"));
   if (location == nullptr)
   {
-    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(preparationFailed("missing or invalid 'location' header! response code: '" +
-                                                                              std::to_string(response.statusCode) + "', reason: '', response body: '" +
-                                                                              response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
+    return boxpp::ServiceResult<UnityFinanceRedirect>::ofError(preparationFailed("missing or invalid 'location' header! response code: '" +
+                                                                                 std::to_string(response.statusCode) + "', reason: '', response body: '" +
+                                                                                 response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
   }
 
   return boxpp::ServiceResult<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({

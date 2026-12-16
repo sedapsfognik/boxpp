@@ -41,6 +41,6 @@ boxpp::ServiceResult<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept;
 
 /// Tells the player's apps their balance changed (events::balanceUpdated).
-std::optional<boxpp::Failure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept;
+std::optional<boxpp::ServiceError> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept;
 
 } // namespace billing::psps::payplace

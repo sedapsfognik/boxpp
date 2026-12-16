@@ -145,17 +145,17 @@ TEST(FourBillTest, UnhandledDepositStatusesAreIncorrectWebhookStatus)
   {
     const boxpp::ServiceResult<TransactionType> refused = depositRowType(code);
     ASSERT_FALSE(refused.ok()) << code;
-    ASSERT_TRUE(refused.failure.has_value());
-    EXPECT_EQ(refused.failure->kind(), boxpp::FailureKind::BadRequest);
-    EXPECT_EQ(refused.failure->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
+    ASSERT_TRUE(refused.error.has_value());
+    EXPECT_EQ(refused.error->type(), boxpp::ServiceErrorType::BadRequest);
+    EXPECT_EQ(refused.error->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
   }
 
   const boxpp::ServiceResult<TransactionType> invalid = depositRowType(-1);
-  ASSERT_TRUE(invalid.failure.has_value());
-  EXPECT_EQ(invalid.failure->message(), "Failed to determine payment status - payment status is invalid or empty.");
+  ASSERT_TRUE(invalid.error.has_value());
+  EXPECT_EQ(invalid.error->message(), "Failed to determine payment status - payment status is invalid or empty.");
   const boxpp::ServiceResult<TransactionType> reversed = depositRowType(4);
-  ASSERT_TRUE(reversed.failure.has_value());
-  EXPECT_EQ(reversed.failure->message(), "Failed to determine payment status. Received status code: ");
+  ASSERT_TRUE(reversed.error.has_value());
+  EXPECT_EQ(reversed.error->message(), "Failed to determine payment status. Received status code: ");
 }
 
 TEST(FourBillTest, PayoutStatusesWriteTodaysRows)
@@ -169,8 +169,8 @@ TEST(FourBillTest, PayoutStatusesWriteTodaysRows)
   for (const std::int64_t code : std::vector<std::int64_t>{0, 4, 6, 99})
   {
     const boxpp::ServiceResult<TransactionType> refused = withdrawalRowType(code);
-    ASSERT_TRUE(refused.failure.has_value()) << code;
-    EXPECT_EQ(refused.failure->code(), std::optional<std::string>("IncorrectWithdrawalWebhookStatus"));
+    ASSERT_TRUE(refused.error.has_value()) << code;
+    EXPECT_EQ(refused.error->code(), std::optional<std::string>("IncorrectWithdrawalWebhookStatus"));
   }
 }
 
@@ -263,9 +263,9 @@ TEST(FourBillTest, PayoutNameWithoutSpaceIsRefused)
 {
   const boxpp::ServiceResult<FourBillPayoutFields> fields = payoutFields("", "20123456789", "", "", "", "Maria");
   ASSERT_FALSE(fields.ok());
-  ASSERT_TRUE(fields.failure.has_value());
-  EXPECT_EQ(fields.failure->code(), std::optional<std::string>("DepositInsufficientData"));
-  EXPECT_EQ(fields.failure->message(), "Invalid full name provided");
+  ASSERT_TRUE(fields.error.has_value());
+  EXPECT_EQ(fields.error->code(), std::optional<std::string>("DepositInsufficientData"));
+  EXPECT_EQ(fields.error->message(), "Invalid full name provided");
 }
 
 // --- answers --------------------------------------------------------------------------------------------

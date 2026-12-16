@@ -64,8 +64,8 @@ TEST(GumBallPayTest, aPairWithoutEqualsCannotBeParsed)
 {
   const boxpp::ServiceResult<std::map<std::string, std::string>> answer = parseAnswer("type=status-response&garbage");
   ASSERT_FALSE(answer.ok());
-  EXPECT_EQ(answer.failure->code(), std::optional<std::string>("DepositFailToParseStatusResponse"));
-  EXPECT_EQ(answer.failure->message(), "garbage");
+  EXPECT_EQ(answer.error->code(), std::optional<std::string>("DepositFailToParseStatusResponse"));
+  EXPECT_EQ(answer.error->message(), "garbage");
   EXPECT_FALSE(parseAnswer("").ok());
 }
 

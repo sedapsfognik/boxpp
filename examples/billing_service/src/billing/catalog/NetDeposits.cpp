@@ -56,7 +56,7 @@ boxpp::ServiceResult<NetDeposit> netDeposit(BillingService& billing, const NetDe
                                  std::nullopt);
   if (!rows.ok())
   {
-    return boxpp::ServiceResult<NetDeposit>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<NetDeposit>::ofError(boxpp::errorOf(rows));
   }
 
   return boxpp::ServiceResult<NetDeposit>::of(netDepositOf(*rows.value, query));

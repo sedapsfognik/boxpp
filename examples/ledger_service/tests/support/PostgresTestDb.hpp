@@ -34,7 +34,7 @@ public:
   // A statement that fails is kept in failure().
   static CreatedTestDb create() noexcept;
 
-  const std::optional<boxpp::StorageFailure>& failure() const noexcept;
+  const std::optional<boxpp::StorageError>& failure() const noexcept;
   TestConnection connect() const noexcept;
   std::shared_ptr<pg::PostgresStorage> storage() const noexcept;
   const std::string& name() const noexcept;
@@ -47,7 +47,7 @@ private:
   static inline std::atomic<std::uint32_t> counter_{0};
   std::string name_;
   std::unique_ptr<sqlpp::postgresql::connection> admin_;
-  std::optional<boxpp::StorageFailure> failure_;
+  std::optional<boxpp::StorageError> failure_;
 };
 
 } // namespace ledger::test

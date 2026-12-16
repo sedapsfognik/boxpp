@@ -100,7 +100,7 @@ Input `parameters.first` = requested funds from the client (`amount` in cents, `
 1. Optional guard: if `customerIp` (header `X-Real-Ip`, `DepositAPI.cpp:181`) is empty and `ip_data.api_key != "INVALID_IP_DATA_API_KEY"` → `BadRequest(DepositEmptyXRealIp)` (`KvitumPp.cpp:216-219`). The IP is not used otherwise.
 2. Read provider currencies from `hints_per_currency_per_payment_provider` for pp 10; empty → `InternalError(FundsInvalidCurrency)`; UAH absent → `InternalError(FundsInvalidCurrency)` (`KvitumPp.cpp:260-271`).
 3. `convertedFunds = ExchangeCalculator::fromBaseCurToPaymentCur(requested, UAH)` (`KvitumPp.cpp:273`). For UAH↔base it uses the fixed setting `uah_to_usd_rate` (an integer, UAH per USD × 100, e.g. 4150 = 41.50) when set, else the external exchange-rate API cached in Redis (`ExchangeCalculator.cpp:139-180`). Result rounded with `std::lrint(amount*100)`.
-   Failure → writes a `DepositCurrencyConversionFailed` row and returns `{"error":{code,description}}` (`KvitumPp.cpp:274-278`, lambda `225-258`).
+   ServiceError → writes a `DepositCurrencyConversionFailed` row and returns `{"error":{code,description}}` (`KvitumPp.cpp:274-278`, lambda `225-258`).
 4. `fee = BasePp::calculateFee(db, convertedFunds, isDeposit=true, Kvitum)` (`KvitumPp.cpp:280`): reads `payment_provider.deposit_fee_ratio` (0.09) and `deposit_fee_funds`; `fee = ceil(x/(1-r) - x)` cents + fixed fee funds (`BasePp.cpp:53-80`).
 5. `amount = ceil(converted/100.0 + fee/100.0)` → **whole UAH, rounded up** (`KvitumPp.cpp:281`).
 
@@ -160,7 +160,7 @@ All values arrive as strings. Example values from `swagger.yaml:6156-6244`.
 3. Verify the signature (3.5). Fail → `BadRequest "Signature check failed"` (`:62-65`).
 4. If the latest row's type is `DepositWebhookApprovedByPaymentProvider` (5) → `BadRequest "transaction is already finished"` (`:66-69`).
 5. Compute paid funds: money type from the row, currency from `ps_currency` (980/840/978 → UAH/USD/EUR, else `InternalError`), amount = `lexical_cast<money_t>(lexical_cast<double>(client_price) * 100)` (`:73-76`). Comment: for `card_uah` and `privatbank_uah` the payer can change the amount on the page, so we credit what was actually paid (`:71-72`).
-6. Convert to base currency (`:117`). Failure → writes a `DepositCurrencyConversionFailed` row (with `body.dump()` as request and the error text as response) and throws `InternalErrorException` → HTTP 500 (`:118-123`, lambda `:82-115`).
+6. Convert to base currency (`:117`). ServiceError → writes a `DepositCurrencyConversionFailed` row (with `body.dump()` as request and the error text as response) and throws `InternalErrorException` → HTTP 500 (`:118-123`, lambda `:82-115`).
 7. Subtract the fee stored on the latest row: `delta = base − row.fee` (`:125-126`). The fee is in base-currency cents (written at link generation, see section 5).
 8. Map status (3.6) and write the row / credit the balance (section 5).
 

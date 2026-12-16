@@ -42,9 +42,9 @@ LoadStep stepOf(const PostingOutcome& outcome) noexcept
 {
   const bool posted = outcome.result() == PostingResult::Posted;
   return {
-    .posted  = posted ? 1u : 0u,
-    .failed  = posted ? 0u : 1u,
-    .failure = posted ? std::string() : ledger_api::toStringStd(outcome.result()) + ": " + test::refusalWords(outcome),
+    .posted = posted ? 1u : 0u,
+    .failed = posted ? 0u : 1u,
+    .error  = posted ? std::string() : ledger_api::toStringStd(outcome.result()) + ": " + test::refusalWords(outcome),
   };
 }
 

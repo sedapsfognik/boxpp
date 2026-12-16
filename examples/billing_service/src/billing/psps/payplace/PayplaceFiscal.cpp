@@ -55,7 +55,7 @@ std::string currencySymbol(billing_api::Currency currency) noexcept
   return "E";
 }
 
-std::optional<boxpp::Failure> requestFiscalReceipt(BillingTx& tx, const BillingSettings& settings, const PayplaceFiscalReceipt& receipt) noexcept
+std::optional<boxpp::ServiceError> requestFiscalReceipt(BillingTx& tx, const BillingSettings& settings, const PayplaceFiscalReceipt& receipt) noexcept
 {
   return events::fiscalReceiptRequested(tx, settings, jsonOf<PayplaceFiscalReceipt, PayplaceFiscalReceiptValidator>(receipt));
 }

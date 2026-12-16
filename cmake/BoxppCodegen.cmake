@@ -829,7 +829,7 @@ function(boxpp_generate_protocol)
             nlohmann_json::nlohmann_json
         )
         # The at-least-once forms and senders (<C>AtLeastOnce, <C>Sender) call boxpp's outbox runtime
-        # (boxpp::deliveryOf, the Failure builders): the clients link it, so every program that links a
+        # (boxpp::deliveryOf, the ServiceError builders): the clients link it, so every program that links a
         # client gets it.
         if(TARGET boxpp_service)
             target_link_libraries(service_protocol_client PUBLIC boxpp_service)

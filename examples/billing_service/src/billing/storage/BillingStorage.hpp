@@ -68,7 +68,7 @@ public:
   boxpp::ServiceResult<T> read(const std::function<boxpp::ServiceResult<T>(BillingTx&)>& work) const noexcept;
 
   /// The same as write(), for work with no value.
-  std::optional<boxpp::Failure> writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept;
+  std::optional<boxpp::ServiceError> writeStatus(const std::function<std::optional<boxpp::ServiceError>(BillingTx&)>& work) const noexcept;
 
   /// The storage's members on a transaction boxpp began: the one that records a refused at-least-once call
   /// (BillingService::onRefused), which commits or rolls back with what is done in it.

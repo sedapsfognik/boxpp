@@ -31,12 +31,12 @@ public:
 private:
   /// POST /casta_pay/deposit_webhook (today's processCastaPayMonoFopDepositWebhook, DepositAPI.cpp:1316-1383):
   /// X-Sign verified over the body as received with Monobank's public key, fetched from its merchant API.
-  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's MonoFopPp::processDepositWebhook (MonoFopPp.cpp:63-270): finds the deposit by the uuid at the end
   /// of `destination`, checks the status order and appends the status's row; `success` credits the amount the
   /// player requested.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
 };

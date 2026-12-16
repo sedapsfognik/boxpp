@@ -1,6 +1,6 @@
 #include "billing/psps/monofop/MonoFopRows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 
@@ -20,7 +20,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   const std::optional<billing_api::CentsOrZero> noFee = payments::centsOrZero(0);
   if (!amount || !noFee)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(internal("MonoFop: a conversion failure's amount breaks its type: " + std::to_string(cents)));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("MonoFop: a conversion failure's amount breaks its type: " + std::to_string(cents)));
   }
 
   // The row being built: the previous row's fields with what this step changes.
@@ -35,7 +35,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   return payments::record(tx, settings, *row.value);

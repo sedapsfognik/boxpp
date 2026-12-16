@@ -2,7 +2,7 @@
 #include <string>
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/chron/ChronResult.hpp>
 
 namespace boxpp
@@ -20,9 +20,9 @@ ChronResult ChronResult::error(std::string reason) noexcept
 
 ChronResult ChronResult::of(const ServiceResult<void>& outcome) noexcept
 {
-  if (outcome.failure)
+  if (outcome.error)
   {
-    return error(failureText(*outcome.failure));
+    return error(errorText(*outcome.error));
   }
 
   return ok();

@@ -21,19 +21,19 @@ BillingTx BillingStorage::inside(boxpp::SqlTransaction& sql) const noexcept
   return BillingTx(sql, ledgerAdmin_, events_);
 }
 
-std::optional<boxpp::Failure> BillingStorage::writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept
+std::optional<boxpp::ServiceError> BillingStorage::writeStatus(const std::function<std::optional<boxpp::ServiceError>(BillingTx&)>& work) const noexcept
 {
   const boxpp::ServiceResult<bool> outcome = write<bool>(
     [&work](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
-      if (const std::optional<boxpp::Failure> failed = work(tx))
+      if (const std::optional<boxpp::ServiceError> failed = work(tx))
       {
-        return boxpp::ServiceResult<bool>::fail(*failed);
+        return boxpp::ServiceResult<bool>::ofError(*failed);
       }
 
       return boxpp::ServiceResult<bool>::of(true);
     });
-  return outcome.failure;
+  return outcome.error;
 }
 
 boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingStorage::latestRow(const boxpp::Uuid& uuid) const noexcept

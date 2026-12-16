@@ -1,6 +1,6 @@
 #include "billing/psps/payplace/PayplaceRows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/payments/Rows.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
@@ -54,13 +54,13 @@ appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransa
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   return payments::record(tx, settings, *row.value, effect);
 }
 
-std::optional<boxpp::Failure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept
+std::optional<boxpp::ServiceError> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept
 {
   const boxpp::CreateResult<BalanceUpdated> made = BalanceUpdatedValidator::create(event);
   if (!made.model)

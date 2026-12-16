@@ -30,14 +30,14 @@ boxpp::StorageResult<LockedAccountsData> StorageTx::lockAccountsAndFindPosted(co
   const std::vector<AccountData>* const lockedRows            = valueOf(locked);
   if (!lockedRows)
   {
-    return boxpp::StorageResult<LockedAccountsData>::fail(failureOf(locked));
+    return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(locked));
   }
 
   const boxpp::StorageResult<std::optional<JournalEntryHeaderData>> found = findByIdempotencyKey(key);
   const std::optional<JournalEntryHeaderData>* const header               = valueOf(found);
   if (!header)
   {
-    return boxpp::StorageResult<LockedAccountsData>::fail(failureOf(found));
+    return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(found));
   }
 
   const std::optional<PostedEntryData> postedBefore = *header ? std::optional<PostedEntryData>(postedEntryOf(**header)) : std::nullopt;

@@ -34,11 +34,11 @@ public:
 private:
   /// POST /unityfinance/deposit_webhook (DepositAPI.cpp:1482-1553): the form decoded as today
   /// (decodedBodyForm), `ik_sign` checked over every received `ik_` field with the configured key.
-  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's UnityFinancePp::processDepositWebhook (UnityFinancePp.cpp:209-444): the row the notification's
   /// status records for the deposit its ik_pm_no names.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
 };

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/psps/KvitumDepositCallback.hpp"
 
 #include <map>
@@ -22,9 +22,9 @@ namespace billing::psps::kvitum
 /// DepositWebhookApprovedByPaymentProvider (credits the player through the ledger) or
 /// DepositWebhookDeclinedByPaymentProvider, and the player's BalanceUpdated event. The ledger posting is
 /// delivered after the commit. std::nullopt: answered 200.
-std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
-                                                    const KvitumDepositCallback& callback,
-                                                    const std::map<std::string, std::string>& fields,
-                                                    const boxpp::Uuid& uuid) noexcept;
+std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing,
+                                                         const KvitumDepositCallback& callback,
+                                                         const std::map<std::string, std::string>& fields,
+                                                         const boxpp::Uuid& uuid) noexcept;
 
 } // namespace billing::psps::kvitum

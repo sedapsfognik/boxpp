@@ -1,5 +1,5 @@
 // What each MySQL failure becomes, against a real server: sqlpp11's exceptions through guardedMysql
-// (mysqlFailure, by the connection's mysql_errno).
+// (mysqlError, by the connection's mysql_errno).
 //
 // Skipped when BOXPP_TEST_MYSQL_HOST is not set (the variables:
 // adapters/sql/mysql/MysqlSqlppIntegrationTest.cpp). The tests use the table boxpp_it_locks.
@@ -61,7 +61,7 @@ void recreateLocks(sqlpp::mysql::connection& connection)
   connection.execute("INSERT INTO boxpp_it_locks (id, v) VALUES (1, 0), (2, 0)");
 }
 
-class MysqlFailures : public ::testing::Test
+class MysqlErrors : public ::testing::Test
 {
 protected:
   void SetUp() override
@@ -75,7 +75,7 @@ protected:
 
 } // namespace
 
-TEST_F(MysqlFailures, ADuplicateKeyIsDuplicate)
+TEST_F(MysqlErrors, ADuplicateKeyIsDuplicate)
 {
   const std::unique_ptr<sqlpp::mysql::connection> connection = connect();
   connection->execute("CREATE TEMPORARY TABLE boxpp_it_unique (id INT PRIMARY KEY) ENGINE = InnoDB");
@@ -83,19 +83,19 @@ TEST_F(MysqlFailures, ADuplicateKeyIsDuplicate)
 
   const boxpp::StorageResult<void> again = run(*connection, "INSERT INTO boxpp_it_unique (id) VALUES (1)");
   ASSERT_FALSE(again.ok());
-  EXPECT_EQ(boxpp::failureOf(again).fault(), boxpp::StorageFault::Duplicate);
-  EXPECT_EQ(boxpp::failureOf(again).message().rfind("mysql 'test'", 0), 0u) << boxpp::failureOf(again).message();
+  EXPECT_EQ(boxpp::errorOf(again).type(), boxpp::StorageErrorType::Duplicate);
+  EXPECT_EQ(boxpp::errorOf(again).message().rfind("mysql 'test'", 0), 0u) << boxpp::errorOf(again).message();
 }
 
-TEST_F(MysqlFailures, ARefusedStatementIsRejected)
+TEST_F(MysqlErrors, ARefusedStatementIsRejected)
 {
   const std::unique_ptr<sqlpp::mysql::connection> connection = connect();
   const boxpp::StorageResult<void> refused                   = run(*connection, "DELETE FROM boxpp_it_no_such_table");
   ASSERT_FALSE(refused.ok());
-  EXPECT_EQ(boxpp::failureOf(refused).fault(), boxpp::StorageFault::Rejected);
+  EXPECT_EQ(boxpp::errorOf(refused).type(), boxpp::StorageErrorType::Rejected);
 }
 
-TEST_F(MysqlFailures, ALockWaitTimeoutIsFailedAndBusy)
+TEST_F(MysqlErrors, ALockWaitTimeoutIsFailedAndBusy)
 {
   const std::unique_ptr<sqlpp::mysql::connection> holder = connect();
   const std::unique_ptr<sqlpp::mysql::connection> waiter = connect();
@@ -107,13 +107,13 @@ TEST_F(MysqlFailures, ALockWaitTimeoutIsFailedAndBusy)
 
   const boxpp::StorageResult<void> waited = run(*waiter, "UPDATE boxpp_it_locks SET v = 2 WHERE id = 1");
   ASSERT_FALSE(waited.ok());
-  EXPECT_EQ(boxpp::failureOf(waited).fault(), boxpp::StorageFault::Failed);
-  EXPECT_NE(boxpp::failureOf(waited).message().find("busy"), std::string::npos) << boxpp::failureOf(waited).message();
+  EXPECT_EQ(boxpp::errorOf(waited).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_NE(boxpp::errorOf(waited).message().find("busy"), std::string::npos) << boxpp::errorOf(waited).message();
   waiter->execute("ROLLBACK");
   holder->execute("ROLLBACK");
 }
 
-TEST_F(MysqlFailures, ADeadlockIsRetryable)
+TEST_F(MysqlErrors, ADeadlockIsRetryable)
 {
   const std::unique_ptr<sqlpp::mysql::connection> first  = connect();
   const std::unique_ptr<sqlpp::mysql::connection> second = connect();
@@ -136,12 +136,12 @@ TEST_F(MysqlFailures, ADeadlockIsRetryable)
   ASSERT_TRUE(firstWaited.has_value());
   ASSERT_NE(firstWaited->ok(), secondWaited.ok()) << "exactly one transaction is the deadlock's victim";
   const boxpp::StorageResult<void>& victim = firstWaited->ok() ? secondWaited : *firstWaited;
-  EXPECT_EQ(boxpp::failureOf(victim).fault(), boxpp::StorageFault::Retryable) << boxpp::failureOf(victim).message();
+  EXPECT_EQ(boxpp::errorOf(victim).type(), boxpp::StorageErrorType::Retryable) << boxpp::errorOf(victim).message();
   first->execute("ROLLBACK");
   second->execute("ROLLBACK");
 }
 
-TEST_F(MysqlFailures, AKilledConnectionIsFailed)
+TEST_F(MysqlErrors, AKilledConnectionIsFailed)
 {
   const std::unique_ptr<sqlpp::mysql::connection> doomed = connect();
   const std::unique_ptr<sqlpp::mysql::connection> killer = connect();
@@ -150,5 +150,5 @@ TEST_F(MysqlFailures, AKilledConnectionIsFailed)
 
   const boxpp::StorageResult<void> lost = run(*doomed, "DO 1");
   ASSERT_FALSE(lost.ok());
-  EXPECT_EQ(boxpp::failureOf(lost).fault(), boxpp::StorageFault::Failed) << boxpp::failureOf(lost).message();
+  EXPECT_EQ(boxpp::errorOf(lost).type(), boxpp::StorageErrorType::Unavailable) << boxpp::errorOf(lost).message();
 }

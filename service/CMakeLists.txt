@@ -107,10 +107,10 @@ set_target_properties(boxpp_service_settings PROPERTIES UNITY_BUILD ON UNITY_BUI
 # =============================================================================
 # boxpp's own models (spec/models/*.yaml, spec/enums/*.yaml → generated/cpp/boxpp/, enums/)
 # =============================================================================
-# What every service's code shares: boxpp::Failure and its boxpp::FailureKind, which
+# What every service's code shares: boxpp::ServiceError and its boxpp::ServiceErrorType, which
 # boxpp::ServiceResult<T> carries and every transport's result answers (Result::of). The models are
 # generated in namespace boxpp (`--model-namespace`); code includes them as
-# "generated/cpp/boxpp/Failure.hpp". A static library on boxpp::core, like the settings.
+# "generated/cpp/boxpp/ServiceError.hpp". A static library on boxpp::core, like the settings.
 set(BOXPP_MODELS_SPEC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spec")
 set(BOXPP_MODELS_ROOT "${CMAKE_CURRENT_BINARY_DIR}/models_generated")
 set(BOXPP_MODELS_GENERATED_DIR "${BOXPP_MODELS_ROOT}/generated/cpp/boxpp")
@@ -157,7 +157,7 @@ add_custom_command(
     COMMAND ${BOXPP_CLI} enums ${BOXPP_MODEL_ENUM_SPECS} -o ${BOXPP_MODELS_ENUMS_DIR} --namespace boxpp
     COMMAND ${BOXPP_CLI} models ${BOXPP_MODEL_SPECS} -o ${BOXPP_MODELS_GENERATED_DIR} --namespace boxpp --model-namespace boxpp
     DEPENDS ${BOXPP_CODEGEN_DEPENDS} ${BOXPP_MODEL_SPECS} ${BOXPP_MODEL_ENUM_SPECS}
-    COMMENT "[boxpp service] Generating boxpp's own models (Failure)"
+    COMMENT "[boxpp service] Generating boxpp's own models (ServiceError)"
 )
 set_source_files_properties(${BOXPP_MODELS_SOURCES} PROPERTIES GENERATED TRUE)
 add_custom_target(boxpp_service_models_codegen DEPENDS ${BOXPP_MODELS_GENERATED_FILES})
@@ -216,7 +216,7 @@ set_target_properties(boxpp_service_telegram PROPERTIES UNITY_BUILD ON UNITY_BUI
 
 # =============================================================================
 # Storage results (src/boxpp/service/storage/): what every service's storage answers,
-# boxpp::StorageResult<T> with its StorageFailure. A library of its own on boxpp's models only,
+# boxpp::StorageResult<T> with its StorageError. A library of its own on boxpp's models only,
 # so a service's storage library (the ledger's core) uses it without the whole runtime.
 # =============================================================================
 file(GLOB BOXPP_STORAGE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/*.cpp")
@@ -227,14 +227,14 @@ target_link_libraries(boxpp_storage PUBLIC boxpp_service_models boxpp::core)
 target_compile_features(boxpp_storage PUBLIC cxx_std_20)
 
 # The same over PostgreSQL (src/boxpp/service/storage/postgres/): the one catch of sqlpp11
-# (guardedPostgres) and what each failure is (postgresFailure). Its own library, so a storage's pure
+# (guardedPostgres) and what each failure is (postgresError). Its own library, so a storage's pure
 # code (the ledger's core) links boxpp_storage without libpq.
 file(GLOB BOXPP_STORAGE_POSTGRES_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/postgres/*.cpp")
 add_library(boxpp_storage_postgres STATIC ${BOXPP_STORAGE_POSTGRES_SOURCES})
 target_link_libraries(boxpp_storage_postgres PUBLIC boxpp_storage sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
 
-# The same over MySQL (storage/mysql/: guardedMysql, mysqlFailure) and Redis (storage/redis/:
-# guardedRedis, redisFailure), each on its own driver.
+# The same over MySQL (storage/mysql/: guardedMysql, mysqlError) and Redis (storage/redis/:
+# guardedRedis, redisError), each on its own driver.
 file(GLOB BOXPP_STORAGE_MYSQL_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/mysql/*.cpp")
 add_library(boxpp_storage_mysql STATIC ${BOXPP_STORAGE_MYSQL_SOURCES})
 target_link_libraries(boxpp_storage_mysql PUBLIC boxpp_storage sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)

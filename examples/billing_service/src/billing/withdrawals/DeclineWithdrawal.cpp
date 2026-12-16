@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
@@ -22,7 +22,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordDecline(BillingTx& tx,
   const boxpp::ServiceResult<NewPaymentTransactionData> row = decisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   // TODO(billing): review — changed from today: a decline took the amount out of pending for good
@@ -52,25 +52,25 @@ boxpp::ServiceResult<TerminalDecision> declineWithdrawal(const BillingService& b
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
       }
 
       if (!*latest.value)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
-      if (const std::optional<boxpp::Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+      if (const std::optional<boxpp::ServiceError> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(*refused);
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
       }
 
       return recordDecline(tx, billing.settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
     });
   if (!declined.ok())
   {
-    return boxpp::ServiceResult<TerminalDecision>::fail(*declined.failure);
+    return boxpp::ServiceResult<TerminalDecision>::ofError(*declined.error);
   }
 
   // TODO(account_service): today the decline e-mails the player (template WithdrawalDecline, data {uuid,

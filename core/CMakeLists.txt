@@ -326,12 +326,12 @@ if(BOXPP_BUILD_TESTS)
     endif()
 
     # The Telegram Bot API models are the service runtime's (service/telegram), the handler guard
-    # logs through spdlog, and boxpp::Failure is generated with the runtime (service/spec): their
+    # logs through spdlog, and boxpp::ServiceError is generated with the runtime (service/spec): their
     # tests are built with the runtime.
     if(NOT BOXPP_BUILD_SERVICE)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/TelegramModelsTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/FailuresTest\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/ServiceErrorsTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/outbox/.*")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/storage/.*")
     endif()
@@ -463,24 +463,24 @@ if(BOXPP_BUILD_TESTS)
         # HandlerGuard.hpp (the handler boundary) logs through spdlog.
         find_package(spdlog REQUIRED)
         target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram spdlog::spdlog)
-        # boxpp::Failure (boxpp_service_models), its builders and boxpp::ServiceResult (FailuresTest.cpp), and
+        # boxpp::ServiceError (boxpp_service_models), its builders and boxpp::ServiceResult (ServiceErrorsTest.cpp), and
         # boxpp::StorageResult, which a ServiceResult is made from (StorageResultTest.cpp);
         # how at-least-once calls are delivered, over an in-memory boxpp_outbox (outbox/OutboxDeliveryTest.cpp,
         # OutboxSettings from boxpp_service_settings).
         set(BOXPP_TESTS_SERVICE_MODEL_SOURCES
-            ${BOXPP_SERVICE_SRC_DIR}/Failures.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/ServiceErrors.cpp
             ${BOXPP_SERVICE_SRC_DIR}/ServiceResult.cpp
-            ${BOXPP_SERVICE_SRC_DIR}/storage/StorageFailures.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/storage/StorageErrors.cpp
             ${BOXPP_SERVICE_SRC_DIR}/storage/StorageResult.cpp
             ${BOXPP_SERVICE_SRC_DIR}/outbox/Deliveries.cpp
             ${BOXPP_SERVICE_SRC_DIR}/outbox/OutboxDelivery.cpp
-            ${BOXPP_SERVICE_SRC_DIR}/storage/redis/RedisFailures.cpp)
+            ${BOXPP_SERVICE_SRC_DIR}/storage/redis/RedisErrors.cpp)
         # What each database's failures become (tests/service/storage/): their classifiers.
         if(BOXPP_TESTS_MYSQL_INTEGRATION)
-            list(APPEND BOXPP_TESTS_SERVICE_MODEL_SOURCES ${BOXPP_SERVICE_SRC_DIR}/storage/mysql/MysqlFailures.cpp)
+            list(APPEND BOXPP_TESTS_SERVICE_MODEL_SOURCES ${BOXPP_SERVICE_SRC_DIR}/storage/mysql/MysqlErrors.cpp)
         endif()
         if(BOXPP_TESTS_POSTGRES_INTEGRATION)
-            list(APPEND BOXPP_TESTS_SERVICE_MODEL_SOURCES ${BOXPP_SERVICE_SRC_DIR}/storage/postgres/PostgresFailures.cpp)
+            list(APPEND BOXPP_TESTS_SERVICE_MODEL_SOURCES ${BOXPP_SERVICE_SRC_DIR}/storage/postgres/PostgresErrors.cpp)
         endif()
         target_sources(boxpp_core_tests PRIVATE ${BOXPP_TESTS_SERVICE_MODEL_SOURCES})
         set_source_files_properties(${BOXPP_TESTS_SERVICE_MODEL_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)

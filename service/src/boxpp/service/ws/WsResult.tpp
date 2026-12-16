@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/ws/WsResult.hpp>
 #include <spdlog/spdlog.h>
 
@@ -32,9 +32,9 @@ WsResult<T> WsResult<T>::of(const ServiceResult<T>& outcome) noexcept
     return WsResult<T>(std::make_shared<T>(*outcome.value));
   }
 
-  if (outcome.failure)
+  if (outcome.error)
   {
-    return failed(*outcome.failure);
+    return ofError(*outcome.error);
   }
 
   spdlog::error("[ws] a ServiceResult with neither a value nor a failure");
@@ -42,15 +42,15 @@ WsResult<T> WsResult<T>::of(const ServiceResult<T>& outcome) noexcept
 }
 
 template<typename T>
-WsResult<T> WsResult<T>::failed(const Failure& failure) noexcept
+WsResult<T> WsResult<T>::ofError(const ServiceError& failure) noexcept
 {
-  if (failure.kind() == FailureKind::Internal)
+  if (failure.type() == ServiceErrorType::Internal)
   {
-    spdlog::error("[ws] {}", failureText(failure));
+    spdlog::error("[ws] {}", errorText(failure));
     return makeError("internal error", 500);
   }
 
-  return makeError(failure.message(), failureStatus(failure.kind()));
+  return makeError(failure.message(), errorStatus(failure.type()));
 }
 
 template<typename T>

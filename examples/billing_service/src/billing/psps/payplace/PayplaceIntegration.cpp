@@ -1,8 +1,8 @@
 #include "billing/psps/payplace/PayplaceIntegration.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/psps/payplace/PayplaceCallbackFields.hpp"
 #include "billing/psps/payplace/PayplaceCodes.hpp"
 #include "billing/psps/payplace/PayplaceDepositWebhook.hpp"
@@ -39,7 +39,7 @@ boxpp::ServiceResult<nlohmann::json> documentOf(const boxpp::HttpRequest& reques
   if (document.is_discarded())
   {
     // TODO(billing): review — changed from today: a body that isn't JSON threw (500); here it is a 400.
-    return boxpp::ServiceResult<nlohmann::json>::fail(badRequest("Invalid JSON received from Payplace"));
+    return boxpp::ServiceResult<nlohmann::json>::ofError(badRequest("Invalid JSON received from Payplace"));
   }
 
   return boxpp::ServiceResult<nlohmann::json>::of(document);
@@ -53,13 +53,13 @@ std::optional<billing_api::PayplaceService> serviceNamed(const nlohmann::json& d
 }
 
 /// The refusal of a service no Payplace provider of that direction has.
-boxpp::Failure unprocessableService(const nlohmann::json& document, std::string_view relationship) noexcept
+boxpp::ServiceError unprocessableService(const nlohmann::json& document, std::string_view relationship) noexcept
 {
   return badRequest("Unimplemented or unprocessable Payplace service provided: " + relationshipId(document, relationship).value_or(""));
 }
 
 /// The x-signature of the raw body checked with `key`.
-std::optional<boxpp::Failure> keyRefusal(std::string_view signature, std::string_view key, const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> keyRefusal(std::string_view signature, std::string_view key, const boxpp::HttpRequest& request) noexcept
 {
   if (!signatureMatches(signature, key, request.body()))
   {
@@ -77,12 +77,12 @@ boxpp::ServiceResult<PayplaceInvoice> invoiceOf(const boxpp::HttpRequest& reques
   {
     // TODO(billing): today a field of an unexpected type answered 500 or was read as its default; here the callback
     // is refused with the validator's words.
-    return boxpp::ServiceResult<PayplaceInvoice>::fail(badRequest("missing 'data': " + invoice.error.value_or("")));
+    return boxpp::ServiceResult<PayplaceInvoice>::ofError(badRequest("missing 'data': " + invoice.error.value_or("")));
   }
 
   if (!invoice.model->data().attributes())
   {
-    return boxpp::ServiceResult<PayplaceInvoice>::fail(badRequest("missing 'attributes' in 'data'"));
+    return boxpp::ServiceResult<PayplaceInvoice>::ofError(badRequest("missing 'attributes' in 'data'"));
   }
 
   return boxpp::ServiceResult<PayplaceInvoice>::of(*invoice.model);
@@ -94,7 +94,7 @@ PayplaceIntegration::PayplaceIntegration(BillingService& billing) noexcept : bil
 {
 }
 
-std::optional<boxpp::Failure> PayplaceIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+std::optional<boxpp::ServiceError> PayplaceIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
   const std::optional<std::string_view> signature = request.header("x-signature");
   if (!signature)
@@ -105,7 +105,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkDepositSignature(const b
   const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
-    return document.failure;
+    return document.error;
   }
 
   const std::optional<billing_api::PspId> psp = depositPspOf(serviceNamed(*document.value, depositService));
@@ -123,7 +123,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkDepositSignature(const b
   return keyRefusal(*signature, accountsOf(*settings, *psp).payin().private_api_key(), request);
 }
 
-std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
+std::optional<boxpp::ServiceError> PayplaceIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
 {
   const std::optional<std::string_view> signature = request.header("x-signature");
   if (!signature)
@@ -134,7 +134,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(cons
   const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
-    return document.failure;
+    return document.error;
   }
 
   const std::optional<billing_api::PspId> psp = withdrawalPspOf(serviceNamed(*document.value, withdrawalService));
@@ -152,12 +152,12 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(cons
   return keyRefusal(*signature, accountsOf(*settings, *psp).payout().private_api_key(), request);
 }
 
-std::optional<boxpp::Failure> PayplaceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> PayplaceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
-    return document.failure;
+    return document.error;
   }
 
   const std::optional<billing_api::PayplaceService> service = serviceNamed(*document.value, depositService);
@@ -170,18 +170,18 @@ std::optional<boxpp::Failure> PayplaceIntegration::depositWebhook(const boxpp::H
   const boxpp::ServiceResult<PayplaceInvoice> invoice = invoiceOf(request);
   if (!invoice.ok())
   {
-    return invoice.failure;
+    return invoice.error;
   }
 
   return recordDepositCallback(billing_, *psp, *service, *invoice.value, request.body());
 }
 
-std::optional<boxpp::Failure> PayplaceIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> PayplaceIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
-    return document.failure;
+    return document.error;
   }
 
   const std::optional<billing_api::PspId> psp = withdrawalPspOf(serviceNamed(*document.value, withdrawalService));
@@ -193,7 +193,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::withdrawalWebhook(const boxpp
   const boxpp::ServiceResult<PayplaceInvoice> invoice = invoiceOf(request);
   if (!invoice.ok())
   {
-    return invoice.failure;
+    return invoice.error;
   }
 
   return recordPayoutCallback(billing_, *psp, *invoice.value, *document.value, request.body());

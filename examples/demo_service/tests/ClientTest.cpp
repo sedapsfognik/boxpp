@@ -174,10 +174,10 @@ int main()
   CapturingOutboxWriter outbox;
   transport->last = {};
   const demo::DemoServiceAdminAtLeastOnce atLeastOnce(outbox, std::string("note-7"));
-  const std::optional<boxpp::Failure> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
-  const std::optional<boxpp::Failure> noteWritten = atLeastOnce.httpDemoGetNote(ref.model->fields());
-  const boxpp::NewOutboxCallData* const echoCall  = boxpp::elementAt(outbox.calls, 0);
-  const boxpp::NewOutboxCallData* const noteCall  = boxpp::elementAt(outbox.calls, 1);
+  const std::optional<boxpp::ServiceError> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
+  const std::optional<boxpp::ServiceError> noteWritten = atLeastOnce.httpDemoGetNote(ref.model->fields());
+  const boxpp::NewOutboxCallData* const echoCall       = boxpp::elementAt(outbox.calls, 0);
+  const boxpp::NewOutboxCallData* const noteCall       = boxpp::elementAt(outbox.calls, 1);
   expect(!echoWritten && !noteWritten && echoCall && noteCall, "at least once: two calls written");
   expect(transport->last.method.empty(), "at least once: nothing sent");
   if (!echoCall || !noteCall)
@@ -191,7 +191,7 @@ int main()
   expect(echoCall->request().find("\"again\"") != std::string::npos && echoCall->request().find("x-request-id") != std::string::npos,
          "at least once: the body and the header are stored (" + echoCall->request() + ")");
   expect(echoCall->request().find("the-key") == std::string::npos, "at least once: no credential is stored");
-  const std::optional<boxpp::Failure> refusedWrite = atLeastOnce.httpDemoEcho({.text = ""}, std::nullopt);
+  const std::optional<boxpp::ServiceError> refusedWrite = atLeastOnce.httpDemoEcho({.text = ""}, std::nullopt);
   expect(refusedWrite.has_value() && outbox.calls.size() == 2, "at least once: a refused request writes nothing");
 
   // The sender reads a stored call back and sends it through the client, the key where `auth:` says.

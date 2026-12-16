@@ -2,7 +2,7 @@
 
 #include <exception>
 
-#include <boxpp/service/storage/postgres/PostgresFailures.hpp>
+#include <boxpp/service/storage/postgres/PostgresErrors.hpp>
 
 namespace boxpp
 {
@@ -16,7 +16,7 @@ StorageResult<T> guardedPostgres(const std::string_view database, const std::fun
   }
   catch (const std::exception& error)
   {
-    return StorageResult<T>::fail(postgresFailure(database, error));
+    return StorageResult<T>::ofError(postgresError(database, error));
   }
 }
 

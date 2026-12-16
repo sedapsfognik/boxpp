@@ -37,16 +37,16 @@ public:
 private:
   /// POST /insideex/deposit_webhook (today's AccountAPI::processInsideExDepositWebhook): the envelope's
   /// callback, its `data` and `signature`, signed with the API key (InsideExPp.cpp:272-293).
-  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// POST /insideex/withdrawal_webhook: the same check, with the same key (InsideExPp.cpp:485-499).
-  std::optional<boxpp::Failure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's InsideExPp::processDepositWebhook: the row for the deposit the callback's order_id names.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   /// Today's InsideExPp::processWithdrawalWebhook: the row for the withdrawal the callback's order_id names.
-  std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
   /// Null when billing has no InsideEx settings: every payment is then refused.

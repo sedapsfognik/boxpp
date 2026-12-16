@@ -610,7 +610,7 @@ def _outcome_type(operation: Dict) -> str:
 
 
 def _failure_statuses(operation: Dict) -> List[Dict]:
-    """The declared error statuses a boxpp::Failure can be answered with: each 4xx/5xx whose body
+    """The declared error statuses a boxpp::ServiceError can be answered with: each 4xx/5xx whose body
     is `json::Error` (the failure's message and code) or `none`."""
     return [r for r in operation.get("responses") or []
             if r["code"] >= 400 and (r["none"] or r["model"] == ERROR_MODEL)]
@@ -619,13 +619,13 @@ def _failure_statuses(operation: Dict) -> List[Dict]:
 def generate_result_header(spec: Dict, operation: Dict) -> str:
     """results/<Endpoint>Result.hpp: the endpoint's `Result`, a boxpp::HttpResponse made only
     through one static constructor per status its spec declares, so a handler can't answer
-    anything else; plus of(outcome) and failed(failure), which answer a boxpp::ServiceResult /
-    boxpp::Failure with those statuses."""
+    anything else; plus of(outcome) and ofError(failure), which answer a boxpp::ServiceResult /
+    boxpp::ServiceError with those statuses."""
     cls = result_class_name(operation)
     derived = ", ".join(str(s) for s in operation.get("derivedStatuses") or [])
     includes = ['#include <boxpp/service/http/HttpResponse.hpp>',
                 '#include <boxpp/service/ServiceResult.hpp>',
-                '#include "generated/cpp/boxpp/Failure.hpp"']
+                '#include "generated/cpp/boxpp/ServiceError.hpp"']
     for _model, rel, _protobuf in _result_models(spec, operation):
         includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
         includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
@@ -668,11 +668,11 @@ def generate_result_header(spec: Dict, operation: Dict) -> str:
     declared = ", ".join(str(r["code"]) for r in _failure_statuses(operation)) or "none"
     lines += [
         "",
-        f"  // The outcome of the endpoint's operation: its value as the {ok['code']}, its failure as failed() answers it.",
+        f"  // The outcome of the endpoint's operation: its value as the {ok['code']}, its failure as ofError() answers it.",
         f"  static {cls} of(const {_outcome_type(operation)}& outcome) noexcept;",
-        "  // A failure: the status its kind answers (boxpp::failureStatus) when the spec declares it",
+        "  // A failure: the status its kind answers (boxpp::errorStatus) when the spec declares it",
         f"  // (here: {declared}), with its message and code; otherwise boxpp's 500, the failure logged.",
-        f"  static {cls} failed(const boxpp::Failure& failure) noexcept;",
+        f"  static {cls} ofError(const boxpp::ServiceError& failure) noexcept;",
     ]
     lines += ["", "private:", f"  {cls}(std::uint16_t status, std::string body, std::string mime) noexcept;"]
     lines += [
@@ -698,7 +698,7 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
         if protobuf:
             includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
     includes.append('#include <boxpp/service/http/HttpErrorJson.hpp>')
-    includes.append('#include <boxpp/service/Failures.hpp>')
+    includes.append('#include <boxpp/service/ServiceErrors.hpp>')
     if _sends_models(operation):
         includes.append('#include <boxpp/service/ModelSerialization.hpp>')
     includes += ["", "#include <spdlog/spdlog.h>", "", "#include <cstdint>", "#include <utility>"]
@@ -771,14 +771,14 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
 
 
 def _of_and_failed(cls: str, operation: Dict) -> List[str]:
-    """Result::of(outcome) and Result::failed(failure): the 2xx with the outcome's value, or each
-    declared error status whose kind the failure is (boxpp::failureStatus), else boxpp's 500."""
+    """Result::of(outcome) and Result::ofError(failure): the 2xx with the outcome's value, or each
+    declared error status whose kind the failure is (boxpp::errorStatus), else boxpp's 500."""
     ok = _success(operation)
     lines = [f"{cls} {cls}::of(const {_outcome_type(operation)}& outcome) noexcept", "{"]
     if ok["none"]:
-        lines += ["  if (outcome.failure)",
+        lines += ["  if (outcome.error)",
                   "  {",
-                  "    return failed(*outcome.failure);",
+                  "    return ofError(*outcome.error);",
                   "  }",
                   f"  return {ok['name']}();",
                   "}",
@@ -788,24 +788,24 @@ def _of_and_failed(cls: str, operation: Dict) -> List[str]:
                   "  {",
                   f"    return {ok['name']}(*outcome.value);",
                   "  }",
-                  "  if (outcome.failure)",
+                  "  if (outcome.error)",
                   "  {",
-                  "    return failed(*outcome.failure);",
+                  "    return ofError(*outcome.error);",
                   "  }",
                   '  return internalError("of: a ServiceResult with neither a value nor a failure");',
                   "}",
                   ""]
     statuses = _failure_statuses(operation)
-    lines += [f"{cls} {cls}::failed(const boxpp::Failure& failure) noexcept", "{"]
+    lines += [f"{cls} {cls}::ofError(const boxpp::ServiceError& failure) noexcept", "{"]
     if statuses:
-        lines.append("  const std::uint16_t status = boxpp::failureStatus(failure.kind());")
+        lines.append("  const std::uint16_t status = boxpp::errorStatus(failure.type());")
     for r in statuses:
         answer = f"{r['name']}()" if r["none"] else f"{r['name']}(failure.message(), failure.code())"
         lines += [f"  if (status == {r['code']})",
                   "  {",
                   f"    return {answer};",
                   "  }"]
-    lines += ['  return internalError("failed: " + boxpp::failureText(failure));',
+    lines += ['  return internalError("failed: " + boxpp::errorText(failure));',
               "}",
               ""]
     return lines

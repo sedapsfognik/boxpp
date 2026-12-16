@@ -60,7 +60,7 @@ boxpp::StorageResult<LockedAccountsData> lockAccounts(StorageTx& tx, const std::
   const std::vector<AccountData>* const lockedRows            = valueOf(locked);
   if (!lockedRows)
   {
-    return boxpp::StorageResult<LockedAccountsData>::fail(failureOf(locked));
+    return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(locked));
   }
 
   return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
@@ -77,7 +77,7 @@ boxpp::StorageResult<std::optional<PostingOutcome>> checkIdempotency(StorageTx& 
   const std::optional<JournalEntryHeaderData>* const header               = valueOf(found);
   if (!header)
   {
-    return boxpp::StorageResult<std::optional<PostingOutcome>>::fail(failureOf(found));
+    return boxpp::StorageResult<std::optional<PostingOutcome>>::ofError(errorOf(found));
   }
 
   if (!*header)
@@ -109,7 +109,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> actorsOf(StorageTx& tx, const 
   const Result<JournalEntryLink> link = actedOnLink(id);
   if (!link.value)
   {
-    return boxpp::StorageResult<std::vector<JournalEntryId>>::fail(boxpp::StorageFault::Failed, link.error);
+    return boxpp::StorageResult<std::vector<JournalEntryId>>::ofError(boxpp::StorageErrorType::Unavailable, link.error);
   }
 
   return tx.journalEntriesWithLink(*link.value);
@@ -251,7 +251,7 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
   const LockedAccountsData* const lockedData            = valueOf(locked);
   if (!lockedData)
   {
-    return storageOutcome(failureOf(locked));
+    return storageOutcome(errorOf(locked));
   }
 
   postedUnderKey_                                  = lockedData->posted_before();
@@ -294,7 +294,7 @@ boxpp::StorageResult<std::optional<PostingOutcome>> PostingRun::reversedBefore()
     const std::optional<JournalEntryId>* const reversed                = valueOf(reversal);
     if (!reversed)
     {
-      return boxpp::StorageResult<std::optional<PostingOutcome>>::fail(failureOf(reversal));
+      return boxpp::StorageResult<std::optional<PostingOutcome>>::ofError(errorOf(reversal));
     }
 
     if (*reversed)
@@ -319,7 +319,7 @@ std::optional<PostingOutcome> PostingRun::answerIfPostedBefore() noexcept
   const std::optional<PostingOutcome>* const answer                = valueOf(before);
   if (!answer)
   {
-    return storageOutcome(failureOf(before));
+    return storageOutcome(errorOf(before));
   }
 
   return *answer;
@@ -333,7 +333,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOn() noexcept
     const std::vector<JournalEntryId>* const found                 = valueOf(actors);
     if (!found)
     {
-      return storageOutcome(failureOf(actors));
+      return storageOutcome(errorOf(actors));
     }
 
     if (const JournalEntryId* const actor = boxpp::firstOf(*found))
@@ -360,7 +360,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   const std::optional<JournalEntryData>* const loaded              = valueOf(read);
   if (!loaded)
   {
-    return storageOutcome(failureOf(read));
+    return storageOutcome(errorOf(read));
   }
 
   if (!*loaded)
@@ -372,7 +372,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   const std::optional<JournalEntryId>* const reversed                = valueOf(reversal);
   if (!reversed)
   {
-    return storageOutcome(failureOf(reversal));
+    return storageOutcome(errorOf(reversal));
   }
 
   if (*reversed)
@@ -384,7 +384,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   const std::vector<JournalEntryId>* const found                 = valueOf(actors);
   if (!found)
   {
-    return storageOutcome(failureOf(actors));
+    return storageOutcome(errorOf(actors));
   }
 
   if (const JournalEntryId* const actor = boxpp::firstOf(*found))
@@ -463,7 +463,7 @@ PostingOutcome PostingRun::closeEmptyAccounts() noexcept
     {
       if (const boxpp::StorageResult<void> failure = tx_.closeAccount(*id); !failure.ok())
       {
-        return storageOutcome(failureOf(failure));
+        return storageOutcome(errorOf(failure));
       }
 
       closed.push_back(account);
@@ -597,7 +597,7 @@ PostingOutcome PostingRun::write() noexcept
   const WrittenJournalEntryData* const ids                    = valueOf(written);
   if (!ids)
   {
-    return answerToFailedInsert(failureOf(written));
+    return answerToFailedInsert(errorOf(written));
   }
 
   if (const std::optional<PostingOutcome> answer = recordPostedTransfers(ids->transfer_ids()))
@@ -733,7 +733,7 @@ std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vecto
 {
   if (transferIds.size() != transfers_.size())
   {
-    return storageOutcome(storageFailure(boxpp::StorageFault::Failed, "the storage answered a transfer id per transfer it wasn't given"));
+    return storageOutcome(storageError(boxpp::StorageErrorType::Unavailable, "the storage answered a transfer id per transfer it wasn't given"));
   }
 
   postedTransfers_.reserve(transfers_.size());
@@ -789,16 +789,16 @@ Result<NewJournalEntryData> PostingRun::newJournalEntry() const noexcept
   }));
 }
 
-PostingOutcome PostingRun::answerToFailedInsert(const boxpp::StorageFailure& failure) noexcept
+PostingOutcome PostingRun::answerToFailedInsert(const boxpp::StorageError& failure) noexcept
 {
   // A concurrent twin committed the same key (or reversal) first: answer as it did.
-  if (failure.fault() == boxpp::StorageFault::Duplicate)
+  if (failure.type() == boxpp::StorageErrorType::Duplicate)
   {
     const boxpp::StorageResult<std::optional<PostingOutcome>> twin = postedBefore();
     const std::optional<PostingOutcome>* const twinAnswer          = valueOf(twin);
     if (!twinAnswer)
     {
-      return storageOutcome(failureOf(twin));
+      return storageOutcome(errorOf(twin));
     }
 
     if (*twinAnswer)

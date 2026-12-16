@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <spdlog/spdlog.h>
 
 // The chron job `chron/reconcile` (every minute, and once at startup): re-checks the ledger's
@@ -76,8 +76,8 @@ boxpp::ServiceResult<void> LedgerService::reconcile() noexcept
   logFindings(report);
   if (report.error())
   {
-    return boxpp::ServiceResult<void>::fail(boxpp::unavailable("reconciliation stopped: " + report.error()->value()));
+    return boxpp::ServiceResult<void>::ofError(boxpp::unavailable("reconciliation stopped: " + report.error()->value()));
   }
 
-  return boxpp::ServiceResult<void>::fail(boxpp::internal(std::to_string(report.violations().size()) + " invariant violation(s)"));
+  return boxpp::ServiceResult<void>::ofError(boxpp::internal(std::to_string(report.violations().size()) + " invariant violation(s)"));
 }

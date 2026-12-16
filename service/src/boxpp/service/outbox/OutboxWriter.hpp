@@ -1,7 +1,7 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/boxpp/NewOutboxCallData.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <optional>
 
@@ -17,7 +17,7 @@ public:
   virtual ~OutboxWriter() noexcept = default;
 
   /// Writes the call; why it couldn't, otherwise.
-  virtual std::optional<Failure> writeCall(const NewOutboxCallData& call) noexcept = 0;
+  virtual std::optional<ServiceError> writeCall(const NewOutboxCallData& call) noexcept = 0;
 };
 
 } // namespace boxpp

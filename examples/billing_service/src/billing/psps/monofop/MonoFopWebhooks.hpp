@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/psps/MonoFopInvoiceWebhook.hpp"
 
 #include <cstdint>
@@ -29,10 +29,10 @@ boxpp::ServiceResult<MonoFopInvoiceWebhook> invoiceOf(const std::string& body) n
 /// is stored as received. Its ledger posting is delivered after the commit. Nothing on success; a
 /// BadRequest for what today answered 400, Internal for today's 500s (a failed conversion after its row is
 /// committed).
-std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
-                                                    const boxpp::Uuid& transactionUuid,
-                                                    std::int64_t requestedCents,
-                                                    const MonoFopInvoiceWebhook& invoice,
-                                                    const std::string& body) noexcept;
+std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing,
+                                                         const boxpp::Uuid& transactionUuid,
+                                                         std::int64_t requestedCents,
+                                                         const MonoFopInvoiceWebhook& invoice,
+                                                         const std::string& body) noexcept;
 
 } // namespace billing::psps::monofop

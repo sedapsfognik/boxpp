@@ -1,0 +1,11 @@
+name: ServiceError
+type: object
+description: >
+  Why an operation didn't happen: the type says how it is answered, the message what the caller
+  reads, the code (optional) a name the caller can match. boxpp::ServiceResult<T> carries one; the
+  builders (boxpp::notFound(…), <boxpp/service/ServiceErrors.hpp>) make it, Result::of(result) answers
+  it.
+properties:
+  type: ServiceErrorType
+  code: optional<string> # a name the caller can match (NOTE_NOT_FOUND)
+  message: string

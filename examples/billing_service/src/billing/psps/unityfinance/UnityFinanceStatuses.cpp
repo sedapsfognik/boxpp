@@ -1,6 +1,6 @@
 #include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/UnityFinanceApplePlatform.hpp"
 #include "generated/cpp/enums/UnityFinanceApplePlatformConversions.hpp"
 #include "generated/cpp/enums/UnityFinanceInvoiceStatusConversions.hpp"
@@ -34,7 +34,7 @@ boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf(std::string_
   const std::optional<billing_api::UnityFinanceInvoiceStatus> known = invoiceStatusOf(status);
   if (!known)
   {
-    return boxpp::ServiceResult<billing_api::TransactionType>::fail(
+    return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status - payment status is invalid or empty."));
   }
 
@@ -66,7 +66,7 @@ boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf(std::string_
 
   // TODO(billing): today the received status is passed as the exception's data, which the handler drops
   // (bug 13): the text doesn't name it. Kept.
-  return boxpp::ServiceResult<billing_api::TransactionType>::fail(
+  return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status. Received status: "));
 }
 

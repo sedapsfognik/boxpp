@@ -3,7 +3,7 @@
 // The storage port. The engine (engine/Ledger.hpp) implements the posting algorithm once, on top of
 // it; storage/PostgresStorage.hpp implements it (the tests' tests/support/MemoryStorage.hpp too, the oracle). A storage reads
 // committed data (StorageReader) and opens transactions (StorageTx). No call throws: each returns its
-// value or a boxpp::StorageFailure (core/boxpp::StorageResult.hpp).
+// value or a boxpp::StorageError (core/boxpp::StorageResult.hpp).
 //
 // The ledger's one door to its data: everything the engine, the reconciler and the service read or
 // write goes through StorageReader and StorageTx, and nothing outside storage/ sees SQL, a table or a

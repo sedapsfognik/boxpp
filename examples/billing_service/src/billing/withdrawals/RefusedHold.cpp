@@ -5,14 +5,14 @@
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace billing::withdrawals
 {
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept
 {
   // The hold: the ledger's withdrawal request, ordered by the payment's uuid (billing/ledger/LedgerRequests).
@@ -30,7 +30,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(latest));
+    return boxpp::asServiceError(boxpp::errorOf(latest));
   }
 
   // Only a request still waiting: a manager may have acted on it meanwhile (the ledger then refuses that
@@ -45,10 +45,10 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return row.failure;
+    return row.error;
   }
 
-  return payments::record(tx, settings, *row.value).failure;
+  return payments::record(tx, settings, *row.value).error;
 }
 
 } // namespace billing::withdrawals

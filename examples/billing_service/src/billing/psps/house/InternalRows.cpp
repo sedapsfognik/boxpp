@@ -1,6 +1,6 @@
 #include "billing/psps/house/InternalRows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Rows.hpp"
 
 namespace billing::psps::house
@@ -21,7 +21,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> internalRow(billing_api::PspId p
   const std::optional<billing_api::CentsOrZero> noCents = payments::centsOrZero(0);
   if (!cents || !noCents)
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(billing::internal("an Internal payment row refused its amount " + std::to_string(amount)));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(billing::internal("an Internal payment row refused its amount " + std::to_string(amount)));
   }
 
   return payments::newRow(NewPaymentTransactionData::Fields{

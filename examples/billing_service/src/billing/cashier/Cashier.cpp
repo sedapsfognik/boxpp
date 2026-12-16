@@ -3,7 +3,7 @@
 #include "BillingService.hpp"
 #include "billing/cashier/CashierHints.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
@@ -67,34 +67,34 @@ boxpp::ServiceResult<CashierPsps> cashierPsps(BillingService& billing, const bil
   const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
-    return boxpp::ServiceResult<CashierPsps>::fail(*profile.failure);
+    return boxpp::ServiceResult<CashierPsps>::ofError(*profile.error);
   }
 
   // TODO(account_service): today the player's main balance must exist and be real money, else 500
   // MainPlayerBalanceNotFound (GE:164-169); the profile doesn't say, so it isn't checked.
   if (!profile.value->traffic_country_id())
   {
-    return boxpp::ServiceResult<CashierPsps>::fail(internal("No traffic country id found for player " + std::to_string(player.value())));
+    return boxpp::ServiceResult<CashierPsps>::ofError(internal("No traffic country id found for player " + std::to_string(player.value())));
   }
 
   const billing_api::CountryId country                          = *profile.value->traffic_country_id();
   const boxpp::StorageResult<std::vector<PspHintsData>> visible = billing.storage().visibleHints(country, player);
   if (!visible.ok())
   {
-    return boxpp::ServiceResult<CashierPsps>::fail(boxpp::failureOf(visible));
+    return boxpp::ServiceResult<CashierPsps>::ofError(boxpp::errorOf(visible));
   }
 
   const boxpp::StorageResult<std::vector<PspData>> catalog = billing.storage().psps();
   if (!catalog.ok())
   {
-    return boxpp::ServiceResult<CashierPsps>::fail(boxpp::failureOf(catalog));
+    return boxpp::ServiceResult<CashierPsps>::ofError(boxpp::errorOf(catalog));
   }
 
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> withdrawals =
     billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!withdrawals.ok())
   {
-    return boxpp::ServiceResult<CashierPsps>::fail(boxpp::failureOf(withdrawals));
+    return boxpp::ServiceResult<CashierPsps>::ofError(boxpp::errorOf(withdrawals));
   }
 
   std::map<billing_api::PspId, const PspData*> byId;
@@ -117,7 +117,7 @@ boxpp::ServiceResult<CashierPsps> cashierPsps(BillingService& billing, const bil
     const PspData* const* const psp = boxpp::valueAt(byId, hints.psp_id());
     if (!psp)
     {
-      return boxpp::ServiceResult<CashierPsps>::fail(internal("hints row of an unknown provider " + billing_api::toStringStd(hints.psp_id())));
+      return boxpp::ServiceResult<CashierPsps>::ofError(internal("hints row of an unknown provider " + billing_api::toStringStd(hints.psp_id())));
     }
 
     const std::uint64_t* const done = boxpp::valueAt(finished, hints.currency_id());

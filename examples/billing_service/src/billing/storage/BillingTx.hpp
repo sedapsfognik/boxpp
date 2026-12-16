@@ -52,7 +52,7 @@ namespace billing
 /// every query billing makes (BillingStorage's reads run them too): the locks, the appends, the
 /// at-least-once calls and the reads that must see the transaction. Each takes and returns generated models
 /// (`…Data`, the requests), strong types and enums; no row, SQL or sqlpp11 type leaves it, and nothing
-/// throws: sqlpp11 is caught inside (boxpp::SqlTransaction's run() and guarded()), its failure a boxpp::StorageFailure.
+/// throws: sqlpp11 is caught inside (boxpp::SqlTransaction's run() and guarded()), its failure a boxpp::StorageError.
 class BillingTx
 {
 public:

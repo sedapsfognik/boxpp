@@ -2,8 +2,8 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/payplace/PayplaceAmounts.hpp"
 #include "billing/psps/payplace/PayplaceClients.hpp"
@@ -23,7 +23,7 @@
 
 #include <boxpp/EnumConversions.hpp>
 #include <boxpp/client/HttpTransport.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
@@ -58,7 +58,7 @@ baseCentsOf(BillingService& billing, const std::optional<std::int64_t>& cents, c
   const boxpp::ServiceResult<std::int64_t> base = billing.exchange().toBase(*cents, *currency);
   if (!base.ok())
   {
-    spdlog::error("[payplace] preauth check: currency conversion failed for uuid: {}: {}", uuid, base.failure->message());
+    spdlog::error("[payplace] preauth check: currency conversion failed for uuid: {}: {}", uuid, base.error->message());
     return std::nullopt;
   }
 
@@ -106,12 +106,12 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
       if (!latest.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
       }
 
       if (!*latest.value || (*latest.value)->type_id() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(badRequest("the deposit is no longer waiting for its hold"));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(badRequest("the deposit is no longer waiting for its hold"));
       }
 
       NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, type);
@@ -131,24 +131,24 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
         return row;
       }
 
-      if (const std::optional<boxpp::Failure> notNotified = notifyBalance(tx,
-                                                                          billing.settings(),
-                                                                          BalanceUpdated::Fields{
-                                                                            .player_id        = pending.player_id(),
-                                                                            .reason           = reason,
-                                                                            .transaction_uuid = pending.uuid(),
-                                                                            .psp_id           = pending.psp_id(),
-                                                                            .bonuses_updated  = false,
-                                                                          }))
+      if (const std::optional<boxpp::ServiceError> notNotified = notifyBalance(tx,
+                                                                               billing.settings(),
+                                                                               BalanceUpdated::Fields{
+                                                                                 .player_id        = pending.player_id(),
+                                                                                 .reason           = reason,
+                                                                                 .transaction_uuid = pending.uuid(),
+                                                                                 .psp_id           = pending.psp_id(),
+                                                                                 .bonuses_updated  = false,
+                                                                               }))
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(*notNotified);
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notNotified);
       }
 
       return row;
     });
   if (!written.ok())
   {
-    spdlog::error("[payplace] preauth check: no row for uuid: {}: {}", uuid, written.failure->message());
+    spdlog::error("[payplace] preauth check: no row for uuid: {}: {}", uuid, written.error->message());
     return std::nullopt;
   }
 
@@ -191,7 +191,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
     const boxpp::StorageResult<std::vector<KycCardData>> cards = billing.storage().kycCards(pending.player_id());
     if (!cards.ok())
     {
-      spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, boxpp::failureOf(cards).message());
+      spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, boxpp::errorOf(cards).message());
       return std::nullopt;
     }
 
@@ -245,7 +245,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 
 } // namespace
 
-std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
+std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
 {
   const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
   const std::optional<PayplaceSettings>& settings     = billing.settings().psps().payplace();
@@ -263,7 +263,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
     billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
   if (!latest.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(latest));
+    return boxpp::asServiceError(boxpp::errorOf(latest));
   }
 
   std::vector<PaymentTransactionData> pending;

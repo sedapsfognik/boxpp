@@ -19,10 +19,10 @@ public:
 
 private:
   /// GET /fourbill/deposit_webhook/{transaction_uuid}: the uuid from the path, then recordDepositStatus.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   /// GET /fourbill/withdrawal_webhook/{transaction_uuid}: the uuid from the path, then recordPayoutStatus.
-  std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
 };

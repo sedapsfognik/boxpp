@@ -1,8 +1,8 @@
 #include <string>
 
 #include <boxpp/CheckedAccess.hpp>
-#include <boxpp/service/storage/StorageFailures.hpp>
-#include <boxpp/service/storage/postgres/PostgresFailures.hpp>
+#include <boxpp/service/storage/StorageErrors.hpp>
+#include <boxpp/service/storage/postgres/PostgresErrors.hpp>
 #include <sqlpp11/postgresql/exception.h>
 
 #include <string_view>
@@ -10,32 +10,32 @@
 namespace boxpp
 {
 
-StorageFailure postgresFailure(const std::string_view database, const std::exception& error) noexcept
+StorageError postgresError(const std::string_view database, const std::exception& error) noexcept
 {
   const std::string message = error.what();
   const std::string name(database);
   if (dynamic_cast<const sqlpp::postgresql::broken_connection*>(&error) || lostConnection(message))
   {
-    return storageFailure(StorageFault::Failed, name + " connection: " + message);
+    return storageError(StorageErrorType::Unavailable, name + " connection: " + message);
   }
 
   if (dynamic_cast<const sqlpp::postgresql::unique_violation*>(&error))
   {
-    return storageFailure(StorageFault::Duplicate, name + ": " + message);
+    return storageError(StorageErrorType::Duplicate, name + ": " + message);
   }
 
   if (!dynamic_cast<const sqlpp::postgresql::sql_error*>(&error))
   {
-    return storageFailure(StorageFault::Failed, name + ": " + message);
+    return storageError(StorageErrorType::Unavailable, name + ": " + message);
   }
 
   if (deadTransaction(message))
   {
-    return storageFailure(StorageFault::Retryable, name + " busy: " + message);
+    return storageError(StorageErrorType::Retryable, name + " busy: " + message);
   }
 
-  return lockTimedOut(message) ? storageFailure(StorageFault::Failed, name + " busy: " + message)
-                               : storageFailure(StorageFault::Rejected, name + ": " + message);
+  return lockTimedOut(message) ? storageError(StorageErrorType::Unavailable, name + " busy: " + message)
+                               : storageError(StorageErrorType::Rejected, name + ": " + message);
 }
 
 bool deadTransaction(const std::string& message) noexcept
@@ -63,21 +63,21 @@ bool lostConnection(const std::string& message) noexcept
   return false;
 }
 
-StorageFault postgresFault(const std::string_view sqlState) noexcept
+StorageErrorType postgresErrorType(const std::string_view sqlState) noexcept
 {
   if (sqlState == "23505") // unique_violation
   {
-    return StorageFault::Duplicate;
+    return StorageErrorType::Duplicate;
   }
 
   if (sqlState == "40P01" || sqlState == "40001") // deadlock_detected, serialization_failure: retried whole, it may pass
   {
-    return StorageFault::Retryable;
+    return StorageErrorType::Retryable;
   }
 
   // lock_not_available (the row stayed busy), connection_exception (08…), operator_intervention (57…)
   const std::string_view sqlClass = slice(sqlState, 0, 2);
-  return sqlState == "55P03" || sqlClass == "08" || sqlClass == "57" ? StorageFault::Failed : StorageFault::Rejected;
+  return sqlState == "55P03" || sqlClass == "08" || sqlClass == "57" ? StorageErrorType::Unavailable : StorageErrorType::Rejected;
 }
 
 } // namespace boxpp

@@ -37,16 +37,16 @@ public:
 private:
   /// POST /payplay/deposit_webhook (today's AccountAPI::processPayplayDepositWebhook): the body parsed with
   /// its keys in the order received, its `transaction` there, signed with the deposit key.
-  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// POST /payplay/withdrawal_webhook: the same, signed with the withdrawal key.
-  std::optional<boxpp::Failure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's PayplayPp::processDepositWebhook: the top-up's row for the deposit its external_order_id names.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   /// Today's PayplayPp::processWithdrawalWebhook: the payout's row for the withdrawal its external_id names.
-  std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
   /// Null when billing has no Payplay settings: every payment is then refused.

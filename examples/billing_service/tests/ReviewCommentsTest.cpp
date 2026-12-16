@@ -106,7 +106,7 @@ TEST(ReviewCommentsTest, TextThatIsNotAStringIsRefused)
 {
   const boxpp::ServiceResult<std::optional<ReviewComment>> parsed = parseManagerComment(R"({"text":5})", rejected);
   ASSERT_FALSE(parsed.ok());
-  EXPECT_EQ(parsed.failure->code(), std::optional<std::string>("WithdrawalInsufficientData"));
+  EXPECT_EQ(parsed.error->code(), std::optional<std::string>("WithdrawalInsufficientData"));
 }
 
 TEST(ReviewCommentsTest, EnvelopeNamesTheActorOnEveryEntry)

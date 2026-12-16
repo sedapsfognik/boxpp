@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillIntegration.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/psps/fourbill/FourBillDepositWebhook.hpp"
 #include "billing/psps/fourbill/FourBillWithdrawalWebhook.hpp"
 #include "generated/cpp/models/requests/TransactionPathValidator.hpp"
@@ -25,7 +25,7 @@ boxpp::ServiceResult<boxpp::Uuid> transactionUuidOf(const boxpp::HttpRequest& re
   const boxpp::CreateResult<TransactionPath> path = TransactionPathValidator::read(reader);
   if (!path.model)
   {
-    return boxpp::ServiceResult<boxpp::Uuid>::fail(badRequest("Query validation error: " + path.error.value_or("not valid")));
+    return boxpp::ServiceResult<boxpp::Uuid>::ofError(badRequest("Query validation error: " + path.error.value_or("not valid")));
   }
 
   return boxpp::ServiceResult<boxpp::Uuid>::of(path.model->transaction_uuid());
@@ -37,23 +37,23 @@ FourBillIntegration::FourBillIntegration(BillingService& billing) noexcept : bil
 {
 }
 
-std::optional<boxpp::Failure> FourBillIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> FourBillIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/deposit_webhook/{transaction_uuid}");
   if (!transactionUuid.ok())
   {
-    return transactionUuid.failure;
+    return transactionUuid.error;
   }
 
   return recordDepositStatus(billing_, *transactionUuid.value);
 }
 
-std::optional<boxpp::Failure> FourBillIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> FourBillIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
   if (!transactionUuid.ok())
   {
-    return transactionUuid.failure;
+    return transactionUuid.error;
   }
 
   return recordPayoutStatus(billing_, *transactionUuid.value);

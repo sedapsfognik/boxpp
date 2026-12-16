@@ -2,8 +2,8 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
@@ -26,7 +26,7 @@
 #include <vector>
 
 #include <boxpp/EnumConversions.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
@@ -52,7 +52,7 @@ boxpp::ServiceResult<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& u
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
-    return boxpp::ServiceResult<std::int64_t>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(rows));
   }
 
   std::uint64_t links = 0;
@@ -70,7 +70,7 @@ boxpp::ServiceResult<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& u
   {
     // TODO(billing): today the subquery has no LIMIT and MySQL refuses two link rows (bug B15, a 500);
     // kept. Today: InsideExPp.cpp:300-317.
-    return boxpp::ServiceResult<std::int64_t>::fail(internal("Subquery returns more than 1 row"));
+    return boxpp::ServiceResult<std::int64_t>::ofError(internal("Subquery returns more than 1 row"));
   }
 
   // TODO(billing): a deposit without a link row reads its fee as 0 (bug B14: today's NULL check fires
@@ -86,7 +86,7 @@ boxpp::ServiceResult<std::optional<PaymentTransactionData>> approvalOf(BillingTx
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
-    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(rows));
   }
 
   std::optional<PaymentTransactionData> approval = std::nullopt;
@@ -118,7 +118,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> callbackRow(const PaymentTransac
   const std::optional<billing_api::CentsOrZero> noTax  = payments::centsOrZero(0);
   if (!rowAmount || !rowFee || !noTax)
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("InsideEx callback row: amount or fee out of range"));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("InsideEx callback row: amount or fee out of range"));
   }
 
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, type);
@@ -153,7 +153,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
 }
 
 /// Today's notifyBalanceUpdated after the row (and notifyBonusesUpdated after an approved deposit).
-std::optional<boxpp::Failure> notifyPlayer(
+std::optional<boxpp::ServiceError> notifyPlayer(
   BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row, billing_api::UpdateBalanceReason reason, bool approvedDeposit) noexcept
 {
   const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create({
@@ -180,13 +180,13 @@ std::string noArsBalanceText(const PaymentTransactionData& row) noexcept
   return "updateBalance: no balance found for player: " + std::to_string(row.player_id().value()) + " of type: RealMoney ARS";
 }
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(latest));
+    return boxpp::asServiceError(boxpp::errorOf(latest));
   }
 
   if (!*latest.value)
@@ -207,7 +207,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   const boxpp::ServiceResult<std::int64_t> linkFee = linkFeeOf(tx, uuid);
   if (!linkFee.ok())
   {
-    return linkFee.failure;
+    return linkFee.error;
   }
 
   const std::string statusText                            = data.status().value_or("");
@@ -253,7 +253,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     // TODO(billing): today's failure row (DepositCurrencyConversionFailed) is in the paid currency (ARS),
     // which the player has no balance in: updateBalance throws before writing it, and the callback
     // answers 500 with nothing written. Kept: no row. Today: InsideExPp.cpp:343-376, 440-447.
-    return internal(*currency == billing_api::Currency::ARS ? noArsBalanceText(previous) : "to base currency funds: " + paid.failure->message());
+    return internal(*currency == billing_api::Currency::ARS ? noArsBalanceText(previous) : "to base currency funds: " + paid.error->message());
   }
 
   // TODO(billing): the credit is the provider-reported amount at today's rate minus the link's fee: rate
@@ -264,7 +264,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     callbackRow(previous, *type, billing.exchange().baseCurrency(), delta, *linkFee.value, data.transaction_id().value_or(""), bodies);
   if (!row.ok())
   {
-    return row.failure;
+    return row.error;
   }
 
   const bool approved = *type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
@@ -278,7 +278,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
   if (!recorded.ok())
   {
-    return recorded.failure;
+    return recorded.error;
   }
 
   if (approved)
@@ -321,13 +321,13 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
   return payments::LedgerEffect{};
 }
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::asFailure(boxpp::failureOf(latest));
+    return boxpp::asServiceError(boxpp::errorOf(latest));
   }
 
   if (!*latest.value)
@@ -349,7 +349,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   const boxpp::ServiceResult<std::optional<PaymentTransactionData>> approval = approvalOf(tx, uuid);
   if (!approval.ok())
   {
-    return approval.failure;
+    return approval.error;
   }
 
   if (!*approval.value)
@@ -400,13 +400,13 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
     previous, *type, billing.exchange().baseCurrency(), (*approval.value)->amount().value(), previous.fee().value(), data.payout_id().value_or(""), bodies);
   if (!row.ok())
   {
-    return row.failure;
+    return row.error;
   }
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, payoutEffect(*type));
   if (!recorded.ok())
   {
-    return recorded.failure;
+    return recorded.error;
   }
 
   switch (*type)
@@ -431,12 +431,12 @@ boxpp::ServiceResult<nlohmann::json> callbackOf(const std::string& body) noexcep
   if (envelope.is_discarded())
   {
     // Today's BodyValidator (AccountAPI.cpp:511-532).
-    return boxpp::ServiceResult<nlohmann::json>::fail(badRequest("body is not a valid json: " + body));
+    return boxpp::ServiceResult<nlohmann::json>::ofError(badRequest("body is not a valid json: " + body));
   }
 
   if (!envelope.contains("data"))
   {
-    return boxpp::ServiceResult<nlohmann::json>::fail(badRequest("missing main 'data' field"));
+    return boxpp::ServiceResult<nlohmann::json>::ofError(badRequest("missing main 'data' field"));
   }
 
   const std::string* const text = envelope.at("data").get_ptr<const std::string*>();
@@ -445,14 +445,14 @@ boxpp::ServiceResult<nlohmann::json> callbackOf(const std::string& body) noexcep
     // TODO(billing): today get<std::string>() throws when `data` isn't a string (a 500); whether InsideEx
     // really double-encodes its callbacks is not provable from the code (bug B13): if it sends an object,
     // every callback fails, today as here. Today: DepositAPI.cpp:1566, WithdrawalAPI.cpp:1939.
-    return boxpp::ServiceResult<nlohmann::json>::fail(internal("InsideEx callback: 'data' is not a JSON string"));
+    return boxpp::ServiceResult<nlohmann::json>::ofError(internal("InsideEx callback: 'data' is not a JSON string"));
   }
 
   const nlohmann::json callback = nlohmann::json::parse(*text, nullptr, false);
   if (callback.is_discarded())
   {
     // TODO(billing): today json_t::parse throws (a 500); kept as a failure. Today: DepositAPI.cpp:1566.
-    return boxpp::ServiceResult<nlohmann::json>::fail(internal("InsideEx callback: 'data' is not JSON"));
+    return boxpp::ServiceResult<nlohmann::json>::ofError(internal("InsideEx callback: 'data' is not JSON"));
   }
 
   return boxpp::ServiceResult<nlohmann::json>::of(callback);
@@ -466,18 +466,18 @@ boxpp::ServiceResult<InsideExCallbackData> dataOf(const nlohmann::json& callback
     // TODO(billing): today a `data` that isn't an object, or a field read with value(key, "") that isn't
     // a string, throws (a 500); here it fails as Internal before the payment is looked up. Today:
     // InsideExPp.cpp:295, 336, 378, 436-437, 501, 533, 575-576.
-    return boxpp::ServiceResult<InsideExCallbackData>::fail(internal("InsideEx callback data: " + data.error.value_or("not valid")));
+    return boxpp::ServiceResult<InsideExCallbackData>::ofError(internal("InsideEx callback data: " + data.error.value_or("not valid")));
   }
 
   return boxpp::ServiceResult<InsideExCallbackData>::of(*data.model);
 }
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept
 {
-  const std::string bodies                   = compactText(callback);
-  const std::optional<boxpp::Failure> failed = billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<boxpp::Failure>
+  const std::string bodies                        = compactText(callback);
+  const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
+    [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
       return recordDeposit(billing, tx, uuid, data, bodies);
     });
@@ -489,12 +489,12 @@ recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const In
   return std::nullopt;
 }
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordPayoutCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept
 {
-  const std::string bodies                   = compactText(callback);
-  const std::optional<boxpp::Failure> failed = billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<boxpp::Failure>
+  const std::string bodies                        = compactText(callback);
+  const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
+    [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
       return recordPayout(billing, tx, uuid, data, bodies);
     });

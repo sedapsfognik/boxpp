@@ -12,9 +12,9 @@
 namespace ledger
 {
 
-boxpp::StorageFailure missingRow(const std::string& what, const std::uint64_t id) noexcept
+boxpp::StorageError missingRow(const std::string& what, const std::uint64_t id) noexcept
 {
-  return storageFailure(boxpp::StorageFault::Failed, "no " + what + " " + std::to_string(id));
+  return storageError(boxpp::StorageErrorType::Unavailable, "no " + what + " " + std::to_string(id));
 }
 
 template<class Id, class Row>

@@ -48,7 +48,7 @@ boxpp::ServiceResult<PaymentAccounts> paymentAccounts(BillingService& billing, c
   const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = billing.storage().paymentMethods(player);
   if (!methods.ok())
   {
-    return boxpp::ServiceResult<PaymentAccounts>::fail(boxpp::failureOf(methods));
+    return boxpp::ServiceResult<PaymentAccounts>::ofError(boxpp::errorOf(methods));
   }
 
   return boxpp::ServiceResult<PaymentAccounts>::of(paymentAccountsOf(*methods.value));

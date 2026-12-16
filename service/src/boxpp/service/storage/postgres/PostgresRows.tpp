@@ -16,11 +16,11 @@ StorageResult<Id> idFrom(const std::int64_t raw, const std::string_view table) n
 {
   if (raw < 0)
   {
-    return StorageResult<Id>::fail(corrupt(table, "a negative id"));
+    return StorageResult<Id>::ofError(corrupt(table, "a negative id"));
   }
 
   const ValueResult<Id> id = Id::create(static_cast<std::uint64_t>(raw));
-  return id.value ? StorageResult<Id>::of(*id.value) : StorageResult<Id>::fail(corrupt(table, id.error.value_or("refused")));
+  return id.value ? StorageResult<Id>::of(*id.value) : StorageResult<Id>::ofError(corrupt(table, id.error.value_or("refused")));
 }
 
 template<typename Rows>
@@ -37,7 +37,7 @@ StorageResult<ModelOf<Validator>> modelFrom(const Row& row, const std::string_vi
   const typename Validator::CreateResult made = Validator::read(reader);
   if (!made.model)
   {
-    return StorageResult<ModelOf<Validator>>::fail(corrupt(table, made.error.value_or("refused")));
+    return StorageResult<ModelOf<Validator>>::ofError(corrupt(table, made.error.value_or("refused")));
   }
 
   return StorageResult<ModelOf<Validator>>::of(*made.model);
@@ -51,7 +51,7 @@ StorageResult<void> eachModel(Rows&& result, const std::string_view table, AddRo
     const StorageResult<ModelOf<Validator>> model = modelFrom<Validator>(row, table);
     if (!model.ok())
     {
-      return StorageResult<void>::fail(failureOf(model));
+      return StorageResult<void>::ofError(errorOf(model));
     }
 
     if (const StorageResult<void> refused = add(row, *model.value); !refused.ok())
@@ -75,7 +75,7 @@ StorageResult<std::vector<ModelOf<Validator>>> modelsFrom(Rows&& result, const s
                                                           return StorageResult<void>::of();
                                                         });
   return read.ok() ? StorageResult<std::vector<ModelOf<Validator>>>::of(std::move(models))
-                   : StorageResult<std::vector<ModelOf<Validator>>>::fail(failureOf(read));
+                   : StorageResult<std::vector<ModelOf<Validator>>>::ofError(errorOf(read));
 }
 
 template<typename Validator, typename Rows>
@@ -89,7 +89,7 @@ StorageResult<std::optional<ModelOf<Validator>>> firstModel(Rows&& result, const
 
   const StorageResult<ModelOf<Validator>> model = modelFrom<Validator>(*row, table);
   return model.ok() ? StorageResult<std::optional<ModelOf<Validator>>>::of(*model.value)
-                    : StorageResult<std::optional<ModelOf<Validator>>>::fail(failureOf(model));
+                    : StorageResult<std::optional<ModelOf<Validator>>>::ofError(errorOf(model));
 }
 
 } // namespace boxpp

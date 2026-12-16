@@ -1,14 +1,14 @@
 #include "billing/withdrawals/CancelByPrm.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 
 namespace billing::withdrawals
 {
 
-std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billing, const WithdrawalDecision& request) noexcept
+std::optional<boxpp::ServiceError> cancelWithdrawalByPrm(const BillingService& billing, const WithdrawalDecision& request) noexcept
 {
   // TODO(billing): today an empty or missing withdrawal_request_uuid answered 400
   // NoRequestedTransactionsToApproveWithdrawalByPrm "transaction not found"; here boxpp refuses the body
@@ -22,12 +22,12 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
         tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(original));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
       }
 
       if (!*original.value)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
@@ -40,7 +40,7 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
     });
   if (!cancelled.ok())
   {
-    return cancelled.failure;
+    return cancelled.error;
   }
 
   return std::nullopt;

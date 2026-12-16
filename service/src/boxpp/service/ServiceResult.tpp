@@ -3,7 +3,7 @@
 #include <optional>
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -14,8 +14,8 @@ template<typename T>
 ServiceResult<T> ServiceResult<T>::of(T value) noexcept
 {
   return ServiceResult{
-    .value   = std::move(value),
-    .failure = std::nullopt,
+    .value = std::move(value),
+    .error = std::nullopt,
   };
 }
 
@@ -25,7 +25,7 @@ ServiceResult<T> ServiceResult<T>::of(const CreateResult<Made>& made) noexcept
 {
   if (!made.model)
   {
-    return fail(internal(made.error.value_or("no model")));
+    return ofError(internal(made.error.value_or("no model")));
   }
 
   return of(*made.model);
@@ -37,25 +37,25 @@ ServiceResult<T> ServiceResult<T>::of(const StorageResult<Stored>& stored) noexc
 {
   if (!stored.ok() || !stored.value)
   {
-    return fail(asFailure(failureOf(stored)));
+    return ofError(asServiceError(errorOf(stored)));
   }
 
   return of(*stored.value);
 }
 
 template<typename T>
-ServiceResult<T> ServiceResult<T>::fail(Failure failure) noexcept
+ServiceResult<T> ServiceResult<T>::ofError(ServiceError failure) noexcept
 {
   return ServiceResult{
-    .value   = std::nullopt,
-    .failure = std::move(failure),
+    .value = std::nullopt,
+    .error = std::move(failure),
   };
 }
 
 template<typename T>
-ServiceResult<T> ServiceResult<T>::fail(const StorageFailure& failure) noexcept
+ServiceResult<T> ServiceResult<T>::ofError(const StorageError& failure) noexcept
 {
-  return fail(asFailure(failure));
+  return ofError(asServiceError(failure));
 }
 
 template<typename T>

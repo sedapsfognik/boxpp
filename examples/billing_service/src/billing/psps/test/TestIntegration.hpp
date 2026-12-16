@@ -27,10 +27,10 @@ public:
 
 private:
   /// POST /test/deposit_webhook: the body as a TestDepositWebhook, then TestWebhooks' recordDepositCallback.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   /// POST /test/withdrawal_webhook: the body as a TestWithdrawalWebhook, then recordWithdrawalCallback.
-  std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
 };

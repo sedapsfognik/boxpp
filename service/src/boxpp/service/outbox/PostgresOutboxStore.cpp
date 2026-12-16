@@ -10,7 +10,7 @@
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
-#include <boxpp/service/storage/postgres/PostgresFailures.hpp>
+#include <boxpp/service/storage/postgres/PostgresErrors.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
 #include <libpq-fe.h>
@@ -61,7 +61,7 @@ StorageResult<std::int64_t> PostgresOutboxStore::add(const NewOutboxCallData& ca
   const std::vector<Row>* const rows = valueOf(inserted);
   if (!rows)
   {
-    return StorageResult<std::int64_t>::fail(failureOf(inserted));
+    return StorageResult<std::int64_t>::ofError(errorOf(inserted));
   }
 
   const Row* const row                     = firstOf(*rows);
@@ -69,7 +69,7 @@ StorageResult<std::int64_t> PostgresOutboxStore::add(const NewOutboxCallData& ca
   const std::optional<std::int64_t> number = id ? detail::numberFromText<std::int64_t>(*id) : std::nullopt;
   if (!number)
   {
-    return StorageResult<std::int64_t>::fail(StorageFault::Corrupt, sql_.database() + ": boxpp_outbox insert returned no id");
+    return StorageResult<std::int64_t>::ofError(StorageErrorType::Corrupt, sql_.database() + ": boxpp_outbox insert returned no id");
   }
 
   return StorageResult<std::int64_t>::of(*number);
@@ -83,7 +83,7 @@ StorageResult<std::vector<std::int64_t>> PostgresOutboxStore::dueCalls(const std
   const std::vector<Row>* const rows = valueOf(due);
   if (!rows)
   {
-    return StorageResult<std::vector<std::int64_t>>::fail(failureOf(due));
+    return StorageResult<std::vector<std::int64_t>>::ofError(errorOf(due));
   }
 
   std::vector<std::int64_t> ids;
@@ -110,7 +110,7 @@ StorageResult<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverabl
   const std::vector<Row>* const rows = valueOf(locked);
   if (!rows)
   {
-    return StorageResult<std::optional<OutboxCallData>>::fail(failureOf(locked));
+    return StorageResult<std::optional<OutboxCallData>>::ofError(errorOf(locked));
   }
 
   const Row* const row = firstOf(*rows);
@@ -128,8 +128,8 @@ StorageResult<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverabl
   const std::optional<std::string> request          = columnAt(*row, 3);
   if (!idNumber || !attemptsNumber || !client || !endpoint || !request)
   {
-    return StorageResult<std::optional<OutboxCallData>>::fail(StorageFault::Corrupt,
-                                                              sql_.database() + ": boxpp_outbox row " + std::to_string(id) + " breaks its columns");
+    return StorageResult<std::optional<OutboxCallData>>::ofError(StorageErrorType::Corrupt,
+                                                                 sql_.database() + ": boxpp_outbox row " + std::to_string(id) + " breaks its columns");
   }
 
   const CreateResult<OutboxCallData> call = OutboxCallDataValidator::create(OutboxCallData::Fields{
@@ -143,8 +143,8 @@ StorageResult<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverabl
   });
   if (!call.model)
   {
-    return StorageResult<std::optional<OutboxCallData>>::fail(
-      StorageFault::Corrupt, sql_.database() + ": boxpp_outbox row " + std::to_string(id) + ": " + call.error.value_or("refused"));
+    return StorageResult<std::optional<OutboxCallData>>::ofError(
+      StorageErrorType::Corrupt, sql_.database() + ": boxpp_outbox row " + std::to_string(id) + ": " + call.error.value_or("refused"));
   }
 
   return StorageResult<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(*call.model));
@@ -172,7 +172,7 @@ StorageResult<void> PostgresOutboxStore::markRetry(const std::int64_t id, const 
 StorageResult<void> PostgresOutboxStore::execute(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept
 {
   const StorageResult<std::vector<Row>> done = query(statement, parameters);
-  return done.ok() ? StorageResult<void>::of() : StorageResult<void>::fail(failureOf(done));
+  return done.ok() ? StorageResult<void>::of() : StorageResult<void>::ofError(errorOf(done));
 }
 
 StorageResult<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const std::string& statement,
@@ -181,7 +181,7 @@ StorageResult<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(
   PGconn* const connection = sql_.connection().native_handle();
   if (!connection)
   {
-    return StorageResult<std::vector<Row>>::fail(StorageFault::Failed, sql_.database() + " connection: none");
+    return StorageResult<std::vector<Row>>::ofError(StorageErrorType::Unavailable, sql_.database() + " connection: none");
   }
 
   std::vector<const char*> values;
@@ -200,13 +200,13 @@ StorageResult<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(
     const std::string message = result ? PQresultErrorMessage(result.get()) : PQerrorMessage(connection);
     if (PQstatus(connection) != CONNECTION_OK)
     {
-      return StorageResult<std::vector<Row>>::fail(StorageFault::Failed, sql_.database() + " connection: " + message);
+      return StorageResult<std::vector<Row>>::ofError(StorageErrorType::Unavailable, sql_.database() + " connection: " + message);
     }
 
-    const char* const state  = result ? PQresultErrorField(result.get(), PG_DIAG_SQLSTATE) : nullptr;
-    const StorageFault fault = postgresFault(state ? std::string_view(state) : std::string_view());
-    const bool busy          = fault == StorageFault::Retryable || fault == StorageFault::Failed;
-    return StorageResult<std::vector<Row>>::fail(fault, sql_.database() + (busy ? " busy: " : ": ") + message);
+    const char* const state     = result ? PQresultErrorField(result.get(), PG_DIAG_SQLSTATE) : nullptr;
+    const StorageErrorType type = postgresErrorType(state ? std::string_view(state) : std::string_view());
+    const bool busy             = type == StorageErrorType::Retryable || type == StorageErrorType::Unavailable;
+    return StorageResult<std::vector<Row>>::ofError(type, sql_.database() + (busy ? " busy: " : ": ") + message);
   }
 
   std::vector<Row> rows;
