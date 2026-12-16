@@ -1,20 +1,20 @@
 #pragma once
 
-#include "ledger/core/StorageFailures.hpp"
+#include <boxpp/service/storage/StorageFailures.hpp>
 
-namespace ledger
+namespace boxpp
 {
 
-template<class T>
+template<typename T>
 const T* valueOf(const StorageResult<T>& result) noexcept
 {
   return result.ok() ? &*result.value : nullptr;
 }
 
-template<class T>
+template<typename T>
 StorageFailure failureOf(const StorageResult<T>& result) noexcept
 {
   return result.failure ? *result.failure : storageFailure(StorageFault::Failed, "the storage returned no value");
 }
 
-} // namespace ledger
+} // namespace boxpp

@@ -48,14 +48,15 @@ std::string conversionErrorJson(const std::string& description) noexcept
 /// (getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-31).
 boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> byPrm = tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> byPrm =
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
   if (!byPrm.ok())
   {
     return byPrm;
   }
 
   const boxpp::Outcome<std::optional<PaymentTransactionData>> byRiskManager =
-    tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
   if (!byRiskManager.ok() || !*byRiskManager.value)
   {
     return !byRiskManager.ok() ? byRiskManager : byPrm;
@@ -194,7 +195,7 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
   if (!latest.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -231,8 +232,8 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
 
   const std::optional<billing_api::PayplaceTrxStatus> status = statusOf(attributes.status());
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> requested =
-    tx.latestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> requested = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
+    tx.latestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider));
   if (!requested.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*requested.failure);

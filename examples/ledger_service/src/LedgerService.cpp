@@ -1,9 +1,9 @@
 #include "LedgerService.hpp"
 
+#include "enums/StorageFault.hpp"
+#include "enums/StorageFaultConversions.hpp"
 #include "generated/cpp/enums/PostingResult.hpp"
 #include "generated/cpp/enums/PostingResultConversions.hpp"
-#include "generated/cpp/enums/StorageFault.hpp"
-#include "generated/cpp/enums/StorageFaultConversions.hpp"
 #include "generated/cpp/models/HealthResponseValidator.hpp"
 #include "generated/cpp/models/ReceiptValidator.hpp"
 #include "generated/cpp/models/core/LedgerOptionsValidator.hpp"
@@ -11,7 +11,6 @@
 #include "generated/cpp/models/settings/LedgerSettings.hpp"
 #include "generated/cpp/types/ServiceName.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
 #include "ledger/engine/StorageReader.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
@@ -26,6 +25,7 @@
 
 #include <boxpp/Fatal.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 // The service's lifetime, its health and how a posting becomes a Receipt.
@@ -132,11 +132,11 @@ bool LedgerService::onInit() noexcept
     return false;
   }
 
-  const ledger::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
-  const std::vector<std::string>* const differences              = ledger::valueOf(verified);
+  const boxpp::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
+  const std::vector<std::string>* const differences             = boxpp::valueOf(verified);
   if (!differences)
   {
-    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(ledger::failureOf(verified)));
+    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(boxpp::failureOf(verified)));
     return false;
   }
 
@@ -165,7 +165,7 @@ ledger::Ledger& LedgerService::engine() noexcept
   return ledger_;
 }
 
-ledger::StorageResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
 {
   return storage_->account(id);
 }
@@ -195,7 +195,7 @@ std::string LedgerService::refusalText(const PostingOutcome& outcome) noexcept
   return outcome.error() ? outcome.error()->value() : std::string();
 }
 
-std::string LedgerService::storageFailureText(const StorageFailure& failure) noexcept
+std::string LedgerService::storageFailureText(const boxpp::StorageFailure& failure) noexcept
 {
-  return ledger_api::toStringStd(failure.fault()) + ": " + failure.message().value();
+  return boxpp::toStringStd(failure.fault()) + ": " + failure.message();
 }

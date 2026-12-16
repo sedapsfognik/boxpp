@@ -1,11 +1,12 @@
 #pragma once
 
-#include "billing/core/Failures.hpp"
-
 #include <chrono>
 #include <utility>
 
+#include <boxpp/service/Failures.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
+#include <boxpp/service/storage/StorageFailures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace billing
 {
@@ -16,13 +17,13 @@ boxpp::Outcome<T> BillingStorage::write(const std::function<boxpp::Outcome<T>(Bi
   std::optional<boxpp::PostgresConnectionGuard> guard = lend();
   if (!guard)
   {
-    return boxpp::Outcome<T>::fail(unavailable("postgres 'billing' is not connected"));
+    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Failed, "postgres 'billing' is not connected")));
   }
 
   boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'", outbox_);
-  if (const std::optional<boxpp::Failure> begun = sql.begin(std::chrono::seconds(2)))
+  if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok())
   {
-    return boxpp::Outcome<T>::fail(*begun);
+    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::failureOf(begun)));
   }
 
   BillingTx tx(sql, ledgerAdmin_, events_);
@@ -33,9 +34,9 @@ boxpp::Outcome<T> BillingStorage::write(const std::function<boxpp::Outcome<T>(Bi
     return outcome;
   }
 
-  if (const std::optional<boxpp::Failure> committed = sql.commit())
+  if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok())
   {
-    return boxpp::Outcome<T>::fail(*committed);
+    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::failureOf(committed)));
   }
 
   return outcome;
@@ -47,7 +48,21 @@ boxpp::Outcome<T> BillingStorage::read(const std::function<boxpp::Outcome<T>(Bil
   std::optional<boxpp::PostgresConnectionGuard> guard = lend();
   if (!guard)
   {
-    return boxpp::Outcome<T>::fail(unavailable("postgres 'billing' is not connected"));
+    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Failed, "postgres 'billing' is not connected")));
+  }
+
+  boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'");
+  BillingTx tx(sql, ledgerAdmin_, events_);
+  return work(tx);
+}
+
+template<class T>
+boxpp::StorageResult<T> BillingStorage::readStored(const std::function<boxpp::StorageResult<T>(BillingTx&)>& work) const noexcept
+{
+  std::optional<boxpp::PostgresConnectionGuard> guard = lend();
+  if (!guard)
+  {
+    return boxpp::StorageResult<T>::fail(boxpp::StorageFault::Failed, "postgres 'billing' is not connected");
   }
 
   boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'");

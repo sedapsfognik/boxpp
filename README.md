@@ -1698,6 +1698,20 @@ for their transports. `boxpp::Outcome<void>` is an operation with no value (an H
 an `RmqAck`, a job). `Outcome<T>::of({})` is T's empty value (an empty list): only `of(T)` takes a
 braced value, so it never means the `CreateResult` overload.
 
+A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageResult.hpp>`): the
+value, or a `boxpp::StorageFailure` (boxpp's model: a `StorageFault` — `Failed`, `Retryable`,
+`Duplicate`, `ConcurrencyViolation`, `Corrupt` — and a message); `StorageResult<void>` for a call with
+no value. `Outcome<T>::of(storageResult)` turns it into an operation's outcome, the failure as
+`boxpp::asFailure()` maps its fault (`Failed`/`Retryable`/`Duplicate` Unavailable,
+`ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
+
+```cpp
+boxpp::Outcome<Note> DemoService::note(const boxpp::Uuid& publicId) noexcept
+{
+  return boxpp::Outcome<Note>::of(storage_.note(publicId));   // StorageResult<Note>
+}
+```
+
 ### Batches: a list body answered item by item (207)
 
 An endpoint whose body is a `json::array<Model>` and whose 2xx is `207: json::array<Answer>`

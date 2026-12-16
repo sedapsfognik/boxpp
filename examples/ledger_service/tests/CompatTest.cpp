@@ -35,7 +35,6 @@
 #include "WithdrawalRequestedValidator.hpp"
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/JournalEntries.hpp"
@@ -70,6 +69,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <gtest/gtest.h>
 
 using namespace ledger;
@@ -524,8 +524,8 @@ test::RollbackTargets targetsOf(MemoryLedger& memoryLedger, const std::vector<st
 {
   const auto accountOf = [&memoryLedger](const AccountId& id) noexcept -> std::optional<Account>
   {
-    const StorageResult<std::optional<AccountData>> stored = memoryLedger.storage->account(id);
-    const std::optional<AccountData>* const data           = ledger::valueOf(stored);
+    const boxpp::StorageResult<std::optional<AccountData>> stored = memoryLedger.storage->account(id);
+    const std::optional<AccountData>* const data                  = boxpp::valueOf(stored);
     return data && data->has_value() ? std::optional<Account>(AccountDataValidator::toAccount(**data)) : std::nullopt;
   };
   test::RollbackTargets targets;

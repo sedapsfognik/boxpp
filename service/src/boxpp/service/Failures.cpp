@@ -1,4 +1,5 @@
 #include "enums/FailureKindConversions.hpp"
+#include "enums/StorageFaultConversions.hpp"
 #include "generated/cpp/boxpp/FailureValidator.hpp"
 
 #include <cstdint>
@@ -56,6 +57,24 @@ Failure badGateway(const std::string& message, const std::optional<std::string>&
 Failure internal(const std::string& message, const std::optional<std::string>& code) noexcept
 {
   return failure(FailureKind::Internal, message, code);
+}
+
+Failure asFailure(const StorageFailure& storageFailure) noexcept
+{
+  const std::string code = toStringStd(storageFailure.fault());
+  switch (storageFailure.fault())
+  {
+    case StorageFault::Failed:
+    case StorageFault::Retryable:
+    case StorageFault::Duplicate:
+      return unavailable(storageFailure.message(), code);
+    case StorageFault::ConcurrencyViolation:
+    case StorageFault::Corrupt:
+    case StorageFault::Rejected:
+      return internal(storageFailure.message(), code);
+  }
+
+  return internal(storageFailure.message(), code);
 }
 
 std::uint16_t failureStatus(const FailureKind kind) noexcept

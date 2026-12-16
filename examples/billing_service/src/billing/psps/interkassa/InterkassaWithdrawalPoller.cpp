@@ -92,7 +92,8 @@ std::optional<std::uint64_t> interkassaIdOf(const PaymentTransactionData& row) n
 boxpp::Outcome<std::vector<PaymentTransactionData>>
 pendingWithdrawals(BillingService& billing, const InterkassaSettings& settings, const std::vector<billing_api::TransactionType>& types) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().latestRowsWithTypes(types);
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows =
+    boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().latestRowsWithTypes(types));
   if (!rows.ok())
   {
     return rows;
@@ -144,7 +145,7 @@ boxpp::Outcome<PlayerPaymentMethodData> answerAsMethod(BillingTx& tx, const Paym
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  return tx.savePaymentMethodByData(*method.model);
+  return boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethodByData(*method.model));
 }
 
 /// The next row of a polled withdrawal: `pending`'s payment, player and money, the new type.
@@ -185,7 +186,8 @@ boxpp::Outcome<NewPaymentTransactionData> polledRow(const PaymentTransactionData
 /// it). TODO(billing): review — changed from today: today's poller wrote without a lock or a check.
 boxpp::Outcome<bool> stillPending(BillingTx& tx, const PaymentTransactionData& pending) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(pending.uuid()));
   if (!latest.ok())
   {
     return boxpp::Outcome<bool>::fail(*latest.failure);

@@ -7,7 +7,6 @@
 #include <boxpp/service/outbox/Outbox.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/rmq/RmqClient.hpp>
-#include <sqlpp11/postgresql/exception.h>
 
 namespace boxpp
 {
@@ -31,26 +30,26 @@ SqlTransaction::~SqlTransaction() noexcept
   }
 }
 
-std::optional<Failure> SqlTransaction::begin(const std::chrono::milliseconds lockTimeout) noexcept
+StorageResult<void> SqlTransaction::begin(const std::chrono::milliseconds lockTimeout) noexcept
 {
-  if (const std::optional<Failure> begun = execute("BEGIN"))
+  if (const StorageResult<void> begun = execute("BEGIN"); !begun.ok())
   {
     return begun;
   }
 
   open_ = true;
-  if (const std::optional<Failure> timeout = execute("SET LOCAL lock_timeout = '" + std::to_string(lockTimeout.count()) + "ms'"))
+  if (const StorageResult<void> timeout = execute("SET LOCAL lock_timeout = '" + std::to_string(lockTimeout.count()) + "ms'"); !timeout.ok())
   {
     rollback();
     return timeout;
   }
 
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
-std::optional<Failure> SqlTransaction::commit() noexcept
+StorageResult<void> SqlTransaction::commit() noexcept
 {
-  if (const std::optional<Failure> committed = execute("COMMIT"))
+  if (const StorageResult<void> committed = execute("COMMIT"); !committed.ok())
   {
     rollback();
     return committed;
@@ -63,7 +62,7 @@ std::optional<Failure> SqlTransaction::commit() noexcept
     outbox_->deliverAfterCommit(*this, written);
   }
 
-  return std::nullopt;
+  return StorageResult<void>::of();
 }
 
 void SqlTransaction::rollback() noexcept
@@ -96,34 +95,19 @@ std::optional<Failure> SqlTransaction::writeCall(const NewOutboxCallData& call) 
   return std::nullopt;
 }
 
-std::optional<Failure> SqlTransaction::execute(const std::string& sql) noexcept
+StorageResult<void> SqlTransaction::execute(const std::string& sql) noexcept
 {
   return guarded(
-    [this, &sql]() -> std::optional<Failure>
+    [this, &sql]() -> StorageResult<void>
     {
       connection().execute(sql);
-      return std::nullopt;
+      return StorageResult<void>::of();
     });
 }
 
-std::optional<Failure> SqlTransaction::guarded(const std::function<std::optional<Failure>()>& work) const noexcept
+StorageResult<void> SqlTransaction::guarded(const std::function<StorageResult<void>()>& work) const noexcept
 {
-  try // nothrow: sqlpp11
-  {
-    return work();
-  }
-  catch (const sqlpp::postgresql::broken_connection& error)
-  {
-    return unavailable(database_ + " connection: " + error.what());
-  }
-  catch (const sqlpp::postgresql::sql_error& error)
-  {
-    return retryable(error.what()) ? unavailable(database_ + " busy: " + error.what()) : internal(database_ + ": " + error.what());
-  }
-  catch (const std::exception& error)
-  {
-    return internal(database_ + ": " + error.what());
-  }
+  return guardedPostgres<void>(database_, work);
 }
 
 sqlpp::postgresql::connection& SqlTransaction::connection() noexcept
@@ -134,12 +118,6 @@ sqlpp::postgresql::connection& SqlTransaction::connection() noexcept
 const std::string& SqlTransaction::database() const noexcept
 {
   return database_;
-}
-
-bool SqlTransaction::retryable(const std::string& message) noexcept
-{
-  return message.find("deadlock detected") != std::string::npos || message.find("could not serialize access") != std::string::npos ||
-         message.find("lock timeout") != std::string::npos || message.find("canceling statement due to lock timeout") != std::string::npos;
 }
 
 } // namespace boxpp

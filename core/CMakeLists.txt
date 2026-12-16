@@ -455,12 +455,15 @@ if(BOXPP_BUILD_TESTS)
         # HandlerGuard.hpp (the handler boundary) logs through spdlog.
         find_package(spdlog REQUIRED)
         target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram spdlog::spdlog)
-        # boxpp::Failure (boxpp_service_models), its builders and boxpp::Outcome (FailuresTest.cpp);
+        # boxpp::Failure (boxpp_service_models), its builders and boxpp::Outcome (FailuresTest.cpp), and
+        # boxpp::StorageResult, which an Outcome is made from (StorageResultTest.cpp);
         # how at-least-once calls are delivered, over an in-memory boxpp_outbox (outbox/OutboxDeliveryTest.cpp,
         # OutboxSettings from boxpp_service_settings).
         set(BOXPP_TESTS_SERVICE_MODEL_SOURCES
             ${BOXPP_SERVICE_SRC_DIR}/Failures.cpp
             ${BOXPP_SERVICE_SRC_DIR}/Outcome.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/storage/StorageFailures.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/storage/StorageResult.cpp
             ${BOXPP_SERVICE_SRC_DIR}/outbox/Deliveries.cpp
             ${BOXPP_SERVICE_SRC_DIR}/outbox/OutboxDelivery.cpp)
         target_sources(boxpp_core_tests PRIVATE ${BOXPP_TESTS_SERVICE_MODEL_SOURCES})

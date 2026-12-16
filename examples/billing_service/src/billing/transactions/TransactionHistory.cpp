@@ -70,7 +70,8 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> searched(BillingService& bil
 
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().allPlayerRows(player);
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows =
+    boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().allPlayerRows(player));
   if (!rows.ok())
   {
     return rows;

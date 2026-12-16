@@ -140,7 +140,7 @@ BadRequest, NotFound, Conflict, Unavailable, BadGateway, Internal) are generated
 into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures.hpp>` holds the
 builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
 500) and `failureText`; `<boxpp/service/Outcome.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
-`value`, `failure`; `Outcome<void>` for no value; `of(CreateResult)` makes a refused model an
+`value`, `failure`; `Outcome<void>` for no value; `of(StorageResult)` answers a storage call (`asFailure`); `of(CreateResult)` makes a refused model an
 Internal failure, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
 `Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
 (`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
@@ -204,15 +204,28 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **The storage is written by AI and performance-tested**, so its size is not a concern: one
   header and one `.cpp` (with `detail/` helpers) may grow as large as the data needs. There is no
   storage spec or generator; the tables it uses are generated from the committed `schema.sql`.
+- **A storage call answers a `boxpp::StorageResult<T>`** (`storage/StorageResult.hpp`, the library
+  `boxpp_storage`, so a service's storage library links it without the runtime): the value, or a
+  `boxpp::StorageFailure` — boxpp's own model (`service/spec/models/StorageFailure.yaml`), a
+  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt) and a message —
+  built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
+  `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
+  COMMIT): `of()` or `fail(…)`, checked with `ok()`. The service turns it into its Outcome in one line,
+  `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed,
+  Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and Rejected Internal, the fault
+  the code.
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
-  connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()` (the one catch
-  of sqlpp11, its exceptions a `Failure` naming the database: Unavailable for a broken connection or a
-  dead transaction, Internal otherwise), `commit()` / `rollback()`, rolled back if dropped open; begun
+  connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()`, `commit()` /
+  `rollback()`, rolled back if dropped open, every call a `StorageResult`; begun
   with the service's `Outbox`, it writes at-least-once calls and delivers them after its commit (below). A
   storage never writes its own BEGIN/COMMIT runner or sqlpp11 catch around it (billing's
   `BillingStorage` uses it). The ledger's `PostgresTx` is the exception, on purpose: it sends BEGIN
-  with its first statement and COMMIT with its last (libpq pipeline, one round trip each), and its
-  failures are the engine's `StorageFault`s (Duplicate, Retryable), which its retry loop needs.
+  with its first statement and COMMIT with its last (libpq pipeline, one round trip each).
+- **sqlpp11 is caught in one place: `boxpp::guardedPostgres<T>(database, work)`**
+  (`storage/postgres/GuardedPostgres.hpp`, library `boxpp_storage_postgres`), which `SqlTransaction`
+  and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the
+  database (`postgresFailure`): a broken connection or a lock timeout Failed, a deadlock or a
+  serialization failure Retryable, a unique violation Duplicate, any other refused statement Rejected.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the

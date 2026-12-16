@@ -18,6 +18,7 @@
 #include <optional>
 
 #include <boxpp/model/CreateResult.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace boxpp
 {
@@ -34,6 +35,10 @@ struct Outcome
   /// `of({})` (an empty vector, a model's Fields), can't also mean a CreateResult and is T's.
   template<typename Made>
   static Outcome of(const CreateResult<Made>& made) noexcept;
+  /// What its storage answered: the value, or the storage failure as asFailure() maps it. `Stored` is
+  /// T, a template for the same reason as CreateResult's.
+  template<typename Stored>
+  static Outcome of(const StorageResult<Stored>& stored) noexcept;
   /// Why there is no value.
   static Outcome fail(Failure failure) noexcept;
 
@@ -49,6 +54,8 @@ struct Outcome<void>
 {
   /// Done.
   static Outcome of() noexcept;
+  /// What its storage answered: done, or the storage failure as asFailure() maps it.
+  static Outcome of(const StorageResult<void>& stored) noexcept;
   /// Why it wasn't done.
   static Outcome fail(Failure failure) noexcept;
 

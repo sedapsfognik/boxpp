@@ -23,8 +23,8 @@ namespace
 {
 
 // Σ balance per money config of the accounts (of one type, or all), ascending by money config.
-StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<AccountId, AccountData>& accounts,
-                                                           const std::optional<AccountType>& onlyType) noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<AccountId, AccountData>& accounts,
+                                                                  const std::optional<AccountType>& onlyType) noexcept
 {
   std::map<MoneyConfig, Cents> sums;
   for (const auto& [id, account] : accounts)
@@ -39,7 +39,8 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     const std::optional<Cents> next = checked::add(sum, account.balance());
     if (!next)
     {
-      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed, "the balances of money config " + moneyConfig.toJson() + " overflow");
+      return boxpp::StorageResult<std::vector<MoneyConfigSumData>>::fail(boxpp::StorageFault::Failed,
+                                                                         "the balances of money config " + moneyConfig.toJson() + " overflow");
     }
 
     sum = *next;
@@ -56,7 +57,7 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
                                           "a sum of balances"));
   }
 
-  return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(moneyConfigSums));
+  return boxpp::StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(moneyConfigSums));
 }
 
 } // namespace
@@ -67,25 +68,25 @@ MemoryStorage::MemoryStorage() noexcept : tables_(std::make_unique<MemoryTables>
 
 MemoryStorage::~MemoryStorage() noexcept = default;
 
-StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin() noexcept
+boxpp::StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin() noexcept
 {
-  return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<MemoryTx>(mutex_, *tables_));
+  return boxpp::StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<MemoryTx>(mutex_, *tables_));
 }
 
-StorageResult<std::optional<AccountData>> MemoryStorage::findAccount(const Account& account) noexcept
+boxpp::StorageResult<std::optional<AccountData>> MemoryStorage::findAccount(const Account& account) noexcept
 {
   const std::lock_guard lock(mutex_);
   const AccountId* const id = boxpp::valueAt(tables_->accountIds, account);
-  return id ? copyOf(tables_->accounts, *id) : StorageResult<std::optional<AccountData>>::of(std::nullopt);
+  return id ? copyOf(tables_->accounts, *id) : boxpp::StorageResult<std::optional<AccountData>>::of(std::nullopt);
 }
 
-StorageResult<std::optional<AccountData>> MemoryStorage::account(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> MemoryStorage::account(const AccountId& id) noexcept
 {
   const std::lock_guard lock(mutex_);
   return copyOf(tables_->accounts, id);
 }
 
-StorageResult<std::vector<AccountData>> MemoryStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
+boxpp::StorageResult<std::vector<AccountData>> MemoryStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
 {
   const std::lock_guard lock(mutex_);
   const std::set<AccountType> wanted(types.begin(), types.end());
@@ -98,23 +99,23 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsOfOwner(const Own
     }
   }
 
-  return StorageResult<std::vector<AccountData>>::of(std::move(owned));
+  return boxpp::StorageResult<std::vector<AccountData>>::of(std::move(owned));
 }
 
-StorageResult<std::optional<JournalEntryData>> MemoryStorage::journalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> MemoryStorage::journalEntry(const JournalEntryId& id) noexcept
 {
   const std::lock_guard lock(mutex_);
   return copyOf(tables_->journalEntries, id);
 }
 
-StorageResult<std::vector<JournalEntryId>> MemoryStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> MemoryStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
 {
   const std::lock_guard lock(mutex_);
-  return StorageResult<std::vector<JournalEntryId>>::of(linkedTo(tables_->journalEntriesByLink, link));
+  return boxpp::StorageResult<std::vector<JournalEntryId>>::of(linkedTo(tables_->journalEntriesByLink, link));
 }
 
-StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                 const LedgerOperation ledgerOperation) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
+                                                                                        const LedgerOperation ledgerOperation) noexcept
 {
   const std::lock_guard lock(mutex_);
   std::optional<JournalEntryId> latest;
@@ -137,10 +138,10 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
     }
   }
 
-  return StorageResult<std::optional<JournalEntryId>>::of(latest);
+  return boxpp::StorageResult<std::optional<JournalEntryId>>::of(latest);
 }
 
-StorageResult<std::vector<TransferData>> MemoryStorage::transfersOf(const AccountId& account, std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<TransferData>> MemoryStorage::transfersOf(const AccountId& account, std::uint64_t limit) noexcept
 {
   const std::lock_guard lock(mutex_);
   std::vector<TransferData> accountTransfers;
@@ -157,34 +158,34 @@ StorageResult<std::vector<TransferData>> MemoryStorage::transfersOf(const Accoun
     }
   }
 
-  return StorageResult<std::vector<TransferData>>::of(std::move(accountTransfers));
+  return boxpp::StorageResult<std::vector<TransferData>>::of(std::move(accountTransfers));
 }
 
-StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept
 {
   const std::lock_guard lock(mutex_);
-  return StorageResult<std::vector<AccountData>>::of(rowsAfter(tables_->accounts, after, limit));
+  return boxpp::StorageResult<std::vector<AccountData>>::of(rowsAfter(tables_->accounts, after, limit));
 }
 
-StorageResult<std::vector<JournalEntryData>> MemoryStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<JournalEntryData>> MemoryStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept
 {
   const std::lock_guard lock(mutex_);
-  return StorageResult<std::vector<JournalEntryData>>::of(rowsAfter(tables_->journalEntries, after, limit));
+  return boxpp::StorageResult<std::vector<JournalEntryData>>::of(rowsAfter(tables_->journalEntries, after, limit));
 }
 
-StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsByMoneyConfig() noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsByMoneyConfig() noexcept
 {
   const std::lock_guard lock(mutex_);
   return balanceSums(tables_->accounts, std::nullopt);
 }
 
-StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsOfType(AccountType type) noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsOfType(AccountType type) noexcept
 {
   const std::lock_guard lock(mutex_);
   return balanceSums(tables_->accounts, type);
 }
 
-StorageResult<std::vector<CheckpointData>> MemoryStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<CheckpointData>> MemoryStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
 {
   const std::lock_guard lock(mutex_);
   std::vector<CheckpointData> checkpoints;
@@ -196,10 +197,10 @@ StorageResult<std::vector<CheckpointData>> MemoryStorage::checkpointsOf(const st
     }
   }
 
-  return StorageResult<std::vector<CheckpointData>>::of(std::move(checkpoints));
+  return boxpp::StorageResult<std::vector<CheckpointData>>::of(std::move(checkpoints));
 }
 
-StorageResult<std::vector<PostingData>> MemoryStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<PostingData>> MemoryStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
   const std::lock_guard lock(mutex_);
   std::vector<PostingData> postingsAfter;
@@ -219,10 +220,10 @@ StorageResult<std::vector<PostingData>> MemoryStorage::postingsSinceCheckpoints(
     }
   }
 
-  return StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
+  return boxpp::StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
 }
 
-StorageStatus MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
+boxpp::StorageResult<void> MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
 {
   const std::lock_guard lock(mutex_);
   for (const CheckpointData& checkpoint : checkpoints)
@@ -230,12 +231,12 @@ StorageStatus MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& 
     tables_->checkpoints.insert_or_assign(checkpoint.account_id(), checkpoint);
   }
 
-  return std::nullopt;
+  return boxpp::StorageResult<void>::of();
 }
 
-StorageResult<std::vector<std::string>> MemoryStorage::verifyCatalog(const Catalog& /*catalog*/) noexcept
+boxpp::StorageResult<std::vector<std::string>> MemoryStorage::verifyCatalog(const Catalog& /*catalog*/) noexcept
 {
-  return StorageResult<std::vector<std::string>>::of({});
+  return boxpp::StorageResult<std::vector<std::string>>::of({});
 }
 
 void MemoryStorage::tamperBalance(const AccountId& id, const Cents& balance) noexcept

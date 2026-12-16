@@ -8,13 +8,12 @@
 #include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
-#include "ledger/core/StorageResultAccess.hpp"
+#include "ledger/storage/LedgerDatabase.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 #include "ledger/storage/detail/PostgresTx.hpp"
-#include "ledger/storage/detail/SqlppBoundary.hpp"
 
 #include <chrono>
 #include <map>
@@ -22,6 +21,8 @@
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -39,51 +40,34 @@ SQLPP_ALIAS_PROVIDER(sum)
 SQLPP_ALIAS_PROVIDER(latest)
 
 // A connection from the source; a source that throws or lends nothing is a Failed result.
-StorageResult<Lease> borrow(const PostgresStorage::ConnectionSource& source) noexcept
+boxpp::StorageResult<Lease> borrow(const PostgresStorage::ConnectionSource& source) noexcept
 {
-  return guarded<Lease>(
-    [&]
-    {
-      Lease lease = source ? source() : Lease{};
-      return lease.connection ? StorageResult<Lease>::of(std::move(lease)) : StorageResult<Lease>::fail(StorageFault::Failed, "no postgres connection");
-    });
+  return boxpp::guardedPostgres<Lease>(ledgerDatabase,
+                                       [&]
+                                       {
+                                         Lease lease = source ? source() : Lease{};
+                                         return lease.connection ? boxpp::StorageResult<Lease>::of(std::move(lease))
+                                                                 : boxpp::StorageResult<Lease>::fail(boxpp::StorageFault::Failed, "no postgres connection");
+                                       });
 }
 
-// `query` on a borrowed connection, guarded.
+// `query` on a borrowed connection, guarded. T may be void (a statement with no value).
 template<class T>
-StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
-                                const std::function<StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
+boxpp::StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
+                                       const std::function<boxpp::StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
 {
-  const StorageResult<Lease> lease                = borrow(source);
+  const boxpp::StorageResult<Lease> lease         = borrow(source);
   sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
   if (!connection)
   {
-    return StorageResult<T>::fail(failureOf(lease));
+    return boxpp::StorageResult<T>::fail(failureOf(lease));
   }
 
-  return guarded<T>(
-    [&]
-    {
-      return query(*connection);
-    });
-}
-
-// The same for a query that returns no value.
-StorageStatus withConnectionStatus(const PostgresStorage::ConnectionSource& source,
-                                   const std::function<StorageStatus(sqlpp::postgresql::connection&)>& query) noexcept
-{
-  const StorageResult<Lease> lease                = borrow(source);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
-  if (!connection)
-  {
-    return failureOf(lease);
-  }
-
-  return guardedStatus(
-    [&]
-    {
-      return query(*connection);
-    });
+  return boxpp::guardedPostgres<T>(ledgerDatabase,
+                                   [&]
+                                   {
+                                     return query(*connection);
+                                   });
 }
 
 // --- verifyCatalog: a catalog table as id → its columns, joined by '|' ---------------------------
@@ -226,17 +210,17 @@ PostgresStorage::PostgresStorage(ConnectionSource source, ledger_api::DbLockTime
 {
 }
 
-StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
+boxpp::StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
 {
-  StorageResult<Lease> lease                      = borrow(source_);
+  boxpp::StorageResult<Lease> lease               = borrow(source_);
   sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
   if (!connection)
   {
-    return StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
+    return boxpp::StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
   }
 
   // BEGIN goes with the transaction's first statement (PostgresTx).
-  return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lease.value), *connection, dbLockTimeout_));
+  return boxpp::StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lease.value), *connection, dbLockTimeout_));
 }
 
 std::unique_ptr<StorageTx> PostgresStorage::join(sqlpp::postgresql::connection& callerConnection) noexcept
@@ -244,7 +228,7 @@ std::unique_ptr<StorageTx> PostgresStorage::join(sqlpp::postgresql::connection& 
   return std::make_unique<PostgresTx>(callerConnection);
 }
 
-StorageResult<std::optional<AccountData>> PostgresStorage::findAccount(const Account& account) noexcept
+boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::findAccount(const Account& account) noexcept
 {
   return withConnection<std::optional<AccountData>>(source_,
                                                     [&](sqlpp::postgresql::connection& connection)
@@ -253,7 +237,7 @@ StorageResult<std::optional<AccountData>> PostgresStorage::findAccount(const Acc
                                                     });
 }
 
-StorageResult<std::optional<AccountData>> PostgresStorage::account(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::account(const AccountId& id) noexcept
 {
   return withConnection<std::optional<AccountData>>(source_,
                                                     [&](sqlpp::postgresql::connection& connection)
@@ -262,11 +246,11 @@ StorageResult<std::optional<AccountData>> PostgresStorage::account(const Account
                                                     });
 }
 
-StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
+boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
 {
   if (types.empty())
   {
-    return StorageResult<std::vector<AccountData>>::of({});
+    return boxpp::StorageResult<std::vector<AccountData>>::of({});
   }
 
   return withConnection<std::vector<AccountData>>(source_,
@@ -288,7 +272,7 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const O
                                                   });
 }
 
-StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEntry(const JournalEntryId& id) noexcept
 {
   return withConnection<std::optional<JournalEntryData>>(source_,
                                                          [&](sqlpp::postgresql::connection& connection)
@@ -297,7 +281,7 @@ StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEntry(con
                                                          });
 }
 
-StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
 {
   return withConnection<std::vector<JournalEntryId>>(source_,
                                                      [&](sqlpp::postgresql::connection& connection)
@@ -311,17 +295,17 @@ StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink
                                                      });
 }
 
-StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                   const LedgerOperation ledgerOperation) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
+                                                                                          const LedgerOperation ledgerOperation) noexcept
 {
   if (accounts.empty())
   {
-    return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
+    return boxpp::StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
   }
 
   return withConnection<std::optional<JournalEntryId>>(
     source_,
-    [&](sqlpp::postgresql::connection& connection) -> StorageResult<std::optional<JournalEntryId>>
+    [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerPosting postings{};
       const db::ledger::LedgerJournalEntry journalEntries{};
@@ -332,15 +316,16 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntry
       const auto* const row = firstRow(found);
       if (!row || row->latest.is_null())
       {
-        return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
+        return boxpp::StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
 
-      const StorageResult<JournalEntryId> id = idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
-      return id.ok() ? StorageResult<std::optional<JournalEntryId>>::of(*id.value) : StorageResult<std::optional<JournalEntryId>>::fail(failureOf(id));
+      const boxpp::StorageResult<JournalEntryId> id = idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
+      return id.ok() ? boxpp::StorageResult<std::optional<JournalEntryId>>::of(*id.value)
+                     : boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(id));
     });
 }
 
-StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
 {
   return withConnection<std::vector<TransferData>>(source_,
                                                    [&](sqlpp::postgresql::connection& connection)
@@ -359,7 +344,7 @@ StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const Acco
                                                    });
 }
 
-StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
 {
   return withConnection<std::vector<AccountData>>(
     source_,
@@ -373,26 +358,26 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std
     });
 }
 
-StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
-                                                                                  const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
+                                                                                         const std::uint64_t limit) noexcept
 {
   return withConnection<std::vector<JournalEntryData>>(
     source_,
-    [&](sqlpp::postgresql::connection& connection) -> StorageResult<std::vector<JournalEntryData>>
+    [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<std::vector<JournalEntryData>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
-      const StorageResult<std::vector<JournalEntryHeaderData>> headers =
+      const boxpp::StorageResult<std::vector<JournalEntryHeaderData>> headers =
         modelsFrom<JournalEntryHeaderDataValidator>(connection(sqlpp::select(sqlpp::all_of(journalEntries))
                                                                  .from(journalEntries)
                                                                  .where(journalEntries.id > exclusiveLowerBound(afterId))
                                                                  .order_by(journalEntries.id.asc())
                                                                  .limit(limit)),
                                                     "ledger_journal_entry");
-      return headers.ok() ? withParts(connection, *headers.value) : StorageResult<std::vector<JournalEntryData>>::fail(failureOf(headers));
+      return headers.ok() ? withParts(connection, *headers.value) : boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(headers));
     });
 }
 
-StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMoneyConfig() noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMoneyConfig() noexcept
 {
   return withConnection<std::vector<MoneyConfigSumData>>(
     source_,
@@ -408,7 +393,7 @@ StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMon
     });
 }
 
-StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfType(const AccountType type) noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfType(const AccountType type) noexcept
 {
   return withConnection<std::vector<MoneyConfigSumData>>(
     source_,
@@ -424,11 +409,11 @@ StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfTyp
     });
 }
 
-StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
 {
   if (accounts.empty())
   {
-    return StorageResult<std::vector<CheckpointData>>::of({});
+    return boxpp::StorageResult<std::vector<CheckpointData>>::of({});
   }
 
   return withConnection<std::vector<CheckpointData>>(
@@ -442,11 +427,11 @@ StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf(const 
     });
 }
 
-StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
   if (accounts.empty())
   {
-    return StorageResult<std::vector<PostingData>>::of({});
+    return boxpp::StorageResult<std::vector<PostingData>>::of({});
   }
 
   return withConnection<std::vector<PostingData>>(source_,
@@ -464,11 +449,11 @@ StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceCheckpoint
                                                   });
 }
 
-StorageStatus PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
+boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
 {
   if (checkpoints.empty())
   {
-    return std::nullopt;
+    return boxpp::StorageResult<void>::of();
   }
 
   // One statement for the batch. sqlpp11 has no multi-row upsert, so it is text: only integers
@@ -483,14 +468,14 @@ StorageStatus PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +
                           " ON CONFLICT (account_id) DO UPDATE SET verified_seq = EXCLUDED.verified_seq,"
                           " verified_balance = EXCLUDED.verified_balance, verified_at = now()";
-  return withConnectionStatus(source_,
-                              [&](sqlpp::postgresql::connection& connection) -> StorageStatus
+  return withConnection<void>(source_,
+                              [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<void>
                               {
                                 return execute(connection, sql);
                               });
 }
 
-StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Catalog& catalog) noexcept
+boxpp::StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Catalog& catalog) noexcept
 {
   return withConnection<std::vector<std::string>>(source_,
                                                   [&](sqlpp::postgresql::connection& connection)
@@ -501,7 +486,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
                                                       differences, "account ref type", accountRefTypeRows(catalog), storedAccountRefTypeRows(connection));
                                                     addDifferences(differences, "link type", linkTypeRows(catalog), storedLinkTypeRows(connection));
                                                     addDifferences(differences, "account type", accountTypeRows(catalog), storedAccountTypeRows(connection));
-                                                    return StorageResult<std::vector<std::string>>::of(std::move(differences));
+                                                    return boxpp::StorageResult<std::vector<std::string>>::of(std::move(differences));
                                                   });
 }
 

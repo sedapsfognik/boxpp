@@ -2,7 +2,6 @@
 
 #include "generated/cpp/types/DbLockTimeout.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "support/ConnectTo.hpp"
 #include "support/PostgresSettings.hpp"
@@ -15,6 +14,9 @@
 #include <unistd.h>
 #include <utility>
 #include <vector>
+
+#include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 #include <system_error>
 
@@ -54,7 +56,7 @@ CreatedTestDb PostgresTestDb::create() noexcept
   };
 }
 
-const StorageStatus& PostgresTestDb::failure() const noexcept
+const std::optional<boxpp::StorageFailure>& PostgresTestDb::failure() const noexcept
 {
   return failure_;
 }
@@ -84,7 +86,7 @@ void PostgresTestDb::migrate() noexcept
   const TestConnection connected = connect();
   if (!connected.connection)
   {
-    keepFirstFailure(storageFailure(StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
+    keepFirstFailure(boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
     return;
   }
 
@@ -97,7 +99,8 @@ void PostgresTestDb::migrate() noexcept
 
   if (error)
   {
-    keepFirstFailure(storageFailure(StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
+    keepFirstFailure(
+      boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
     return;
   }
 
@@ -108,11 +111,11 @@ void PostgresTestDb::migrate() noexcept
   }
 }
 
-void PostgresTestDb::keepFirstFailure(const StorageStatus& status) noexcept
+void PostgresTestDb::keepFirstFailure(const boxpp::StorageResult<void>& status) noexcept
 {
-  if (status && !failure_)
+  if (!status.ok() && !failure_)
   {
-    failure_ = status;
+    failure_ = failureOf(status);
   }
 }
 

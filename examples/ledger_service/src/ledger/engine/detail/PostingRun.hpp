@@ -8,13 +8,12 @@
 #include "PostedTransfer.hpp"
 #include "PostingLegData.hpp"
 #include "PostingOutcome.hpp"
-#include "StorageFailure.hpp"
 #include "TransferLine.hpp"
+#include "generated/cpp/boxpp/StorageFailure.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
-#include "ledger/core/StorageResult.hpp"
 #include "ledger/engine/StorageTx.hpp"
 
 #include <map>
@@ -22,6 +21,8 @@
 #include <set>
 #include <string>
 #include <vector>
+
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace ledger
 {
@@ -74,7 +75,7 @@ private:
   PostingOutcome write() noexcept;
   Result<NewJournalEntryData> newJournalEntry() const noexcept;
   // The answer when the journal entry couldn't be written: a concurrent twin's, or the failure's.
-  PostingOutcome answerToFailedInsert(const StorageFailure& failure) noexcept;
+  PostingOutcome answerToFailedInsert(const boxpp::StorageFailure& failure) noexcept;
   // Everything the posting writes, for the storage's one call: the journal entry, its links (the
   // spec's and one per journal entry it acts on), its transfers with their postings, the accounts.
   Result<JournalEntryWriteData> journalEntryWrite() const noexcept;
@@ -85,9 +86,9 @@ private:
 
   // The answer to this request if it was posted before (by key, or as the reversal of reverses_),
   // or nullopt: read again, for a write that found a concurrent twin.
-  StorageResult<std::optional<PostingOutcome>> postedBefore() noexcept;
+  boxpp::StorageResult<std::optional<PostingOutcome>> postedBefore() noexcept;
   // The reversal part of it: AlreadyPosted when reverses_ was reversed before.
-  StorageResult<std::optional<PostingOutcome>> reversedBefore() noexcept;
+  boxpp::StorageResult<std::optional<PostingOutcome>> reversedBefore() noexcept;
 
   StorageTx& tx_;
   const Catalog& catalog_;

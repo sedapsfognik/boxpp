@@ -11,13 +11,11 @@
 #include "generated/cpp/types/RequestHash.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageFailures.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
+#include "ledger/storage/LedgerDatabase.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
-#include "ledger/storage/detail/SqlppBoundary.hpp"
 
 #include <charconv>
 #include <chrono>
@@ -32,6 +30,9 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/Fnv1a.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -351,48 +352,50 @@ std::optional<std::uint64_t> numberIn(const std::string_view text) noexcept
   return error == std::errc{} && end == last ? std::optional<std::uint64_t>(number) : std::nullopt;
 }
 
-StorageFailure failureOfResult(const PGresult* const result, const PGconn* const connection) noexcept
+boxpp::StorageFailure failureOfResult(const PGresult* const result, const PGconn* const connection) noexcept
 {
   const char* const state   = result ? PQresultErrorField(result, PG_DIAG_SQLSTATE) : nullptr;
   const std::string code    = state ? state : "";
   const std::string message = result ? PQresultErrorMessage(result) : PQerrorMessage(connection);
   if (code == "40P01" || code == "40001")
   {
-    return storageFailure(StorageFault::Retryable, message);
+    return storageFailure(boxpp::StorageFault::Retryable, message);
   }
 
   if (code == "23505")
   {
-    return storageFailure(StorageFault::Duplicate, message);
+    return storageFailure(boxpp::StorageFault::Duplicate, message);
   }
 
-  return storageFailure(StorageFault::Failed, message.empty() ? "the posting's write failed" : message);
+  return storageFailure(boxpp::StorageFault::Failed, message.empty() ? "the posting's write failed" : message);
 }
 
 // Reads the statement's one row: the journal entry's id (NULL on a duplicate), how many accounts the
 // seq guards let through, and the transfers' ids in order.
-StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result, const std::uint64_t accounts) noexcept
+boxpp::StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result, const std::uint64_t accounts) noexcept
 {
   if (PQntuples(result) != 1 || PQnfields(result) != 3)
   {
-    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Failed, "the posting's write answered no row");
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::Failed, "the posting's write answered no row");
   }
 
   if (PQgetisnull(result, 0, 0) == 1)
   {
-    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Duplicate, "the idempotency key or the reversed journal entry is already recorded");
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::Duplicate,
+                                                               "the idempotency key or the reversed journal entry is already recorded");
   }
 
   const std::optional<std::uint64_t> journalEntry = numberIn(PQgetvalue(result, 0, 0));
   const std::optional<std::uint64_t> updated      = numberIn(PQgetvalue(result, 0, 1));
   if (!journalEntry || !updated)
   {
-    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered an id that isn't a number");
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::Corrupt, "the posting's write answered an id that isn't a number");
   }
 
   if (*updated != accounts)
   {
-    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::ConcurrencyViolation, "seq guard failed on one of the posting's ledger accounts");
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::ConcurrencyViolation,
+                                                               "seq guard failed on one of the posting's ledger accounts");
   }
 
   std::vector<TransferId> transferIds;
@@ -404,7 +407,7 @@ StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result,
     const std::optional<TransferId> transferId = id ? TransferId::create(*id).value : std::nullopt;
     if (!transferId)
     {
-      return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered a transfer id that isn't one");
+      return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::Corrupt, "the posting's write answered a transfer id that isn't one");
     }
 
     transferIds.push_back(*transferId);
@@ -414,15 +417,15 @@ StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result,
   const std::optional<JournalEntryId> journalEntryId = JournalEntryId::create(*journalEntry).value;
   if (!journalEntryId)
   {
-    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered a journal entry id that isn't one");
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::Corrupt, "the posting's write answered a journal entry id that isn't one");
   }
 
   const Result<WrittenJournalEntryData> written = asResult(WrittenJournalEntryDataValidator::create({
     .journal_entry_id = *journalEntryId,
     .transfer_ids     = std::move(transferIds),
   }));
-  return written.value ? StorageResult<WrittenJournalEntryData>::of(*written.value)
-                       : StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, written.error);
+  return written.value ? boxpp::StorageResult<WrittenJournalEntryData>::of(*written.value)
+                       : boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::Corrupt, written.error);
 }
 
 // The statement that finds a posting's accounts and locks them in ascending id order, creates the
@@ -468,11 +471,11 @@ std::optional<std::int64_t> signedIn(const std::string_view text) noexcept
 
 // Row `row` of the statement above, for `account`: nullopt when the account was created by another
 // posting after this statement's snapshot (its id is NULL here; the caller runs the statement again).
-StorageResult<std::optional<AccountData>> accountRow(const PGresult* const result, const std::int32_t row, const Account& account) noexcept
+boxpp::StorageResult<std::optional<AccountData>> accountRow(const PGresult* const result, const std::int32_t row, const Account& account) noexcept
 {
   if (PQgetisnull(result, row, 1) == 1)
   {
-    return StorageResult<std::optional<AccountData>>::of(std::nullopt);
+    return boxpp::StorageResult<std::optional<AccountData>>::of(std::nullopt);
   }
 
   const std::optional<std::int64_t> id      = signedIn(PQgetvalue(result, row, 1));
@@ -486,7 +489,8 @@ StorageResult<std::optional<AccountData>> accountRow(const PGresult* const resul
   const std::optional<Seq> version         = seq && *seq >= 0 ? Seq::create(static_cast<std::uint64_t>(*seq)).value : std::nullopt;
   if (!accountId || !cents || !version || !statusId)
   {
-    return StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, "ledger_account row of " + account.toJson() + " breaks its model");
+    return boxpp::StorageResult<std::optional<AccountData>>::fail(boxpp::StorageFault::Corrupt,
+                                                                  "ledger_account row of " + account.toJson() + " breaks its model");
   }
 
   const Result<AccountData> data = asResult(AccountDataValidator::create({
@@ -500,39 +504,39 @@ StorageResult<std::optional<AccountData>> accountRow(const PGresult* const resul
     .id            = *accountId,
     .seq           = *version,
   }));
-  return data.value ? StorageResult<std::optional<AccountData>>::of(*data.value)
-                    : StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, data.error);
+  return data.value ? boxpp::StorageResult<std::optional<AccountData>>::of(*data.value)
+                    : boxpp::StorageResult<std::optional<AccountData>>::fail(boxpp::StorageFault::Corrupt, data.error);
 }
 
 // The rows of resolveAndLockStatement's answer, in the order of `accounts`; nullopt when one was
 // created by another posting after the statement's snapshot (the caller runs it again).
-StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(const PGresult* const result, const std::vector<Account>& accounts) noexcept
+boxpp::StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(const PGresult* const result, const std::vector<Account>& accounts) noexcept
 {
   if (static_cast<std::uint64_t>(PQntuples(result)) != accounts.size())
   {
-    return StorageResult<std::optional<std::vector<AccountData>>>::fail(StorageFault::Failed,
-                                                                        "resolving the posting's accounts answered the wrong number of rows");
+    return boxpp::StorageResult<std::optional<std::vector<AccountData>>>::fail(boxpp::StorageFault::Failed,
+                                                                               "resolving the posting's accounts answered the wrong number of rows");
   }
 
   std::vector<AccountData> rows;
   for (std::uint64_t index = 0; index < accounts.size(); ++index)
   {
-    const StorageResult<std::optional<AccountData>> row = accountRow(result, static_cast<std::int32_t>(index), accounts.at(index));
-    const std::optional<AccountData>* const read        = valueOf(row);
+    const boxpp::StorageResult<std::optional<AccountData>> row = accountRow(result, static_cast<std::int32_t>(index), accounts.at(index));
+    const std::optional<AccountData>* const read               = valueOf(row);
     if (!read)
     {
-      return StorageResult<std::optional<std::vector<AccountData>>>::fail(failureOf(row));
+      return boxpp::StorageResult<std::optional<std::vector<AccountData>>>::fail(failureOf(row));
     }
 
     if (!*read)
     {
-      return StorageResult<std::optional<std::vector<AccountData>>>::of(std::nullopt);
+      return boxpp::StorageResult<std::optional<std::vector<AccountData>>>::of(std::nullopt);
     }
 
     rows.push_back(**read);
   }
 
-  return StorageResult<std::optional<std::vector<AccountData>>>::of(std::move(rows));
+  return boxpp::StorageResult<std::optional<std::vector<AccountData>>>::of(std::move(rows));
 }
 
 // The journal entry posted under a key, locked: its id and request hash ($1, the key).
@@ -542,11 +546,11 @@ std::string postedUnderKeyStatement(const IdempotencyKey& key, Parameters& param
 }
 
 // postedUnderKeyStatement's answer: the entry, or nullopt when the key is new.
-StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* const result) noexcept
+boxpp::StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* const result) noexcept
 {
   if (PQntuples(result) == 0)
   {
-    return StorageResult<std::optional<PostedEntryData>>::of(std::nullopt);
+    return boxpp::StorageResult<std::optional<PostedEntryData>>::of(std::nullopt);
   }
 
   const std::optional<std::int64_t> id               = signedIn(PQgetvalue(result, 0, 0));
@@ -554,15 +558,15 @@ StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* co
   const std::optional<ledger_api::RequestHash> hash  = ledger_api::RequestHash::create(std::string(PQgetvalue(result, 0, 1))).value;
   if (!journalEntryId || !hash)
   {
-    return StorageResult<std::optional<PostedEntryData>>::fail(StorageFault::Corrupt, "ledger_journal_entry row breaks its model");
+    return boxpp::StorageResult<std::optional<PostedEntryData>>::fail(boxpp::StorageFault::Corrupt, "ledger_journal_entry row breaks its model");
   }
 
   const Result<PostedEntryData> data = asResult(PostedEntryDataValidator::create({
     .id           = *journalEntryId,
     .request_hash = *hash,
   }));
-  return data.value ? StorageResult<std::optional<PostedEntryData>>::of(*data.value)
-                    : StorageResult<std::optional<PostedEntryData>>::fail(StorageFault::Corrupt, data.error);
+  return data.value ? boxpp::StorageResult<std::optional<PostedEntryData>>::of(*data.value)
+                    : boxpp::StorageResult<std::optional<PostedEntryData>>::fail(boxpp::StorageFault::Corrupt, data.error);
 }
 
 } // namespace
@@ -587,25 +591,25 @@ PostgresTx::~PostgresTx() noexcept
   }
 }
 
-StorageResult<AccountId> PostgresTx::resolveAccount(const Account& account) noexcept
+boxpp::StorageResult<AccountId> PostgresTx::resolveAccount(const Account& account) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<AccountId>::fail(*failure);
+    return boxpp::StorageResult<AccountId>::fail(failureOf(failure));
   }
 
-  return guarded<AccountId>(
-    [&]
-    {
-      return accountIdCreatingIt(connection_, account);
-    });
+  return boxpp::guardedPostgres<AccountId>(ledgerDatabase,
+                                           [&]
+                                           {
+                                             return accountIdCreatingIt(connection_, account);
+                                           });
 }
 
-StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
+boxpp::StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
 {
   if (accounts.empty())
   {
-    return StorageResult<std::vector<AccountData>>::of({});
+    return boxpp::StorageResult<std::vector<AccountData>>::of({});
   }
 
   PGconn* const handle = connection_.native_handle();
@@ -620,26 +624,26 @@ StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const
     begun_                = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
     if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
     {
-      return StorageResult<std::vector<AccountData>>::fail(failureOfResult(result.get(), handle));
+      return boxpp::StorageResult<std::vector<AccountData>>::fail(failureOfResult(result.get(), handle));
     }
 
-    const StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(result.get(), accounts);
-    const std::optional<std::vector<AccountData>>* const read         = valueOf(rows);
+    const boxpp::StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(result.get(), accounts);
+    const std::optional<std::vector<AccountData>>* const read                = valueOf(rows);
     if (!read)
     {
-      return StorageResult<std::vector<AccountData>>::fail(failureOf(rows));
+      return boxpp::StorageResult<std::vector<AccountData>>::fail(failureOf(rows));
     }
 
     if (*read)
     {
-      return StorageResult<std::vector<AccountData>>::of(**read);
+      return boxpp::StorageResult<std::vector<AccountData>>::of(**read);
     }
   }
 
-  return StorageResult<std::vector<AccountData>>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
+  return boxpp::StorageResult<std::vector<AccountData>>::fail(boxpp::StorageFault::Retryable, "a posting's new account was neither created nor found");
 }
 
-StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept
+boxpp::StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept
 {
   if (accounts.empty())
   {
@@ -662,14 +666,14 @@ StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const st
     const PGresult* const locked = answerAt(answers, 0);
     if (!locked || PQresultStatus(locked) != PGRES_TUPLES_OK)
     {
-      return StorageResult<LockedAccountsData>::fail(failureOfResult(locked, handle));
+      return boxpp::StorageResult<LockedAccountsData>::fail(failureOfResult(locked, handle));
     }
 
-    const StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(locked, accounts);
-    const std::optional<std::vector<AccountData>>* const read         = valueOf(rows);
+    const boxpp::StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(locked, accounts);
+    const std::optional<std::vector<AccountData>>* const read                = valueOf(rows);
     if (!read)
     {
-      return StorageResult<LockedAccountsData>::fail(failureOf(rows));
+      return boxpp::StorageResult<LockedAccountsData>::fail(failureOf(rows));
     }
 
     if (!*read)
@@ -680,59 +684,61 @@ StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const st
     const PGresult* const found = answerAt(answers, 1);
     if (!found || PQresultStatus(found) != PGRES_TUPLES_OK)
     {
-      return StorageResult<LockedAccountsData>::fail(failureOfResult(found, handle));
+      return boxpp::StorageResult<LockedAccountsData>::fail(failureOfResult(found, handle));
     }
 
-    const StorageResult<std::optional<PostedEntryData>> posted = postedEntryFrom(found);
-    const std::optional<PostedEntryData>* const postedBefore   = valueOf(posted);
+    const boxpp::StorageResult<std::optional<PostedEntryData>> posted = postedEntryFrom(found);
+    const std::optional<PostedEntryData>* const postedBefore          = valueOf(posted);
     if (!postedBefore)
     {
-      return StorageResult<LockedAccountsData>::fail(failureOf(posted));
+      return boxpp::StorageResult<LockedAccountsData>::fail(failureOf(posted));
     }
 
-    return StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
-                                                               .accounts      = **read,
-                                                               .posted_before = *postedBefore,
-                                                             }),
-                                                             "locked accounts and the entry posted before"));
+    return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
+                                                                      .accounts      = **read,
+                                                                      .posted_before = *postedBefore,
+                                                                    }),
+                                                                    "locked accounts and the entry posted before"));
   }
 
-  return StorageResult<LockedAccountsData>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
+  return boxpp::StorageResult<LockedAccountsData>::fail(boxpp::StorageFault::Retryable, "a posting's new account was neither created nor found");
 }
 
-StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
+boxpp::StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<std::vector<AccountData>>::fail(*failure);
+    return boxpp::StorageResult<std::vector<AccountData>>::fail(failureOf(failure));
   }
 
   if (sortedIds.empty())
   {
-    return StorageResult<std::vector<AccountData>>::of({});
+    return boxpp::StorageResult<std::vector<AccountData>>::of({});
   }
 
-  return guarded<std::vector<AccountData>>(
-    [&]
-    {
-      const db::ledger::LedgerAccount accounts{};
-      return modelsFrom<AccountDataValidator>(connection_(sqlpp::select(sqlpp::all_of(accounts))
-                                                            .from(accounts)
-                                                            .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
-                                                            .order_by(accounts.id.asc())
-                                                            .for_update()),
-                                              "ledger_account");
-    });
+  return boxpp::guardedPostgres<std::vector<AccountData>>(ledgerDatabase,
+                                                          [&]
+                                                          {
+                                                            const db::ledger::LedgerAccount accounts{};
+                                                            return modelsFrom<AccountDataValidator>(
+                                                              connection_(sqlpp::select(sqlpp::all_of(accounts))
+                                                                            .from(accounts)
+                                                                            .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
+                                                                            .order_by(accounts.id.asc())
+                                                                            .for_update()),
+                                                              "ledger_account");
+                                                          });
 }
 
-StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
+boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<std::optional<JournalEntryHeaderData>>::fail(*failure);
+    return boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<JournalEntryHeaderData>>(
+  return boxpp::guardedPostgres<std::optional<JournalEntryHeaderData>>(
+    ledgerDatabase,
     [&]
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
@@ -742,38 +748,40 @@ StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempoten
     });
 }
 
-StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const JournalEntryId& id) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<std::optional<JournalEntryId>>::fail(*failure);
+    return boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<JournalEntryId>>(
-    [&]() -> StorageResult<std::optional<JournalEntryId>>
+  return boxpp::guardedPostgres<std::optional<JournalEntryId>>(
+    ledgerDatabase,
+    [&]() -> boxpp::StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
       auto found = connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == asBigint(id)).for_update());
       const auto* const row = firstRow(found);
       if (!row)
       {
-        return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
+        return boxpp::StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
 
-      const StorageResult<JournalEntryId> reversal = idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
-      return reversal.ok() ? StorageResult<std::optional<JournalEntryId>>::of(*reversal.value)
-                           : StorageResult<std::optional<JournalEntryId>>::fail(failureOf(reversal));
+      const boxpp::StorageResult<JournalEntryId> reversal = idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
+      return reversal.ok() ? boxpp::StorageResult<std::optional<JournalEntryId>>::of(*reversal.value)
+                           : boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(reversal));
     });
 }
 
-StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<std::vector<JournalEntryId>>::fail(*failure);
+    return boxpp::StorageResult<std::vector<JournalEntryId>>::fail(failureOf(failure));
   }
 
-  return guarded<std::vector<JournalEntryId>>(
+  return boxpp::guardedPostgres<std::vector<JournalEntryId>>(
+    ledgerDatabase,
     [&]
     {
       const db::ledger::LedgerJournalEntryLink links{};
@@ -789,7 +797,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(co
 // (ON CONFLICT DO NOTHING, so a duplicate inserts nothing and leaves the transaction usable), its
 // links, its transfers (ids from their sequence, in order) and their postings, and every account's
 // balance, seq and close, each guarded by the seq the engine locked. Values travel as parameters.
-StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
+boxpp::StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
   Parameters parameters;
   std::string parts = journalEntryPart(write.journal_entry(), parameters);
@@ -826,13 +834,13 @@ StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const Journ
   begun_                = true;
   if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
   {
-    return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(result.get(), handle));
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOfResult(result.get(), handle));
   }
 
   if (commits && !committed)
   {
     done_ = true; // a failed COMMIT ends the transaction
-    return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(nullptr, handle));
+    return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOfResult(nullptr, handle));
   }
 
   committed_ = commits;
@@ -840,96 +848,97 @@ StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const Journ
   return writtenFrom(result.get(), write.accounts().size());
 }
 
-StorageStatus PostgresTx::closeAccount(const AccountId& id) noexcept
+boxpp::StorageResult<void> PostgresTx::closeAccount(const AccountId& id) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
     return failure;
   }
 
-  return guardedStatus(
-    [&]() -> StorageStatus
-    {
-      const db::ledger::LedgerAccount accounts{};
-      connection_(sqlpp::update(accounts)
-                    .set(accounts.statusId = enumAsBigint(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
-                    .where(accounts.id == asBigint(id) && accounts.statusId == enumAsBigint(AccountStatus::Open)));
-      return std::nullopt;
-    });
+  return boxpp::guardedPostgres<void>(ledgerDatabase,
+                                      [&]() -> boxpp::StorageResult<void>
+                                      {
+                                        const db::ledger::LedgerAccount accounts{};
+                                        connection_(
+                                          sqlpp::update(accounts)
+                                            .set(accounts.statusId = enumAsBigint(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
+                                            .where(accounts.id == asBigint(id) && accounts.statusId == enumAsBigint(AccountStatus::Open)));
+                                        return boxpp::StorageResult<void>::of();
+                                      });
 }
 
-StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(const JournalEntryId& id) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<std::optional<JournalEntryData>>::fail(*failure);
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<JournalEntryData>>(
-    [&]
-    {
-      return journalEntryWhereId(connection_, id);
-    });
+  return boxpp::guardedPostgres<std::optional<JournalEntryData>>(ledgerDatabase,
+                                                                 [&]
+                                                                 {
+                                                                   return journalEntryWhereId(connection_, id);
+                                                                 });
 }
 
-StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const AccountId& id) noexcept
 {
-  if (const StorageStatus failure = beginIfNeeded())
+  if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
-    return StorageResult<std::optional<AccountData>>::fail(*failure);
+    return boxpp::StorageResult<std::optional<AccountData>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<AccountData>>(
-    [&]
-    {
-      return accountWhereId(connection_, id);
-    });
+  return boxpp::guardedPostgres<std::optional<AccountData>>(ledgerDatabase,
+                                                            [&]
+                                                            {
+                                                              return accountWhereId(connection_, id);
+                                                            });
 }
 
-StorageStatus PostgresTx::commit() noexcept
+boxpp::StorageResult<void> PostgresTx::commit() noexcept
 {
   if (!owned_)
   {
-    return storageFailure(StorageFault::Failed, "a joined transaction is committed by its owner");
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "a joined transaction is committed by its owner");
   }
 
   if (committed_ || !begun_)
   {
     done_ = true;
-    return std::nullopt; // committed with the write, or nothing ran
+    return boxpp::StorageResult<void>::of(); // committed with the write, or nothing ran
   }
 
   if (done_)
   {
-    return storageFailure(StorageFault::Failed, "the transaction already ended");
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "the transaction already ended");
   }
 
   done_ = true;
   return execute(connection_, "COMMIT");
 }
 
-StorageStatus PostgresTx::rollback() noexcept
+boxpp::StorageResult<void> PostgresTx::rollback() noexcept
 {
   if (!owned_)
   {
-    return storageFailure(StorageFault::Failed, "a joined transaction is rolled back by its owner");
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "a joined transaction is rolled back by its owner");
   }
 
   if (done_ || !begun_)
   {
     done_ = true;
-    return std::nullopt; // the transaction already ended, or nothing ran
+    return boxpp::StorageResult<void>::of(); // the transaction already ended, or nothing ran
   }
 
   done_ = true;
   return execute(connection_, "ROLLBACK");
 }
 
-StorageStatus PostgresTx::beginIfNeeded() noexcept
+boxpp::StorageResult<void> PostgresTx::beginIfNeeded() noexcept
 {
   if (begun_)
   {
-    return std::nullopt;
+    return boxpp::StorageResult<void>::of();
   }
 
   begun_ = true;

@@ -70,7 +70,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   const WithdrawalRequest& request       = context.request();
   const bool isPix                       = gateway.method() == billing_api::PspId::FourBillPix;
 
-  const boxpp::Outcome<std::optional<PspData>> pspRow = tx.psp(gateway.method());
+  const boxpp::Outcome<std::optional<PspData>> pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(gateway.method()));
   if (!pspRow.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);

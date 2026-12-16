@@ -4,21 +4,21 @@
 // (PostgresClient::acquireConnection), and the one place a storage catches sqlpp11, which throws.
 //
 //   std::optional<boxpp::PostgresConnectionGuard> guard = database.acquireConnection();
-//   if (!guard) { return boxpp::Outcome<T>::fail(boxpp::unavailable("postgres 'billing' is not connected")); }
+//   if (!guard) { return boxpp::StorageResult<T>::fail(boxpp::StorageFault::Failed, "postgres 'billing' is not connected"); }
 //   boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'");
-//   if (const std::optional<boxpp::Failure> begun = sql.begin(std::chrono::seconds(2))) { return …fail(*begun); }
-//   boxpp::Outcome<T> outcome = work(sql);          // queries through sql.run() / sql.guarded()
-//   if (!outcome.ok()) { sql.rollback(); return outcome; }
-//   if (const std::optional<boxpp::Failure> committed = sql.commit()) { return …fail(*committed); }
+//   if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok()) { return …fail(failureOf(begun)); }
+//   boxpp::StorageResult<T> stored = work(sql);     // queries through sql.run() / sql.guarded()
+//   if (!stored.ok()) { sql.rollback(); return stored; }
+//   if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok()) { return …fail(failureOf(committed)); }
 //
 // Without begin() it is a connection for several reads, outside a transaction. A transaction that
 // began and neither committed nor rolled back is rolled back when the SqlTransaction goes, and the
 // connection goes back to its pool.
 //
-// What sqlpp11 throws becomes a boxpp::Failure naming the database: Unavailable for a broken
-// connection ("<database> connection: …") or a dead transaction, which the caller may retry whole
-// (a deadlock, a serialization failure, a lock timeout: "<database> busy: …"), Internal for anything
-// else ("<database>: …").
+// Every call answers a boxpp::StorageResult. What sqlpp11 throws becomes its StorageFailure, naming
+// the database (boxpp::postgresFailure): Failed for a broken connection or a lock timeout, Retryable
+// for a dead transaction the caller may retry whole (a deadlock, a serialization failure), Duplicate
+// for a unique violation, Rejected for any other refused statement.
 //
 // At-least-once calls (docs/proposals/OUTBOX.md) are written in the transaction, in boxpp_outbox:
 // `sql.atLeastOnce(client).<endpoint>(…)`, the same call as the client's, writes instead of sending, and
@@ -36,10 +36,10 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
 #include <boxpp/service/databases/PostgresConnectionGuard.hpp>
 #include <boxpp/service/outbox/OutboxWriter.hpp>
 #include <boxpp/service/outbox/RmqAtLeastOnce.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace boxpp
 {
@@ -64,10 +64,10 @@ public:
   /// BEGIN, then SET LOCAL lock_timeout: each statement of the transaction waits at most `lockTimeout`
   /// for a lock, and a request that can't get its row answers Unavailable instead of queueing. Rolled
   /// back when the second fails.
-  std::optional<Failure> begin(std::chrono::milliseconds lockTimeout) noexcept;
+  StorageResult<void> begin(std::chrono::milliseconds lockTimeout) noexcept;
   /// COMMIT; rolled back when it fails. Once committed, the at-least-once calls the transaction wrote are
   /// delivered (Outbox::deliverAfterCommit) before it returns; their verdicts aren't its failure.
-  std::optional<Failure> commit() noexcept;
+  StorageResult<void> commit() noexcept;
   /// ROLLBACK (its own failure aside: the transaction is over either way), the calls it wrote with it.
   void rollback() noexcept;
 
@@ -86,23 +86,20 @@ public:
   std::optional<Failure> writeCall(const NewOutboxCallData& call) noexcept override;
 
   /// One raw statement with no result (an advisory lock), guarded.
-  std::optional<Failure> execute(const std::string& sql) noexcept;
+  StorageResult<void> execute(const std::string& sql) noexcept;
 
-  /// `work` (sqlpp11 statements on connection()), what it throws as its Failure.
-  std::optional<Failure> guarded(const std::function<std::optional<Failure>()>& work) const noexcept;
-  /// The same for work with a value: its Outcome, or the Failure for what it threw.
+  /// `work` (sqlpp11 statements on connection()), what it throws as its StorageFailure.
+  StorageResult<void> guarded(const std::function<StorageResult<void>()>& work) const noexcept;
+  /// The same for work with a value (a lambda answering StorageResult<T>): its answer, or the failure
+  /// for what it threw.
   template<typename T, typename Work>
-  Outcome<T> run(const Work& work) const noexcept;
+  StorageResult<T> run(const Work& work) const noexcept;
 
   /// The borrowed connection. Statements on it run inside run() or guarded().
   sqlpp::postgresql::connection& connection() noexcept;
 
   /// The database, as failures name it ("postgres 'billing'").
   const std::string& database() const noexcept;
-
-  /// A dead transaction (a deadlock, a serialization failure, a lock timeout): retried whole, it may
-  /// pass. sqlpp11 reports their SQLSTATEs only in PostgreSQL's message text.
-  static bool retryable(const std::string& message) noexcept;
 
 private:
   PostgresConnectionGuard guard_;

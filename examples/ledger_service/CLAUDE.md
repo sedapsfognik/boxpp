@@ -55,14 +55,14 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
   numeric codes, reasons and providers the platform's enums. Strings only for ids and free text.
 - **The YAML enums are the definition, the ledger uses the generated ones.** Account types,
-  operations, owner/ref/link types, money types, currencies, reasons, posting results and storage
-  faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
+  operations, owner/ref/link types, money types, currencies, reasons and posting results are
+  `protocol/spec/enums/*.yaml` (a storage fault is boxpp's `StorageFault`); the ledger library includes the generated headers and
   never defines its own enum or numeric constant for them. A new account type or operation is a YAML
   value first, then the chart's description of it (`src/ledger/operations/chart/StandardCatalog.cpp`).
 - **Nothing in the ledger throws.** Operations that can refuse return `Result<JournalEntrySpec>`,
-  postings a `PostingOutcome`, reads and the storage a `StorageResult`; sqlpp11's
-  exceptions are caught at one boundary, `ledger/storage/detail/SqlppBoundary.hpp` (`guarded()`,
-  `try // nothrow: sqlpp11`) and,
+  postings a `PostingOutcome`, reads and the storage a `boxpp::StorageResult` (boxpp's, with its `StorageFault`); sqlpp11's
+  exceptions are caught at one boundary, boxpp's `boxpp::guardedPostgres` (every query of
+  `ledger/storage/` runs inside it) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
   behaviour: checked access (`<boxpp/CheckedAccess.hpp>`), overflow-checked sums. The repository's C++
   rules (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement

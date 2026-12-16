@@ -1,14 +1,14 @@
 #include "support/FaultyTx.hpp"
 
-#include "ledger/core/StorageFailures.hpp"
-
 #include <string>
 #include <utility>
+
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace ledger::test
 {
 
-FaultyTx::FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, const std::uint32_t failAt, const StorageFault fault) noexcept
+FaultyTx::FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, const std::uint32_t failAt, const boxpp::StorageFault fault) noexcept
   : inner_(std::move(inner))
   , calls_(calls)
   , failAt_(failAt)
@@ -16,62 +16,62 @@ FaultyTx::FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, const
 {
 }
 
-StorageResult<AccountId> FaultyTx::resolveAccount(const Account& account) noexcept
+boxpp::StorageResult<AccountId> FaultyTx::resolveAccount(const Account& account) noexcept
 {
-  return failing() ? StorageResult<AccountId>::fail(failure()) : inner_->resolveAccount(account);
+  return failing() ? boxpp::StorageResult<AccountId>::fail(failure()) : inner_->resolveAccount(account);
 }
 
-StorageResult<std::vector<AccountData>> FaultyTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
+boxpp::StorageResult<std::vector<AccountData>> FaultyTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
 {
-  return failing() ? StorageResult<std::vector<AccountData>>::fail(failure()) : inner_->resolveAndLockAccounts(accounts);
+  return failing() ? boxpp::StorageResult<std::vector<AccountData>>::fail(failure()) : inner_->resolveAndLockAccounts(accounts);
 }
 
-StorageResult<std::vector<AccountData>> FaultyTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
+boxpp::StorageResult<std::vector<AccountData>> FaultyTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
 {
-  return failing() ? StorageResult<std::vector<AccountData>>::fail(failure()) : inner_->lockAccounts(sortedIds);
+  return failing() ? boxpp::StorageResult<std::vector<AccountData>>::fail(failure()) : inner_->lockAccounts(sortedIds);
 }
 
-StorageResult<std::optional<JournalEntryHeaderData>> FaultyTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
+boxpp::StorageResult<std::optional<JournalEntryHeaderData>> FaultyTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
 {
-  return failing() ? StorageResult<std::optional<JournalEntryHeaderData>>::fail(failure()) : inner_->findByIdempotencyKey(key);
+  return failing() ? boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::fail(failure()) : inner_->findByIdempotencyKey(key);
 }
 
-StorageResult<std::optional<JournalEntryId>> FaultyTx::findReversalOf(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> FaultyTx::findReversalOf(const JournalEntryId& id) noexcept
 {
-  return failing() ? StorageResult<std::optional<JournalEntryId>>::fail(failure()) : inner_->findReversalOf(id);
+  return failing() ? boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failure()) : inner_->findReversalOf(id);
 }
 
-StorageResult<std::vector<JournalEntryId>> FaultyTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> FaultyTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
 {
-  return failing() ? StorageResult<std::vector<JournalEntryId>>::fail(failure()) : inner_->journalEntriesWithLink(link);
+  return failing() ? boxpp::StorageResult<std::vector<JournalEntryId>>::fail(failure()) : inner_->journalEntriesWithLink(link);
 }
 
-StorageResult<WrittenJournalEntryData> FaultyTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
+boxpp::StorageResult<WrittenJournalEntryData> FaultyTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
-  return failing() ? StorageResult<WrittenJournalEntryData>::fail(failure()) : inner_->writeJournalEntry(write);
+  return failing() ? boxpp::StorageResult<WrittenJournalEntryData>::fail(failure()) : inner_->writeJournalEntry(write);
 }
 
-StorageStatus FaultyTx::closeAccount(const AccountId& id) noexcept
+boxpp::StorageResult<void> FaultyTx::closeAccount(const AccountId& id) noexcept
 {
-  return failing() ? StorageStatus(failure()) : inner_->closeAccount(id);
+  return failing() ? boxpp::StorageResult<void>::fail(failure()) : inner_->closeAccount(id);
 }
 
-StorageResult<std::optional<JournalEntryData>> FaultyTx::loadJournalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> FaultyTx::loadJournalEntry(const JournalEntryId& id) noexcept
 {
-  return failing() ? StorageResult<std::optional<JournalEntryData>>::fail(failure()) : inner_->loadJournalEntry(id);
+  return failing() ? boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failure()) : inner_->loadJournalEntry(id);
 }
 
-StorageResult<std::optional<AccountData>> FaultyTx::loadAccount(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> FaultyTx::loadAccount(const AccountId& id) noexcept
 {
-  return failing() ? StorageResult<std::optional<AccountData>>::fail(failure()) : inner_->loadAccount(id);
+  return failing() ? boxpp::StorageResult<std::optional<AccountData>>::fail(failure()) : inner_->loadAccount(id);
 }
 
-StorageStatus FaultyTx::commit() noexcept
+boxpp::StorageResult<void> FaultyTx::commit() noexcept
 {
-  return failing() ? StorageStatus(failure()) : inner_->commit();
+  return failing() ? boxpp::StorageResult<void>::fail(failure()) : inner_->commit();
 }
 
-StorageStatus FaultyTx::rollback() noexcept
+boxpp::StorageResult<void> FaultyTx::rollback() noexcept
 {
   return inner_->rollback();
 }
@@ -81,7 +81,7 @@ bool FaultyTx::failing() noexcept
   return ++calls_ == failAt_;
 }
 
-StorageFailure FaultyTx::failure() const noexcept
+boxpp::StorageFailure FaultyTx::failure() const noexcept
 {
   return storageFailure(fault_, "injected at storage call " + std::to_string(failAt_));
 }

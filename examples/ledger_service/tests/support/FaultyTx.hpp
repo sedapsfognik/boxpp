@@ -16,30 +16,30 @@ namespace ledger::test
 class FaultyTx final : public StorageTx
 {
 public:
-  FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, std::uint32_t failAt, StorageFault fault) noexcept;
-  StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
-  StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
-  StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
-  StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
-  StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
-  StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
-  StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
-  StorageStatus closeAccount(const AccountId& id) noexcept override;
-  StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
-  StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
+  FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, std::uint32_t failAt, boxpp::StorageFault fault) noexcept;
+  boxpp::StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
+  boxpp::StorageResult<void> closeAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
 
   // A failed commit leaves nothing behind: the in-memory transaction rolls back when dropped.
-  StorageStatus commit() noexcept override;
-  StorageStatus rollback() noexcept override;
+  boxpp::StorageResult<void> commit() noexcept override;
+  boxpp::StorageResult<void> rollback() noexcept override;
 
 private:
   bool failing() noexcept;
-  StorageFailure failure() const noexcept;
+  boxpp::StorageFailure failure() const noexcept;
 
   std::unique_ptr<StorageTx> inner_;
   std::uint32_t& calls_;
   std::uint32_t failAt_;
-  StorageFault fault_;
+  boxpp::StorageFault fault_;
 };
 
 } // namespace ledger::test

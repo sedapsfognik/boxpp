@@ -46,7 +46,7 @@ boxpp::Outcome<DepositStarted> thrown(const std::string& text) noexcept
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
 boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
 {
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::Kvitum);
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(billing_api::PspId::Kvitum));
   if (!hints.ok())
   {
     return boxpp::Outcome<PspData>::fail(*hints.failure);
@@ -71,7 +71,7 @@ boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
 
-  const boxpp::Outcome<std::optional<PspData>> row = tx.psp(billing_api::PspId::Kvitum);
+  const boxpp::Outcome<std::optional<PspData>> row = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(billing_api::PspId::Kvitum));
   if (!row.ok())
   {
     return boxpp::Outcome<PspData>::fail(*row.failure);
@@ -88,7 +88,7 @@ boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
 /// The deposit's latest row, locked (the DepositRequestedByPlayer row the core committed).
 boxpp::Outcome<PaymentTransactionData> depositRow(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latest.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);

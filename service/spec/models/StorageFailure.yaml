@@ -1,0 +1,9 @@
+name: StorageFailure
+type: object
+description: >
+  Why a storage call failed: what boxpp::StorageResult carries instead of a value. The fault says what
+  the service may do about it (retry a Retryable transaction, read again after a Duplicate); the
+  message is for logs and people. boxpp::asFailure() turns it into the Failure a handler answers.
+properties:
+  fault: StorageFault
+  message: string

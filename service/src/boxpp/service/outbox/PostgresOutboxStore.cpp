@@ -9,6 +9,8 @@
 #include <boxpp/service/Failures.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresFailures.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
 #include <libpq-fe.h>
@@ -38,12 +40,14 @@ PostgresOutboxStore::PostgresOutboxStore(SqlTransaction& sql) noexcept : sql_(sq
 
 std::optional<Failure> PostgresOutboxStore::begin(const std::chrono::milliseconds lockTimeout) noexcept
 {
-  return sql_.begin(lockTimeout);
+  const StorageResult<void> begun = sql_.begin(lockTimeout);
+  return begun.ok() ? std::nullopt : std::optional<Failure>(asFailure(failureOf(begun)));
 }
 
 std::optional<Failure> PostgresOutboxStore::commit() noexcept
 {
-  return sql_.commit();
+  const StorageResult<void> committed = sql_.commit();
+  return committed.ok() ? std::nullopt : std::optional<Failure>(asFailure(failureOf(committed)));
 }
 
 void PostgresOutboxStore::rollback() noexcept
@@ -193,8 +197,8 @@ Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const 
       return Outcome<std::vector<Row>>::fail(unavailable(sql_.database() + " connection: " + message));
     }
 
-    return Outcome<std::vector<Row>>::fail(SqlTransaction::retryable(message) ? unavailable(sql_.database() + " busy: " + message)
-                                                                              : internal(sql_.database() + ": " + message));
+    const bool busy = deadTransaction(message) || lockTimedOut(message);
+    return Outcome<std::vector<Row>>::fail(busy ? unavailable(sql_.database() + " busy: " + message) : internal(sql_.database() + ": " + message));
   }
 
   std::vector<Row> rows;

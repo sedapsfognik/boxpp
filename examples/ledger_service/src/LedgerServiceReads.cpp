@@ -7,7 +7,6 @@
 #include "generated/cpp/models/storage/AccountDataValidator.hpp"
 #include "generated/cpp/types/OwnerId.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 
 #include <map>
 #include <optional>
@@ -15,6 +14,7 @@
 #include <vector>
 
 #include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 // The reads, as the API's models: the engine's reads return the stored `…Data` models, and an
@@ -110,11 +110,11 @@ boxpp::Outcome<PlayerBalances> LedgerService::playerBalances(const ledger_api::P
     return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
-  const ledger::StorageResult<std::vector<AccountData>> read = engine().balancesOf(ledger::OwnerType::Player, *owner);
-  const std::vector<AccountData>* const accounts             = ledger::valueOf(read);
+  const boxpp::StorageResult<std::vector<AccountData>> read = engine().balancesOf(ledger::OwnerType::Player, *owner);
+  const std::vector<AccountData>* const accounts            = boxpp::valueOf(read);
   if (!accounts)
   {
-    return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(storageFailureText(ledger::failureOf(read))));
+    return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
   }
 
   std::vector<AccountBalance> balances;
@@ -139,12 +139,12 @@ boxpp::Outcome<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const
     return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
-  const ledger::StorageResult<std::optional<ledger::JournalEntryId>> read =
+  const boxpp::StorageResult<std::optional<ledger::JournalEntryId>> read =
     engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
-  const std::optional<ledger::JournalEntryId>* const revision = ledger::valueOf(read);
+  const std::optional<ledger::JournalEntryId>* const revision = boxpp::valueOf(read);
   if (!revision)
   {
-    return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(storageFailureText(ledger::failureOf(read))));
+    return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
   }
 
   return boxpp::Outcome<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
@@ -156,12 +156,12 @@ boxpp::Outcome<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const
 
 boxpp::Outcome<JournalEntry> LedgerService::journalEntry(const ledger_api::JournalEntryId& id) noexcept
 {
-  const std::string named                                           = "journal entry " + id.toString();
-  const ledger::StorageResult<std::optional<JournalEntryData>> read = engine().journalEntry(id);
-  const std::optional<JournalEntryData>* const found                = ledger::valueOf(read);
+  const std::string named                                          = "journal entry " + id.toString();
+  const boxpp::StorageResult<std::optional<JournalEntryData>> read = engine().journalEntry(id);
+  const std::optional<JournalEntryData>* const found               = boxpp::valueOf(read);
   if (!found)
   {
-    return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(storageFailureText(ledger::failureOf(read))));
+    return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
   }
 
   if (!*found)
@@ -197,11 +197,11 @@ LedgerService::readTransferAccounts(const JournalEntryData& stored, const std::s
         continue;
       }
 
-      const ledger::StorageResult<std::optional<AccountData>> read = storedAccount(accountId);
-      const std::optional<AccountData>* const account              = ledger::valueOf(read);
+      const boxpp::StorageResult<std::optional<AccountData>> read = storedAccount(accountId);
+      const std::optional<AccountData>* const account             = boxpp::valueOf(read);
       if (!account)
       {
-        return storageFailureText(ledger::failureOf(read));
+        return storageFailureText(boxpp::failureOf(read));
       }
 
       if (!*account)
@@ -218,13 +218,13 @@ LedgerService::readTransferAccounts(const JournalEntryData& stored, const std::s
 
 std::optional<Account> LedgerService::accountForLegs(const ledger::AccountId& id, std::optional<std::string>& firstReadFailure) noexcept
 {
-  const ledger::StorageResult<std::optional<AccountData>> read = storedAccount(id);
-  const std::optional<AccountData>* const account              = ledger::valueOf(read);
+  const boxpp::StorageResult<std::optional<AccountData>> read = storedAccount(id);
+  const std::optional<AccountData>* const account             = boxpp::valueOf(read);
   if (!account)
   {
     if (!firstReadFailure)
     {
-      firstReadFailure = storageFailureText(ledger::failureOf(read));
+      firstReadFailure = storageFailureText(boxpp::failureOf(read));
     }
 
     return std::nullopt;

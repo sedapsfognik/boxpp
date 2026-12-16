@@ -51,7 +51,7 @@ boxpp::Failure preparationFailed(const std::string& text) noexcept
 // which the generic catch answers as DepositPreparationFailed; kept.
 std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing, billing_api::Currency base) noexcept
 {
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::MonoFop);
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().hintsOf(billing_api::PspId::MonoFop));
   if (!hints.ok())
   {
     return preparationFailed(hints.failure->message());
@@ -74,7 +74,8 @@ std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing,
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 boxpp::Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> row =
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(context.requested_row_id()));
   if (!row.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
@@ -226,7 +227,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
                                                                  "to payment currency funds: " + converted.failure->message()));
   }
 
-  const boxpp::Outcome<std::optional<PspData>> pspRow = billing_.storage().psp(billing_api::PspId::MonoFop);
+  const boxpp::Outcome<std::optional<PspData>> pspRow = boxpp::Outcome<std::optional<PspData>>::of(billing_.storage().psp(billing_api::PspId::MonoFop));
   if (!pspRow.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed(pspRow.failure->message()));
@@ -388,8 +389,8 @@ std::optional<boxpp::Failure> MonoFopIntegration::depositWebhook(const boxpp::Ht
   const boxpp::Uuid transactionUuid = *parsedUuid;
   // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
   // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> requested =
-    billing_.storage().firstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> requested = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
+    billing_.storage().firstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer));
   if (!requested.ok())
   {
     return *requested.failure;

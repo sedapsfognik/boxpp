@@ -38,8 +38,9 @@ methodRequisite(const BillingService& billing, const billing_api::PlayerId& play
     return boxpp::Outcome<std::optional<std::string>>::of(std::nullopt);
   }
 
-  const billing_api::PlayerPaymentMethodId& id                        = *request.payment_method_id();
-  const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().paymentMethod(id);
+  const billing_api::PlayerPaymentMethodId& id = *request.payment_method_id();
+  const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method =
+    boxpp::Outcome<std::optional<PlayerPaymentMethodData>>::of(billing.storage().paymentMethod(id));
   if (!method.ok())
   {
     return boxpp::Outcome<std::optional<std::string>>::fail(*method.failure);

@@ -5,16 +5,16 @@
 #include "JournalEntryData.hpp"
 #include "TransferData.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageFailures.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace ledger
 {
 
-StorageFailure missingRow(const std::string& what, const std::uint64_t id) noexcept
+boxpp::StorageFailure missingRow(const std::string& what, const std::uint64_t id) noexcept
 {
-  return storageFailure(StorageFault::Failed, "no " + what + " " + std::to_string(id));
+  return storageFailure(boxpp::StorageFault::Failed, "no " + what + " " + std::to_string(id));
 }
 
 template<class Id, class Row>
@@ -25,10 +25,10 @@ Id nextIdOf(const std::map<Id, Row>& table) noexcept
 }
 
 template<class Id, class Row>
-StorageResult<std::optional<Row>> copyOf(const std::map<Id, Row>& table, const Id& id) noexcept
+boxpp::StorageResult<std::optional<Row>> copyOf(const std::map<Id, Row>& table, const Id& id) noexcept
 {
   const Row* const row = boxpp::valueAt(table, id);
-  return StorageResult<std::optional<Row>>::of(row ? std::optional<Row>(*row) : std::nullopt);
+  return boxpp::StorageResult<std::optional<Row>>::of(row ? std::optional<Row>(*row) : std::nullopt);
 }
 
 template<class Id, class Row>
@@ -54,10 +54,10 @@ template AccountId nextIdOf(const std::map<AccountId, AccountData>&) noexcept;
 template JournalEntryId nextIdOf(const std::map<JournalEntryId, JournalEntryData>&) noexcept;
 template TransferId nextIdOf(const std::map<TransferId, TransferData>&) noexcept;
 
-template StorageResult<std::optional<AccountData>> copyOf(const std::map<AccountId, AccountData>&, const AccountId&) noexcept;
-template StorageResult<std::optional<CheckpointData>> copyOf(const std::map<AccountId, CheckpointData>&, const AccountId&) noexcept;
-template StorageResult<std::optional<JournalEntryData>> copyOf(const std::map<JournalEntryId, JournalEntryData>&, const JournalEntryId&) noexcept;
-template StorageResult<std::optional<JournalEntryId>> copyOf(const std::map<JournalEntryId, JournalEntryId>&, const JournalEntryId&) noexcept;
+template boxpp::StorageResult<std::optional<AccountData>> copyOf(const std::map<AccountId, AccountData>&, const AccountId&) noexcept;
+template boxpp::StorageResult<std::optional<CheckpointData>> copyOf(const std::map<AccountId, CheckpointData>&, const AccountId&) noexcept;
+template boxpp::StorageResult<std::optional<JournalEntryData>> copyOf(const std::map<JournalEntryId, JournalEntryData>&, const JournalEntryId&) noexcept;
+template boxpp::StorageResult<std::optional<JournalEntryId>> copyOf(const std::map<JournalEntryId, JournalEntryId>&, const JournalEntryId&) noexcept;
 
 template std::vector<AccountData> rowsAfter(const std::map<AccountId, AccountData>&, const std::optional<AccountId>&, std::uint64_t) noexcept;
 template std::vector<JournalEntryData>

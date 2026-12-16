@@ -61,8 +61,7 @@ set(LEDGER_POSTGRES_SOURCES
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresColumns.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresQueries.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresRows.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresTx.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/SqlppBoundary.cpp)
+    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresTx.cpp)
 
 # One .cpp per operation, named like its LedgerOperation, in a folder per module
 # (src/ledger/operations/<module>/<LedgerOperation>.cpp, beside the module's helpers).
@@ -71,15 +70,16 @@ list(REMOVE_ITEM LEDGER_CORE_SOURCES ${LEDGER_POSTGRES_SOURCES})
 add_library(ledger_core STATIC ${LEDGER_CORE_SOURCES})
 target_include_directories(ledger_core PUBLIC ${SERVICE_SRC_DIR})
 # The storage hands out the protocol's validated models (protocol/spec/models/storage), so the library
-# links the generated validators (and, through them, boxpp core: <boxpp/CheckedAccess.hpp> too).
-target_link_libraries(ledger_core PUBLIC service_protocol_validators)
+# links the generated validators (and, through them, boxpp core: <boxpp/CheckedAccess.hpp> too), and
+# answers in boxpp's storage results (boxpp_storage: StorageResult, StorageFailure, StorageFault).
+target_link_libraries(ledger_core PUBLIC service_protocol_validators boxpp_storage)
 target_compile_features(ledger_core PUBLIC cxx_std_20)
 # The enums are the spec's (protocol/spec/enums/*.yaml): #include "generated/cpp/enums/AccountType.hpp"
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/protocol)
 add_dependencies(ledger_core service_protocol_enums_codegen)
 
 add_library(ledger_postgres STATIC ${LEDGER_POSTGRES_SOURCES})
-target_link_libraries(ledger_postgres PUBLIC ledger_core sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
+target_link_libraries(ledger_postgres PUBLIC ledger_core boxpp_storage_postgres sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
 # sqlpp11 table classes from the committed snapshot of the migrations: #include "db/ledger.h"
 boxpp_generate_sql_tables(
     TARGET       ledger_postgres

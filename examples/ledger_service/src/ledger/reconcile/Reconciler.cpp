@@ -10,8 +10,6 @@
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageFailures.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
 
 #include <algorithm>
@@ -19,6 +17,8 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace ledger
 {
@@ -61,9 +61,9 @@ void addViolation(ReconcileReport::Fields& report, const char* invariant, const 
 }
 
 // Why a run stopped: the storage failed while doing `where`.
-std::string storageFailedWhile(const std::string& where, const StorageFailure& failure) noexcept
+std::string storageFailedWhile(const std::string& where, const boxpp::StorageFailure& failure) noexcept
 {
-  return "storage failed while " + where + ": " + failure.message().value();
+  return "storage failed while " + where + ": " + failure.message();
 }
 
 // Whether a transfer's two postings are the ones it made: one taking `amount` from its from
@@ -199,8 +199,8 @@ Reconciler::checkAccounts(const Reconciliation& reconciliation, ReconcileReport:
 {
   for (std::optional<AccountId> after = std::nullopt;;)
   {
-    const StorageResult<std::vector<AccountData>> read = storage_.accountsAfter(after, reconciliation.batch().value());
-    const std::vector<AccountData>* const accounts     = valueOf(read);
+    const boxpp::StorageResult<std::vector<AccountData>> read = storage_.accountsAfter(after, reconciliation.batch().value());
+    const std::vector<AccountData>* const accounts            = valueOf(read);
     if (!accounts)
     {
       return storageFailedWhile("reading accounts", failureOf(read));
@@ -233,8 +233,8 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
     ids.push_back(account.id());
   }
 
-  const StorageResult<std::vector<CheckpointData>> readCheckpoints = storage_.checkpointsOf(ids);
-  const std::vector<CheckpointData>* const checkpoints             = valueOf(readCheckpoints);
+  const boxpp::StorageResult<std::vector<CheckpointData>> readCheckpoints = storage_.checkpointsOf(ids);
+  const std::vector<CheckpointData>* const checkpoints                    = valueOf(readCheckpoints);
   if (!checkpoints)
   {
     return storageFailedWhile("reading checkpoints", failureOf(readCheckpoints));
@@ -257,8 +257,8 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
     }
   }
 
-  const StorageResult<std::vector<PostingData>> readPostings = storage_.postingsSinceCheckpoints(moved);
-  const std::vector<PostingData>* const postings             = valueOf(readPostings);
+  const boxpp::StorageResult<std::vector<PostingData>> readPostings = storage_.postingsSinceCheckpoints(moved);
+  const std::vector<PostingData>* const postings                    = valueOf(readPostings);
   if (!postings)
   {
     return storageFailedWhile("reading postings", failureOf(readPostings));
@@ -283,9 +283,9 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
     }
   }
 
-  if (const StorageStatus failure = checkpoints_.saveCheckpoints(verifiedNow))
+  if (const boxpp::StorageResult<void> failure = checkpoints_.saveCheckpoints(verifiedNow); !failure.ok())
   {
-    return storageFailedWhile("saving checkpoints", *failure);
+    return storageFailedWhile("saving checkpoints", failureOf(failure));
   }
 
   return std::nullopt;
@@ -379,7 +379,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }));
   if (!saved.value)
   {
-    return storageFailedWhile("saving a checkpoint", storageFailure(StorageFault::Corrupt, saved.error));
+    return storageFailedWhile("saving a checkpoint", storageFailure(boxpp::StorageFault::Corrupt, saved.error));
   }
 
   verifiedNow.push_back(*saved.value);
@@ -393,8 +393,8 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
   // Journal entry ids start at 1, so a start of 0 is no id: from the first.
   for (std::optional<JournalEntryId> after = JournalEntryId::create(reconciliation.journal_entries_after()).value;;)
   {
-    const StorageResult<std::vector<JournalEntryData>> read   = storage_.journalEntriesAfter(after, reconciliation.batch().value());
-    const std::vector<JournalEntryData>* const journalEntries = valueOf(read);
+    const boxpp::StorageResult<std::vector<JournalEntryData>> read = storage_.journalEntriesAfter(after, reconciliation.batch().value());
+    const std::vector<JournalEntryData>* const journalEntries      = valueOf(read);
     if (!journalEntries)
     {
       return storageFailedWhile("reading journal entries", failureOf(read));
@@ -417,8 +417,8 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
 
 std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields& report) noexcept
 {
-  const StorageResult<std::vector<MoneyConfigSumData>> read = storage_.balanceSumsByMoneyConfig();
-  const std::vector<MoneyConfigSumData>* const sums         = valueOf(read);
+  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> read = storage_.balanceSumsByMoneyConfig();
+  const std::vector<MoneyConfigSumData>* const sums                = valueOf(read);
   if (!sums)
   {
     return storageFailedWhile("summing balances", failureOf(read));
@@ -438,11 +438,11 @@ std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields&
 
 std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link, ReconcileReport::Fields& report) noexcept
 {
-  const std::string linkName                                       = link.name().value();
-  const StorageResult<std::vector<MoneyConfigSumData>> readSources = storage_.balanceSumsOfType(link.source_account_type_id());
-  const StorageResult<std::vector<MoneyConfigSumData>> readTargets = storage_.balanceSumsOfType(link.target_account_type_id());
-  const std::vector<MoneyConfigSumData>* const sources             = valueOf(readSources);
-  const std::vector<MoneyConfigSumData>* const targets             = valueOf(readTargets);
+  const std::string linkName                                              = link.name().value();
+  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> readSources = storage_.balanceSumsOfType(link.source_account_type_id());
+  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> readTargets = storage_.balanceSumsOfType(link.target_account_type_id());
+  const std::vector<MoneyConfigSumData>* const sources                    = valueOf(readSources);
+  const std::vector<MoneyConfigSumData>* const targets                    = valueOf(readTargets);
   if (!sources)
   {
     return storageFailedWhile("summing " + linkName, failureOf(readSources));

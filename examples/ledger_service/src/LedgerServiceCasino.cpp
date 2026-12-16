@@ -1,6 +1,5 @@
 #include "LedgerService.hpp"
 #include "generated/cpp/models/core/RolledBack.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
 #include "ledger/operations/casino/RollbackLegs.hpp"
@@ -8,6 +7,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Casino: the aggregator's callbacks (bets, wins, rollbacks) and the casino bonus's life
 // (src/ledger/operations/casino/), each posted as one journal entry, answered as its item's Receipt.
@@ -70,11 +71,11 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
   std::vector<ledger::JournalEntryId> journalEntries;
   for (const ledger::ExternalRefId& callbackId : request.target_tx_ids())
   {
-    const ledger::StorageResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::operations::aggregatorTxLink(callbackId));
-    const std::vector<JournalEntryData>* const linked               = ledger::valueOf(read);
+    const boxpp::StorageResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::operations::aggregatorTxLink(callbackId));
+    const std::vector<JournalEntryData>* const linked              = boxpp::valueOf(read);
     if (!linked)
     {
-      return refusedReceipt(ledger::PostingResult::Unavailable, storageFailureText(ledger::failureOf(read)));
+      return refusedReceipt(ledger::PostingResult::Unavailable, storageFailureText(boxpp::failureOf(read)));
     }
 
     const JournalEntryData* const callback = callbackJournalEntry(*linked, callbackId.value());

@@ -26,7 +26,7 @@ boxpp::Outcome<PspAnswer> approveLocked(BillingTx& tx,
   }
 
   const boxpp::Outcome<std::optional<PaymentTransactionData>> original =
-    tx.firstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.firstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer));
   if (!original.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*original.failure);
@@ -79,7 +79,7 @@ boxpp::Outcome<PspAnswer> approveWithdrawal(const BillingService& billing, const
     {
       // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
       // payment's row lock, taken before the latest row is read (today read first, then locked).
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
       if (!latest.ok())
       {
         return boxpp::Outcome<PspAnswer>::fail(*latest.failure);
