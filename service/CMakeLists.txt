@@ -215,9 +215,22 @@ boxpp_precompile_headers(boxpp_service_telegram ${BOXPP_PCH_MODELS} <boxpp/model
 set_target_properties(boxpp_service_telegram PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 
 # =============================================================================
+# Storage results (src/boxpp/service/storage/): what every service's storage answers,
+# boxpp::StorageResult<T> with its StorageFailure. A library of its own on boxpp's models only,
+# so a service's storage library (the ledger's core) uses it without the whole runtime.
+# =============================================================================
+file(GLOB BOXPP_STORAGE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/*.cpp")
+add_library(boxpp_storage STATIC ${BOXPP_STORAGE_SOURCES})
+add_library(boxpp::storage ALIAS boxpp_storage)
+target_include_directories(boxpp_storage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(boxpp_storage PUBLIC boxpp_service_models boxpp::core)
+target_compile_features(boxpp_storage PUBLIC cxx_std_20)
+
+# =============================================================================
 # Library Target
 # =============================================================================
 file(GLOB_RECURSE BOXPP_SERVICE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+list(FILTER BOXPP_SERVICE_SOURCES EXCLUDE REGEX ".*/src/boxpp/service/storage/.*")
 
 add_library(boxpp_service OBJECT
     ${BOXPP_SERVICE_SOURCES}
@@ -237,6 +250,7 @@ target_link_libraries(boxpp_service PRIVATE boxpp_service_telegram)
 target_link_libraries(boxpp_service PUBLIC
     boxpp_service_settings
     boxpp_service_models
+    boxpp_storage
     boxpp::core
     Pistache::Pistache
     spdlog::spdlog

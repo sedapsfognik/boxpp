@@ -9,6 +9,7 @@
 // carries as its code, and a RabbitMQ answer reads as retry (Unavailable) or error (the rest).
 
 #include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/StorageFailure.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -37,6 +38,12 @@ Failure badGateway(const std::string& message, const std::optional<std::string>&
 
 /// A bug, or stored data its model refuses (500: boxpp's own, the message only logged).
 Failure internal(const std::string& message, const std::optional<std::string>& code = std::nullopt) noexcept;
+
+/// A storage failure as the Failure a handler answers, its fault the code ("Retryable"): Failed and
+/// Retryable are Unavailable (the database is down or the transaction died: worth a retry), Duplicate
+/// a Conflict, ConcurrencyViolation and Corrupt Internal (something wrote around the service, or a
+/// stored row breaks its model).
+Failure asFailure(const StorageFailure& failure) noexcept;
 
 /// The HTTP status a failure of this kind answers: 400, 404, 409, 503, 502, 500.
 std::uint16_t failureStatus(FailureKind kind) noexcept;

@@ -28,24 +28,25 @@ public:
   MemoryStorage() noexcept;
   ~MemoryStorage() noexcept override;
 
-  StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
+  boxpp::StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
 
-  StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept override;
-  StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept override;
-  StorageResult<std::vector<AccountData>> accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept override;
-  StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept override;
-  StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept override;
-  StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
-  StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts, LedgerOperation ledgerOperation) noexcept override;
-  StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override;
-  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept override;
-  StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
-  StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
-  StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts,
+                                                                           LedgerOperation ledgerOperation) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
+  boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override;
+  boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept override;
+  boxpp::StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
+  boxpp::StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
+  boxpp::StorageResult<void> saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
   // Always in sync: the memory storage keeps no catalog tables, the engine's catalog is the only one.
-  StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;
+  boxpp::StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;
 
   // Test hooks.
   void tamperBalance(const AccountId& id, const Cents& balance) noexcept; // bypasses the engine (for reconciliation tests)

@@ -1,6 +1,5 @@
 #include "ledger/storage/RawSql.hpp"
 
-#include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/detail/SqlppBoundary.hpp"
 
 #include <cstdint>
@@ -8,6 +7,7 @@
 #include <sstream>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace ledger::pg
 {
@@ -26,22 +26,22 @@ std::string fileText(const std::string& path) noexcept
 
 } // namespace
 
-StorageStatus execute(sqlpp::postgresql::connection& connection, const std::string& sql) noexcept
+boxpp::StorageResult<void> execute(sqlpp::postgresql::connection& connection, const std::string& sql) noexcept
 {
   return guardedStatus(
-    [&]() -> StorageStatus
+    [&]() -> boxpp::StorageResult<void>
     {
       connection.execute(sql);
-      return std::nullopt;
+      return boxpp::StorageResult<void>::of();
     });
 }
 
-StorageStatus applyMigrationFile(sqlpp::postgresql::connection& connection, const std::string& path) noexcept
+boxpp::StorageResult<void> applyMigrationFile(sqlpp::postgresql::connection& connection, const std::string& path) noexcept
 {
   const std::string migration = fileText(path);
   if (migration.empty())
   {
-    return storageFailure(StorageFault::Failed, "can't read migration " + path);
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "can't read migration " + path);
   }
 
   // From the `up` marker (or the start) to the `down` marker (or the end).

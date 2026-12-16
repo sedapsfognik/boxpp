@@ -15,7 +15,6 @@
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/engine/StorageReader.hpp"
@@ -59,6 +58,7 @@
 #include <utility>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <gtest/gtest.h>
 
 using namespace ledger;
@@ -109,9 +109,9 @@ std::map<Account, std::pair<std::int64_t, AccountStatus>> snapshot(StorageReader
   std::optional<AccountId> after;
   for (;;)
   {
-    const StorageResult<std::vector<AccountData>> batch = storage.accountsAfter(after, 500);
-    const std::vector<AccountData>* const rows          = valueOf(batch);
-    EXPECT_TRUE(rows) << failureOf(batch).message().value();
+    const boxpp::StorageResult<std::vector<AccountData>> batch = storage.accountsAfter(after, 500);
+    const std::vector<AccountData>* const rows                 = valueOf(batch);
+    EXPECT_TRUE(rows) << failureOf(batch).message();
     if (!rows || rows->empty())
     {
       return accounts;
@@ -143,8 +143,8 @@ std::int64_t paymentRows(sqlpp::postgresql::connection& caller) noexcept
 
 TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
 {
-  const StorageResult<std::vector<std::string>> same = storage_->verifyCatalog(*catalog_);
-  ASSERT_TRUE(same.ok()) << failureOf(same).message().value();
+  const boxpp::StorageResult<std::vector<std::string>> same = storage_->verifyCatalog(*catalog_);
+  ASSERT_TRUE(same.ok()) << failureOf(same).message();
   EXPECT_TRUE(same.value->empty());
   // A chart that changed a type's description no longer matches the seeded tables.
   Catalog changedChart;
@@ -170,8 +170,8 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
     changedChart.addAccountType(test::make<AccountTypeDefValidator>(fields));
   }
 
-  const StorageResult<std::vector<std::string>> diffs = storage_->verifyCatalog(changedChart);
-  ASSERT_TRUE(diffs.ok()) << failureOf(diffs).message().value();
+  const boxpp::StorageResult<std::vector<std::string>> diffs = storage_->verifyCatalog(changedChart);
+  ASSERT_TRUE(diffs.ok()) << failureOf(diffs).message();
   ASSERT_EQ(diffs.value->size(), 1u);
   EXPECT_NE(test::itemAt(*diffs.value, 0).find("DB has"), std::string::npos);
 }
@@ -239,11 +239,11 @@ TEST_F(PostgresLedgerTest, JournalIsAppendOnly)
   fund(1, 100);
   const test::TestConnection direct = db_->connect();
   ASSERT_TRUE(direct.connection) << direct.error;
-  EXPECT_TRUE(pg::execute(*direct.connection, "UPDATE ledger_posting SET amount = amount + 1"));
-  EXPECT_TRUE(pg::execute(*direct.connection, "DELETE FROM ledger_posting"));
-  EXPECT_TRUE(pg::execute(*direct.connection, "UPDATE ledger_transfer SET amount = 1"));
-  EXPECT_TRUE(pg::execute(*direct.connection, "DELETE FROM ledger_journal_entry"));
-  EXPECT_TRUE(pg::execute(*direct.connection, "UPDATE ledger_journal_entry SET reason_id = 0"));
+  EXPECT_FALSE(pg::execute(*direct.connection, "UPDATE ledger_posting SET amount = amount + 1").ok());
+  EXPECT_FALSE(pg::execute(*direct.connection, "DELETE FROM ledger_posting").ok());
+  EXPECT_FALSE(pg::execute(*direct.connection, "UPDATE ledger_transfer SET amount = 1").ok());
+  EXPECT_FALSE(pg::execute(*direct.connection, "DELETE FROM ledger_journal_entry").ok());
+  EXPECT_FALSE(pg::execute(*direct.connection, "UPDATE ledger_journal_entry SET reason_id = 0").ok());
 }
 
 TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
@@ -251,7 +251,7 @@ TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
   fund(1, 100);
   const test::TestConnection direct = db_->connect();
   ASSERT_TRUE(direct.connection) << direct.error;
-  EXPECT_FALSE(pg::execute(*direct.connection, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1"));
+  EXPECT_TRUE(pg::execute(*direct.connection, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1").ok());
   const ReconcileReport report = reconcile();
   EXPECT_FALSE(isClean(report));
   const bool balanceBroken = std::any_of(report.violations().begin(),
@@ -278,7 +278,7 @@ TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
     ASSERT_TRUE(transaction);
     const PostingOutcome posted = ledger_->postInTransaction(*transaction, p2pSpec(1, 2, 10, "w1:requested"));
     ASSERT_EQ(posted.result(), PostingResult::Posted) << test::refusalWords(posted);
-    EXPECT_TRUE(transaction->commit()) << "the caller owns the transaction";
+    EXPECT_FALSE(transaction->commit().ok()) << "the caller owns the transaction";
   }
 
   pg::execute(caller, "ROLLBACK");
@@ -305,7 +305,7 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
   {
     const test::CreatedTestDb created = test::PostgresTestDb::create();
     ASSERT_TRUE(created.db) << created.unavailable;
-    ASSERT_FALSE(created.db->failure()) << created.db->failure()->message().value();
+    ASSERT_FALSE(created.db->failure()) << created.db->failure()->message();
     const std::shared_ptr<pg::PostgresStorage> storage = created.db->storage();
     Ledger onPostgres(catalog_, storage, test::testOptions());
     test::MemoryLedger oracle;

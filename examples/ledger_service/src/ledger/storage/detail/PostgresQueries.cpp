@@ -9,7 +9,6 @@
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
 #include "ledger/core/AsResult.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 
@@ -19,6 +18,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -63,10 +63,10 @@ JournalEntryData::Fields journalEntryFields(const JournalEntryHeaderData& header
 // The links of the journal entries with ids from lowestId to highestId, added to their fields.
 // JournalEntryLink has no journal_entry_id (a link belongs to the journal entry that holds it): the
 // column groups them.
-StorageStatus addLinks(sqlpp::postgresql::connection& connection,
-                       const std::int64_t lowestId,
-                       const std::int64_t highestId,
-                       std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById)
+boxpp::StorageResult<void> addLinks(sqlpp::postgresql::connection& connection,
+                                    const std::int64_t lowestId,
+                                    const std::int64_t highestId,
+                                    std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById)
 {
   const db::ledger::LedgerJournalEntryLink links{};
   return eachModel<JournalEntryLinkValidator>(connection(sqlpp::select(sqlpp::all_of(links))
@@ -74,13 +74,13 @@ StorageStatus addLinks(sqlpp::postgresql::connection& connection,
                                                            .where(links.journalEntryId >= lowestId && links.journalEntryId <= highestId)
                                                            .order_by(links.journalEntryId.asc(), links.typeId.asc(), links.ref.asc())),
                                               "ledger_journal_entry_link",
-                                              [&fieldsById](const auto& row, const JournalEntryLink& link) -> StorageStatus
+                                              [&fieldsById](const auto& row, const JournalEntryLink& link) -> boxpp::StorageResult<void>
                                               {
-                                                const StorageResult<JournalEntryId> owner =
+                                                const boxpp::StorageResult<JournalEntryId> owner =
                                                   idFrom<JournalEntryId>(row.journalEntryId.value(), "ledger_journal_entry_link");
                                                 if (!owner.ok())
                                                 {
-                                                  return failureOf(owner);
+                                                  return boxpp::StorageResult<void>::fail(failureOf(owner));
                                                 }
 
                                                 if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, *owner.value))
@@ -88,15 +88,15 @@ StorageStatus addLinks(sqlpp::postgresql::connection& connection,
                                                   fields->links.push_back(link);
                                                 }
 
-                                                return std::nullopt;
+                                                return boxpp::StorageResult<void>::of();
                                               });
 }
 
 // The transfers of the journal entries with ids from lowestId to highestId, added to their fields.
-StorageStatus addTransfers(sqlpp::postgresql::connection& connection,
-                           const std::int64_t lowestId,
-                           const std::int64_t highestId,
-                           std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById)
+boxpp::StorageResult<void> addTransfers(sqlpp::postgresql::connection& connection,
+                                        const std::int64_t lowestId,
+                                        const std::int64_t highestId,
+                                        std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById)
 {
   const db::ledger::LedgerTransfer transfers{};
   return eachModel<TransferDataValidator>(connection(sqlpp::select(sqlpp::all_of(transfers))
@@ -104,22 +104,22 @@ StorageStatus addTransfers(sqlpp::postgresql::connection& connection,
                                                        .where(transfers.journalEntryId >= lowestId && transfers.journalEntryId <= highestId)
                                                        .order_by(transfers.id.asc())),
                                           "ledger_transfer",
-                                          [&fieldsById](const auto&, const TransferData& transfer) noexcept -> StorageStatus
+                                          [&fieldsById](const auto&, const TransferData& transfer) noexcept -> boxpp::StorageResult<void>
                                           {
                                             if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, transfer.journal_entry_id()))
                                             {
                                               fields->transfers.push_back(transfer);
                                             }
 
-                                            return std::nullopt;
+                                            return boxpp::StorageResult<void>::of();
                                           });
 }
 
 // The postings of the journal entries with ids from lowestId to highestId, added to their fields.
-StorageStatus addPostings(sqlpp::postgresql::connection& connection,
-                          const std::int64_t lowestId,
-                          const std::int64_t highestId,
-                          std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById)
+boxpp::StorageResult<void> addPostings(sqlpp::postgresql::connection& connection,
+                                       const std::int64_t lowestId,
+                                       const std::int64_t highestId,
+                                       std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById)
 {
   const db::ledger::LedgerPosting postings{};
   return eachModel<PostingDataValidator>(connection(sqlpp::select(sqlpp::all_of(postings))
@@ -127,19 +127,19 @@ StorageStatus addPostings(sqlpp::postgresql::connection& connection,
                                                       .where(postings.journalEntryId >= lowestId && postings.journalEntryId <= highestId)
                                                       .order_by(postings.id.asc())),
                                          "ledger_posting",
-                                         [&fieldsById](const auto&, const PostingData& posting) noexcept -> StorageStatus
+                                         [&fieldsById](const auto&, const PostingData& posting) noexcept -> boxpp::StorageResult<void>
                                          {
                                            if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, posting.journal_entry_id()))
                                            {
                                              fields->postings.push_back(posting);
                                            }
 
-                                           return std::nullopt;
+                                           return boxpp::StorageResult<void>::of();
                                          });
 }
 
 // Each journal entry built from its fields, in id order; one its model refuses is Corrupt.
-StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById) noexcept
+boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById) noexcept
 {
   std::vector<JournalEntryData> journalEntries;
   for (const auto& [id, fields] : fieldsById)
@@ -147,32 +147,32 @@ StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std::map<J
     const Result<JournalEntryData> journalEntry = asResult(JournalEntryDataValidator::create(fields));
     if (!journalEntry.value)
     {
-      return StorageResult<std::vector<JournalEntryData>>::fail(corrupt("ledger_journal_entry", journalEntry.error));
+      return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(corrupt("ledger_journal_entry", journalEntry.error));
     }
 
     journalEntries.push_back(*journalEntry.value);
   }
 
-  return StorageResult<std::vector<JournalEntryData>>::of(std::move(journalEntries));
+  return boxpp::StorageResult<std::vector<JournalEntryData>>::of(std::move(journalEntries));
 }
 
 } // namespace
 
-StorageResult<std::optional<AccountData>> accountWhereId(sqlpp::postgresql::connection& connection, const AccountId& id)
+boxpp::StorageResult<std::optional<AccountData>> accountWhereId(sqlpp::postgresql::connection& connection, const AccountId& id)
 {
   const db::ledger::LedgerAccount accounts{};
   return firstModel<AccountDataValidator>(connection(sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(accounts.id == asBigint(id))),
                                           "ledger_account");
 }
 
-StorageResult<std::optional<AccountData>> accountWhereIdentity(sqlpp::postgresql::connection& connection, const Account& account)
+boxpp::StorageResult<std::optional<AccountData>> accountWhereIdentity(sqlpp::postgresql::connection& connection, const Account& account)
 {
   const db::ledger::LedgerAccount accounts{};
   return firstModel<AccountDataValidator>(connection(sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(identifiedBy(accounts, account))),
                                           "ledger_account");
 }
 
-StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& connection, const Account& account)
+boxpp::StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& connection, const Account& account)
 {
   const db::ledger::LedgerAccount accounts{};
   auto found = connection(sqlpp::select(accounts.id).from(accounts).where(identifiedBy(accounts, account)));
@@ -200,19 +200,19 @@ StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& conn
   const auto* const row = firstRow(again);
   if (!row)
   {
-    return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + account.toJson() + " neither created nor found");
+    return boxpp::StorageResult<AccountId>::fail(boxpp::StorageFault::Failed, "ledger account " + account.toJson() + " neither created nor found");
   }
 
   return idFrom<AccountId>(row->id.value(), "ledger_account");
 }
 
-StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql::connection& connection, const std::vector<JournalEntryHeaderData>& headers)
+boxpp::StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql::connection& connection, const std::vector<JournalEntryHeaderData>& headers)
 {
   const JournalEntryHeaderData* const first = boxpp::firstOf(headers);
   const JournalEntryHeaderData* const last  = boxpp::lastOf(headers);
   if (!first || !last)
   {
-    return StorageResult<std::vector<JournalEntryData>>::of({});
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::of({});
   }
 
   const std::int64_t lowestId  = asBigint(first->id());
@@ -223,47 +223,48 @@ StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql::connec
     fieldsById.insert_or_assign(header.id(), journalEntryFields(header));
   }
 
-  if (const StorageStatus failed = addLinks(connection, lowestId, highestId, fieldsById))
+  if (const boxpp::StorageResult<void> failed = addLinks(connection, lowestId, highestId, fieldsById); !failed.ok())
   {
-    return StorageResult<std::vector<JournalEntryData>>::fail(*failed);
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(failed));
   }
 
-  if (const StorageStatus failed = addTransfers(connection, lowestId, highestId, fieldsById))
+  if (const boxpp::StorageResult<void> failed = addTransfers(connection, lowestId, highestId, fieldsById); !failed.ok())
   {
-    return StorageResult<std::vector<JournalEntryData>>::fail(*failed);
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(failed));
   }
 
-  if (const StorageStatus failed = addPostings(connection, lowestId, highestId, fieldsById))
+  if (const boxpp::StorageResult<void> failed = addPostings(connection, lowestId, highestId, fieldsById); !failed.ok())
   {
-    return StorageResult<std::vector<JournalEntryData>>::fail(*failed);
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(failed));
   }
 
   return journalEntriesFrom(fieldsById);
 }
 
-StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp::postgresql::connection& connection, const JournalEntryId& id)
+boxpp::StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp::postgresql::connection& connection, const JournalEntryId& id)
 {
   const db::ledger::LedgerJournalEntry journalEntries{};
-  const StorageResult<std::optional<JournalEntryHeaderData>> header = firstModel<JournalEntryHeaderDataValidator>(
+  const boxpp::StorageResult<std::optional<JournalEntryHeaderData>> header = firstModel<JournalEntryHeaderDataValidator>(
     connection(sqlpp::select(sqlpp::all_of(journalEntries)).from(journalEntries).where(journalEntries.id == asBigint(id))), "ledger_journal_entry");
   if (!header.ok())
   {
-    return StorageResult<std::optional<JournalEntryData>>::fail(failureOf(header));
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(header));
   }
 
   if (!header.value->has_value())
   {
-    return StorageResult<std::optional<JournalEntryData>>::of(std::nullopt);
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::of(std::nullopt);
   }
 
-  const StorageResult<std::vector<JournalEntryData>> whole = withParts(connection, {**header.value});
+  const boxpp::StorageResult<std::vector<JournalEntryData>> whole = withParts(connection, {**header.value});
   if (!whole.ok())
   {
-    return StorageResult<std::optional<JournalEntryData>>::fail(failureOf(whole));
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(whole));
   }
 
   const JournalEntryData* const journalEntry = boxpp::firstOf(*whole.value);
-  return journalEntry ? StorageResult<std::optional<JournalEntryData>>::of(*journalEntry) : StorageResult<std::optional<JournalEntryData>>::of(std::nullopt);
+  return journalEntry ? boxpp::StorageResult<std::optional<JournalEntryData>>::of(*journalEntry)
+                      : boxpp::StorageResult<std::optional<JournalEntryData>>::of(std::nullopt);
 }
 
 } // namespace ledger::pg

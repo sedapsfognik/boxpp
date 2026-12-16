@@ -23,6 +23,7 @@
 // LedgerServicePayments.cpp (deposits, withdrawals and their RabbitMQ events), LedgerServiceOther.cpp
 // (balances, tournaments, transfers, reversals), LedgerServiceReconcile.cpp (the chron job).
 
+#include "generated/cpp/boxpp/StorageFailure.hpp"
 #include "generated/cpp/models/Account.hpp"
 #include "generated/cpp/models/HealthResponse.hpp"
 #include "generated/cpp/models/JournalEntry.hpp"
@@ -30,7 +31,6 @@
 #include "generated/cpp/models/Receipt.hpp"
 #include "generated/cpp/models/WithdrawalRevision.hpp"
 #include "generated/cpp/models/core/PostingOutcome.hpp"
-#include "generated/cpp/models/core/StorageFailure.hpp"
 #include "generated/cpp/models/requests/BalanceAdjusted.hpp"
 #include "generated/cpp/models/requests/BalanceOpened.hpp"
 #include "generated/cpp/models/requests/CasinoBetPlaced.hpp"
@@ -81,7 +81,6 @@
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
-#include "ledger/core/StorageResult.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/engine/Storage.hpp"
 
@@ -94,6 +93,7 @@
 #include <vector>
 
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 
 class LedgerService final : public LedgerServiceBase
 {
@@ -220,7 +220,7 @@ private:
   // The words of a posting's refusal, or "" when it wasn't refused.
   static std::string refusalText(const PostingOutcome& outcome) noexcept;
   // A storage failure in words, for a log line or an answer: "<fault>: <message>".
-  static std::string storageFailureText(const StorageFailure& failure) noexcept;
+  static std::string storageFailureText(const boxpp::StorageFailure& failure) noexcept;
 
   // The chart (src/ledger/operations/chart/), checked against the database by onInit().
   std::shared_ptr<const ledger::Catalog> catalog_;

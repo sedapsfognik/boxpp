@@ -1,6 +1,0 @@
-name: StorageFailure
-type: object
-description: Why the ledger's storage failed a call
-properties:
-  fault: StorageFault
-  message: Message

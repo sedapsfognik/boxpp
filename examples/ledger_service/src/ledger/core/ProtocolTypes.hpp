@@ -27,8 +27,6 @@
 #include "generated/cpp/enums/PostingResultConversions.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
-#include "generated/cpp/enums/StorageFault.hpp"
-#include "generated/cpp/enums/StorageFaultConversions.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
 #include "generated/cpp/enums/UpdateBalanceReasonConversions.hpp"
 #include "generated/cpp/types/AccountId.hpp"
@@ -70,7 +68,6 @@ using ledger_api::MoneyType;           // real, play, chips, and the ledger's no
 using ledger_api::OwnerType;           // player, house, external, pool
 using ledger_api::PostingResult;       // what a posting did
 using ledger_api::PspId;               // a payment provider, the counterparty of its clearing account
-using ledger_api::StorageFault;        // why a storage call failed
 using ledger_api::UpdateBalanceReason; // the platform's reason: stored, validated per operation
 
 // Strong types.

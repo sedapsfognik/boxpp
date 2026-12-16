@@ -15,7 +15,6 @@
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/JournalEntries.hpp"
@@ -49,6 +48,7 @@
 #include <utility>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <gtest/gtest.h>
 
 using namespace ledger;
@@ -379,21 +379,21 @@ TEST(Engine, PostInTransactionLeavesCommitToTheCaller)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
   {
-    const StorageResult<std::unique_ptr<StorageTx>> begun = memoryLedger.storage->begin();
-    const std::unique_ptr<StorageTx>* const transaction   = valueOf(begun);
+    const boxpp::StorageResult<std::unique_ptr<StorageTx>> begun = memoryLedger.storage->begin();
+    const std::unique_ptr<StorageTx>* const transaction          = valueOf(begun);
     ASSERT_TRUE(transaction && *transaction);
     ASSERT_EQ(memoryLedger.ledger.postInTransaction(**transaction, p2pSpec(1, 2, 10)).result(), PostingResult::Posted);
-    EXPECT_FALSE((*transaction)->rollback());
+    EXPECT_TRUE((*transaction)->rollback().ok());
   }
 
   EXPECT_EQ(memoryLedger.available(2), 0);
   {
-    const StorageResult<std::unique_ptr<StorageTx>> begun = memoryLedger.storage->begin();
-    const std::unique_ptr<StorageTx>* const transaction   = valueOf(begun);
+    const boxpp::StorageResult<std::unique_ptr<StorageTx>> begun = memoryLedger.storage->begin();
+    const std::unique_ptr<StorageTx>* const transaction          = valueOf(begun);
     ASSERT_TRUE(transaction && *transaction);
     ASSERT_EQ(memoryLedger.ledger.postInTransaction(**transaction, p2pSpec(1, 2, 10)).result(), PostingResult::Posted);
     ASSERT_EQ(memoryLedger.ledger.postInTransaction(**transaction, p2pSpec(2, 3, 4)).result(), PostingResult::Posted);
-    EXPECT_FALSE((*transaction)->commit());
+    EXPECT_TRUE((*transaction)->commit().ok());
   }
 
   EXPECT_EQ(memoryLedger.available(2), 6);

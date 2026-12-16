@@ -27,24 +27,24 @@ public:
   explicit PostgresTx(sqlpp::postgresql::connection& connection) noexcept;
   ~PostgresTx() noexcept override;
 
-  StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
-  StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
-  StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
-  StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
+  boxpp::StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
   // The lock statement and the key's lookup in one round trip.
-  StorageResult<LockedAccountsData> lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept override;
-  StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
-  StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
-  StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
-  StorageStatus closeAccount(const AccountId& id) noexcept override;
-  StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
-  StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
-  StorageStatus commit() noexcept override;
-  StorageStatus rollback() noexcept override;
+  boxpp::StorageResult<LockedAccountsData> lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
+  boxpp::StorageResult<void> closeAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<void> commit() noexcept override;
+  boxpp::StorageResult<void> rollback() noexcept override;
 
 private:
   // BEGIN, for a statement that can't carry it in its round trip; nothing once it ran.
-  StorageStatus beginIfNeeded() noexcept;
+  boxpp::StorageResult<void> beginIfNeeded() noexcept;
 
   Lease lease_;
   sqlpp::postgresql::connection& connection_;

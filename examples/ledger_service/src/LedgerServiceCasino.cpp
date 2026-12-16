@@ -1,6 +1,5 @@
 #include "LedgerService.hpp"
 #include "generated/cpp/models/core/RolledBack.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
 #include "ledger/operations/casino/RollbackLegs.hpp"
@@ -8,6 +7,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Casino: the aggregator's callbacks (bets, wins, rollbacks) and the casino bonus's life
 // (src/ledger/operations/casino/), each posted as one journal entry, answered as its item's Receipt.

@@ -108,7 +108,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `core/tests/generated/`. `service/CMakeLists.txt` generates the settings from
   `service/settings/*.yaml`, the Telegram Bot API models from `service/telegram/*.yaml`
   (`boxpp_service_telegram`) and boxpp's own models from `service/spec/{models,enums}/*.yaml`
-  (`boxpp_service_models`: `boxpp::Failure`, `boxpp::FailureKind`, with `--model-namespace boxpp`).
+  (`boxpp_service_models`: `boxpp::Failure`, `boxpp::FailureKind`, `boxpp::StorageFailure`, `boxpp::StorageFault`, with `--model-namespace boxpp`).
 
 ## Rules
 

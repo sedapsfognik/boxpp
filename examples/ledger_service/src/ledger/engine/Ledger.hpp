@@ -11,7 +11,6 @@
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
-#include "ledger/core/StorageResult.hpp"
 #include "ledger/engine/Storage.hpp"
 #include "ledger/engine/StorageTx.hpp"
 
@@ -20,13 +19,15 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResult.hpp>
+
 namespace ledger
 {
 
 // The posting engine. Generic: it knows ledger accounts, money configs, transfers and postings, and checks
 // every journal entry against the catalog. Domain knowledge lives in the operation modules. Nothing
 // throws: every posting answers a PostingOutcome (the API's Receipt, plus the transfers it posted
-// and the accounts it closed), every read a StorageResult (it answers as the storage does). It writes LedgerOptions.service on every
+// and the accounts it closed), every read a boxpp::StorageResult (it answers as the storage does). It writes LedgerOptions.service on every
 // journal entry it posts; the catalog's per-operation service allow-list checks that name.
 class Ledger
 {
@@ -63,16 +64,17 @@ public:
   PostingResult closeAccount(const Account& account) noexcept;
 
   // Reads (committed data).
-  StorageResult<Cents> balanceOf(const Account& account) const noexcept; // 0 for an account not created yet
-  StorageResult<std::optional<AccountData>> account(const Account& account) const noexcept;
+  boxpp::StorageResult<Cents> balanceOf(const Account& account) const noexcept; // 0 for an account not created yet
+  boxpp::StorageResult<std::optional<AccountData>> account(const Account& account) const noexcept;
   // Every account the owner has of the owner type's account types, in one money config or all.
-  StorageResult<std::vector<AccountData>>
+  boxpp::StorageResult<std::vector<AccountData>>
   balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
-  StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
-  StorageResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
+  boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
+  boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
   // The newest journal entry of `ledgerOperation` that posted to any account of `type` the owner has
   // (any money config), e.g. the player's latest withdrawal request.
-  StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
+  boxpp::StorageResult<std::optional<JournalEntryId>>
+  latestJournalEntryOf(const OwnerId& owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
 
   // Whether the ledger can work: a catalog without errors and a storage.
   bool ready() const noexcept;

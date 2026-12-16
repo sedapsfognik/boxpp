@@ -7,7 +7,6 @@
 #include "generated/cpp/models/storage/AccountDataValidator.hpp"
 #include "generated/cpp/types/OwnerId.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 
 #include <map>
 #include <optional>
@@ -15,6 +14,7 @@
 #include <vector>
 
 #include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 // The reads, as the API's models: the engine's reads return the stored `…Data` models, and an

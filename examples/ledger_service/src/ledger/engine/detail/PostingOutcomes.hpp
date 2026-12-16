@@ -3,7 +3,7 @@
 // The engine's answers to a posting (the protocol's PostingOutcome), for Ledger and PostingRun.
 
 #include "PostingOutcome.hpp"
-#include "StorageFailure.hpp"
+#include "generated/cpp/boxpp/StorageFailure.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 
 #include <optional>
@@ -21,6 +21,6 @@ PostingOutcome outcomeOf(const PostingOutcome::Fields& fields) noexcept;
 PostingOutcome outcome(PostingResult result, const std::string& why = {}, const std::optional<JournalEntryId>& journalEntryId = std::nullopt) noexcept;
 
 // A storage failure inside a posting: a dead transaction is retried, anything else is Unavailable.
-PostingOutcome storageOutcome(const StorageFailure& failure) noexcept;
+PostingOutcome storageOutcome(const boxpp::StorageFailure& failure) noexcept;
 
 } // namespace ledger

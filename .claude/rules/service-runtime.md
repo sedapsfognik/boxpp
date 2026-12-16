@@ -140,7 +140,7 @@ BadRequest, NotFound, Conflict, Unavailable, BadGateway, Internal) are generated
 into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures.hpp>` holds the
 builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
 500) and `failureText`; `<boxpp/service/Outcome.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
-`value`, `failure`; `Outcome<void>` for no value; `of(CreateResult)` makes a refused model an
+`value`, `failure`; `Outcome<void>` for no value; `of(StorageResult)` answers a storage call (`asFailure`); `of(CreateResult)` makes a refused model an
 Internal failure, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
 `Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
 (`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
@@ -204,6 +204,16 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **The storage is written by AI and performance-tested**, so its size is not a concern: one
   header and one `.cpp` (with `detail/` helpers) may grow as large as the data needs. There is no
   storage spec or generator; the tables it uses are generated from the committed `schema.sql`.
+- **A storage call answers a `boxpp::StorageResult<T>`** (`storage/StorageResult.hpp`, the library
+  `boxpp_storage`, so a service's storage library links it without the runtime): the value, or a
+  `boxpp::StorageFailure` — boxpp's own model (`service/spec/models/StorageFailure.yaml`), a
+  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt) and a message —
+  built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
+  `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
+  COMMIT): `of()` or `fail(…)`, checked with `ok()`. The service turns it into its Outcome in one line,
+  `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed
+  and Retryable Unavailable, Duplicate Conflict, ConcurrencyViolation and Corrupt Internal, the fault
+  the code.
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
   connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()` (the one catch
   of sqlpp11, its exceptions a `Failure` naming the database: Unavailable for a broken connection or a
@@ -212,7 +222,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   storage never writes its own BEGIN/COMMIT runner or sqlpp11 catch around it (billing's
   `BillingStorage` uses it). The ledger's `PostgresTx` is the exception, on purpose: it sends BEGIN
   with its first statement and COMMIT with its last (libpq pipeline, one round trip each), and its
-  failures are the engine's `StorageFault`s (Duplicate, Retryable), which its retry loop needs.
+  failures are `boxpp::StorageFault`s (Duplicate, Retryable), which the engine's retry loop needs.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the

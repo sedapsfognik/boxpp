@@ -20,26 +20,26 @@ public:
   MemoryTx(std::recursive_mutex& mutex, MemoryTables& tables) noexcept;
   ~MemoryTx() noexcept override;
 
-  StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
-  StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
-  StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
-  StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
-  StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
-  StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
-  StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
-  StorageStatus closeAccount(const AccountId& id) noexcept override;
-  StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
-  StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
-  StorageStatus commit() noexcept override;
-  StorageStatus rollback() noexcept override;
+  boxpp::StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
+  boxpp::StorageResult<void> closeAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<void> commit() noexcept override;
+  boxpp::StorageResult<void> rollback() noexcept override;
 
 private:
   // The steps writeJournalEntry runs, in order; each undoes itself on rollback.
-  StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept;
-  StorageStatus insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept;
-  StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept;
-  StorageStatus insertPostings(const std::vector<PostingData>& postings) noexcept;
-  StorageResult<bool> updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept;
+  boxpp::StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept;
+  boxpp::StorageResult<void> insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept;
+  boxpp::StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept;
+  boxpp::StorageResult<void> insertPostings(const std::vector<PostingData>& postings) noexcept;
+  boxpp::StorageResult<bool> updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept;
 
   // Puts a row's next model in its table; the undo puts back the one it replaced.
   template<class Id, class Row>

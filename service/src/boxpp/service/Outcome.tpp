@@ -5,6 +5,7 @@
 
 #include <boxpp/service/Failures.hpp>
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace boxpp
 {
@@ -28,6 +29,18 @@ Outcome<T> Outcome<T>::of(const CreateResult<Made>& made) noexcept
   }
 
   return of(*made.model);
+}
+
+template<typename T>
+template<typename Stored>
+Outcome<T> Outcome<T>::of(const StorageResult<Stored>& stored) noexcept
+{
+  if (!stored.ok() || !stored.value)
+  {
+    return fail(asFailure(failureOf(stored)));
+  }
+
+  return of(*stored.value);
 }
 
 template<typename T>

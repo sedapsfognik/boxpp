@@ -15,11 +15,11 @@
 #include "PokerWaitlistReservedValidator.hpp"
 #include "RolledBackValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
+#include "enums/StorageFaultConversions.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/PostingWentThrough.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
-#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/engine/StorageReader.hpp"
 #include "ledger/operations/Links.hpp"
@@ -46,6 +46,7 @@
 #include <utility>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <gtest/gtest.h>
 
 using namespace ledger;
@@ -64,7 +65,7 @@ using Snapshot = std::tuple<std::map<Account, std::tuple<std::int64_t, std::uint
 Snapshot snapshot(StorageReader& storage) noexcept
 {
   std::map<Account, std::tuple<std::int64_t, std::uint64_t, AccountStatus>> accounts;
-  const StorageResult<std::vector<AccountData>> stored = storage.accountsAfter(std::nullopt, 100000);
+  const boxpp::StorageResult<std::vector<AccountData>> stored = storage.accountsAfter(std::nullopt, 100000);
   EXPECT_TRUE(stored.ok());
   if (const std::vector<AccountData>* const rows = valueOf(stored))
   {
@@ -75,7 +76,7 @@ Snapshot snapshot(StorageReader& storage) noexcept
     }
   }
 
-  const StorageResult<std::vector<JournalEntryData>> entries = storage.journalEntriesAfter(std::nullopt, 100000);
+  const boxpp::StorageResult<std::vector<JournalEntryData>> entries = storage.journalEntriesAfter(std::nullopt, 100000);
   EXPECT_TRUE(entries.ok());
   const std::vector<JournalEntryData>* const journal = valueOf(entries);
   return {accounts, journal ? journal->size() : 0};
@@ -225,7 +226,7 @@ std::vector<Step> story() noexcept
 // clean, and posting the step again lands once.
 TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
 {
-  for (const StorageFault fault : {StorageFault::Failed, StorageFault::Retryable, StorageFault::Duplicate})
+  for (const boxpp::StorageFault fault : {boxpp::StorageFault::Failed, boxpp::StorageFault::Retryable, boxpp::StorageFault::Duplicate})
   {
     const std::vector<Step> steps = story();
     for (std::uint64_t step = 0; step < steps.size(); ++step)
@@ -249,7 +250,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
         faulty->failNextAt(failAt, fault);
         const PostingOutcome outcome = ledger.post(current->second(memoryLedger));
         const bool fired             = failAt <= faulty->calls();
-        SCOPED_TRACE(current->first + ", " + ledger_api::toStringStd(fault) + " at storage call " + std::to_string(failAt));
+        SCOPED_TRACE(current->first + ", " + boxpp::toStringStd(fault) + " at storage call " + std::to_string(failAt));
         if (!fired)
         {
           // The posting made fewer calls than failAt: it ran clean, and so did every failure before.
@@ -257,7 +258,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
           break;
         }
 
-        if (fault == StorageFault::Retryable)
+        if (fault == boxpp::StorageFault::Retryable)
         {
           ASSERT_TRUE(postingWentThrough(outcome)) << "a dead transaction is retried: " << test::refusalWords(outcome);
         }

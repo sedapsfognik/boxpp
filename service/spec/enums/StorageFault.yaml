@@ -1,0 +1,15 @@
+name: StorageFault
+type: integer_enum
+description: >
+  Why a storage call failed (boxpp::StorageFailure). Retryable - a deadlock or a serialization failure:
+  the transaction is dead and is retried as a whole; Duplicate - a unique key (an idempotency key) was
+  inserted concurrently; ConcurrencyViolation - a row changed under its lock, so something wrote around
+  the service; Failed - anything else (the database is down, a lock timeout, a row the service expects
+  is missing); Corrupt - a stored row breaks its model (an unknown enum value, a value outside its
+  type), so it never leaves the storage.
+values:
+  - Failed: 1
+  - Retryable: 2
+  - Duplicate: 3
+  - ConcurrencyViolation: 4
+  - Corrupt: 5

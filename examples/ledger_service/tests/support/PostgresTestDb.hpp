@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
 #include "support/CreatedTestDb.hpp"
 #include "support/TestConnection.hpp"
@@ -10,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include <boxpp/service/storage/StorageResult.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
 namespace ledger::test
@@ -34,7 +34,7 @@ public:
   // A statement that fails is kept in failure().
   static CreatedTestDb create() noexcept;
 
-  const StorageStatus& failure() const noexcept;
+  const std::optional<boxpp::StorageFailure>& failure() const noexcept;
   TestConnection connect() const noexcept;
   std::shared_ptr<pg::PostgresStorage> storage() const noexcept;
   const std::string& name() const noexcept;
@@ -42,12 +42,12 @@ public:
 private:
   void migrate() noexcept;
   // Keeps `status` as failure() when it is the first statement that failed.
-  void keepFirstFailure(const StorageStatus& status) noexcept;
+  void keepFirstFailure(const boxpp::StorageResult<void>& status) noexcept;
 
   static inline std::atomic<std::uint32_t> counter_{0};
   std::string name_;
   std::unique_ptr<sqlpp::postgresql::connection> admin_;
-  StorageStatus failure_;
+  std::optional<boxpp::StorageFailure> failure_;
 };
 
 } // namespace ledger::test
