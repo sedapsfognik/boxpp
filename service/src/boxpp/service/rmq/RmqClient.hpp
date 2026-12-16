@@ -2,16 +2,20 @@
 
 #include <amqpcpp.h>
 #include <atomic>
+#include <chrono>
+#include <deque>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
-#include <queue>
 #include <string>
 #include <thread>
 
 #include <amqpcpp/libevent.h>
 #include <event2/event.h>
 #include <settings/RmqSettings.hpp>
+
+#include <condition_variable>
 
 namespace boxpp
 {
@@ -24,6 +28,12 @@ namespace boxpp
  * client runs its event loop on its own thread from then on, delivering
  * messages to the consumers and sending publishes and acks — and stop() /
  * disconnect() / the destructor, which stop the loop and join the thread.
+ *
+ * AMQP-CPP's connection and channel are not thread-safe: once the loop runs, every
+ * call into them happens on the loop thread. The consumers' callbacks (and the
+ * acks, nacks and response publishes they make) already run there; publish() from
+ * any other thread (a request's outbox delivery) is handed to the loop thread and
+ * waits for it, so publishes from many threads never interleave their frames.
  */
 class RmqClient
 {
@@ -87,11 +97,17 @@ public:
 
   /**
    * @brief Publish a message to an exchange
+   *
+   * From any thread. Off the loop thread, the publish is handed to it and this waits
+   * until the loop has given it to AMQP-CPP (at most publishWait_).
    * @param exchange Exchange name
    * @param routingKey Routing key
    * @param message Message content
    * @param persistent Whether the message survives broker restart
-   * @return true if successful
+   * @return true when AMQP-CPP took the message on an open channel; false when not
+   *         connected, when the broker closed the channel (it never opens again: the
+   *         caller keeps the message, the outbox retries it), or when the loop
+   *         didn't take it in time
    */
   bool publish(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent = true) noexcept;
 
@@ -151,8 +167,28 @@ public:
   const std::string& name() const noexcept;
 
 private:
-  // The event loop, run by loopThread_ until stop().
+  // A publish handed to the loop thread, and where its result goes.
+  struct PendingPublish
+  {
+    std::string exchange;
+    std::string routingKey;
+    std::string message;
+    bool persistent;
+    std::promise<bool> taken;
+  };
+
+  // The event loop, run by loopThread_ until stop(): it runs the handed publishes, then
+  // AMQP-CPP's ready events, then waits (at most loopPause_) for the next publish.
   void eventLoop() noexcept;
+
+  // The publish itself, on the thread that may call AMQP-CPP.
+  bool publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent) noexcept;
+
+  // Runs the publishes handed so far, on the loop thread.
+  void runPendingPublishes() noexcept;
+
+  // Answers false to the publishes still waiting (the loop stopped).
+  void failPendingPublishes() noexcept;
 
   std::string name_;
   RmqSettings::CPtr settings_;
@@ -163,9 +199,20 @@ private:
   std::unique_ptr<AMQP::TcpChannel> channel_;
 
   bool connected_;
+  std::atomic<bool> channelOpen_;
   std::atomic<bool> running_;
   std::thread loopThread_;
+  std::atomic<std::thread::id> loopThreadId_; // set by the loop thread itself, so no caller reads loopThread_ while start() assigns it
   std::mutex mutex_;
+
+  std::deque<std::shared_ptr<PendingPublish>> pending_;
+  std::mutex pendingMutex_;
+  std::condition_variable wake_;
+
+  // How long the loop waits for a publish before it looks at the socket again (the
+  // 10 ms the loop always slept between turns), and how long a publish waits for the loop.
+  static constexpr std::chrono::milliseconds loopPause_{10};
+  static constexpr std::chrono::milliseconds publishWait_{5000};
 };
 
 } // namespace boxpp
