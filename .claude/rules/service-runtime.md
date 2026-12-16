@@ -316,8 +316,12 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   `publish()` from any other thread (an outbox delivery on a request's thread) is handed to the loop
   thread, which wakes for it, and waits for it to be taken. Never call the channel or the connection
   from another thread: concurrent publishes interleave their frames and the broker closes the
-  connection. Once the broker closed the channel, `publish()` answers false (the outbox retries);
-  nothing reconnects it.
+  connection. While the channel is closed `publish()` answers false (the outbox retries).
+- **A lost RabbitMQ connection comes back by itself**: the client records every exchange, queue,
+  binding and consumer it declared, and when the broker closes the channel or the connection (or
+  refuses it at start), its loop thread opens a new one after a backoff (1 s, doubling to 30 s) and
+  declares all of it again. A publish the broker hadn't routed when the connection dropped is lost:
+  publishes are not confirmed.
 - The Telegram client sends and reads the Bot API only as models
   (`service/telegram/*.yaml`, `boxpp_service_telegram`), through their generated
   validators: no hand-read JSON, no try/catch. A field boxpp needs is required; the
