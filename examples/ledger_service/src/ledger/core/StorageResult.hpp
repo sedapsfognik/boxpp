@@ -25,6 +25,10 @@ struct StorageResult
   std::optional<StorageFailure> failure = std::nullopt;
 };
 
+// What one of the ledger's reads (committed data) returned: it answers as the storage does.
+template<class T>
+using ReadResult = StorageResult<T>;
+
 } // namespace ledger
 
 #include "ledger/core/StorageResult.tpp"

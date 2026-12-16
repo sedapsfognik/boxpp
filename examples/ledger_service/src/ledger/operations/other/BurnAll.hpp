@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Account.hpp"
-#include "ledger/core/Planner.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
 
 namespace ledger::operations::other
 {

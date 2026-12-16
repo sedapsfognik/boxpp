@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/ReadResult.hpp"
+#include "ledger/core/StorageResult.hpp"
 
 namespace ledger::test
 {

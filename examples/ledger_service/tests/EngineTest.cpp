@@ -13,7 +13,6 @@
 #include "ledger/core/BalanceView.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
-#include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResultAccess.hpp"

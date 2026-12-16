@@ -1,4 +1,3 @@
-#include "adapters/sql/SqlppAdapterTypes.hpp"
 #include "adapters/sql/mock/MockColumn.hpp"
 #include "adapters/sql/mock/ResultField.hpp"
 #include "adapters/sql/mock/ResultRow.hpp"
@@ -11,6 +10,8 @@
 #include <tuple>
 #include <vector>
 
+#include <boxpp/adapters/sql/MysqlSqlppResultReader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppResultReader.hpp>
 #include <gtest/gtest.h>
 
 using namespace boxpp;
@@ -22,7 +23,10 @@ class SqlppResultReaderBaseTest : public ::testing::Test
 {
 };
 
-TYPED_TEST_SUITE(SqlppResultReaderBaseTest, sqlpp_test::ResultReaderTypes);
+// Both databases' SqlppResultReader: the MySQL and the PostgreSQL one.
+using ResultReaderTypes = ::testing::Types<boxpp::MysqlSqlppResultReader, boxpp::PostgresSqlppResultReader>;
+
+TYPED_TEST_SUITE(SqlppResultReaderBaseTest, ResultReaderTypes);
 
 // =============================================================================
 // Column alias tags

@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <boxpp/service/telegram/TgMenu.hpp>
+#include <boxpp/service/telegram/TgBotClient.hpp>
 #include <boxpp/service/telegram/TgReplies.hpp>
 #include <gtest/gtest.h>
 

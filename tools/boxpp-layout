@@ -301,6 +301,11 @@ def check_text(path: str, text: str, location: Path = None) -> List[str]:
             problems.append(f"{path}:{defined[1][2]}: more than one type in a file ({names}): one each")
         if defined and scan.free_functions and not name.endswith("Macros"):
             problems.append(f"{path}:{scan.free_functions[0]}: free functions beside {defined[0][1]}: one thing per file")
+        aliases = re.compile(r"(?:template\s*<[^;{}]*?>\s*)?using\s+\w+\s*=[^;]*;")
+        rest = re.sub(r"\bnamespace\b[\w\s:]*\{|[{}]", "", aliases.sub("", code))
+        if aliases.search(code) and not rest.strip():
+            problems.append(f"{path}:1: a header holding only an alias: put the alias beside the type it names, "
+                            "or in the header of the functions that use it")
         named_by_alias = re.search(r"\busing\s+" + re.escape(name) + r"\s*=", code)
         if len(defined) == 1 and defined[0][1] != name and not named_by_alias:
             problems.append(f"{path}:{defined[0][2]}: the file holds {defined[0][1]}: name it {defined[0][1]}{suffix}")

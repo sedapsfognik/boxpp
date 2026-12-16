@@ -1,9 +1,10 @@
-#include "adapters/sql/SqlppAdapterTypes.hpp"
 
 #include <cstdint>
 #include <limits>
 #include <string>
 
+#include <boxpp/adapters/sql/MysqlSqlppRowWriter.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppRowWriter.hpp>
 #include <gtest/gtest.h>
 
 using namespace boxpp;
@@ -18,7 +19,10 @@ class SqlppRowWriterBaseTest : public ::testing::Test
 {
 };
 
-TYPED_TEST_SUITE(SqlppRowWriterBaseTest, sqlpp_test::RowWriterTypes);
+// Both databases' SqlppRowWriter: the MySQL and the PostgreSQL one.
+using RowWriterTypes = ::testing::Types<boxpp::MysqlSqlppRowWriter, boxpp::PostgresSqlppRowWriter>;
+
+TYPED_TEST_SUITE(SqlppRowWriterBaseTest, RowWriterTypes);
 
 // =============================================================================
 // Helper — extract typed value from the variant

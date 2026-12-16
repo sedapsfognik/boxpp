@@ -2,7 +2,7 @@
 
 // SQL outside sqlpp11's typed API: one statement as text, or a dbmate migration file.
 
-#include "ledger/core/StorageStatus.hpp"
+#include "ledger/core/StorageFailures.hpp"
 
 #include <string>
 

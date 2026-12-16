@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/StorageStatus.hpp"
+#include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
 #include "support/CreatedTestDb.hpp"
 #include "support/TestConnection.hpp"

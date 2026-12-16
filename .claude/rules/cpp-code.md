@@ -17,6 +17,10 @@ code the generators emit. They are decided; don't propose the alternatives again
   one subject. Never two of them together: no struct beside the class that returns it, no enum
   beside a class, no helper class beside functions. What is part of a class's own interface stays
   inside the class (a nested `Fields` struct, a `Ptr` alias).
+- **An alias has no file of its own** (decided 2026-12-16): a `using X = …` goes in the header of the
+  type it names (`StorageStatus` in `StorageFailures.hpp`, `ReadResult` in `StorageResult.hpp`), or of
+  the class or functions that use it (`Planner` in `JournalEntrySpec.hpp`, `TgMenu` in
+  `TgBotClient.hpp`); a test's typed-test list in that test's `.cpp`.
 - **The file is named after what it holds**, exactly, in PascalCase: `Catalog.hpp` / `Catalog.cpp`
   for `class Catalog`, `DataReader.hpp` for `class DataReader`. A set of functions is named after
   its subject: `CheckedArithmetic.hpp`, `CheckedAccess.hpp`. Folders are lower-case words

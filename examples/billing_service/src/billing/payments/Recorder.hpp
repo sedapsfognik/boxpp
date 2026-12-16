@@ -1,6 +1,6 @@
 #pragma once
 
-#include "billing/ledger/LedgerPosting.hpp"
+#include "billing/ledger/LedgerRequests.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"

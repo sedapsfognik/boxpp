@@ -1,6 +1,6 @@
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
-#include "ledger/core/Planner.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/JournalEntries.hpp"

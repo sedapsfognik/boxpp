@@ -10,8 +10,8 @@
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/core/ReadResult.hpp"
 #include "ledger/core/Result.hpp"
+#include "ledger/core/StorageResult.hpp"
 #include "ledger/engine/Storage.hpp"
 #include "ledger/engine/StorageTx.hpp"
 
