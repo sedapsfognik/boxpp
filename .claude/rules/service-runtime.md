@@ -226,6 +226,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   column name (the columns carry the model's field names), `idFrom<Id>` a row id, and a row its model
   refuses is `corrupt(table, why)`. A storage hand-writes a row reader only for a column its model can't
   read as it is (billing's `player_payment_method.payment_account`, '' for none), and says why.
+- **Values → columns are boxpp's** (`storage/postgres/PostgresColumns.hpp`): `bigintOf` (a strong
+  number), `bigintsOf`, `bigintOrNull`, `exclusiveLowerBound`, `enumColumn` / `enumColumns` (an enum's
+  number), `textOrNull`, `jsonArrayColumn` (a jsonb array of strong numbers), `microsecondsNow`, and for
+  a hand-written reader `enumFromColumn` / `strongFromColumn`. A storage writes no converter of its own.
 - **sqlpp11 is caught in one place: `boxpp::guardedPostgres<T>(database, work)`**
   (`storage/postgres/GuardedPostgres.hpp`, library `boxpp_storage_postgres`), which `SqlTransaction`
   and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the

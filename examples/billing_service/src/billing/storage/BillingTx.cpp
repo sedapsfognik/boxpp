@@ -2,7 +2,6 @@
 
 // Generated at build time from db/billing/schema.sql: db::billing::PaymentTransaction, db::billing::Psp, …
 #include "billing/storage/detail/BillingRows.hpp"
-#include "billing/storage/detail/Columns.hpp"
 #include "db/billing.h"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -18,6 +17,7 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresColumns.hpp>
 #include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/custom_query.h>
 #include <sqlpp11/postgresql/postgresql.h>
@@ -56,7 +56,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql:
   const std::string account = method.payment_account() ? std::string(method.payment_account()->value()) : std::string();
   auto inserted             = connection(sqlpp::postgresql::insert_into(table)
                                .set(table.playerId       = static_cast<std::int64_t>(method.player_id().value()),
-                                    table.pspId          = storage::enumColumn(method.psp_id()),
+                                    table.pspId          = boxpp::enumColumn(method.psp_id()),
                                     table.data           = std::string(method.data().value()),
                                     table.paymentAccount = account)
                                .returning(sqlpp::all_of(table)));
@@ -100,15 +100,15 @@ boxpp::StorageResult<PaymentTransactionData> BillingTx::appendRow(const NewPayme
         sqlpp::postgresql::insert_into(table)
           .set(table.uuid     = row.uuid().value(),
                table.playerId = static_cast<std::int64_t>(row.player_id().value()),
-               table.typeId   = storage::enumColumn(row.type_id()),
+               table.typeId   = boxpp::enumColumn(row.type_id()),
                table.resolutionId =
-                 row.resolution_id() ? sqlpp::value_or_null(storage::enumColumn(*row.resolution_id())) : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null),
-               table.moneyTypeId           = storage::enumColumn(row.money_type_id()),
-               table.currencyId            = storage::enumColumn(row.currency_id()),
+                 row.resolution_id() ? sqlpp::value_or_null(boxpp::enumColumn(*row.resolution_id())) : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null),
+               table.moneyTypeId           = boxpp::enumColumn(row.money_type_id()),
+               table.currencyId            = boxpp::enumColumn(row.currency_id()),
                table.amount                = row.amount().value(),
                table.fee                   = row.fee().value(),
                table.countryTax            = row.country_tax().value(),
-               table.pspId                 = storage::enumColumn(row.psp_id()),
+               table.pspId                 = boxpp::enumColumn(row.psp_id()),
                table.playerPaymentMethodId = row.player_payment_method_id() ? sqlpp::value_or_null(row.player_payment_method_id()->value())
                                                                             : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null),
                table.pspTransactionId =
@@ -209,7 +209,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::firstRowO
       const db::billing::PaymentTransaction table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table))
                                   .from(table)
-                                  .where(table.uuid == uuid.value() && table.typeId == storage::enumColumn(type))
+                                  .where(table.uuid == uuid.value() && table.typeId == boxpp::enumColumn(type))
                                   .order_by(table.id.asc())
                                   .limit(1U));
       return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
@@ -224,7 +224,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow
       const db::billing::PaymentTransaction table{};
       auto result = connection_(sqlpp::select(sqlpp::all_of(table))
                                   .from(table)
-                                  .where(table.uuid == uuid.value() && table.typeId == storage::enumColumn(type))
+                                  .where(table.uuid == uuid.value() && table.typeId == boxpp::enumColumn(type))
                                   .order_by(table.id.desc())
                                   .limit(1U));
       return boxpp::firstModel<PaymentTransactionDataValidator>(result, "payment_transaction");
@@ -239,7 +239,7 @@ boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::playerRows(
     [this, &player, &types, since]()
     {
       const db::billing::PaymentTransaction table{};
-      const std::vector<std::int64_t> ids              = storage::typeIds(types);
+      const std::vector<std::int64_t> ids              = boxpp::enumColumns(types);
       const std::chrono::system_clock::time_point from = since.value_or(std::chrono::system_clock::time_point{});
       auto result =
         connection_(sqlpp::select(sqlpp::all_of(table))
@@ -280,7 +280,7 @@ boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::latestRowsW
     {
       const db::billing::PaymentTransaction table{};
       const db::billing::PaymentTransaction later{};
-      const std::vector<std::int64_t> ids = storage::typeIds(types);
+      const std::vector<std::int64_t> ids = boxpp::enumColumns(types);
       // The rows that have no later row of the same uuid, of the given types.
       const auto newer = later.as(sqlpp::alias::a);
       auto result      = connection_(sqlpp::select(sqlpp::all_of(table))
@@ -313,7 +313,7 @@ boxpp::StorageResult<std::optional<PspData>> BillingTx::psp(billing_api::PspId i
     [this, id]()
     {
       const db::billing::Psp table{};
-      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id == storage::enumColumn(id)));
+      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id == boxpp::enumColumn(id)));
       return boxpp::firstModel<PspDataValidator>(result, "psp");
     });
 }
@@ -336,7 +336,7 @@ boxpp::StorageResult<std::optional<PspHintsData>> BillingTx::hints(billing_api::
     {
       const db::billing::HintsPerCurrencyPerPsp table{};
       auto result = connection_(
-        sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspId == storage::enumColumn(id) && table.currencyId == storage::enumColumn(currency)));
+        sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspId == boxpp::enumColumn(id) && table.currencyId == boxpp::enumColumn(currency)));
       return boxpp::firstModel<PspHintsDataValidator>(result, "hints_per_currency_per_psp");
     });
 }
@@ -347,7 +347,7 @@ boxpp::StorageResult<std::vector<PspHintsData>> BillingTx::hintsOf(billing_api::
     [this, id]()
     {
       const db::billing::HintsPerCurrencyPerPsp table{};
-      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspId == storage::enumColumn(id)).order_by(table.currencyId.asc()));
+      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspId == boxpp::enumColumn(id)).order_by(table.currencyId.asc()));
       return boxpp::modelsFrom<PspHintsDataValidator>(result, "hints_per_currency_per_psp");
     });
 }
@@ -392,10 +392,10 @@ boxpp::StorageResult<std::vector<CountryTaxData>> BillingTx::countryTaxes(billin
       // TODO(billing): today's query (PPM:146-169) doesn't look at the per-country row's archived_at; kept.
       auto result = connection_(sqlpp::select(sqlpp::all_of(tax))
                                   .from(perCountry.join(psp)
-                                          .on(psp.id == perCountry.pspId && psp.id == storage::enumColumn(id))
+                                          .on(psp.id == perCountry.pspId && psp.id == boxpp::enumColumn(id))
                                           .join(tax)
                                           .on(tax.countryId == perCountry.countryId && tax.currencyId == psp.currencyId && tax.archivedAt.is_null()))
-                                  .where(perCountry.pspId == storage::enumColumn(id) && perCountry.countryId == countryId)
+                                  .where(perCountry.pspId == boxpp::enumColumn(id) && perCountry.countryId == countryId)
                                   .order_by(tax.taxTypeId.asc()));
       return boxpp::modelsFrom<CountryTaxDataValidator>(result, "country_tax");
     });
@@ -411,25 +411,25 @@ boxpp::StorageResult<void> BillingTx::addPsp(const PspCreate& psp) noexcept
       const std::string exposure = psp.exposure_rule_applies() ? "TRUE" : "FALSE";
       connection_.execute(
         sqlpp::custom_query(sqlpp::verbatim("INSERT INTO psp (id, name, currency_id, logo_url, exposure_rule_applies, active, updated_at) VALUES ("),
-                            sqlpp::value(storage::enumColumn(psp.id())),
+                            sqlpp::value(boxpp::enumColumn(psp.id())),
                             sqlpp::verbatim(","),
                             sqlpp::value(std::string(psp.name().value())),
                             sqlpp::verbatim(","),
-                            sqlpp::value(storage::enumColumn(psp.currency_id())),
+                            sqlpp::value(boxpp::enumColumn(psp.currency_id())),
                             sqlpp::verbatim(","),
                             psp.logo_url() ? sqlpp::value_or_null(std::string(psp.logo_url()->value())) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
                             sqlpp::verbatim("," + exposure + ", TRUE, now())")));
       const db::billing::HintsPerCurrencyPerPsp hints{};
-      connection_(sqlpp::insert_into(hints).set(hints.pspId             = storage::enumColumn(psp.id()),
-                                                hints.currencyId        = storage::enumColumn(psp.currency_id()),
+      connection_(sqlpp::insert_into(hints).set(hints.pspId             = boxpp::enumColumn(psp.id()),
+                                                hints.currencyId        = boxpp::enumColumn(psp.currency_id()),
                                                 hints.minDeposit        = psp.min_deposit().value(),
                                                 hints.maxDeposit        = psp.max_deposit().value(),
                                                 hints.defaultDeposit    = psp.default_deposit().value(),
-                                                hints.depositHints      = storage::centsArrayText(psp.deposit_hints()),
-                                                hints.withdrawalSteps   = storage::centsArrayText(psp.withdrawal_steps()),
+                                                hints.depositHints      = boxpp::jsonArrayColumn(psp.deposit_hints()),
+                                                hints.withdrawalSteps   = boxpp::jsonArrayColumn(psp.withdrawal_steps()),
                                                 hints.maxWithdrawal     = psp.max_withdrawal().value(),
                                                 hints.defaultWithdrawal = psp.default_withdrawal().value(),
-                                                hints.withdrawalHints   = storage::centsArrayText(psp.withdrawal_hints())));
+                                                hints.withdrawalHints   = boxpp::jsonArrayColumn(psp.withdrawal_hints())));
       return boxpp::StorageResult<void>::of();
     });
 }
@@ -475,20 +475,20 @@ boxpp::StorageResult<void> BillingTx::updatePsp(const PspUpdate& update) noexcep
       const std::optional<billing_api::Url> logo = update.logo_url() ? update.logo_url() : was.logo_url();
       connection_(sqlpp::update(table)
                     .set(table.name                = std::string(update.name().value_or(was.name()).value()),
-                         table.currencyId          = storage::enumColumn(update.currency_id().value_or(was.currency_id())),
+                         table.currencyId          = boxpp::enumColumn(update.currency_id().value_or(was.currency_id())),
                          table.logoUrl             = logo ? sqlpp::value_or_null(std::string(logo->value())) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
                          table.exposureRuleApplies = update.exposure_rule_applies().value_or(was.exposure_rule_applies()),
-                         table.updatedAt           = storage::microsecondsNow())
-                    .where(table.id == storage::enumColumn(update.id())));
+                         table.updatedAt           = boxpp::microsecondsNow())
+                    .where(table.id == boxpp::enumColumn(update.id())));
       const db::billing::HintsPerCurrencyPerPsp hints{};
       const std::int64_t minDeposit        = update.min_deposit().value_or(base->min_deposit()).value();
       const std::int64_t maxDeposit        = update.max_deposit().value_or(base->max_deposit()).value();
       const std::int64_t defaultDeposit    = update.default_deposit().value_or(base->default_deposit()).value();
-      const std::string depositHints       = storage::centsArrayText(update.deposit_hints().value_or(base->deposit_hints()));
-      const std::string withdrawalSteps    = storage::centsArrayText(update.withdrawal_steps().value_or(base->withdrawal_steps()));
+      const std::string depositHints       = boxpp::jsonArrayColumn(update.deposit_hints().value_or(base->deposit_hints()));
+      const std::string withdrawalSteps    = boxpp::jsonArrayColumn(update.withdrawal_steps().value_or(base->withdrawal_steps()));
       const std::int64_t maxWithdrawal     = update.max_withdrawal().value_or(base->max_withdrawal()).value();
       const std::int64_t defaultWithdrawal = update.default_withdrawal().value_or(base->default_withdrawal()).value();
-      const std::string withdrawalHints    = storage::centsArrayText(update.withdrawal_hints().value_or(base->withdrawal_hints()));
+      const std::string withdrawalHints    = boxpp::jsonArrayColumn(update.withdrawal_hints().value_or(base->withdrawal_hints()));
       if (hasTargetRow)
       {
         connection_(sqlpp::update(hints)
@@ -500,12 +500,12 @@ boxpp::StorageResult<void> BillingTx::updatePsp(const PspUpdate& update) noexcep
                            hints.maxWithdrawal     = maxWithdrawal,
                            hints.defaultWithdrawal = defaultWithdrawal,
                            hints.withdrawalHints   = withdrawalHints)
-                      .where(hints.pspId == storage::enumColumn(update.id()) && hints.currencyId == storage::enumColumn(hintsCurrency)));
+                      .where(hints.pspId == boxpp::enumColumn(update.id()) && hints.currencyId == boxpp::enumColumn(hintsCurrency)));
         return boxpp::StorageResult<void>::of();
       }
 
-      connection_(sqlpp::insert_into(hints).set(hints.pspId             = storage::enumColumn(update.id()),
-                                                hints.currencyId        = storage::enumColumn(hintsCurrency),
+      connection_(sqlpp::insert_into(hints).set(hints.pspId             = boxpp::enumColumn(update.id()),
+                                                hints.currencyId        = boxpp::enumColumn(hintsCurrency),
                                                 hints.minDeposit        = minDeposit,
                                                 hints.maxDeposit        = maxDeposit,
                                                 hints.defaultDeposit    = defaultDeposit,
@@ -563,7 +563,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> BillingTx::savePaymentMethod(const
       auto found = connection_(sqlpp::select(sqlpp::all_of(table))
                                  .from(table)
                                  .where(table.playerId == static_cast<std::int64_t>(method.player_id().value()) &&
-                                        table.pspId == storage::enumColumn(method.psp_id()) && table.paymentAccount == account)
+                                        table.pspId == boxpp::enumColumn(method.psp_id()) && table.paymentAccount == account)
                                  .order_by(table.id.asc())
                                  .limit(1U));
       return foundOrInserted(connection_, found, method);
@@ -579,7 +579,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> BillingTx::savePaymentMethodByData
       auto found = connection_(sqlpp::select(sqlpp::all_of(table))
                                  .from(table)
                                  .where(table.playerId == static_cast<std::int64_t>(method.player_id().value()) &&
-                                        table.pspId == storage::enumColumn(method.psp_id()) && table.data == std::string(method.data().value()))
+                                        table.pspId == boxpp::enumColumn(method.psp_id()) && table.data == std::string(method.data().value()))
                                  .order_by(table.id.asc())
                                  .limit(1U));
       return foundOrInserted(connection_, found, method);

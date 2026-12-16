@@ -13,7 +13,6 @@
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/storage/LedgerDatabase.hpp"
 #include "ledger/storage/RawSql.hpp"
-#include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 
@@ -33,6 +32,7 @@
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
+#include <boxpp/service/storage/postgres/PostgresColumns.hpp>
 #include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
@@ -264,7 +264,7 @@ std::optional<std::string> textOf(const std::optional<Text>& value) noexcept
 
 std::optional<std::string> numberOf(const std::optional<JournalEntryId>& value) noexcept
 {
-  return value ? std::optional<std::string>(std::to_string(asBigint(*value))) : std::nullopt;
+  return value ? std::optional<std::string>(std::to_string(boxpp::bigintOf(*value))) : std::nullopt;
 }
 
 // The journal entry's INSERT, inserting nothing on a duplicate key or reversal.
@@ -272,8 +272,8 @@ std::string journalEntryPart(const NewJournalEntryData& entry, Parameters& param
 {
   return "je AS (INSERT INTO ledger_journal_entry (operation_id, operation_version, reason_id, service, idempotency_key, request_hash, metadata, "
          "reverses_journal_entry_id, actor, comment) VALUES (" +
-         number(parameters, enumAsBigint(entry.operation_id())) + ", " + number(parameters, std::int64_t{entry.operation_version().value()}) + ", " +
-         number(parameters, enumAsBigint(entry.reason_id())) + ", " + text(parameters, entry.service().value()) + ", " +
+         number(parameters, boxpp::enumColumn(entry.operation_id())) + ", " + number(parameters, std::int64_t{entry.operation_version().value()}) + ", " +
+         number(parameters, boxpp::enumColumn(entry.reason_id())) + ", " + text(parameters, entry.service().value()) + ", " +
          parameter(parameters, textOf(entry.idempotency_key()), "text") + ", " + text(parameters, entry.request_hash().value()) + ", " +
          parameter(parameters, entry.metadata(), "jsonb") + ", " + parameter(parameters, numberOf(entry.reverses_journal_entry_id()), "bigint") + ", " +
          parameter(parameters, textOf(entry.actor()), "text") + ", " + parameter(parameters, textOf(entry.comment()), "text") +
@@ -285,7 +285,7 @@ std::string linksPart(const std::vector<JournalEntryLink>& links, Parameters& pa
   std::string rows;
   for (const JournalEntryLink& link : links)
   {
-    rows += (rows.empty() ? "(" : ", (") + number(parameters, enumAsBigint(link.type_id())) + ", " + text(parameters, link.ref().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + number(parameters, boxpp::enumColumn(link.type_id())) + ", " + text(parameters, link.ref().value()) + ")";
   }
 
   return "lk AS (INSERT INTO ledger_journal_entry_link (journal_entry_id, type_id, ref) SELECT je.id, v.type_id, v.ref FROM je, (VALUES " + rows +
@@ -301,13 +301,13 @@ std::string transfersPart(const std::vector<TransferWriteData>& transfers, Param
   for (const TransferWriteData& transfer : transfers)
   {
     ++order;
-    transferRows += (transferRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, asBigint(transfer.from_account_id())) + ", " +
-                    number(parameters, asBigint(transfer.to_account_id())) + ", " + number(parameters, transfer.amount().value()) + ", " +
+    transferRows += (transferRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, boxpp::bigintOf(transfer.from_account_id())) +
+                    ", " + number(parameters, boxpp::bigintOf(transfer.to_account_id())) + ", " + number(parameters, transfer.amount().value()) + ", " +
                     parameter(parameters, textOf(transfer.group_ref()), "text") + ")";
     for (const PostingLegData* const leg : {&transfer.debit(), &transfer.credit()})
     {
-      postingRows += (postingRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, asBigint(leg->account_id())) + ", " +
-                     number(parameters, asBigint(leg->seq())) + ", " + number(parameters, leg->amount().value()) + ", " +
+      postingRows += (postingRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, boxpp::bigintOf(leg->account_id())) + ", " +
+                     number(parameters, boxpp::bigintOf(leg->seq())) + ", " + number(parameters, leg->amount().value()) + ", " +
                      number(parameters, leg->balance_after().value()) + ")";
     }
   }
@@ -329,13 +329,13 @@ std::string accountsPart(const std::vector<AccountWriteData>& accounts, Paramete
   std::string rows;
   for (const AccountWriteData& account : accounts)
   {
-    rows += (rows.empty() ? "(" : ", (") + number(parameters, asBigint(account.account_id())) + ", " + number(parameters, account.balance().value()) + ", " +
-            number(parameters, asBigint(account.seq())) + ", " + number(parameters, asBigint(account.expected_seq())) + ", " +
+    rows += (rows.empty() ? "(" : ", (") + number(parameters, boxpp::bigintOf(account.account_id())) + ", " + number(parameters, account.balance().value()) +
+            ", " + number(parameters, boxpp::bigintOf(account.seq())) + ", " + number(parameters, boxpp::bigintOf(account.expected_seq())) + ", " +
             flag(parameters, account.close()) + ")";
   }
 
-  const std::string open   = std::to_string(enumAsBigint(AccountStatus::Open));
-  const std::string closed = std::to_string(enumAsBigint(AccountStatus::Closed));
+  const std::string open   = std::to_string(boxpp::enumColumn(AccountStatus::Open));
+  const std::string closed = std::to_string(boxpp::enumColumn(AccountStatus::Closed));
   return "up AS (UPDATE ledger_account AS account SET balance = v.balance, seq = v.seq, "
          "status_id = CASE WHEN v.close AND account.status_id = " +
          open + " THEN " + closed +
@@ -439,9 +439,9 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
   for (const Account& account : accounts)
   {
     ++order;
-    rows += (rows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, enumAsBigint(account.type_id())) + ", " +
-            number(parameters, asBigint(account.owner_id())) + ", " + number(parameters, enumAsBigint(account.money_type_id())) + ", " +
-            number(parameters, enumAsBigint(account.currency_id())) + ", " + text(parameters, account.ref().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, boxpp::enumColumn(account.type_id())) + ", " +
+            number(parameters, boxpp::bigintOf(account.owner_id())) + ", " + number(parameters, boxpp::enumColumn(account.money_type_id())) + ", " +
+            number(parameters, boxpp::enumColumn(account.currency_id())) + ", " + text(parameters, account.ref().value()) + ")";
   }
 
   const std::string sameAccount =
@@ -454,7 +454,7 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
          " ORDER BY a.id FOR UPDATE OF a), "
          "created AS (INSERT INTO ledger_account (type_id, owner_id, money_type_id, currency_id, ref, status_id) "
          "SELECT w.type_id, w.owner_id, w.money_type_id, w.currency_id, w.ref, " +
-         std::to_string(enumAsBigint(AccountStatus::Open)) +
+         std::to_string(boxpp::enumColumn(AccountStatus::Open)) +
          " FROM wanted w WHERE NOT EXISTS (SELECT 1 FROM found f WHERE f.ord = w.ord) "
          "ON CONFLICT DO NOTHING RETURNING id, type_id, owner_id, money_type_id, currency_id, ref, balance, seq, status_id) "
          "SELECT w.ord, coalesce(f.id, a.id), coalesce(f.balance, a.balance), coalesce(f.seq, a.seq), coalesce(f.status_id, a.status_id) "
@@ -724,7 +724,7 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const st
                                                             return boxpp::modelsFrom<AccountDataValidator>(
                                                               connection_(sqlpp::select(sqlpp::all_of(accounts))
                                                                             .from(accounts)
-                                                                            .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
+                                                                            .where(accounts.id.in(sqlpp::value_list(boxpp::bigintsOf(sortedIds))))
                                                                             .order_by(accounts.id.asc())
                                                                             .for_update()),
                                                               "ledger_account");
@@ -761,7 +761,8 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(c
     [&]() -> boxpp::StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
-      auto found = connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == asBigint(id)).for_update());
+      auto found =
+        connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == boxpp::bigintOf(id)).for_update());
       const auto* const row = boxpp::firstRow(found);
       if (!row)
       {
@@ -788,7 +789,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWith
       const db::ledger::LedgerJournalEntryLink links{};
       return journalEntryIdsFrom(connection_(sqlpp::select(links.journalEntryId)
                                                .from(links)
-                                               .where(links.typeId == enumAsBigint(link.type_id()) && links.ref == link.ref().value())
+                                               .where(links.typeId == boxpp::enumColumn(link.type_id()) && links.ref == link.ref().value())
                                                .order_by(links.journalEntryId.asc())
                                                .for_update()));
     });
@@ -856,16 +857,16 @@ boxpp::StorageResult<void> PostgresTx::closeAccount(const AccountId& id) noexcep
     return failure;
   }
 
-  return boxpp::guardedPostgres<void>(ledgerDatabase,
-                                      [&]() -> boxpp::StorageResult<void>
-                                      {
-                                        const db::ledger::LedgerAccount accounts{};
-                                        connection_(
-                                          sqlpp::update(accounts)
-                                            .set(accounts.statusId = enumAsBigint(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
-                                            .where(accounts.id == asBigint(id) && accounts.statusId == enumAsBigint(AccountStatus::Open)));
-                                        return boxpp::StorageResult<void>::of();
-                                      });
+  return boxpp::guardedPostgres<void>(
+    ledgerDatabase,
+    [&]() -> boxpp::StorageResult<void>
+    {
+      const db::ledger::LedgerAccount accounts{};
+      connection_(sqlpp::update(accounts)
+                    .set(accounts.statusId = boxpp::enumColumn(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
+                    .where(accounts.id == boxpp::bigintOf(id) && accounts.statusId == boxpp::enumColumn(AccountStatus::Open)));
+      return boxpp::StorageResult<void>::of();
+    });
 }
 
 boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(const JournalEntryId& id) noexcept

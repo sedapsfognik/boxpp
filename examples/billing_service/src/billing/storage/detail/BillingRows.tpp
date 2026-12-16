@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/storage/detail/Columns.hpp"
 #include "generated/cpp/enums/PaymentMethodStatusConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/storage/PlayerPaymentMethodDataValidator.hpp"
@@ -10,6 +9,7 @@
 #include <utility>
 
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresColumns.hpp>
 
 // `auto` in this file names only sqlpp11's types (a row).
 namespace billing::storage
@@ -18,15 +18,17 @@ namespace billing::storage
 template<typename Row>
 boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
 {
-  const std::optional<billing_api::PlayerPaymentMethodId> id = strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.id.value()));
+  const std::optional<billing_api::PlayerPaymentMethodId> id =
+    boxpp::strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.id.value()));
   const std::optional<billing_api::PlayerId> player =
-    row.playerId.value() < 1 ? std::nullopt : strongFromColumn<billing_api::PlayerId>(static_cast<std::uint64_t>(row.playerId.value()));
-  const std::optional<billing_api::PspId> psp       = enumFromColumn<billing_api::PspId>(row.pspId.value());
-  const std::optional<billing_api::PspPayload> data = strongFromColumn<billing_api::PspPayload>(std::string(row.data.value()));
+    row.playerId.value() < 1 ? std::nullopt : boxpp::strongFromColumn<billing_api::PlayerId>(static_cast<std::uint64_t>(row.playerId.value()));
+  const std::optional<billing_api::PspId> psp       = boxpp::enumFromColumn<billing_api::PspId>(row.pspId.value());
+  const std::optional<billing_api::PspPayload> data = boxpp::strongFromColumn<billing_api::PspPayload>(std::string(row.data.value()));
   const std::string accountText                     = std::string(row.paymentAccount.value());
   // Today's column is NOT NULL DEFAULT '': an empty account is no account.
-  const std::optional<billing_api::PaymentAccount> account = accountText.empty() ? std::nullopt : strongFromColumn<billing_api::PaymentAccount>(accountText);
-  const std::optional<billing_api::PaymentMethodStatus> status = enumFromColumn<billing_api::PaymentMethodStatus>(row.paymentMethodStatusId.value());
+  const std::optional<billing_api::PaymentAccount> account =
+    accountText.empty() ? std::nullopt : boxpp::strongFromColumn<billing_api::PaymentAccount>(accountText);
+  const std::optional<billing_api::PaymentMethodStatus> status = boxpp::enumFromColumn<billing_api::PaymentMethodStatus>(row.paymentMethodStatusId.value());
   if (!id || !player || !psp || !data || (!accountText.empty() && !account) || !status)
   {
     return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Corrupt,

@@ -9,7 +9,6 @@
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
 #include "ledger/core/AsResult.hpp"
-#include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 
 #include <cstdint>
@@ -19,6 +18,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresColumns.hpp>
 #include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
@@ -35,8 +35,8 @@ namespace
 // The condition that finds an account by what identifies it.
 auto identifiedBy(const db::ledger::LedgerAccount& table, const Account& account)
 {
-  return table.typeId == enumAsBigint(account.type_id()) && table.ownerId == asBigint(account.owner_id()) &&
-         table.moneyTypeId == enumAsBigint(account.money_type_id()) && table.currencyId == enumAsBigint(account.currency_id()) &&
+  return table.typeId == boxpp::enumColumn(account.type_id()) && table.ownerId == boxpp::bigintOf(account.owner_id()) &&
+         table.moneyTypeId == boxpp::enumColumn(account.money_type_id()) && table.currencyId == boxpp::enumColumn(account.currency_id()) &&
          table.ref == account.ref().value();
 }
 
@@ -162,7 +162,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std
 boxpp::StorageResult<std::optional<AccountData>> accountWhereId(sqlpp::postgresql::connection& connection, const AccountId& id)
 {
   const db::ledger::LedgerAccount accounts{};
-  return boxpp::firstModel<AccountDataValidator>(connection(sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(accounts.id == asBigint(id))),
+  return boxpp::firstModel<AccountDataValidator>(connection(sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(accounts.id == boxpp::bigintOf(id))),
                                                  "ledger_account");
 }
 
@@ -183,12 +183,12 @@ boxpp::StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connectio
   }
 
   auto created = connection(sqlpp::postgresql::insert_into(accounts)
-                              .set(accounts.typeId      = enumAsBigint(account.type_id()),
-                                   accounts.ownerId     = asBigint(account.owner_id()),
-                                   accounts.moneyTypeId = enumAsBigint(account.money_type_id()),
-                                   accounts.currencyId  = enumAsBigint(account.currency_id()),
+                              .set(accounts.typeId      = boxpp::enumColumn(account.type_id()),
+                                   accounts.ownerId     = boxpp::bigintOf(account.owner_id()),
+                                   accounts.moneyTypeId = boxpp::enumColumn(account.money_type_id()),
+                                   accounts.currencyId  = boxpp::enumColumn(account.currency_id()),
                                    accounts.ref         = account.ref().value(),
-                                   accounts.statusId    = enumAsBigint(AccountStatus::Open))
+                                   accounts.statusId    = boxpp::enumColumn(AccountStatus::Open))
                               .on_conflict()
                               .do_nothing()
                               .returning(accounts.id));
@@ -216,8 +216,8 @@ boxpp::StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql:
     return boxpp::StorageResult<std::vector<JournalEntryData>>::of({});
   }
 
-  const std::int64_t lowestId  = asBigint(first->id());
-  const std::int64_t highestId = asBigint(last->id());
+  const std::int64_t lowestId  = boxpp::bigintOf(first->id());
+  const std::int64_t highestId = boxpp::bigintOf(last->id());
   std::map<JournalEntryId, JournalEntryData::Fields> fieldsById;
   for (const JournalEntryHeaderData& header : headers)
   {
@@ -246,7 +246,7 @@ boxpp::StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp:
 {
   const db::ledger::LedgerJournalEntry journalEntries{};
   const boxpp::StorageResult<std::optional<JournalEntryHeaderData>> header = boxpp::firstModel<JournalEntryHeaderDataValidator>(
-    connection(sqlpp::select(sqlpp::all_of(journalEntries)).from(journalEntries).where(journalEntries.id == asBigint(id))), "ledger_journal_entry");
+    connection(sqlpp::select(sqlpp::all_of(journalEntries)).from(journalEntries).where(journalEntries.id == boxpp::bigintOf(id))), "ledger_journal_entry");
   if (!header.ok())
   {
     return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(header));

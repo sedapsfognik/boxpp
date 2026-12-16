@@ -58,7 +58,6 @@ set(LEDGER_DB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/db")
 set(LEDGER_POSTGRES_SOURCES
     ${SERVICE_SRC_DIR}/ledger/storage/PostgresStorage.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/RawSql.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresColumns.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresQueries.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresTx.cpp)
 
