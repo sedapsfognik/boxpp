@@ -13,8 +13,10 @@
 // comes out has been validated. A stored value its model refuses is an error, like a database
 // that can't be reached.
 //
-// Nothing here throws: sqlpp11 and redis++ throw, and DemoStorage.cpp catches them around each
-// member's own calls (`try // nothrow: …`); what they threw comes back as the result's error.
+// Nothing here throws, and every member answers a boxpp::StorageResult: PostgreSQL runs through
+// boxpp::SqlTransaction (boxpp's one catch of sqlpp11, guardedPostgres), and the rows read with
+// boxpp's generic readers (PostgresRows.hpp); MySQL and Redis, which boxpp has no guard for yet, are
+// caught around their own call (`try // nothrow: …`), what they threw a Failed storage failure.
 //
 // Written by AI and performance-tested, like every boxpp storage (.claude/rules/service-runtime.md,
 // "Storage"). The tables come from the migrations in db/<resource>/migrations; their sqlpp11
@@ -29,7 +31,7 @@
 #include <cstdint>
 #include <optional>
 
-#include <boxpp/model/CreateResult.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace demo
@@ -45,20 +47,20 @@ public:
   // Stores the note with a new public id, records it in the audit table and returns it as stored:
   // with its row id and the database's created_at. A failed audit write is logged, not returned:
   // the note is stored either way.
-  boxpp::CreateResult<Note> createNote(const CreateNoteRequest& request) noexcept;
+  boxpp::StorageResult<Note> createNote(const CreateNoteRequest& request) noexcept;
   // Every stored note, oldest first.
-  boxpp::CreateResult<NoteList> listNotes() noexcept;
+  boxpp::StorageResult<NoteList> listNotes() noexcept;
   // The newest `limit` notes, newest first.
-  boxpp::CreateResult<NoteList> latestNotes(std::uint32_t limit) noexcept;
+  boxpp::StorageResult<NoteList> latestNotes(std::uint32_t limit) noexcept;
   // The note with this public id; nullopt when there is none.
-  std::optional<boxpp::CreateResult<Note>> findNote(const boxpp::Uuid& publicId) noexcept;
+  boxpp::StorageResult<std::optional<Note>> findNote(const boxpp::Uuid& publicId) noexcept;
 
   // --- Counters (Redis `cache`) ------------------------------------------------------------------
 
   // One more heartbeat of the chron job: the count so far.
-  boxpp::CreateResult<CounterData> countHeartbeat() noexcept;
+  boxpp::StorageResult<CounterData> countHeartbeat() noexcept;
   // One more stored note (a NoteStored event): the count so far.
-  boxpp::CreateResult<CounterData> countStoredNote() noexcept;
+  boxpp::StorageResult<CounterData> countStoredNote() noexcept;
 
 private:
   DemoServiceBase& service_;

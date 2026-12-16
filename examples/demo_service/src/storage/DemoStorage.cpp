@@ -12,22 +12,22 @@
 
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include <boxpp/adapters/sql/PostgresSqlppResultReader.hpp>
-#include <boxpp/adapters/sql/PostgresSqlppRowReader.hpp>
 #include <boxpp/adapters/sql/PostgresSqlppRowWriter.hpp>
 #include <boxpp/service/databases/MysqlClient.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/databases/RedisClient.hpp>
+#include <boxpp/service/databases/SqlTransaction.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <spdlog/spdlog.h>
 #include <sqlpp11/sqlpp11.h>
-
-// Every member catches sqlpp11 or redis++, which throw, around its own calls (`try // nothrow: …`)
-// and answers what they threw as "database error: …" or "redis error: …".
 
 namespace demo
 {
@@ -35,108 +35,117 @@ namespace demo
 namespace
 {
 
-const std::string notesNotConnected = "PostgreSQL 'notes' is not connected";
+const std::string notesDatabase    = "postgres 'notes'";
+const std::string auditDatabase    = "mysql 'audit'";
+const std::string notesTable       = "notes";
+const std::string countersDatabase = "redis 'cache'";
 
 // The Redis keys of the counters.
 const std::string heartbeatsKey  = "demo:heartbeats";
 const std::string notesStoredKey = "demo:notes_stored";
 
-std::string databaseError(const std::exception& error) noexcept
+/// `query` on a connection borrowed from the `notes` database, through a SqlTransaction (boxpp's one
+/// catch of sqlpp11); Failed when the database isn't connected.
+template<typename T>
+boxpp::StorageResult<T> inNotes(DemoServiceBase& service, const std::function<boxpp::StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
 {
-  return std::string("database error: ") + error.what();
+  std::optional<boxpp::PostgresConnectionGuard> guard = service.notesPostgres().acquireConnection();
+  if (!guard)
+  {
+    return boxpp::StorageResult<T>::fail(boxpp::StorageFault::Failed, notesDatabase + " is not connected");
+  }
+
+  boxpp::SqlTransaction sql(std::move(*guard), notesDatabase);
+  return sql.run<T>(
+    [&sql, &query]
+    {
+      return query(sql.connection());
+    });
 }
 
-/// The stored row with this id, read into a Note; nullopt when there is none.
-/// sqlpp11 throws: called inside a `try`.
-std::optional<boxpp::CreateResult<Note>> readNote(sqlpp::postgresql::connection& connection, const db::notes::Notes& notes, const std::int64_t id)
+/// A note list read through its validator from a result.
+template<typename Rows>
+boxpp::StorageResult<NoteList> noteListFrom(Rows&& rows)
 {
-  auto rows      = connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == id));
-  const auto row = rows.begin();
-  if (row == rows.end())
-  {
-    return std::nullopt;
-  }
-
-  boxpp::PostgresSqlppRowReader reader(*row);
-  return NoteValidator::read(reader);
+  boxpp::PostgresSqlppResultReader reader(std::forward<Rows>(rows));
+  const boxpp::CreateResult<NoteList> made = NoteListValidator::read(reader);
+  return made.model ? boxpp::StorageResult<NoteList>::of(*made.model)
+                    : boxpp::StorageResult<NoteList>::fail(boxpp::corrupt(notesTable, made.error.value_or("refused")));
 }
 
-/// INSERTs the note with a new public id into the `notes` database and reads it back.
-boxpp::CreateResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRequest& request) noexcept
+/// INSERTs the note with a new public id into the `notes` database and reads it back: its id and
+/// created_at are the database's.
+boxpp::StorageResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRequest& request) noexcept
 {
-  std::optional<boxpp::PostgresConnectionGuard> connection = service.notesPostgres().acquireConnection();
-  if (!connection)
-  {
-    return boxpp::CreateResult<Note>{nullptr, notesNotConnected};
-  }
-
-  try // nothrow: sqlpp11
-  {
-    const db::notes::Notes notes{};
-
-    // The request's fields (text, pinned, attachment, remind_in) come from
-    // the model; the public id is the service's, created here.
-    boxpp::PostgresSqlppRowWriter writer(**connection, notes);
-    writer.setStringField("public_id", boxpp::generateUuid().value());
-    const boxpp::WriteResult<> written = CreateNoteRequestValidator::write(request, writer);
-    if (written.error)
+  return inNotes<Note>(
+    service,
+    [&request](sqlpp::postgresql::connection& connection)
     {
-      return boxpp::CreateResult<Note>{nullptr, "failed to store the note: " + *written.error};
-    }
+      const db::notes::Notes notes{};
 
-    if (!written.id || *written.id <= 0)
-    {
-      return boxpp::CreateResult<Note>{nullptr, "failed to store the note: the database returned no row id"};
-    }
+      // The request's fields (text, pinned, attachment, remind_in) come from the
+      // model; the public id is the service's, created here.
+      boxpp::PostgresSqlppRowWriter writer(connection, notes);
+      writer.setStringField("public_id", boxpp::generateUuid().value());
+      const boxpp::WriteResult<> written = CreateNoteRequestValidator::write(request, writer);
+      if (written.error)
+      {
+        return boxpp::StorageResult<Note>::fail(boxpp::StorageFault::Rejected, "failed to store the note: " + *written.error);
+      }
 
-    // Read it back: id and created_at are the database's.
-    std::optional<boxpp::CreateResult<Note>> stored = readNote(**connection, notes, *written.id);
-    if (!stored)
-    {
-      return boxpp::CreateResult<Note>{nullptr, "stored note " + std::to_string(*written.id) + " was not found"};
-    }
+      if (!written.id || *written.id <= 0)
+      {
+        return boxpp::StorageResult<Note>::fail(boxpp::StorageFault::Failed, "the database returned no row id for the note");
+      }
 
-    return std::move(*stored);
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::CreateResult<Note>{nullptr, databaseError(error)};
-  }
+      const boxpp::StorageResult<std::optional<Note>> stored =
+        boxpp::firstModel<NoteValidator>(connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == *written.id)), notesTable);
+      const std::optional<Note>* const note = boxpp::valueOf(stored);
+      if (!note)
+      {
+        return boxpp::StorageResult<Note>::fail(boxpp::failureOf(stored));
+      }
+
+      return *note ? boxpp::StorageResult<Note>::of(**note)
+                   : boxpp::StorageResult<Note>::fail(boxpp::StorageFault::Failed, "stored note " + std::to_string(*written.id) + " was not found");
+    });
 }
 
-/// Records in the `audit` database that the note was created; why it couldn't, or nullopt.
-std::optional<std::string> auditCreated(DemoServiceBase& service, const std::string& publicId) noexcept
+/// Records in the `audit` database that the note was created.
+boxpp::StorageResult<void> auditCreated(DemoServiceBase& service, const std::string& publicId) noexcept
 {
   std::optional<boxpp::MysqlConnectionGuard> connection = service.auditMysql().acquireConnection();
   if (!connection)
   {
-    return "MySQL 'audit' is not connected";
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, auditDatabase + " is not connected");
   }
 
   try // nothrow: sqlpp11
   {
     const db::audit::NoteAudit audit{};
     (**connection)(sqlpp::insert_into(audit).set(audit.notePublicId = publicId, audit.action = "created"));
-    return std::nullopt;
+    return boxpp::StorageResult<void>::of();
   }
   catch (const std::exception& error)
   {
-    return databaseError(error);
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, auditDatabase + ": " + error.what());
   }
 }
 
 /// Adds one to the counter `key` in the `cache` Redis (INCR) and reads its new value into a
 /// CounterData.
-boxpp::CreateResult<CounterData> increment(DemoServiceBase& service, const std::string& key) noexcept
+boxpp::StorageResult<CounterData> increment(DemoServiceBase& service, const std::string& key) noexcept
 {
   try // nothrow: redis++
   {
-    const std::int64_t value = service.cacheRedis().getClient().incr(key);
-    return CounterDataValidator::create({.value = value});
+    const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
+    const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
+    return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
+                      : boxpp::StorageResult<CounterData>::fail(boxpp::corrupt(key, made.error.value_or("refused")));
   }
   catch (const std::exception& error)
   {
-    return boxpp::CreateResult<CounterData>{nullptr, std::string("redis error: ") + error.what()};
+    return boxpp::StorageResult<CounterData>::fail(boxpp::StorageFault::Failed, countersDatabase + ": " + error.what());
   }
 }
 
@@ -146,100 +155,65 @@ DemoStorage::DemoStorage(DemoServiceBase& service) noexcept : service_(service)
 {
 }
 
-boxpp::CreateResult<Note> DemoStorage::createNote(const CreateNoteRequest& request) noexcept
+boxpp::StorageResult<Note> DemoStorage::createNote(const CreateNoteRequest& request) noexcept
 {
-  const boxpp::CreateResult<Note> stored = storeNote(service_, request);
-  if (!stored.model)
+  const boxpp::StorageResult<Note> stored = storeNote(service_, request);
+  const Note* const note                  = boxpp::valueOf(stored);
+  if (!note)
   {
     return stored;
   }
 
-  // The audit trail is another database. The note is stored either way; a
-  // failed audit write is logged, not returned.
-  const std::string publicId                    = stored.model->public_id().value();
-  const std::optional<std::string> auditFailure = auditCreated(service_, publicId);
-  if (auditFailure)
+  // The audit trail is another database. The note is stored either way; a failed audit write is
+  // logged, not returned.
+  const std::string publicId               = note->public_id().value();
+  const boxpp::StorageResult<void> audited = auditCreated(service_, publicId);
+  if (!audited.ok())
   {
-    spdlog::error("[demo] note {} stored, but writing its audit row to mysql 'audit' failed: {}", publicId, *auditFailure);
+    spdlog::error("[demo] note {} stored, but writing its audit row failed: {}", publicId, boxpp::failureOf(audited).message());
   }
 
   return stored;
 }
 
-boxpp::CreateResult<NoteList> DemoStorage::listNotes() noexcept
+boxpp::StorageResult<NoteList> DemoStorage::listNotes() noexcept
 {
-  std::optional<boxpp::PostgresConnectionGuard> connection = service_.notesPostgres().acquireConnection();
-  if (!connection)
-  {
-    return boxpp::CreateResult<NoteList>{nullptr, notesNotConnected};
-  }
-
-  try // nothrow: sqlpp11
-  {
-    const db::notes::Notes notes{};
-    boxpp::PostgresSqlppResultReader reader((**connection)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
-    return NoteListValidator::read(reader);
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::CreateResult<NoteList>{nullptr, databaseError(error)};
-  }
+  return inNotes<NoteList>(service_,
+                           [](sqlpp::postgresql::connection& connection)
+                           {
+                             const db::notes::Notes notes{};
+                             return noteListFrom(connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
+                           });
 }
 
-boxpp::CreateResult<NoteList> DemoStorage::latestNotes(const std::uint32_t limit) noexcept
+boxpp::StorageResult<NoteList> DemoStorage::latestNotes(const std::uint32_t limit) noexcept
 {
-  std::optional<boxpp::PostgresConnectionGuard> connection = service_.notesPostgres().acquireConnection();
-  if (!connection)
-  {
-    return boxpp::CreateResult<NoteList>{nullptr, notesNotConnected};
-  }
-
-  try // nothrow: sqlpp11
-  {
-    const db::notes::Notes notes{};
-    boxpp::PostgresSqlppResultReader reader(
-      (**connection)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
-    return NoteListValidator::read(reader);
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::CreateResult<NoteList>{nullptr, databaseError(error)};
-  }
+  return inNotes<NoteList>(service_,
+                           [limit](sqlpp::postgresql::connection& connection)
+                           {
+                             const db::notes::Notes notes{};
+                             return noteListFrom(
+                               connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
+                           });
 }
 
-std::optional<boxpp::CreateResult<Note>> DemoStorage::findNote(const boxpp::Uuid& publicId) noexcept
+boxpp::StorageResult<std::optional<Note>> DemoStorage::findNote(const boxpp::Uuid& publicId) noexcept
 {
-  std::optional<boxpp::PostgresConnectionGuard> connection = service_.notesPostgres().acquireConnection();
-  if (!connection)
-  {
-    return boxpp::CreateResult<Note>{nullptr, notesNotConnected};
-  }
-
-  try // nothrow: sqlpp11
-  {
-    const db::notes::Notes notes{};
-    auto rows      = (**connection)(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value()));
-    const auto row = rows.begin();
-    if (row == rows.end())
-    {
-      return std::nullopt;
-    }
-
-    boxpp::PostgresSqlppRowReader reader(*row);
-    return NoteValidator::read(reader);
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::CreateResult<Note>{nullptr, databaseError(error)};
-  }
+  return inNotes<std::optional<Note>>(service_,
+                                      [&publicId](sqlpp::postgresql::connection& connection)
+                                      {
+                                        const db::notes::Notes notes{};
+                                        return boxpp::firstModel<NoteValidator>(
+                                          connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value())), notesTable);
+                                      });
 }
 
-boxpp::CreateResult<CounterData> DemoStorage::countHeartbeat() noexcept
+boxpp::StorageResult<CounterData> DemoStorage::countHeartbeat() noexcept
 {
   return increment(service_, heartbeatsKey);
 }
 
-boxpp::CreateResult<CounterData> DemoStorage::countStoredNote() noexcept
+boxpp::StorageResult<CounterData> DemoStorage::countStoredNote() noexcept
 {
   return increment(service_, notesStoredKey);
 }
