@@ -14,6 +14,7 @@ RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
   , settings_(std::move(settings))
   , eventBase_(nullptr)
   , connected_(false)
+  , channelOpen_(false)
   , running_(false)
 {
 }
@@ -70,12 +71,15 @@ bool RmqClient::connect() noexcept
     connection_ = std::make_unique<AMQP::TcpConnection>(handler_.get(), brokerAddress);
 
     // Create channel. The broker closes it on a channel-level error (a publish to
-    // an exchange that doesn't exist, …); consumers on it stop. Never silently.
-    channel_ = std::make_unique<AMQP::TcpChannel>(connection_.get());
+    // an exchange that doesn't exist, …), and it closes with the connection; consumers
+    // on it stop and publish() answers false from then on. Never silently.
+    channel_     = std::make_unique<AMQP::TcpChannel>(connection_.get());
+    channelOpen_ = true;
     channel_->onError(
-      [name = name_](const char* message)
+      [this](const char* message)
       {
-        spdlog::error("[rmq] '{}': channel closed by the broker: {}", name, message);
+        channelOpen_ = false;
+        spdlog::error("[rmq] '{}': channel closed by the broker: {}", name_, message);
       });
 
     spdlog::info("Connecting to RabbitMQ at {}:{}", settings_->host(), settings_->port());
@@ -251,6 +255,49 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
     return false;
   }
 
+  if (!channelOpen_)
+  {
+    spdlog::error("[rmq] '{}': the channel is closed; not published to '{}'", name_, exchange);
+    return false;
+  }
+
+  // Before start() nothing else calls AMQP-CPP, and on the loop thread (a consumer's
+  // response) the call is already where it belongs.
+  if (!running_ || std::this_thread::get_id() == loopThreadId_.load())
+  {
+    return publishNow(exchange, routingKey, message, persistent);
+  }
+
+  const std::shared_ptr<PendingPublish> pending = std::make_shared<PendingPublish>(PendingPublish{
+    .exchange   = exchange,
+    .routingKey = routingKey,
+    .message    = message,
+    .persistent = persistent,
+    .taken      = std::promise<bool>(),
+  });
+  std::future<bool> taken                       = pending->taken.get_future();
+  {
+    const std::lock_guard<std::mutex> lock(pendingMutex_);
+    pending_.push_back(pending);
+  }
+
+  wake_.notify_one();
+  if (taken.wait_for(publishWait_) != std::future_status::ready)
+  {
+    spdlog::error("[rmq] '{}': the event loop didn't take a publish to '{}' within {} ms", name_, exchange, publishWait_.count());
+    return false;
+  }
+
+  return taken.get();
+}
+
+bool RmqClient::publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, const bool persistent) noexcept
+{
+  if (!channel_ || !channelOpen_)
+  {
+    return false;
+  }
+
   try // nothrow: AMQP-CPP
   {
     AMQP::Envelope envelope(message.data(), message.size());
@@ -260,10 +307,11 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
       envelope.setDeliveryMode(2); // persistent
     }
 
-    channel_->publish(exchange, routingKey, envelope);
+    // false when AMQP-CPP refuses it (the channel is no longer usable)
+    const bool sent = channel_->publish(exchange, routingKey, envelope);
 
     spdlog::debug("Published message to exchange '{}' with routing key '{}'", exchange, routingKey);
-    return true;
+    return sent && channelOpen_;
   }
   catch (const std::exception& e)
   {
@@ -425,12 +473,14 @@ void RmqClient::stop() noexcept
   }
 
   running_ = false;
+  wake_.notify_one();
   if (eventBase_)
   {
     event_base_loopbreak(eventBase_);
   }
 
   loopThread_.join();
+  failPendingPublishes();
 }
 
 bool RmqClient::isRunning() const noexcept
@@ -445,14 +495,51 @@ const std::string& RmqClient::name() const noexcept
 
 void RmqClient::eventLoop() noexcept
 {
+  loopThreadId_ = std::this_thread::get_id();
   spdlog::info("[rmq] '{}' event loop started", name_);
   while (running_)
   {
+    runPendingPublishes();
     event_base_loop(eventBase_, EVLOOP_NONBLOCK);
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+    std::unique_lock<std::mutex> lock(pendingMutex_);
+    wake_.wait_for(lock,
+                   loopPause_,
+                   [this]()
+                   {
+                     return !pending_.empty() || !running_;
+                   });
   }
 
   spdlog::info("[rmq] '{}' event loop stopped", name_);
+}
+
+void RmqClient::runPendingPublishes() noexcept
+{
+  std::deque<std::shared_ptr<PendingPublish>> handed;
+  {
+    const std::lock_guard<std::mutex> lock(pendingMutex_);
+    handed.swap(pending_);
+  }
+
+  for (const std::shared_ptr<PendingPublish>& pending : handed)
+  {
+    pending->taken.set_value(publishNow(pending->exchange, pending->routingKey, pending->message, pending->persistent));
+  }
+}
+
+void RmqClient::failPendingPublishes() noexcept
+{
+  std::deque<std::shared_ptr<PendingPublish>> left;
+  {
+    const std::lock_guard<std::mutex> lock(pendingMutex_);
+    left.swap(pending_);
+  }
+
+  for (const std::shared_ptr<PendingPublish>& pending : left)
+  {
+    pending->taken.set_value(false);
+  }
 }
 
 } // namespace boxpp

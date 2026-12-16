@@ -311,6 +311,13 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   fails) when Pistache can't bind or serve.
 - `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own
   threads.
+- **AMQP-CPP is called only on its connection's loop thread** (`RmqClient`, `rmq/RmqClient.cpp`): the
+  consumers' callbacks, and the acks, nacks and response publishes they make, run there already; a
+  `publish()` from any other thread (an outbox delivery on a request's thread) is handed to the loop
+  thread, which wakes for it, and waits for it to be taken. Never call the channel or the connection
+  from another thread: concurrent publishes interleave their frames and the broker closes the
+  connection. Once the broker closed the channel, `publish()` answers false (the outbox retries);
+  nothing reconnects it.
 - The Telegram client sends and reads the Bot API only as models
   (`service/telegram/*.yaml`, `boxpp_service_telegram`), through their generated
   validators: no hand-read JSON, no try/catch. A field boxpp needs is required; the
