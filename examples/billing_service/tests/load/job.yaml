@@ -26,7 +26,7 @@ spec:
               valueFrom: {secretKeyRef: {name: billing-load, key: admin}}
             - name: LEDGER_PUBLIC_KEY
               valueFrom: {secretKeyRef: {name: billing-load, key: ledger_public}}
-          resources: {requests: {cpu: 500m, memory: 256Mi}, limits: {memory: 1Gi}}
+          resources: {requests: {cpu: 300m, memory: 256Mi}, limits: {memory: 1Gi}}
           volumeMounts: [{name: scripts, mountPath: /scripts}]
       volumes:
         - name: scripts

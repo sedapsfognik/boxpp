@@ -62,9 +62,9 @@ variable "min_replicas" {
 }
 
 variable "max_replicas" {
-  description = "Billing's pods share the cluster's three nodes with the ledger's, the emulator and k6"
+  description = "Billing's pods share the cluster's nodes (three at most: the account's Droplet limit) with the ledger's, the emulator and k6"
   type        = number
-  default     = 4
+  default     = 3
 }
 
 variable "emulator_behaviour" {
@@ -215,7 +215,9 @@ module "billing" {
   # threads as database connections and then some.
   http_threads = 16
 
-  cpu_request    = "400m"
+  # Requests reserve scheduling room only (no CPU limit: a pod uses the node's idle CPU). The third node
+  # has ~1.5 CPU free after DigitalOcean's daemons, for billing's two API pods, its chron pod and k6.
+  cpu_request    = "300m"
   memory_request = "64Mi"
   memory_limit   = "256Mi"
   cpu_target     = 70
