@@ -1,7 +1,7 @@
 #include "billing/psps/fourbill/FourBillRouting.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 
 #include <utility>
@@ -34,13 +34,13 @@ boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> gatewayForPayment(const B
 {
   if (!isFourBill(psp))
   {
-    return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
+    return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::ofError(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
   }
 
   std::shared_ptr<FourBillGateway> gateway = gatewayOf(billing, psp);
   if (!gateway)
   {
-    return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::fail(internal("4bill has no settings (psps.fourbill)"));
+    return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::ofError(internal("4bill has no settings (psps.fourbill)"));
   }
 
   return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::of(std::move(gateway));

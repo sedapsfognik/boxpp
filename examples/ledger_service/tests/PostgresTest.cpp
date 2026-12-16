@@ -111,7 +111,7 @@ std::map<Account, std::pair<std::int64_t, AccountStatus>> snapshot(StorageReader
   {
     const boxpp::StorageResult<std::vector<AccountData>> batch = storage.accountsAfter(after, 500);
     const std::vector<AccountData>* const rows                 = valueOf(batch);
-    EXPECT_TRUE(rows) << failureOf(batch).message();
+    EXPECT_TRUE(rows) << errorOf(batch).message();
     if (!rows || rows->empty())
     {
       return accounts;
@@ -144,7 +144,7 @@ std::int64_t paymentRows(sqlpp::postgresql::connection& caller) noexcept
 TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
 {
   const boxpp::StorageResult<std::vector<std::string>> same = storage_->verifyCatalog(*catalog_);
-  ASSERT_TRUE(same.ok()) << failureOf(same).message();
+  ASSERT_TRUE(same.ok()) << errorOf(same).message();
   EXPECT_TRUE(same.value->empty());
   // A chart that changed a type's description no longer matches the seeded tables.
   Catalog changedChart;
@@ -171,7 +171,7 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
   }
 
   const boxpp::StorageResult<std::vector<std::string>> diffs = storage_->verifyCatalog(changedChart);
-  ASSERT_TRUE(diffs.ok()) << failureOf(diffs).message();
+  ASSERT_TRUE(diffs.ok()) << errorOf(diffs).message();
   ASSERT_EQ(diffs.value->size(), 1u);
   EXPECT_NE(test::itemAt(*diffs.value, 0).find("DB has"), std::string::npos);
 }
@@ -305,7 +305,7 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
   {
     const test::CreatedTestDb created = test::PostgresTestDb::create();
     ASSERT_TRUE(created.db) << created.unavailable;
-    ASSERT_FALSE(created.db->failure()) << created.db->failure()->message();
+    ASSERT_FALSE(created.db->error()) << created.db->error()->message();
     const std::shared_ptr<pg::PostgresStorage> storage = created.db->storage();
     Ledger onPostgres(catalog_, storage, test::testOptions());
     test::MemoryLedger oracle;

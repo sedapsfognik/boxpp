@@ -17,7 +17,7 @@ namespace billing::withdrawals
 /// WithdrawalRequestedByPlayerFailed, the ledger's reason as its response, so it doesn't wait for approval
 /// with nothing held. Any other refused call is left as it is (boxpp logs it: a bug or a race to look at).
 /// Runs in the transaction that records the refusal (BillingService::onRefused).
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept;
 
 } // namespace billing::withdrawals

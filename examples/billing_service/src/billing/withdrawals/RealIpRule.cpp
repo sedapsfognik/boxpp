@@ -1,11 +1,11 @@
 #include "billing/withdrawals/RealIpRule.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 
 namespace billing::withdrawals
 {
 
-std::optional<boxpp::Failure> checkRealIp(const BillingSettings& settings, const std::optional<billing_api::IpAddress>& customerIp) noexcept
+std::optional<boxpp::ServiceError> checkRealIp(const BillingSettings& settings, const std::optional<billing_api::IpAddress>& customerIp) noexcept
 {
   if (customerIp || !settings.require_real_ip())
   {

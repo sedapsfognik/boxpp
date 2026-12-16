@@ -27,7 +27,7 @@
 #include "billing/players/PlayerDirectory.hpp"
 #include "billing/psps/PspIntegration.hpp"
 #include "billing/storage/BillingStorage.hpp"
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
@@ -158,7 +158,7 @@ public:
   /// refusal: a withdrawal whose hold the ledger refused is closed (billing/withdrawals/RefusedHold). Any
   /// other refusal is left as boxpp logged it: billing allowed something the ledger didn't, a bug or a race
   /// to look at.
-  std::optional<boxpp::Failure> onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept override;
+  std::optional<boxpp::ServiceError> onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept override;
 
 protected:
   bool onInit() noexcept override;
@@ -166,27 +166,27 @@ protected:
 
 private:
   /// How an endpoint answers a failure today (account_service's statuses, which the port keeps): a fold
-  /// turns the failure's kind into the kind boxpp answers with that status (boxpp::failureStatus), its
+  /// turns the failure's kind into the kind boxpp answers with that status (boxpp::errorStatus), its
   /// message and code unchanged.
-  using Fold = boxpp::Failure (*)(const boxpp::Failure& failure);
+  using Fold = boxpp::ServiceError (*)(const boxpp::ServiceError& failure);
 
   /// 400 or 503, most endpoints: BadRequest, NotFound and BadGateway answer 400 (BadRequest); Unavailable
   /// and Internal 503 (Unavailable).
-  static boxpp::Failure as400Or503(const boxpp::Failure& failure) noexcept;
+  static boxpp::ServiceError as400Or503(const boxpp::ServiceError& failure) noexcept;
   /// The withdrawal approvals: as as400Or503(), but BadGateway (the provider's payout failed) answers 502.
-  static boxpp::Failure as400Or502Or503(const boxpp::Failure& failure) noexcept;
+  static boxpp::ServiceError as400Or502Or503(const boxpp::ServiceError& failure) noexcept;
   /// NotFound answers 404, every other kind 503.
-  static boxpp::Failure as404Or503(const boxpp::Failure& failure) noexcept;
+  static boxpp::ServiceError as404Or503(const boxpp::ServiceError& failure) noexcept;
   /// Every kind answers 503.
-  static boxpp::Failure as503(const boxpp::Failure& failure) noexcept;
+  static boxpp::ServiceError as503(const boxpp::ServiceError& failure) noexcept;
   /// Every kind answers 400.
-  static boxpp::Failure as400(const boxpp::Failure& failure) noexcept;
+  static boxpp::ServiceError as400(const boxpp::ServiceError& failure) noexcept;
 
   /// The outcome, its failure folded.
   template<typename T>
   static boxpp::ServiceResult<T> answered(const boxpp::ServiceResult<T>& outcome, Fold fold) noexcept;
   /// An operation with no value (std::nullopt: done) as a ServiceResult<void>, its failure folded.
-  static boxpp::ServiceResult<void> answered(const std::optional<boxpp::Failure>& failed, Fold fold) noexcept;
+  static boxpp::ServiceResult<void> answered(const std::optional<boxpp::ServiceError>& failed, Fold fold) noexcept;
 
   // The services billing calls, built from their settings over clientTransport(); first, since the members
   // below keep references to them.

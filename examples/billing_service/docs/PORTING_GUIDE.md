@@ -37,7 +37,7 @@ Only these, each with a "review — changed from today" TODO:
   with `tx.latestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
   callbacks sees the first one's row. The rest of the idempotency rule (a duplicate success answers 400,
   what counts as final) is kept as today.
-- **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a `boxpp::Failure`.
+- **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a `boxpp::ServiceError`.
 - **Full card numbers in logs or stored rows**: mask them (first 6 + last 4) where today's code stores
   or logs a PAN.
 
@@ -124,8 +124,8 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 
 | Need | Use |
 | --- | --- |
-| Return a value or a failure | `boxpp::ServiceResult<T>` (`<boxpp/service/ServiceResult.hpp>`); `std::optional<boxpp::Failure>` when there is no value (the service's method answers it as an `ServiceResult<void>`) |
-| Make a `boxpp::Failure` | `billing/core/Failures.hpp`: boxpp's builders (`badRequest(text)`, `notFound`, `unavailable`, `badGateway` for a provider's failed payout, `internal(text)`) and billing's with today's error code, `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `internal(code, text)` |
+| Return a value or a failure | `boxpp::ServiceResult<T>` (`<boxpp/service/ServiceResult.hpp>`); `std::optional<boxpp::ServiceError>` when there is no value (the service's method answers it as an `ServiceResult<void>`) |
+| Make a `boxpp::ServiceError` | `billing/core/ServiceErrors.hpp`: boxpp's builders (`badRequest(text)`, `notFound`, `unavailable`, `badGateway` for a provider's failed payout, `internal(text)`) and billing's with today's error code, `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `internal(code, text)` |
 | Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`billing/core/ExpectValid.hpp`) |
 | A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
 | The service | `BillingService& billing` (`src/BillingService.hpp`), the one object that holds everything: `settings()` (the settings model: every resource's and billing's own, `BillingSettings`), `storage()`, `ledger()`, `players()`, `exchange()`, `clientTransport()` (the one HTTP transport a provider's client wraps), `integration(provider)`. A handler gets it as `service` and calls one of its methods; there is no global |

@@ -1,6 +1,6 @@
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
@@ -21,12 +21,12 @@ boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> original = tx.rowById(requestRowId);
   if (!original.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(original));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
   }
 
   if (!*original.value)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
@@ -37,18 +37,18 @@ boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(request.uuid());
   if (!latest.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
   }
 
   if (!*latest.value)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
-  if (const std::optional<boxpp::Failure> refused = checkTransition(type, *latest.value))
+  if (const std::optional<boxpp::ServiceError> refused = checkTransition(type, *latest.value))
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*refused);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
   }
 
   // TODO(billing): the cancel row keeps the original's fee but not its country tax (today's
@@ -57,7 +57,7 @@ boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   const boxpp::ServiceResult<NewPaymentTransactionData> row = decisionRow(request, type, request.fee().value(), 0, comment);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   const std::int64_t returned                                 = request.amount().value() + request.fee().value() + request.country_tax().value();
@@ -73,16 +73,16 @@ boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
     return recorded;
   }
 
-  if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx,
-                                                                         settings,
-                                                                         BalanceUpdated::Fields{
-                                                                           .player_id        = request.player_id(),
-                                                                           .reason           = reason,
-                                                                           .transaction_uuid = request.uuid(),
-                                                                           .bonuses_updated  = false,
-                                                                         }))
+  if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx,
+                                                                              settings,
+                                                                              BalanceUpdated::Fields{
+                                                                                .player_id        = request.player_id(),
+                                                                                .reason           = reason,
+                                                                                .transaction_uuid = request.uuid(),
+                                                                                .bonuses_updated  = false,
+                                                                              }))
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*noticed);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*noticed);
   }
 
   return recorded;

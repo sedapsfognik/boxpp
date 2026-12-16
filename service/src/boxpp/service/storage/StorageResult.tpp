@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include <boxpp/service/storage/StorageFailures.hpp>
+#include <boxpp/service/storage/StorageErrors.hpp>
 
 namespace boxpp
 {
@@ -11,30 +11,30 @@ template<typename T>
 StorageResult<T> StorageResult<T>::of(T value) noexcept
 {
   return StorageResult{
-    .value   = std::move(value),
-    .failure = std::nullopt,
+    .value = std::move(value),
+    .error = std::nullopt,
   };
 }
 
 template<typename T>
-StorageResult<T> StorageResult<T>::fail(StorageFailure failure) noexcept
+StorageResult<T> StorageResult<T>::ofError(StorageError error) noexcept
 {
   return StorageResult{
-    .value   = std::nullopt,
-    .failure = std::move(failure),
+    .value = std::nullopt,
+    .error = std::move(error),
   };
 }
 
 template<typename T>
-StorageResult<T> StorageResult<T>::fail(const StorageFault fault, const std::string& message) noexcept
+StorageResult<T> StorageResult<T>::ofError(const StorageErrorType type, const std::string& message) noexcept
 {
-  return fail(storageFailure(fault, message));
+  return ofError(storageError(type, message));
 }
 
 template<typename T>
 bool StorageResult<T>::ok() const noexcept
 {
-  return !failure.has_value() && value.has_value();
+  return !error.has_value() && value.has_value();
 }
 
 } // namespace boxpp

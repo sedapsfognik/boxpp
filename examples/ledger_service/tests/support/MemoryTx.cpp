@@ -115,7 +115,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryTx::resolveAndLockAccounts(
     const AccountId* const id                      = valueOf(resolved);
     if (!id)
     {
-      return boxpp::StorageResult<std::vector<AccountData>>::fail(failureOf(resolved));
+      return boxpp::StorageResult<std::vector<AccountData>>::ofError(errorOf(resolved));
     }
 
     ids.push_back(*id);
@@ -128,7 +128,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryTx::resolveAndLockAccounts(
   const std::vector<AccountData>* const lockedRows            = valueOf(locked);
   if (!lockedRows)
   {
-    return boxpp::StorageResult<std::vector<AccountData>>::fail(failureOf(locked));
+    return boxpp::StorageResult<std::vector<AccountData>>::ofError(errorOf(locked));
   }
 
   std::map<AccountId, AccountData> byId;
@@ -143,7 +143,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryTx::resolveAndLockAccounts(
     const AccountData* const row = boxpp::valueAt(byId, id);
     if (!row)
     {
-      return boxpp::StorageResult<std::vector<AccountData>>::fail(missingRow("account", id.value()));
+      return boxpp::StorageResult<std::vector<AccountData>>::ofError(missingRow("account", id.value()));
     }
 
     rows.push_back(*row);
@@ -157,7 +157,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std:
   if (tables_.injectedFailures > 0)
   {
     --tables_.injectedFailures;
-    return boxpp::StorageResult<std::vector<AccountData>>::fail(boxpp::StorageFault::Retryable, "injected deadlock");
+    return boxpp::StorageResult<std::vector<AccountData>>::ofError(boxpp::StorageErrorType::Retryable, "injected deadlock");
   }
 
   std::vector<AccountData> locked;
@@ -166,7 +166,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std:
     const AccountData* const account = boxpp::valueAt(tables_.accounts, id);
     if (!account)
     {
-      return boxpp::StorageResult<std::vector<AccountData>>::fail(missingRow("account", id.value()));
+      return boxpp::StorageResult<std::vector<AccountData>>::ofError(missingRow("account", id.value()));
     }
 
     locked.push_back(*account);
@@ -186,7 +186,7 @@ boxpp::StorageResult<std::optional<JournalEntryHeaderData>> MemoryTx::findByIdem
   const JournalEntryData* const journalEntry = boxpp::valueAt(tables_.journalEntries, *id);
   if (!journalEntry)
   {
-    return boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::fail(missingRow("journal entry", id->value()));
+    return boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::ofError(missingRow("journal entry", id->value()));
   }
 
   return boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::of(JournalEntryDataValidator::toJournalEntryHeaderData(*journalEntry));
@@ -209,14 +209,14 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
   const JournalEntryId* const journalEntryId          = valueOf(inserted);
   if (!journalEntryId)
   {
-    return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOf(inserted));
+    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(inserted));
   }
 
   if (!write.links().empty())
   {
     if (const boxpp::StorageResult<void> failure = insertLinks(*journalEntryId, write.links()); !failure.ok())
     {
-      return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOf(failure));
+      return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(failure));
     }
   }
 
@@ -235,7 +235,7 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
     const TransferId* const transferId                      = valueOf(insertedTransfer);
     if (!transferId)
     {
-      return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOf(insertedTransfer));
+      return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(insertedTransfer));
     }
 
     transferIds.push_back(*transferId);
@@ -245,7 +245,7 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
 
   if (const boxpp::StorageResult<void> failure = insertPostings(postings); !failure.ok())
   {
-    return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOf(failure));
+    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(failure));
   }
 
   std::vector<AccountData> updated;
@@ -255,7 +255,7 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
     const AccountData* const stored = boxpp::valueAt(tables_.accounts, account.account_id());
     if (!stored)
     {
-      return boxpp::StorageResult<WrittenJournalEntryData>::fail(missingRow("account", account.account_id().value()));
+      return boxpp::StorageResult<WrittenJournalEntryData>::ofError(missingRow("account", account.account_id().value()));
     }
 
     AccountData::Fields fields = stored->fields();
@@ -269,13 +269,13 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
   const bool* const guarded              = valueOf(wrote);
   if (!guarded)
   {
-    return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOf(wrote));
+    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(wrote));
   }
 
   if (!*guarded)
   {
-    return boxpp::StorageResult<WrittenJournalEntryData>::fail(boxpp::StorageFault::ConcurrencyViolation,
-                                                               "seq guard failed on one of the posting's ledger accounts");
+    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(boxpp::StorageErrorType::ConcurrencyViolation,
+                                                                  "seq guard failed on one of the posting's ledger accounts");
   }
 
   for (const AccountWriteData& account : write.accounts())
@@ -284,7 +284,7 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
     {
       if (const boxpp::StorageResult<void> failure = closeAccount(account.account_id()); !failure.ok())
       {
-        return boxpp::StorageResult<WrittenJournalEntryData>::fail(failureOf(failure));
+        return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(failure));
       }
     }
   }
@@ -302,12 +302,12 @@ boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJourn
   const std::optional<JournalEntryId>& reverses = journalEntry.reverses_journal_entry_id();
   if (key && tables_.journalEntryByIdempotencyKey.contains(*key))
   {
-    return boxpp::StorageResult<JournalEntryId>::fail(boxpp::StorageFault::Duplicate, "duplicate idempotency key");
+    return boxpp::StorageResult<JournalEntryId>::ofError(boxpp::StorageErrorType::Duplicate, "duplicate idempotency key");
   }
 
   if (reverses && tables_.reversalOf.contains(*reverses))
   {
-    return boxpp::StorageResult<JournalEntryId>::fail(boxpp::StorageFault::Duplicate, "duplicate reversal");
+    return boxpp::StorageResult<JournalEntryId>::ofError(boxpp::StorageErrorType::Duplicate, "duplicate reversal");
   }
 
   const JournalEntryId id = nextIdOf(tables_.journalEntries);
@@ -345,7 +345,7 @@ boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& journalEn
   const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
   {
-    return boxpp::StorageResult<void>::fail(missingRow("journal entry", journalEntry.value()));
+    return boxpp::StorageResult<void>::ofError(missingRow("journal entry", journalEntry.value()));
   }
 
   // A journal entry carries a link once (PostgreSQL's primary key): a repeated one writes none.
@@ -354,7 +354,7 @@ boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& journalEn
   {
     if (!carried.insert(link).second)
     {
-      return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Duplicate, "journal entry " + journalEntry.toString() + " already carries the link");
+      return boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Duplicate, "journal entry " + journalEntry.toString() + " already carries the link");
     }
   }
 
@@ -388,7 +388,7 @@ boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData&
   const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
   {
-    return boxpp::StorageResult<TransferId>::fail(missingRow("journal entry", journalEntry.value()));
+    return boxpp::StorageResult<TransferId>::ofError(missingRow("journal entry", journalEntry.value()));
   }
 
   const TransferId id             = nextIdOf(tables_.transfers);
@@ -422,7 +422,7 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
     const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
     if (!stored)
     {
-      return boxpp::StorageResult<void>::fail(missingRow("journal entry", journalEntry.value()));
+      return boxpp::StorageResult<void>::ofError(missingRow("journal entry", journalEntry.value()));
     }
 
     if (const std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
@@ -430,7 +430,7 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
       const PostingData* const latest = boxpp::lastOf(*ofAccount);
       if (latest && posting.seq().value() <= latest->seq().value())
       {
-        return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "duplicate (account_id, seq)");
+        return boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Unavailable, "duplicate (account_id, seq)");
       }
     }
 
@@ -463,7 +463,7 @@ boxpp::StorageResult<bool> MemoryTx::updateAccounts(const std::vector<AccountDat
 {
   if (updated.size() != expectedSeqs.size())
   {
-    return boxpp::StorageResult<bool>::fail(boxpp::StorageFault::Failed, "updateAccounts: one expected seq per account");
+    return boxpp::StorageResult<bool>::ofError(boxpp::StorageErrorType::Unavailable, "updateAccounts: one expected seq per account");
   }
 
   // Every guard first, like the one statement PostgreSQL runs: nothing is written when one fails.
@@ -473,7 +473,7 @@ boxpp::StorageResult<bool> MemoryTx::updateAccounts(const std::vector<AccountDat
     const AccountData* const stored = boxpp::valueAt(tables_.accounts, id);
     if (!stored)
     {
-      return boxpp::StorageResult<bool>::fail(missingRow("account", id.value()));
+      return boxpp::StorageResult<bool>::ofError(missingRow("account", id.value()));
     }
 
     if (stored->seq() != expectedSeqs.at(index))
@@ -487,7 +487,7 @@ boxpp::StorageResult<bool> MemoryTx::updateAccounts(const std::vector<AccountDat
     const AccountData* const stored = boxpp::valueAt(tables_.accounts, account.id());
     if (!stored)
     {
-      return boxpp::StorageResult<bool>::fail(missingRow("account", account.id().value()));
+      return boxpp::StorageResult<bool>::ofError(missingRow("account", account.id().value()));
     }
 
     // Balance and seq from the engine's model; what identifies the account and its status stay.
@@ -505,7 +505,7 @@ boxpp::StorageResult<void> MemoryTx::closeAccount(const AccountId& id) noexcept
   const AccountData* const stored = boxpp::valueAt(tables_.accounts, id);
   if (!stored)
   {
-    return boxpp::StorageResult<void>::fail(missingRow("account", id.value()));
+    return boxpp::StorageResult<void>::ofError(missingRow("account", id.value()));
   }
 
   if (stored->status_id() != AccountStatus::Open)

@@ -490,7 +490,7 @@ private:
 4. Add required fixtures/utilities
 5. Update CMakeLists.txt if new files added
 
-### Debugging Failures
+### Debugging ServiceErrors
 - Check service logs in ./build/test_logs/
 - Check crash dumps in ./build/test_crashes/
 - Enable DbSettings debug_on for SQL query logging

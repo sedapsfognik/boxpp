@@ -1,7 +1,7 @@
 #include "billing/withdrawals/RequestRows.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -37,7 +37,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uu
   const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
   if (!cents || !zero)
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("a withdrawal request's amount is not cents"));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("a withdrawal request's amount is not cents"));
   }
 
   // Request rows carry no fee or tax (today's TransactionParams leave them unset): the amount is gross.
@@ -82,7 +82,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingSer
                                                                          description);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   // WithdrawalRequestedByPlayerFail (reason 42) moves no money.
@@ -107,7 +107,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
     requestRow(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, psp, method, storedRequest, std::nullopt);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   return billing.storage().write<PaymentTransactionData>(
@@ -128,16 +128,16 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
 
       // TODO(billing): the notice goes with the request's row, so a request the ledger then refuses was
       // announced too (today the notice followed the balance move); the apps re-read the balances.
-      if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
+      if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(*noticed);
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*noticed);
       }
 
       return requested;
     });
 }
 
-std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept
+std::optional<boxpp::ServiceError> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept
 {
   // The hold was delivered right after the request's row committed (an at-least-once posting, written with
   // the row by recordRequest); a hold the ledger refused then has closed the request already, in the

@@ -27,13 +27,13 @@ public:
   /// 500 internal error).
   static WsResult<T> makeError(std::string error, std::int32_t code = 400) noexcept;
 
-  /// The outcome of the handler's operation: its value as the reply, its failure as failed()
+  /// The outcome of the handler's operation: its value as the reply, its failure as ofError()
   /// answers it.
   static WsResult<T> of(const ServiceResult<T>& outcome) noexcept;
 
   /// A failure as an error reply: its message, with the HTTP status of its kind as the code
-  /// (boxpp::failureStatus). An Internal failure is logged and replied as "internal error", 500.
-  static WsResult<T> failed(const Failure& failure) noexcept;
+  /// (boxpp::errorStatus). An Internal failure is logged and replied as "internal error", 500.
+  static WsResult<T> ofError(const ServiceError& failure) noexcept;
 
   bool isError() const noexcept;
 

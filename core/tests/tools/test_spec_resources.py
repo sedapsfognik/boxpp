@@ -458,7 +458,7 @@ class TestGeneratedService(unittest.TestCase):
         gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
         gone_result = gen.generate_result_header(_spec(main), gone) + gen.generate_result_impl(_spec(main), gone)
         self.assertNotIn("serializeModel", gone_result)
-        self.assertIn('return internalError("failed: " + boxpp::failureText(failure));', gone_result)
+        self.assertIn('return internalError("failed: " + boxpp::errorText(failure));', gone_result)
 
     def test_service_wide_responses(self):
         main = {"http": ["main"]}

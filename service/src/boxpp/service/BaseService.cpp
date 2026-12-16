@@ -509,7 +509,7 @@ const ChronScheduler& BaseService::getChronScheduler() const noexcept
   return chronScheduler_;
 }
 
-std::optional<Failure> BaseService::onRefused(SqlTransaction& /*tx*/, const OutboxCallData& /*call*/, const Delivery& /*refusal*/) noexcept
+std::optional<ServiceError> BaseService::onRefused(SqlTransaction& /*tx*/, const OutboxCallData& /*call*/, const Delivery& /*refusal*/) noexcept
 {
   return std::nullopt;
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "billing/storage/BillingTx.hpp"
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/FundsOrZero.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"
@@ -16,7 +16,7 @@ namespace billing::withdrawals
 // BalanceUpdated event, written in the step's own transaction.
 
 /// Writes the event `fields` make; Internal when they break the model (a bug).
-std::optional<boxpp::Failure> notifyBalanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& fields) noexcept;
+std::optional<boxpp::ServiceError> notifyBalanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& fields) noexcept;
 
 /// A row's money config and amount as a notice's `delta`.
 std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept;

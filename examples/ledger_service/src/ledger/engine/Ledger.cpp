@@ -68,13 +68,13 @@ boxpp::StorageResult<std::map<AccountId, Account>> accountsOfTransfers(StorageTx
       const std::optional<AccountData>* const row                 = valueOf(read);
       if (!row)
       {
-        return boxpp::StorageResult<std::map<AccountId, Account>>::fail(failureOf(read));
+        return boxpp::StorageResult<std::map<AccountId, Account>>::ofError(errorOf(read));
       }
 
       if (!*row)
       {
-        return boxpp::StorageResult<std::map<AccountId, Account>>::fail(
-          boxpp::StorageFault::Failed, "journal entry " + journalEntry.id().toString() + " references a missing account " + accountId.toString());
+        return boxpp::StorageResult<std::map<AccountId, Account>>::ofError(
+          boxpp::StorageErrorType::Unavailable, "journal entry " + journalEntry.id().toString() + " references a missing account " + accountId.toString());
       }
 
       accounts.emplace(accountId, AccountDataValidator::toAccount(**row));
@@ -91,7 +91,7 @@ PostingOutcome closeIfEmpty(StorageTx& tx, const AccountId& id) noexcept
   const std::vector<AccountData>* const rows                  = valueOf(locked);
   if (!rows)
   {
-    return storageOutcome(failureOf(locked));
+    return storageOutcome(errorOf(locked));
   }
 
   const AccountData* const state = boxpp::firstOf(*rows);
@@ -112,7 +112,7 @@ PostingOutcome closeIfEmpty(StorageTx& tx, const AccountId& id) noexcept
 
   if (const boxpp::StorageResult<void> failure = tx.closeAccount(id); !failure.ok())
   {
-    return storageOutcome(failureOf(failure));
+    return storageOutcome(errorOf(failure));
   }
 
   return outcome(PostingResult::Posted);
@@ -177,8 +177,8 @@ PostingOutcome Ledger::withRetries(const std::function<PostingOutcome(StorageTx&
     StorageTx* const tx                                          = opened ? opened->get() : nullptr;
     if (!tx)
     {
-      const boxpp::StorageFailure failure = failureOf(began);
-      if (failure.fault() != boxpp::StorageFault::Retryable)
+      const boxpp::StorageError failure = errorOf(began);
+      if (failure.type() != boxpp::StorageErrorType::Retryable)
       {
         return storageOutcome(failure);
       }
@@ -215,8 +215,8 @@ PostingOutcome Ledger::withRetries(const std::function<PostingOutcome(StorageTx&
       return answer;
     }
 
-    const boxpp::StorageFailure commitFailure = failureOf(committed);
-    if (commitFailure.fault() != boxpp::StorageFault::Retryable)
+    const boxpp::StorageError commitFailure = errorOf(committed);
+    if (commitFailure.type() != boxpp::StorageErrorType::Retryable)
     {
       return storageOutcome(commitFailure);
     }
@@ -270,7 +270,7 @@ PostingOutcome Ledger::postReversal(
   const std::optional<JournalEntryData>* const found                 = valueOf(loaded);
   if (!found)
   {
-    return storageOutcome(failureOf(loaded));
+    return storageOutcome(errorOf(loaded));
   }
 
   if (!*found)
@@ -288,7 +288,7 @@ PostingOutcome Ledger::postReversal(
   const std::map<AccountId, Account>* const accounts            = valueOf(read);
   if (!accounts)
   {
-    return storageOutcome(failureOf(read));
+    return storageOutcome(errorOf(read));
   }
 
   // Every transfer the other way: the same amount from its to account back to its from account.
@@ -396,14 +396,14 @@ boxpp::StorageResult<Cents> Ledger::balanceOf(const Account& account) const noex
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return boxpp::StorageResult<Cents>::fail(boxpp::StorageFault::Failed, notReady(catalog_));
+    return boxpp::StorageResult<Cents>::ofError(boxpp::StorageErrorType::Unavailable, notReady(catalog_));
   }
 
   const boxpp::StorageResult<std::optional<AccountData>> read = storage->findAccount(account);
   const std::optional<AccountData>* const found               = valueOf(read);
   if (!found)
   {
-    return boxpp::StorageResult<Cents>::fail(failureOf(read));
+    return boxpp::StorageResult<Cents>::ofError(errorOf(read));
   }
 
   return boxpp::StorageResult<Cents>::of(*found ? (*found)->balance() : asCents(0));
@@ -414,7 +414,7 @@ boxpp::StorageResult<std::optional<AccountData>> Ledger::account(const Account& 
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return boxpp::StorageResult<std::optional<AccountData>>::fail(boxpp::StorageFault::Failed, notReady(catalog_));
+    return boxpp::StorageResult<std::optional<AccountData>>::ofError(boxpp::StorageErrorType::Unavailable, notReady(catalog_));
   }
 
   return storage->findAccount(account);
@@ -426,7 +426,7 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return boxpp::StorageResult<std::vector<AccountData>>::fail(boxpp::StorageFault::Failed, notReady(catalog_));
+    return boxpp::StorageResult<std::vector<AccountData>>::ofError(boxpp::StorageErrorType::Unavailable, notReady(catalog_));
   }
 
   std::vector<AccountType> types;
@@ -447,7 +447,7 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
   const std::vector<AccountData>* const accounts            = valueOf(read);
   if (!accounts)
   {
-    return boxpp::StorageResult<std::vector<AccountData>>::fail(failureOf(read));
+    return boxpp::StorageResult<std::vector<AccountData>>::ofError(errorOf(read));
   }
 
   std::vector<AccountData> matching;
@@ -468,14 +468,14 @@ Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return boxpp::StorageResult<std::optional<JournalEntryId>>::fail(boxpp::StorageFault::Failed, notReady(catalog_));
+    return boxpp::StorageResult<std::optional<JournalEntryId>>::ofError(boxpp::StorageErrorType::Unavailable, notReady(catalog_));
   }
 
   const boxpp::StorageResult<std::vector<AccountData>> read = storage->accountsOfOwner(owner, {type});
   const std::vector<AccountData>* const accounts            = valueOf(read);
   if (!accounts)
   {
-    return boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(read));
+    return boxpp::StorageResult<std::optional<JournalEntryId>>::ofError(errorOf(read));
   }
 
   std::vector<AccountId> ids;
@@ -493,7 +493,7 @@ boxpp::StorageResult<std::optional<JournalEntryData>> Ledger::journalEntry(const
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(boxpp::StorageFault::Failed, notReady(catalog_));
+    return boxpp::StorageResult<std::optional<JournalEntryData>>::ofError(boxpp::StorageErrorType::Unavailable, notReady(catalog_));
   }
 
   return storage->journalEntry(id);
@@ -504,14 +504,14 @@ boxpp::StorageResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(boxpp::StorageFault::Failed, notReady(catalog_));
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(boxpp::StorageErrorType::Unavailable, notReady(catalog_));
   }
 
   const boxpp::StorageResult<std::vector<JournalEntryId>> read = storage->journalEntriesByLink(link);
   const std::vector<JournalEntryId>* const ids                 = valueOf(read);
   if (!ids)
   {
-    return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(read));
+    return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(read));
   }
 
   std::vector<JournalEntryData> journalEntries;
@@ -522,7 +522,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink
     const std::optional<JournalEntryData>* const found                = valueOf(entry);
     if (!found)
     {
-      return boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(entry));
+      return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(entry));
     }
 
     if (*found)

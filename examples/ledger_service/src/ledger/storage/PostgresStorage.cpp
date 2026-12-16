@@ -185,7 +185,7 @@ boxpp::StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexce
   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection(ledgerDatabase, lend_);
   if (!lent.value)
   {
-    return boxpp::StorageResult<std::unique_ptr<StorageTx>>::fail(boxpp::failureOf(lent));
+    return boxpp::StorageResult<std::unique_ptr<StorageTx>>::ofError(boxpp::errorOf(lent));
   }
 
   // BEGIN goes with the transaction's first statement (PostgresTx).
@@ -297,7 +297,7 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJourn
 
       const boxpp::StorageResult<JournalEntryId> id = boxpp::idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
       return id.ok() ? boxpp::StorageResult<std::optional<JournalEntryId>>::of(*id.value)
-                     : boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(id));
+                     : boxpp::StorageResult<std::optional<JournalEntryId>>::ofError(errorOf(id));
     });
 }
 
@@ -354,7 +354,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntr
                                                                         .order_by(journalEntries.id.asc())
                                                                         .limit(limit)),
                                                            "ledger_journal_entry");
-      return headers.ok() ? withParts(connection, *headers.value) : boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(headers));
+      return headers.ok() ? withParts(connection, *headers.value) : boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(headers));
     });
 }
 

@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/outbox/Deliveries.hpp>
 #include <boxpp/service/outbox/OutboxDelivery.hpp>
 #include <gtest/gtest.h>
@@ -45,7 +45,7 @@ std::int64_t written(boxpp::test::MemoryOutboxStore& store, const std::string& c
 
 // An onRefused that records the calls it got and their reasons, and answers `answer`.
 boxpp::OutboxDelivery::RefusalHook
-recordingInto(std::vector<std::int64_t>& calls, std::vector<std::string>& reasons, const std::optional<boxpp::Failure>& answer) noexcept
+recordingInto(std::vector<std::int64_t>& calls, std::vector<std::string>& reasons, const std::optional<boxpp::ServiceError>& answer) noexcept
 {
   return [&calls, &reasons, &answer](const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal)
   {
@@ -64,7 +64,7 @@ TEST(OutboxDeliveryTest, ADeliveredCallIsDone)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t id = written(store, kLedger, std::nullopt);
 
   EXPECT_TRUE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
@@ -86,7 +86,7 @@ TEST(OutboxDeliveryTest, ARetryWaitsItsBackoffWhichDoublesUpToTheLongest)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t id = written(store, kLedger, std::nullopt);
 
   EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
@@ -118,7 +118,7 @@ TEST(OutboxDeliveryTest, ACallNeverGivesUpOnItsOwn)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t id = written(store, kLedger, std::nullopt);
 
   for (std::uint32_t run = 0; run < 25; ++run)
@@ -139,7 +139,7 @@ TEST(OutboxDeliveryTest, ARefusalEndsTheCallAndRunsOnRefusedInItsTransaction)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t id = written(store, kLedger, "payment-1");
 
   EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
@@ -161,7 +161,7 @@ TEST(OutboxDeliveryTest, AFailingOnRefusedRollsTheRefusalBack)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   refusalAnswer         = boxpp::unavailable("postgres 'billing' busy");
   const std::int64_t id = written(store, kLedger, std::nullopt);
 
@@ -185,7 +185,7 @@ TEST(OutboxDeliveryTest, OneOrderingKeysCallsGoInOrder)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t first  = written(store, kLedger, "payment-1");
   const std::int64_t second = written(store, kLedger, "payment-1");
   const std::int64_t other  = written(store, kLedger, "payment-2");
@@ -212,7 +212,7 @@ TEST(OutboxDeliveryTest, ACallAnotherWorkerHoldsIsSkipped)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t held = written(store, kLedger, std::nullopt);
   const std::int64_t free = written(store, kLedger, std::nullopt);
   store.holdElsewhere(held);
@@ -229,7 +229,7 @@ TEST(OutboxDeliveryTest, ACallOfAClientWithoutASenderIsRetried)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   const std::int64_t id = written(store, "AccountService/private", std::nullopt);
 
   EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
@@ -245,7 +245,7 @@ TEST(OutboxDeliveryTest, TheRetryJobTakesAtMostItsBatch)
   const boxpp::OutboxDelivery delivery(settings(), {&ledger});
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
-  std::optional<boxpp::Failure> refusalAnswer;
+  std::optional<boxpp::ServiceError> refusalAnswer;
   for (std::uint32_t call = 0; call < 25; ++call)
   {
     written(store, kLedger, std::nullopt);
@@ -259,20 +259,20 @@ TEST(OutboxDeliveryTest, TheRetryJobTakesAtMostItsBatch)
 
 TEST(DeliveriesTest, TheDefaultVerdictComesFromTheStatus)
 {
-  EXPECT_EQ(boxpp::deliveryOf(200, std::nullopt).kind(), boxpp::DeliveryKind::Delivered);
-  EXPECT_EQ(boxpp::deliveryOf(204, std::nullopt).kind(), boxpp::DeliveryKind::Delivered);
-  EXPECT_EQ(boxpp::deliveryOf(207, std::nullopt).kind(), boxpp::DeliveryKind::Delivered);
-  EXPECT_EQ(boxpp::deliveryOf(0, "connection refused").kind(), boxpp::DeliveryKind::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(200, std::nullopt).type(), boxpp::DeliveryType::Delivered);
+  EXPECT_EQ(boxpp::deliveryOf(204, std::nullopt).type(), boxpp::DeliveryType::Delivered);
+  EXPECT_EQ(boxpp::deliveryOf(207, std::nullopt).type(), boxpp::DeliveryType::Delivered);
+  EXPECT_EQ(boxpp::deliveryOf(0, "connection refused").type(), boxpp::DeliveryType::Retry);
   EXPECT_EQ(boxpp::deliveryOf(0, "connection refused").reason(), std::optional<std::string>("connection refused"));
-  EXPECT_EQ(boxpp::deliveryOf(500, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(503, "HTTP 503").kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(408, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(429, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(500, std::nullopt).type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(503, "HTTP 503").type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(408, std::nullopt).type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(429, std::nullopt).type(), boxpp::DeliveryType::Retry);
   // The credential is applied at send time: a wrong or rotating key is retried, not refused.
-  EXPECT_EQ(boxpp::deliveryOf(401, "HTTP 401: no key").kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(403, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(400, "HTTP 400: bad").kind(), boxpp::DeliveryKind::Refused);
-  EXPECT_EQ(boxpp::deliveryOf(404, std::nullopt).kind(), boxpp::DeliveryKind::Refused);
+  EXPECT_EQ(boxpp::deliveryOf(401, "HTTP 401: no key").type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(403, std::nullopt).type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(400, "HTTP 400: bad").type(), boxpp::DeliveryType::Refused);
+  EXPECT_EQ(boxpp::deliveryOf(404, std::nullopt).type(), boxpp::DeliveryType::Refused);
   EXPECT_EQ(boxpp::deliveryOf(404, std::nullopt).reason(), std::optional<std::string>("HTTP 404"));
   EXPECT_EQ(boxpp::deliveryText(boxpp::retry("HTTP 503")), "Retry: HTTP 503");
   EXPECT_EQ(boxpp::deliveryText(boxpp::delivered()), "Delivered");

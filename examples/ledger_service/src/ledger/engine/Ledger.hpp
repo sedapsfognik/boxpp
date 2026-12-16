@@ -33,7 +33,7 @@ class Ledger
 {
 public:
   // A ledger without a catalog or a storage, or with a catalog that has errors, refuses every
-  // posting (Invalid) and every read (Failed).
+  // posting (Invalid) and every read (Unavailable).
   Ledger(std::shared_ptr<const Catalog> catalog, std::shared_ptr<Storage> storage, LedgerOptions options) noexcept;
 
   // Self-contained: opens, retries (LedgerOptions.max_retries) and commits its own transaction. A

@@ -174,10 +174,10 @@ int main()
   CapturingOutboxWriter outbox;
   transport->last = {};
   const demo::DemoServiceAdminAtLeastOnce atLeastOnce(outbox, std::string("note-7"));
-  const std::optional<boxpp::Failure> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
-  const std::optional<boxpp::Failure> noteWritten = atLeastOnce.httpDemoGetNote(ref.model->fields());
-  const boxpp::NewOutboxCallData* const echoCall  = boxpp::elementAt(outbox.calls, 0);
-  const boxpp::NewOutboxCallData* const noteCall  = boxpp::elementAt(outbox.calls, 1);
+  const std::optional<boxpp::ServiceError> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
+  const std::optional<boxpp::ServiceError> noteWritten = atLeastOnce.httpDemoGetNote(ref.model->fields());
+  const boxpp::NewOutboxCallData* const echoCall       = boxpp::elementAt(outbox.calls, 0);
+  const boxpp::NewOutboxCallData* const noteCall       = boxpp::elementAt(outbox.calls, 1);
   expect(!echoWritten && !noteWritten && echoCall && noteCall, "at least once: two calls written");
   expect(transport->last.method.empty(), "at least once: nothing sent");
   if (!echoCall || !noteCall)
@@ -191,7 +191,7 @@ int main()
   expect(echoCall->request().find("\"again\"") != std::string::npos && echoCall->request().find("x-request-id") != std::string::npos,
          "at least once: the body and the header are stored (" + echoCall->request() + ")");
   expect(echoCall->request().find("the-key") == std::string::npos, "at least once: no credential is stored");
-  const std::optional<boxpp::Failure> refusedWrite = atLeastOnce.httpDemoEcho({.text = ""}, std::nullopt);
+  const std::optional<boxpp::ServiceError> refusedWrite = atLeastOnce.httpDemoEcho({.text = ""}, std::nullopt);
   expect(refusedWrite.has_value() && outbox.calls.size() == 2, "at least once: a refused request writes nothing");
 
   // The sender reads a stored call back and sends it through the client, the key where `auth:` says.
@@ -213,15 +213,15 @@ int main()
 
   transport->reply                = {200, "application/json", R"({"text": "again"})", {}};
   const boxpp::Delivery delivered = sender.send(*storedCall.model);
-  expect(delivered.kind() == boxpp::DeliveryKind::Delivered, "at least once: a 200 is delivered (" + boxpp::deliveryText(delivered) + ")");
+  expect(delivered.type() == boxpp::DeliveryType::Delivered, "at least once: a 200 is delivered (" + boxpp::deliveryText(delivered) + ")");
   expect(transport->last.method == "POST" && transport->last.url == "http://localhost:9081/echo" && transport->last.body.find("again") != std::string::npos,
          "at least once: sent as the client sends it (" + transport->last.url + ")");
   expect(headerOf(transport->last, "x-api-key") == "the-key" && headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000002",
          "at least once: the key from the client's settings, the stored header");
   transport->reply = {503, "application/json", R"({"error": "down"})", {}};
-  expect(sender.send(*storedCall.model).kind() == boxpp::DeliveryKind::Retry, "at least once: a 503 is retried");
+  expect(sender.send(*storedCall.model).type() == boxpp::DeliveryType::Retry, "at least once: a 503 is retried");
   transport->reply = {400, "application/json", R"({"error": "bad"})", {}};
-  expect(sender.send(*storedCall.model).kind() == boxpp::DeliveryKind::Refused, "at least once: a 400 is refused");
+  expect(sender.send(*storedCall.model).type() == boxpp::DeliveryType::Refused, "at least once: a 400 is refused");
 
   std::cout << (failures == 0 ? "client: all checks passed" : "client: checks failed") << std::endl;
   return failures == 0 ? 0 : 1;

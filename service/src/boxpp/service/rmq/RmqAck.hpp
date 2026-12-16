@@ -14,8 +14,8 @@ class RmqResult;
 /**
  * @brief What a RabbitMQ handler without a `response:` (BOXPP_RMQ) returns, spelled boxpp::RmqAck:
  * the message is acked (ok()), nacked (makeError()) or nacked and requeued (makeRetry(), for a
- * transient failure of an idempotent handler); of(outcome) / failed(failure) answer a
- * boxpp::ServiceResult<void> / boxpp::Failure (Unavailable a retry, the rest an error). RmqResult<void>, so
+ * transient failure of an idempotent handler); of(outcome) / ofError(failure) answer a
+ * boxpp::ServiceResult<void> / boxpp::ServiceError (Unavailable a retry, the rest an error). RmqResult<void>, so
  * a handler macro names the result of either kind of handler as RmqResult<Response>.
  */
 template<>
@@ -28,11 +28,11 @@ public:
 
   static RmqResult<void> makeRetry(std::string error) noexcept;
 
-  /// Done: ok(); its failure: failed().
+  /// Done: ok(); its failure: ofError().
   static RmqResult<void> of(const ServiceResult<void>& outcome) noexcept;
 
   /// Unavailable is a retry (makeRetry), every other kind an error (makeError).
-  static RmqResult<void> failed(const Failure& failure) noexcept;
+  static RmqResult<void> ofError(const ServiceError& failure) noexcept;
 
   bool isError() const noexcept;
 

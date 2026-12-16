@@ -56,9 +56,9 @@ CreatedTestDb PostgresTestDb::create() noexcept
   };
 }
 
-const std::optional<boxpp::StorageFailure>& PostgresTestDb::failure() const noexcept
+const std::optional<boxpp::StorageError>& PostgresTestDb::error() const noexcept
 {
-  return failure_;
+  return error_;
 }
 
 TestConnection PostgresTestDb::connect() const noexcept
@@ -86,7 +86,7 @@ void PostgresTestDb::migrate() noexcept
   const TestConnection connected = connect();
   if (!connected.connection)
   {
-    keepFirstFailure(boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
+    keepFirstFailure(boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Unavailable, "can't connect to " + name_ + ": " + connected.error));
     return;
   }
 
@@ -100,7 +100,7 @@ void PostgresTestDb::migrate() noexcept
   if (error)
   {
     keepFirstFailure(
-      boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
+      boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Unavailable, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
     return;
   }
 
@@ -113,9 +113,9 @@ void PostgresTestDb::migrate() noexcept
 
 void PostgresTestDb::keepFirstFailure(const boxpp::StorageResult<void>& status) noexcept
 {
-  if (!status.ok() && !failure_)
+  if (!status.ok() && !error_)
   {
-    failure_ = failureOf(status);
+    error_ = errorOf(status);
   }
 }
 

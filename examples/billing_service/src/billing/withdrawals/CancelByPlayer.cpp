@@ -1,7 +1,7 @@
 #include "billing/withdrawals/CancelByPlayer.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "billing/withdrawals/WithdrawalTypes.hpp"
@@ -10,7 +10,7 @@
 namespace billing::withdrawals
 {
 
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
 {
   // TODO(billing): review — changed from today: the player's id comes from the path (the gateway
@@ -27,7 +27,7 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
       const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
       if (!rows.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(rows));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(rows));
       }
 
       const PaymentTransactionData* latest = nullptr;
@@ -41,13 +41,13 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
 
       if (!latest)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
       if (latest->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
                      "inappropriate previous transaction type state id: " + std::to_string(billing_api::toInt(latest->type_id()))));
       }
@@ -61,7 +61,7 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
     });
   if (!cancelled.ok())
   {
-    return cancelled.failure;
+    return cancelled.error;
   }
 
   return std::nullopt;

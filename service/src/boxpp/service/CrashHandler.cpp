@@ -153,7 +153,7 @@ bool CrashHandler::initialize(const std::string& dumpPath) noexcept
   std::cout << "[CrashHandler] Crash dumps will be written to: " << dumpPath << std::endl;
 
   // Install signal handlers for common crash signals
-  std::signal(SIGSEGV, signalHandler); // Segmentation fault
+  std::signal(SIGSEGV, signalHandler); // Segmentation type
   std::signal(SIGABRT, signalHandler); // Abort
   std::signal(SIGFPE, signalHandler);  // Floating point exception
   std::signal(SIGILL, signalHandler);  // Illegal instruction

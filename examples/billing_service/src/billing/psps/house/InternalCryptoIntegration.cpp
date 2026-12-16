@@ -32,10 +32,10 @@ boxpp::ServiceResult<DepositStarted> InternalCryptoIntegration::requestDeposit(c
 boxpp::ServiceResult<PspAnswer> InternalCryptoIntegration::approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   // Today's card number without spaces is computed and never used (InternalCryptoPp.cpp:28-29): not ported.
-  if (const std::optional<boxpp::Failure> refused = checkPspCurrency(
+  if (const std::optional<boxpp::ServiceError> refused = checkPspCurrency(
         tx, billing_api::PspId::InternalCrypto, billing_.settings().base_currency(), "no payment provider currency match for player's withdrawal currency"))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*refused);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }
 
   // TODO(billing): no conversion and no check that the request is in the base currency (only the provider's

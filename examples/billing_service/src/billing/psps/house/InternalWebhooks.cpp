@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
@@ -16,7 +16,7 @@
 
 #include <string>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
@@ -57,7 +57,8 @@ boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& t
   });
   if (!method.model)
   {
-    return boxpp::ServiceResult<PlayerPaymentMethodData>::fail(billing::internal("an Internal payment method breaks its model: " + method.error.value_or("")));
+    return boxpp::ServiceResult<PlayerPaymentMethodData>::ofError(
+      billing::internal("an Internal payment method breaks its model: " + method.error.value_or("")));
   }
 
   return boxpp::ServiceResult<PlayerPaymentMethodData>::of(tx.savePaymentMethodByData(*method.model));
@@ -81,7 +82,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& approved) noexc
 }
 
 /// Today's notifyBalanceUpdated(DepositApproveByPp, …, delta, depositBonusDelta) + notifyBonusesUpdated.
-std::optional<boxpp::Failure> notifyApproved(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& approved) noexcept
+std::optional<boxpp::ServiceError> notifyApproved(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& approved) noexcept
 {
   // TODO(billing): today's delta is the amount plus the deposit promo processDepositPromo credited before the
   // row (InternalPp.cpp:298, bug 10.31: not rolled back with it), and the notice carries the amount again as
@@ -107,7 +108,7 @@ std::optional<boxpp::Failure> notifyApproved(BillingTx& tx, const BillingSetting
 
 } // namespace
 
-std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, const InternalDepositWebhook& webhook) noexcept
+std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing, const InternalDepositWebhook& webhook) noexcept
 {
   const std::string uuidText                 = transactionUuidOf(webhook.body());
   const std::string notFound                 = "failed to find transaction by uuid: " + uuidText;
@@ -117,15 +118,15 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
     return badRequest(notFound);
   }
 
-  const std::optional<boxpp::Failure> failed = billing.storage().writeStatus(
-    [&billing, &webhook, &uuid, &notFound](BillingTx& tx) -> std::optional<boxpp::Failure>
+  const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
+    [&billing, &webhook, &uuid, &notFound](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid.value);
       if (!latest.ok())
       {
-        return boxpp::asFailure(boxpp::failureOf(latest));
+        return boxpp::asServiceError(boxpp::errorOf(latest));
       }
 
       if (!latest.value->has_value())
@@ -148,7 +149,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
       const boxpp::ServiceResult<PlayerPaymentMethodData> method = internalPaymentMethod(tx, previous.player_id());
       if (!method.ok())
       {
-        return method.failure;
+        return method.error;
       }
 
       // TODO(billing): the money type is RealMoney whatever the deposit's is, the currency and amount the latest
@@ -165,7 +166,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
                                                                               webhook.body());
       if (!row.ok())
       {
-        return row.failure;
+        return row.error;
       }
 
       const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx,
@@ -177,7 +178,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
                                                                                      });
       if (!recorded.ok())
       {
-        return recorded.failure;
+        return recorded.error;
       }
 
       return notifyApproved(tx, billing.settings(), *recorded.value);

@@ -20,7 +20,7 @@ namespace billing::psps::house
 
 /// The provider's currencies (its hints rows) must include `currency`: else Internal, "failed to determine
 /// payment provider currencies" when it has none, `noMatch` when they don't include it.
-std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept;
+std::optional<boxpp::ServiceError> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept;
 
 /// Appends WithdrawalRequestApprovedByPaymentProvider (state only, `request` as its request) and
 /// WithdrawalWebhookApprovedByPaymentProvider (the payout) for the original request's money and payment

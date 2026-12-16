@@ -2,7 +2,7 @@
 
 // One storage transaction: the write side of the storage port (Storage.hpp). Everything that goes in
 // or comes out is a generated model or a strong type, by value; "none" is an empty std::optional.
-// No call throws: each returns its value or a boxpp::StorageFailure.
+// No call throws: each returns its value or a boxpp::StorageError.
 
 #include "Account.hpp"
 #include "AccountData.hpp"
@@ -61,7 +61,7 @@ public:
   virtual boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept                = 0;
 
   // Only for transactions the ledger owns (Storage::begin). A joined transaction belongs to the
-  // caller, who commits or rolls back: here both are a Failed failure.
+  // caller, who commits or rolls back: here both are an Unavailable failure.
   virtual boxpp::StorageResult<void> commit() noexcept   = 0;
   virtual boxpp::StorageResult<void> rollback() noexcept = 0;
 };

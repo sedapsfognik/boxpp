@@ -15,7 +15,7 @@
 #include "PokerWaitlistReservedValidator.hpp"
 #include "RolledBackValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
-#include "enums/StorageFaultConversions.hpp"
+#include "enums/StorageErrorTypeConversions.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/PostingWentThrough.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -221,12 +221,12 @@ std::vector<Step> story() noexcept
 
 } // namespace
 
-// Every step, failing at every storage call it makes (Failed: nothing posted; Retryable: the
+// Every step, failing at every storage call it makes (Unavailable: nothing posted; Retryable: the
 // engine retries and posts once): the ledger is exactly as before the failure, reconciliation is
 // clean, and posting the step again lands once.
 TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
 {
-  for (const boxpp::StorageFault fault : {boxpp::StorageFault::Failed, boxpp::StorageFault::Retryable, boxpp::StorageFault::Duplicate})
+  for (const boxpp::StorageErrorType type : {boxpp::StorageErrorType::Unavailable, boxpp::StorageErrorType::Retryable, boxpp::StorageErrorType::Duplicate})
   {
     const std::vector<Step> steps = story();
     for (std::uint64_t step = 0; step < steps.size(); ++step)
@@ -247,10 +247,10 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
         const Step* const current = boxpp::elementAt(steps, step);
         ASSERT_TRUE(current);
         const Snapshot clean = snapshot(*memoryLedger.storage);
-        faulty->failNextAt(failAt, fault);
+        faulty->failNextAt(failAt, type);
         const PostingOutcome outcome = ledger.post(current->second(memoryLedger));
         const bool fired             = failAt <= faulty->calls();
-        SCOPED_TRACE(current->first + ", " + boxpp::toStringStd(fault) + " at storage call " + std::to_string(failAt));
+        SCOPED_TRACE(current->first + ", " + boxpp::toStringStd(type) + " at storage call " + std::to_string(failAt));
         if (!fired)
         {
           // The posting made fewer calls than failAt: it ran clean, and so did every failure before.
@@ -258,7 +258,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
           break;
         }
 
-        if (fault == boxpp::StorageFault::Retryable)
+        if (type == boxpp::StorageErrorType::Retryable)
         {
           ASSERT_TRUE(postingWentThrough(outcome)) << "a dead transaction is retried: " << test::refusalWords(outcome);
         }

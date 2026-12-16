@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <optional>
 
@@ -21,6 +21,6 @@ namespace billing::psps::gumballpay
 /// lost; kept.
 /// TODO(billing): the first failure stops the round (today a throw inside the loop, bug #12): one bad order
 /// blocks every later one until it expires; kept.
-std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noexcept;
+std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing) noexcept;
 
 } // namespace billing::psps::gumballpay

@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/withdrawals/LimitRules.hpp"
 #include "billing/withdrawals/MandatoryMethods.hpp"
 #include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
@@ -60,7 +60,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> admissible(const BillingServ
       checkWithdrawalLimits(billing, tx, profile, available, moneyConfig, amount, method.psp_id(), std::string());
     if (!verdict.ok())
     {
-      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(*verdict.failure);
+      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(*verdict.error);
     }
 
     if (verdict.value->corrected().value() < amount)
@@ -86,26 +86,26 @@ boxpp::ServiceResult<WithdrawalHints> hintsOf(const BillingService& billing,
   const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> usages = globalWithdrawalUsage(billing.settings(), tx, player, moneyConfig);
   if (!usages.ok())
   {
-    return boxpp::ServiceResult<WithdrawalHints>::fail(*usages.failure);
+    return boxpp::ServiceResult<WithdrawalHints>::ofError(*usages.error);
   }
 
   const GlobalAllowance allowance = allowedByGlobalLimits(*usages.value);
   if (amount > allowance.allowed().value())
   {
-    return boxpp::ServiceResult<WithdrawalHints>::fail(
+    return boxpp::ServiceResult<WithdrawalHints>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "failed due to global withdrawal limit exceeded"));
   }
 
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> loaded = loadMandatoryMethods(tx, player, moneyConfig);
   if (!loaded.ok())
   {
-    return boxpp::ServiceResult<WithdrawalHints>::fail(*loaded.failure);
+    return boxpp::ServiceResult<WithdrawalHints>::ofError(*loaded.error);
   }
 
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatory = withParsedAccounts(*loaded.value);
   if (!mandatory.ok())
   {
-    return boxpp::ServiceResult<WithdrawalHints>::fail(*mandatory.failure);
+    return boxpp::ServiceResult<WithdrawalHints>::ofError(*mandatory.error);
   }
 
   std::vector<InadmissibleMethod> inadmissibleMandatory;
@@ -120,20 +120,20 @@ boxpp::ServiceResult<WithdrawalHints> hintsOf(const BillingService& billing,
     const boxpp::ServiceResult<std::vector<WithdrawalMethod>> deposits = loadDepositMethods(tx, player, moneyConfig, remaining);
     if (!deposits.ok())
     {
-      return boxpp::ServiceResult<WithdrawalHints>::fail(*deposits.failure);
+      return boxpp::ServiceResult<WithdrawalHints>::ofError(*deposits.error);
     }
 
     const boxpp::ServiceResult<std::vector<WithdrawalMethod>> optional = withParsedAccounts(*deposits.value);
     if (!optional.ok())
     {
-      return boxpp::ServiceResult<WithdrawalHints>::fail(*optional.failure);
+      return boxpp::ServiceResult<WithdrawalHints>::ofError(*optional.error);
     }
 
     const boxpp::ServiceResult<std::vector<WithdrawalMethod>> allowed =
       admissible(billing, tx, profile, available, moneyConfig, *optional.value, lastMandatory->player_payment_method_id(), inadmissibleOptional);
     if (!allowed.ok())
     {
-      return boxpp::ServiceResult<WithdrawalHints>::fail(*allowed.failure);
+      return boxpp::ServiceResult<WithdrawalHints>::ofError(*allowed.error);
     }
 
     for (const WithdrawalMethod& method : *allowed.value)
@@ -153,7 +153,7 @@ boxpp::ServiceResult<WithdrawalHints> hintsOf(const BillingService& billing,
       admissible(billing, tx, profile, available, moneyConfig, coverAmount(*mandatory.value, wanted), std::nullopt, inadmissibleMandatory);
     if (!allowed.ok())
     {
-      return boxpp::ServiceResult<WithdrawalHints>::fail(*allowed.failure);
+      return boxpp::ServiceResult<WithdrawalHints>::ofError(*allowed.error);
     }
 
     offered = *allowed.value;
@@ -187,13 +187,13 @@ withdrawalHints(const BillingService& billing, const billing_api::PlayerId& play
   const boxpp::ServiceResult<billing_api::Cents> available = billing.ledger().availableBalance(player, moneyConfig);
   if (!available.ok())
   {
-    return boxpp::ServiceResult<WithdrawalHints>::fail(*available.failure);
+    return boxpp::ServiceResult<WithdrawalHints>::ofError(*available.error);
   }
 
   const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
-    return boxpp::ServiceResult<WithdrawalHints>::fail(*profile.failure);
+    return boxpp::ServiceResult<WithdrawalHints>::ofError(*profile.error);
   }
 
   const std::int64_t availableCents = available.value->value();

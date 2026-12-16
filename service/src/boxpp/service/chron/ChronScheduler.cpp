@@ -18,7 +18,7 @@ ChronScheduler::~ChronScheduler() noexcept
 
 ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule schedule, JobFunction function) noexcept
 {
-  if (schedule.kind == ChronSchedule::Kind::Interval)
+  if (schedule.type == ChronSchedule::Type::Interval)
   {
     const bool valid = schedule.interval > std::chrono::milliseconds{0};
     if (!valid)
@@ -110,7 +110,7 @@ void ChronScheduler::computeInitialRuns(const std::chrono::steady_clock::time_po
 
 std::chrono::steady_clock::time_point ChronScheduler::computeNextRun(const Job& job, const std::chrono::steady_clock::time_point now) const noexcept
 {
-  if (job.schedule.kind == ChronSchedule::Kind::Interval)
+  if (job.schedule.type == ChronSchedule::Type::Interval)
   {
     const std::chrono::milliseconds interval = job.schedule.interval <= std::chrono::milliseconds{0} ? std::chrono::milliseconds{1000} : job.schedule.interval;
     return now + interval;

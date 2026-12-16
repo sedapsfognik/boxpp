@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/enums/PayplaceService.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/psps/PayplaceInvoice.hpp"
@@ -19,7 +19,7 @@ namespace billing::psps::payplace
 /// balance effect, the player's notification and, for a card or wallet deposit, its fiscal receipt; `rawBody` is
 /// stored as the row's response. The ledger posting is delivered after the commit. std::nullopt: answered 200; a
 /// failed conversion is answered after its row is committed.
-std::optional<boxpp::Failure> recordDepositCallback(
+std::optional<boxpp::ServiceError> recordDepositCallback(
   BillingService& billing, billing_api::PspId psp, billing_api::PayplaceService service, const PayplaceInvoice& invoice, const std::string& rawBody) noexcept;
 
 } // namespace billing::psps::payplace

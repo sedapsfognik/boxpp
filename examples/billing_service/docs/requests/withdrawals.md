@@ -36,7 +36,7 @@ written as if 1 and 2 were merged; it doesn't compile without them.
 ## 4. A code for "X-Real-Ip is empty" (optional)
 
 - **What**: a way to send today's code 24 (`SignUpErrorCode::EmptyXRealIp`): e.g. `EmptyXRealIp` in an enum
-  `Failures.hpp` can name, or a `badRequest(std::string code, text)` overload.
+  `ServiceErrors.hpp` can name, or a `badRequest(std::string code, text)` overload.
 - **Why**: approvals without the approver's IP answer 400 code 24 today (WithdrawalAPI.cpp:908-912, 1043, 1693);
   billing's codes travel by name and neither DepositErrorCode nor WithdrawalErrorCode has it, so
   `withdrawals/RealIpRule.cpp` sends no code (marked TODO(billing)).

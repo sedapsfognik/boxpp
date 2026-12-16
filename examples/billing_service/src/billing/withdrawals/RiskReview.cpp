@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/ApproveWithdrawal.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
@@ -48,12 +48,12 @@ boxpp::ServiceResult<PaymentTransactionData> lockedLatest(BillingTx& tx, const b
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
   }
 
   if (!*latest.value)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
@@ -62,9 +62,9 @@ boxpp::ServiceResult<PaymentTransactionData> lockedLatest(BillingTx& tx, const b
 
 boxpp::ServiceResult<PspAnswer> approve(const BillingService& billing, const WithdrawalRiskReview& request, const std::string& envelope) noexcept
 {
-  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*noIp);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
   }
 
   const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
@@ -77,7 +77,7 @@ boxpp::ServiceResult<PspAnswer> approve(const BillingService& billing, const Wit
       const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatest(tx, uuid);
       if (!latest.ok())
       {
-        return boxpp::ServiceResult<PspAnswer>::fail(*latest.failure);
+        return boxpp::ServiceResult<PspAnswer>::ofError(*latest.error);
       }
 
       return approveLocked(tx, billing, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
@@ -96,16 +96,16 @@ boxpp::ServiceResult<PspAnswer> reject(const BillingService& billing, const boxp
         return latest;
       }
 
-      if (const std::optional<boxpp::Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+      if (const std::optional<boxpp::ServiceError> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(*refused);
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
       }
 
       return recordDecline(tx, billing.settings(), *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
     });
   if (!declined.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*declined.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*declined.error);
   }
 
   // TODO(account_service): today the reject e-mails the player (template WithdrawalDecline, the comment's
@@ -129,12 +129,12 @@ boxpp::ServiceResult<PspAnswer> cancel(const BillingService& billing, const boxp
         tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(original));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
       }
 
       if (!*original.value)
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
@@ -147,7 +147,7 @@ boxpp::ServiceResult<PspAnswer> cancel(const BillingService& billing, const boxp
     });
   if (!cancelled.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*cancelled.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*cancelled.error);
   }
 
   return boxpp::ServiceResult<PspAnswer>::of(terminalAnswer());
@@ -171,7 +171,7 @@ boxpp::ServiceResult<PspAnswer> reviewWithdrawal(const BillingService& billing, 
     commentJson ? parseManagerComment(*commentJson, operation) : boxpp::ServiceResult<std::optional<ReviewComment>>::of(std::nullopt);
   if (!parsed.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*parsed.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*parsed.error);
   }
 
   // The comment's manager stands in for an actor the body doesn't name.
@@ -179,7 +179,7 @@ boxpp::ServiceResult<PspAnswer> reviewWithdrawal(const BillingService& billing, 
   const ReviewComment comment                  = *parsed.value ? **parsed.value : noComment();
   if (reviewNeedsComment(action) && comment.text().empty())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(
+    return boxpp::ServiceResult<PspAnswer>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "comment is required for risk manager reject/cancel"));
   }
 
@@ -197,7 +197,7 @@ boxpp::ServiceResult<PspAnswer> reviewWithdrawal(const BillingService& billing, 
       return cancel(billing, request.withdrawal_request_uuid(), envelope);
   }
 
-  return boxpp::ServiceResult<PspAnswer>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action"));
+  return boxpp::ServiceResult<PspAnswer>::ofError(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action"));
 }
 
 } // namespace billing::withdrawals

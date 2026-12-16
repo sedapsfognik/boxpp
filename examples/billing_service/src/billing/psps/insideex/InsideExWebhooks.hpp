@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/psps/InsideExCallbackData.hpp"
 
 #include <optional>
@@ -29,11 +29,11 @@ boxpp::ServiceResult<nlohmann::json> callbackOf(const std::string& body) noexcep
 boxpp::ServiceResult<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept;
 
 /// The deposit `uuid`'s next row for the callback's `data`; `callback` is stored as the row's response.
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept;
 
 /// The withdrawal `uuid`'s next row for the callback's `data`; `callback` is stored as the row's response.
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordPayoutCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept;
 
 } // namespace billing::psps::insideex

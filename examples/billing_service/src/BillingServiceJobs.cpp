@@ -13,11 +13,12 @@
 
 boxpp::ServiceResult<void> BillingService::payplacePreauth() noexcept
 {
-  const std::optional<boxpp::Failure> failed = billing::psps::payplace::runPreauth(*this);
-  return failed ? boxpp::ServiceResult<void>::fail(*failed) : boxpp::ServiceResult<void>::of();
+  const std::optional<boxpp::ServiceError> failed = billing::psps::payplace::runPreauth(*this);
+  return failed ? boxpp::ServiceResult<void>::ofError(*failed) : boxpp::ServiceResult<void>::of();
 }
 
-std::optional<boxpp::Failure> BillingService::onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept
+std::optional<boxpp::ServiceError>
+BillingService::onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept
 {
   billing::BillingTx inside = storage_.inside(tx);
   return billing::withdrawals::closeRefusedHold(inside, settings(), call, refusal);

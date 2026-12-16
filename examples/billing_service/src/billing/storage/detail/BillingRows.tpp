@@ -31,8 +31,8 @@ boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   const std::optional<billing_api::PaymentMethodStatus> status = boxpp::enumFromColumn<billing_api::PaymentMethodStatus>(row.paymentMethodStatusId.value());
   if (!id || !player || !psp || !data || (!accountText.empty() && !account) || !status)
   {
-    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Corrupt,
-                                                               "player_payment_method row " + std::to_string(row.id.value()) + " breaks its model");
+    return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(boxpp::StorageErrorType::Corrupt,
+                                                                  "player_payment_method row " + std::to_string(row.id.value()) + " breaks its model");
   }
 
   const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create({
@@ -46,8 +46,8 @@ boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Corrupt,
-                                                               "player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or(""));
+    return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(
+      boxpp::StorageErrorType::Corrupt, "player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or(""));
   }
 
   return boxpp::StorageResult<PlayerPaymentMethodData>::of(*made.model);
@@ -62,7 +62,7 @@ boxpp::StorageResult<std::vector<Data>> allOf(Result& result, const Read& read)
     boxpp::StorageResult<Data> data = read(row);
     if (!data.ok())
     {
-      return boxpp::StorageResult<std::vector<Data>>::fail(boxpp::failureOf(data));
+      return boxpp::StorageResult<std::vector<Data>>::ofError(boxpp::errorOf(data));
     }
 
     rows.push_back(std::move(*data.value));
@@ -79,7 +79,7 @@ boxpp::StorageResult<std::optional<Data>> firstOf(Result& result, const Read& re
     boxpp::StorageResult<Data> data = read(row);
     if (!data.ok())
     {
-      return boxpp::StorageResult<std::optional<Data>>::fail(boxpp::failureOf(data));
+      return boxpp::StorageResult<std::optional<Data>>::ofError(boxpp::errorOf(data));
     }
 
     return boxpp::StorageResult<std::optional<Data>>::of(std::move(*data.value));

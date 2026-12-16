@@ -1,7 +1,7 @@
 #include "LedgerService.hpp"
 
-#include "enums/StorageFault.hpp"
-#include "enums/StorageFaultConversions.hpp"
+#include "enums/StorageErrorType.hpp"
+#include "enums/StorageErrorTypeConversions.hpp"
 #include "generated/cpp/enums/PostingResult.hpp"
 #include "generated/cpp/enums/PostingResultConversions.hpp"
 #include "generated/cpp/models/HealthResponseValidator.hpp"
@@ -117,7 +117,7 @@ bool LedgerService::onInit() noexcept
   const std::vector<std::string>* const differences             = boxpp::valueOf(verified);
   if (!differences)
   {
-    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(boxpp::failureOf(verified)));
+    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageErrorText(boxpp::errorOf(verified)));
     return false;
   }
 
@@ -176,7 +176,7 @@ std::string LedgerService::refusalText(const PostingOutcome& outcome) noexcept
   return outcome.error() ? outcome.error()->value() : std::string();
 }
 
-std::string LedgerService::storageFailureText(const boxpp::StorageFailure& failure) noexcept
+std::string LedgerService::storageErrorText(const boxpp::StorageError& failure) noexcept
 {
-  return boxpp::toStringStd(failure.fault()) + ": " + failure.message();
+  return boxpp::toStringStd(failure.type()) + ": " + failure.message();
 }

@@ -2,7 +2,7 @@
 
 #include <exception>
 
-#include <boxpp/service/storage/redis/RedisFailures.hpp>
+#include <boxpp/service/storage/redis/RedisErrors.hpp>
 
 namespace boxpp
 {
@@ -16,7 +16,7 @@ StorageResult<T> guardedRedis(const std::string_view store, const std::function<
   }
   catch (const std::exception& error)
   {
-    return StorageResult<T>::fail(redisFailure(store, error));
+    return StorageResult<T>::ofError(redisError(store, error));
   }
 }
 

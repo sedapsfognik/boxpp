@@ -1,4 +1,4 @@
-name: DeliveryKind
+name: DeliveryType
 type: string_enum
 description: >
   What became of one attempt at an at-least-once call (boxpp::Delivery): Delivered (done: never sent

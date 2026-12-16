@@ -1,5 +1,5 @@
 // What each PostgreSQL failure becomes, against a real server: sqlpp11's exceptions through
-// guardedPostgres (postgresFailure), and the SQLSTATE mapping the outbox store reads (postgresFault).
+// guardedPostgres (postgresError), and the SQLSTATE mapping the outbox store reads (postgresErrorType).
 //
 // The live tests are skipped when BOXPP_TEST_POSTGRES_HOST is not set (the variables:
 // adapters/sql/postgres/PostgresSqlppIntegrationTest.cpp). They use the table boxpp_it_locks.
@@ -15,7 +15,7 @@
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
-#include <boxpp/service/storage/postgres/PostgresFailures.hpp>
+#include <boxpp/service/storage/postgres/PostgresErrors.hpp>
 #include <gtest/gtest.h>
 #include <sqlpp11/postgresql/postgresql.h>
 
@@ -59,7 +59,7 @@ void recreateLocks(sqlpp::postgresql::connection& connection)
   connection.execute("INSERT INTO boxpp_it_locks (id, v) VALUES (1, 0), (2, 0)");
 }
 
-class PostgresFailures : public ::testing::Test
+class PostgresErrors : public ::testing::Test
 {
 protected:
   void SetUp() override
@@ -73,20 +73,20 @@ protected:
 
 } // namespace
 
-TEST(PostgresFault, EachSqlStateHasItsFault)
+TEST(PostgresErrorType, EachSqlStateHasItsFault)
 {
-  EXPECT_EQ(boxpp::postgresFault("23505"), boxpp::StorageFault::Duplicate);
-  EXPECT_EQ(boxpp::postgresFault("40P01"), boxpp::StorageFault::Retryable);
-  EXPECT_EQ(boxpp::postgresFault("40001"), boxpp::StorageFault::Retryable);
-  EXPECT_EQ(boxpp::postgresFault("55P03"), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::postgresFault("08006"), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::postgresFault("57P01"), boxpp::StorageFault::Failed);
-  EXPECT_EQ(boxpp::postgresFault("42P01"), boxpp::StorageFault::Rejected);
-  EXPECT_EQ(boxpp::postgresFault("23502"), boxpp::StorageFault::Rejected);
-  EXPECT_EQ(boxpp::postgresFault(""), boxpp::StorageFault::Rejected);
+  EXPECT_EQ(boxpp::postgresErrorType("23505"), boxpp::StorageErrorType::Duplicate);
+  EXPECT_EQ(boxpp::postgresErrorType("40P01"), boxpp::StorageErrorType::Retryable);
+  EXPECT_EQ(boxpp::postgresErrorType("40001"), boxpp::StorageErrorType::Retryable);
+  EXPECT_EQ(boxpp::postgresErrorType("55P03"), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::postgresErrorType("08006"), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::postgresErrorType("57P01"), boxpp::StorageErrorType::Unavailable);
+  EXPECT_EQ(boxpp::postgresErrorType("42P01"), boxpp::StorageErrorType::Rejected);
+  EXPECT_EQ(boxpp::postgresErrorType("23502"), boxpp::StorageErrorType::Rejected);
+  EXPECT_EQ(boxpp::postgresErrorType(""), boxpp::StorageErrorType::Rejected);
 }
 
-TEST_F(PostgresFailures, AUniqueViolationIsDuplicate)
+TEST_F(PostgresErrors, AUniqueViolationIsDuplicate)
 {
   const std::unique_ptr<sqlpp::postgresql::connection> connection = connect();
   connection->execute("CREATE TEMPORARY TABLE boxpp_it_unique (id INT PRIMARY KEY)");
@@ -94,19 +94,19 @@ TEST_F(PostgresFailures, AUniqueViolationIsDuplicate)
 
   const boxpp::StorageResult<void> again = run(*connection, "INSERT INTO boxpp_it_unique (id) VALUES (1)");
   ASSERT_FALSE(again.ok());
-  EXPECT_EQ(boxpp::failureOf(again).fault(), boxpp::StorageFault::Duplicate);
-  EXPECT_EQ(boxpp::failureOf(again).message().rfind("postgres 'test'", 0), 0u) << boxpp::failureOf(again).message();
+  EXPECT_EQ(boxpp::errorOf(again).type(), boxpp::StorageErrorType::Duplicate);
+  EXPECT_EQ(boxpp::errorOf(again).message().rfind("postgres 'test'", 0), 0u) << boxpp::errorOf(again).message();
 }
 
-TEST_F(PostgresFailures, ARefusedStatementIsRejected)
+TEST_F(PostgresErrors, ARefusedStatementIsRejected)
 {
   const std::unique_ptr<sqlpp::postgresql::connection> connection = connect();
   const boxpp::StorageResult<void> refused                        = run(*connection, "SELECT * FROM boxpp_it_no_such_table");
   ASSERT_FALSE(refused.ok());
-  EXPECT_EQ(boxpp::failureOf(refused).fault(), boxpp::StorageFault::Rejected);
+  EXPECT_EQ(boxpp::errorOf(refused).type(), boxpp::StorageErrorType::Rejected);
 }
 
-TEST_F(PostgresFailures, ALockTimeoutIsFailedAndBusy)
+TEST_F(PostgresErrors, ALockTimeoutIsFailedAndBusy)
 {
   const std::unique_ptr<sqlpp::postgresql::connection> holder = connect();
   const std::unique_ptr<sqlpp::postgresql::connection> waiter = connect();
@@ -118,13 +118,13 @@ TEST_F(PostgresFailures, ALockTimeoutIsFailedAndBusy)
 
   const boxpp::StorageResult<void> waited = run(*waiter, "UPDATE boxpp_it_locks SET v = 2 WHERE id = 1");
   ASSERT_FALSE(waited.ok());
-  EXPECT_EQ(boxpp::failureOf(waited).fault(), boxpp::StorageFault::Failed);
-  EXPECT_NE(boxpp::failureOf(waited).message().find("busy"), std::string::npos) << boxpp::failureOf(waited).message();
+  EXPECT_EQ(boxpp::errorOf(waited).type(), boxpp::StorageErrorType::Unavailable);
+  EXPECT_NE(boxpp::errorOf(waited).message().find("busy"), std::string::npos) << boxpp::errorOf(waited).message();
   waiter->execute("ROLLBACK");
   holder->execute("ROLLBACK");
 }
 
-TEST_F(PostgresFailures, ADeadlockIsRetryable)
+TEST_F(PostgresErrors, ADeadlockIsRetryable)
 {
   const std::unique_ptr<sqlpp::postgresql::connection> first  = connect();
   const std::unique_ptr<sqlpp::postgresql::connection> second = connect();
@@ -147,12 +147,12 @@ TEST_F(PostgresFailures, ADeadlockIsRetryable)
   ASSERT_TRUE(firstWaited.has_value());
   ASSERT_NE(firstWaited->ok(), secondWaited.ok()) << "exactly one transaction is the deadlock's victim";
   const boxpp::StorageResult<void>& victim = firstWaited->ok() ? secondWaited : *firstWaited;
-  EXPECT_EQ(boxpp::failureOf(victim).fault(), boxpp::StorageFault::Retryable) << boxpp::failureOf(victim).message();
+  EXPECT_EQ(boxpp::errorOf(victim).type(), boxpp::StorageErrorType::Retryable) << boxpp::errorOf(victim).message();
   first->execute("ROLLBACK");
   second->execute("ROLLBACK");
 }
 
-TEST_F(PostgresFailures, ATerminatedConnectionIsFailed)
+TEST_F(PostgresErrors, ATerminatedConnectionIsFailed)
 {
   const std::unique_ptr<sqlpp::postgresql::connection> doomed = connect();
   const std::unique_ptr<sqlpp::postgresql::connection> killer = connect();
@@ -161,5 +161,5 @@ TEST_F(PostgresFailures, ATerminatedConnectionIsFailed)
 
   const boxpp::StorageResult<void> lost = run(*doomed, "SELECT 1");
   ASSERT_FALSE(lost.ok());
-  EXPECT_EQ(boxpp::failureOf(lost).fault(), boxpp::StorageFault::Failed) << boxpp::failureOf(lost).message();
+  EXPECT_EQ(boxpp::errorOf(lost).type(), boxpp::StorageErrorType::Unavailable) << boxpp::errorOf(lost).message();
 }

@@ -3,7 +3,7 @@
 // Reading MemoryTables' rows, for MemoryStorage and its transactions.
 
 #include "JournalEntryLink.hpp"
-#include "generated/cpp/boxpp/StorageFailure.hpp"
+#include "generated/cpp/boxpp/StorageError.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 
 #include <cstdint>
@@ -19,7 +19,7 @@ namespace ledger
 {
 
 // The failure of a read or write that names a row the tables don't have.
-boxpp::StorageFailure missingRow(const std::string& what, std::uint64_t id) noexcept;
+boxpp::StorageError missingRow(const std::string& what, std::uint64_t id) noexcept;
 
 // The id the next row of a table gets: one more than its count (only the newest row is ever removed).
 template<class Id, class Row>

@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 
@@ -101,48 +101,48 @@ void BillingService::onShutdown() noexcept
 {
 }
 
-boxpp::Failure BillingService::as400Or503(const boxpp::Failure& failure) noexcept
+boxpp::ServiceError BillingService::as400Or503(const boxpp::ServiceError& failure) noexcept
 {
-  switch (failure.kind())
+  switch (failure.type())
   {
-    case boxpp::FailureKind::BadRequest:
-    case boxpp::FailureKind::NotFound:
-    case boxpp::FailureKind::Conflict:
-    case boxpp::FailureKind::BadGateway:
-      return boxpp::failure(boxpp::FailureKind::BadRequest, failure.message(), failure.code());
-    case boxpp::FailureKind::Unavailable:
-    case boxpp::FailureKind::Internal:
-      return boxpp::failure(boxpp::FailureKind::Unavailable, failure.message(), failure.code());
+    case boxpp::ServiceErrorType::BadRequest:
+    case boxpp::ServiceErrorType::NotFound:
+    case boxpp::ServiceErrorType::Conflict:
+    case boxpp::ServiceErrorType::BadGateway:
+      return boxpp::serviceError(boxpp::ServiceErrorType::BadRequest, failure.message(), failure.code());
+    case boxpp::ServiceErrorType::Unavailable:
+    case boxpp::ServiceErrorType::Internal:
+      return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
   }
 
-  return boxpp::failure(boxpp::FailureKind::Unavailable, failure.message(), failure.code());
+  return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
 }
 
-boxpp::Failure BillingService::as400Or502Or503(const boxpp::Failure& failure) noexcept
+boxpp::ServiceError BillingService::as400Or502Or503(const boxpp::ServiceError& failure) noexcept
 {
-  return failure.kind() == boxpp::FailureKind::BadGateway ? failure : as400Or503(failure);
+  return failure.type() == boxpp::ServiceErrorType::BadGateway ? failure : as400Or503(failure);
 }
 
-boxpp::Failure BillingService::as404Or503(const boxpp::Failure& failure) noexcept
+boxpp::ServiceError BillingService::as404Or503(const boxpp::ServiceError& failure) noexcept
 {
-  return failure.kind() == boxpp::FailureKind::NotFound ? failure : as503(failure);
+  return failure.type() == boxpp::ServiceErrorType::NotFound ? failure : as503(failure);
 }
 
-boxpp::Failure BillingService::as503(const boxpp::Failure& failure) noexcept
+boxpp::ServiceError BillingService::as503(const boxpp::ServiceError& failure) noexcept
 {
-  return boxpp::failure(boxpp::FailureKind::Unavailable, failure.message(), failure.code());
+  return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
 }
 
-boxpp::Failure BillingService::as400(const boxpp::Failure& failure) noexcept
+boxpp::ServiceError BillingService::as400(const boxpp::ServiceError& failure) noexcept
 {
-  return boxpp::failure(boxpp::FailureKind::BadRequest, failure.message(), failure.code());
+  return boxpp::serviceError(boxpp::ServiceErrorType::BadRequest, failure.message(), failure.code());
 }
 
-boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::Failure>& failed, const Fold fold) noexcept
+boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::ServiceError>& failed, const Fold fold) noexcept
 {
   if (failed)
   {
-    return boxpp::ServiceResult<void>::fail(fold(*failed));
+    return boxpp::ServiceResult<void>::ofError(fold(*failed));
   }
 
   return boxpp::ServiceResult<void>::of();

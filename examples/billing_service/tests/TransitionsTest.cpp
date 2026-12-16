@@ -111,8 +111,8 @@ TEST(TransitionsTest, TypesWithoutARuleAreRefused)
   const boxpp::ServiceResult<bool> expired =
     isTransitionAllowed(TransactionType::WithdrawalWebhookExpiredByPaymentProvider, TransactionType::WithdrawalRequestApprovedByPaymentProvider, std::nullopt);
   ASSERT_FALSE(expired.ok());
-  EXPECT_EQ(expired.failure->code(), std::optional<std::string>("IncorrectNewTransactionTypeId"));
-  EXPECT_EQ(expired.failure->message(), "incorrect new transaction type id: 55");
+  EXPECT_EQ(expired.error->code(), std::optional<std::string>("IncorrectNewTransactionTypeId"));
+  EXPECT_EQ(expired.error->message(), "incorrect new transaction type id: 55");
   EXPECT_FALSE(
     isTransitionAllowed(TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed, TransactionType::WithdrawalApprovedByPrm, std::nullopt).ok());
 }
@@ -120,11 +120,11 @@ TEST(TransitionsTest, TypesWithoutARuleAreRefused)
 TEST(TransitionsTest, CheckOnTheLatestRow)
 {
   EXPECT_FALSE(checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalRequestedByPlayer)).has_value());
-  const std::optional<boxpp::Failure> twice = checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalApprovedByPrm));
+  const std::optional<boxpp::ServiceError> twice = checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalApprovedByPrm));
   ASSERT_TRUE(twice.has_value());
   EXPECT_EQ(twice->code(), std::optional<std::string>("IncorrectPreviousTransactionTypeId"));
   EXPECT_EQ(twice->message(), "inappropriate previous transaction type state id: 11");
-  const std::optional<boxpp::Failure> none = checkTransition(TransactionType::WithdrawalCancelledByPlayer, std::nullopt);
+  const std::optional<boxpp::ServiceError> none = checkTransition(TransactionType::WithdrawalCancelledByPlayer, std::nullopt);
   ASSERT_TRUE(none.has_value());
   EXPECT_EQ(none->message(), "inappropriate previous transaction type state id: 0");
 }

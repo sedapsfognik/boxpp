@@ -23,7 +23,7 @@
 // LedgerServicePayments.cpp (deposits, withdrawals and their RabbitMQ events), LedgerServiceOther.cpp
 // (balances, tournaments, transfers, reversals), LedgerServiceReconcile.cpp (the chron job).
 
-#include "generated/cpp/boxpp/StorageFailure.hpp"
+#include "generated/cpp/boxpp/StorageError.hpp"
 #include "generated/cpp/models/Account.hpp"
 #include "generated/cpp/models/HealthResponse.hpp"
 #include "generated/cpp/models/JournalEntry.hpp"
@@ -219,8 +219,8 @@ private:
   static boxpp::ServiceResult<EntryPosted> entryPostedOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept;
   // The words of a posting's refusal, or "" when it wasn't refused.
   static std::string refusalText(const PostingOutcome& outcome) noexcept;
-  // A storage failure in words, for a log line or an answer: "<fault>: <message>".
-  static std::string storageFailureText(const boxpp::StorageFailure& failure) noexcept;
+  // A storage failure in words, for a log line or an answer: "<type>: <message>".
+  static std::string storageErrorText(const boxpp::StorageError& failure) noexcept;
 
   // The chart (src/ledger/operations/chart/), checked against the database by onInit().
   std::shared_ptr<const ledger::Catalog> catalog_;

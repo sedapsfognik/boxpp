@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -40,7 +40,7 @@ constexpr std::string_view fallbackIp       = "65.153.12.232";
 
 // What today's provider threw: the core writes DepositLinkGenerationByPaymentProviderFailed with the text
 // and answers 500 DepositPreparationFailed (DepositAPI.cpp:512-536).
-boxpp::Failure preparationFailed(const std::string& text) noexcept
+boxpp::ServiceError preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -48,12 +48,12 @@ boxpp::Failure preparationFailed(const std::string& text) noexcept
 // The provider's currencies (its hints rows) must include the base currency the amount is computed in
 // (GumBallPayPp.cpp:110-120). TODO(billing): today these throw InternalErrorException(FundsInvalidCurrency),
 // which the generic catch answers as DepositPreparationFailed; kept.
-std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing, billing_api::Currency base) noexcept
+std::optional<boxpp::ServiceError> baseCurrencyOffered(const BillingService& billing, billing_api::Currency base) noexcept
 {
   const boxpp::StorageResult<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::GumBallPay);
   if (!hints.ok())
   {
-    return preparationFailed(boxpp::failureOf(hints).message());
+    return preparationFailed(boxpp::errorOf(hints).message());
   }
 
   if (hints.value->empty())
@@ -67,7 +67,7 @@ std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing,
                                    {
                                      return row.currency_id() == base;
                                    });
-  return offered ? std::nullopt : std::optional<boxpp::Failure>(preparationFailed("no payment provider currency match for player's deposit currency"));
+  return offered ? std::nullopt : std::optional<boxpp::ServiceError>(preparationFailed("no payment provider currency match for player's deposit currency"));
 }
 
 // The deposit's DepositRequestedByPlayer row, which the core committed.
@@ -76,21 +76,21 @@ boxpp::ServiceResult<PaymentTransactionData> requestedRow(BillingTx& tx, const D
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(row));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(row));
   }
 
   if (!*row.value)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       internal("GumBallPay: no DepositRequestedByPlayer row " + std::to_string(context.requested_row_id().value())));
   }
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(**row.value);
 }
 
-// A conversion failure: its row in its own transaction, then the boxpp::Failure today's {"error": {16, …}} answer
+// A conversion failure: its row in its own transaction, then the boxpp::ServiceError today's {"error": {16, …}} answer
 // became (a 500 from the core, DepositAPI.cpp:188-200).
-boxpp::Failure conversionFailed(const BillingService& billing, const DepositContext& context, const Funds& funds, const std::string& errorText) noexcept
+boxpp::ServiceError conversionFailed(const BillingService& billing, const DepositContext& context, const Funds& funds, const std::string& errorText) noexcept
 {
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
@@ -113,7 +113,7 @@ boxpp::Failure conversionFailed(const BillingService& billing, const DepositCont
                                      errorText,
                                      std::nullopt);
     });
-  return written.ok() ? internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText) : *written.failure;
+  return written.ok() ? internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText) : *written.error;
 }
 
 // The sale form's `cardrefid`: a verified card with the mask of the 16-digit number the player sent, if any.
@@ -184,12 +184,12 @@ saleForm(const GumBallPaySettings& settings, const DepositContext& context, std:
   // fields below don't exist yet (docs/requests/monofop-gumballpay.md).
   if (!profile.date_of_birth())
   {
-    return boxpp::ServiceResult<GumBallPaySaleForm>::fail(preparationFailed("GumBallPay: the player has no date of birth"));
+    return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay: the player has no date of birth"));
   }
 
   if (!profile.registration_country_code())
   {
-    return boxpp::ServiceResult<GumBallPaySaleForm>::fail(preparationFailed("GumBallPay: no country for the player's registration IP"));
+    return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay: no country for the player's registration IP"));
   }
 
   // TODO(billing): today a player without an e-mail or a phone sends "" (left joins, no check); kept.
@@ -200,7 +200,7 @@ saleForm(const GumBallPaySettings& settings, const DepositContext& context, std:
   const std::optional<std::string> control = saleFormControl(settings.group_id(), clientOrderId, convertedCents, email, settings.control_key());
   if (!control)
   {
-    return boxpp::ServiceResult<GumBallPaySaleForm>::fail(preparationFailed("GumBallPay: SHA-1 failed"));
+    return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay: SHA-1 failed"));
   }
 
   const std::optional<billing_api::IpAddress>& ip    = context.request().customer_ip();
@@ -229,7 +229,7 @@ saleForm(const GumBallPaySettings& settings, const DepositContext& context, std:
   });
   if (!form.model)
   {
-    return boxpp::ServiceResult<GumBallPaySaleForm>::fail(preparationFailed("GumBallPay sale form: " + form.error.value_or("refused")));
+    return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay sale form: " + form.error.value_or("refused")));
   }
 
   return boxpp::ServiceResult<GumBallPaySaleForm>::of(*form.model);
@@ -242,12 +242,12 @@ postSaleForm(const BillingService& billing, const GumBallPaySettings& settings, 
   const boxpp::ServiceResult<boxpp::HttpClientResponse> response = postForm(billing, settings, "sale-form", saleFormFields(form));
   if (!response.ok())
   {
-    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::fail(preparationFailed("gumBallPay deposit error: " + response.failure->message()));
+    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::ofError(preparationFailed("gumBallPay deposit error: " + response.error->message()));
   }
 
   if (response.value->statusCode >= 400)
   {
-    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::fail(
+    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::ofError(
       preparationFailed("gumBallPay deposit error: error calling requestGumBallPayDeposit: HTTP " + std::to_string(response.value->statusCode)));
   }
 
@@ -256,20 +256,20 @@ postSaleForm(const BillingService& billing, const GumBallPaySettings& settings, 
   {
     // Today DepositFailToParseStatusResponse, thrown outside the call's try: the generic catch answers it as
     // DepositPreparationFailed, the pair as its text.
-    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::fail(preparationFailed(fields.failure->message()));
+    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::ofError(preparationFailed(fields.error->message()));
   }
 
   const boxpp::CreateResult<GumBallPaySaleFormAnswer> answer = formModel<GumBallPaySaleFormAnswer, GumBallPaySaleFormAnswerValidator>(modelKeys(*fields.value));
   if (!answer.model)
   {
-    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::fail(preparationFailed("gumBallPay deposit error: " + answer.error.value_or("not an answer")));
+    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::ofError(preparationFailed("gumBallPay deposit error: " + answer.error.value_or("not an answer")));
   }
 
   if (answer.model->type().value_or("") != billing_api::toStringStd(billing_api::GumBallPayAnswerType::AsyncFormResponse))
   {
-    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::fail(preparationFailed(form.client_orderid().value() +
-                                                                                  ", error code: " + answer.model->error_code().value_or("") +
-                                                                                  ", error message: " + answer.model->error_message().value_or("")));
+    return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::ofError(preparationFailed(form.client_orderid().value() +
+                                                                                     ", error code: " + answer.model->error_code().value_or("") +
+                                                                                     ", error message: " + answer.model->error_message().value_or("")));
   }
 
   return boxpp::ServiceResult<GumBallPaySaleFormAnswer>::of(*answer.model);
@@ -291,50 +291,50 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
   const std::optional<GumBallPaySettings>& settings = billing_.settings().psps().gumballpay();
   if (!settings)
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(preparationFailed("GumBallPay is not configured"));
+    return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("GumBallPay is not configured"));
   }
 
   if (!context.request().customer_ip() && billing_.settings().require_real_ip())
   {
     // TODO(billing): today a BadRequestException(DepositEmptyXRealIp) thrown inside the provider, which the
     // generic catch turns into a 500 DepositPreparationFailed; kept. Today: GumBallPayPp.cpp:63-66.
-    return boxpp::ServiceResult<DepositStarted>::fail(preparationFailed("X-Real-Ip is empty"));
+    return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("X-Real-Ip is empty"));
   }
 
   // The player's card_number: today stored in full on the deposit's first row (DepositAPI.cpp:387, bug #2);
   // the core now keeps it masked (its review TODO, billing/deposits/DepositRequests.cpp keptRequest). Here the
   // number is only turned into its mask, never stored or logged.
   const billing_api::Currency base = billing_.exchange().baseCurrency();
-  if (const std::optional<boxpp::Failure> notOffered = baseCurrencyOffered(billing_, base))
+  if (const std::optional<boxpp::ServiceError> notOffered = baseCurrencyOffered(billing_, base))
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*notOffered);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*notOffered);
   }
 
   const Funds& requested                             = context.request().funds();
   const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requested.amount().value(), requested.currency_id(), base);
   if (!converted.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(
-      conversionFailed(billing_, context, requested, "to payment currency funds: " + converted.failure->message()));
+    return boxpp::ServiceResult<DepositStarted>::ofError(
+      conversionFailed(billing_, context, requested, "to payment currency funds: " + converted.error->message()));
   }
 
   // No fee for GumBallPay (today none is computed).
   const boxpp::ServiceResult<std::optional<std::string>> cardRef = cardReference(billing_, context);
   if (!cardRef.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(preparationFailed(cardRef.failure->message()));
+    return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed(cardRef.error->message()));
   }
 
   const boxpp::ServiceResult<GumBallPaySaleForm> form = saleForm(*settings, context, *converted.value, *cardRef.value);
   if (!form.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*form.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*form.error);
   }
 
   const boxpp::ServiceResult<GumBallPaySaleFormAnswer> answer = postSaleForm(billing_, *settings, *form.value);
   if (!answer.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*answer.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*answer.error);
   }
 
   // redirect-url comes percent-encoded: decoded once ('+' kept), as today's web::uri::decode.
@@ -345,12 +345,12 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
   if (!page)
   {
     // TODO(billing): today any text (an empty one too) is sent to the player; here it must be an http(s) URL.
-    return boxpp::ServiceResult<DepositStarted>::fail(preparationFailed("gumBallPay deposit error: redirect-url is not a URL"));
+    return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("gumBallPay deposit error: redirect-url is not a URL"));
   }
 
   if (!linkAmount || !noFee)
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(preparationFailed("GumBallPay: a converted amount breaks its type"));
+    return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("GumBallPay: a converted amount breaks its type"));
   }
 
   const std::string paynetOrderId                           = answer.value->paynet_order_id().value_or("");
@@ -376,14 +376,14 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
       const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
       if (!row.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
       }
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(*linked.failure);
+    return boxpp::ServiceResult<DepositStarted>::ofError(*linked.error);
   }
 
   return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({

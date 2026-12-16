@@ -1,7 +1,7 @@
 #include "billing/deposits/DepositLimits.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/money/Amounts.hpp"
 #include "generated/cpp/enums/LimitCheckResultConversions.hpp"
@@ -244,7 +244,7 @@ boxpp::ServiceResult<std::optional<std::string>> refusalText(const DepositLimitV
 
   if (!decided.crossed_limit())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::fail(internal("Funds::toString -> incorrect funds currency: Invalid"));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(internal("Funds::toString -> incorrect funds currency: Invalid"));
   }
 
   const std::string text = "request failed due to deposit limit[" + billing_api::toStringStd(decided.result()) + " -> " +

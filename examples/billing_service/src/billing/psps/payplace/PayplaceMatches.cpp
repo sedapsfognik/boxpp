@@ -1,7 +1,7 @@
 #include "billing/psps/payplace/PayplaceMatches.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/crypto/Hashing.hpp"
 #include "billing/psps/payplace/PayplaceCardMasks.hpp"
 #include "billing/psps/payplace/PayplacePurposeText.hpp"
@@ -54,7 +54,7 @@ personMatch(const std::optional<KycPersonalData>& kyc, std::string_view callback
   if (!kyc)
   {
     spdlog::error("[payplace] player personal data is empty");
-    return boxpp::ServiceResult<PayplaceMatch>::fail(internal(billing_api::DepositErrorCode::DepositInsufficientData, "internal error"));
+    return boxpp::ServiceResult<PayplaceMatch>::ofError(internal(billing_api::DepositErrorCode::DepositInsufficientData, "internal error"));
   }
 
   const std::string storedName = storedFullName(*kyc);

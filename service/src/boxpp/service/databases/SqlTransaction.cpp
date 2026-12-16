@@ -2,7 +2,7 @@
 #include <utility>
 
 #include <boxpp/Fatal.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/Outbox.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
@@ -78,7 +78,7 @@ RmqAtLeastOnce SqlTransaction::atLeastOnce(const RmqClient& rmq, std::optional<s
   return RmqAtLeastOnce(*this, rmq.name(), std::move(orderingKey));
 }
 
-std::optional<Failure> SqlTransaction::writeCall(const NewOutboxCallData& call) noexcept
+std::optional<ServiceError> SqlTransaction::writeCall(const NewOutboxCallData& call) noexcept
 {
   if (!outbox_ || !open_)
   {
@@ -90,7 +90,7 @@ std::optional<Failure> SqlTransaction::writeCall(const NewOutboxCallData& call) 
   const std::int64_t* const id              = valueOf(written);
   if (!id)
   {
-    return asFailure(failureOf(written));
+    return asServiceError(errorOf(written));
   }
 
   written_.push_back(*id);

@@ -61,7 +61,7 @@ void addViolation(ReconcileReport::Fields& report, const char* invariant, const 
 }
 
 // Why a run stopped: the storage failed while doing `where`.
-std::string storageFailedWhile(const std::string& where, const boxpp::StorageFailure& failure) noexcept
+std::string storageFailedWhile(const std::string& where, const boxpp::StorageError& failure) noexcept
 {
   return "storage failed while " + where + ": " + failure.message();
 }
@@ -203,7 +203,7 @@ Reconciler::checkAccounts(const Reconciliation& reconciliation, ReconcileReport:
     const std::vector<AccountData>* const accounts            = valueOf(read);
     if (!accounts)
     {
-      return storageFailedWhile("reading accounts", failureOf(read));
+      return storageFailedWhile("reading accounts", errorOf(read));
     }
 
     if (accounts->empty())
@@ -237,7 +237,7 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
   const std::vector<CheckpointData>* const checkpoints                    = valueOf(readCheckpoints);
   if (!checkpoints)
   {
-    return storageFailedWhile("reading checkpoints", failureOf(readCheckpoints));
+    return storageFailedWhile("reading checkpoints", errorOf(readCheckpoints));
   }
 
   std::map<AccountId, CheckpointData> checkpointOf;
@@ -261,7 +261,7 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
   const std::vector<PostingData>* const postings                    = valueOf(readPostings);
   if (!postings)
   {
-    return storageFailedWhile("reading postings", failureOf(readPostings));
+    return storageFailedWhile("reading postings", errorOf(readPostings));
   }
 
   std::map<AccountId, std::vector<PostingData>> postingsOf;
@@ -285,7 +285,7 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
 
   if (const boxpp::StorageResult<void> failure = checkpoints_.saveCheckpoints(verifiedNow); !failure.ok())
   {
-    return storageFailedWhile("saving checkpoints", failureOf(failure));
+    return storageFailedWhile("saving checkpoints", errorOf(failure));
   }
 
   return std::nullopt;
@@ -379,7 +379,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }));
   if (!saved.value)
   {
-    return storageFailedWhile("saving a checkpoint", storageFailure(boxpp::StorageFault::Corrupt, saved.error));
+    return storageFailedWhile("saving a checkpoint", storageError(boxpp::StorageErrorType::Corrupt, saved.error));
   }
 
   verifiedNow.push_back(*saved.value);
@@ -397,7 +397,7 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
     const std::vector<JournalEntryData>* const journalEntries      = valueOf(read);
     if (!journalEntries)
     {
-      return storageFailedWhile("reading journal entries", failureOf(read));
+      return storageFailedWhile("reading journal entries", errorOf(read));
     }
 
     if (journalEntries->empty())
@@ -421,7 +421,7 @@ std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields&
   const std::vector<MoneyConfigSumData>* const sums                = valueOf(read);
   if (!sums)
   {
-    return storageFailedWhile("summing balances", failureOf(read));
+    return storageFailedWhile("summing balances", errorOf(read));
   }
 
   for (const MoneyConfigSumData& moneyConfigSum : *sums)
@@ -445,12 +445,12 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
   const std::vector<MoneyConfigSumData>* const targets                    = valueOf(readTargets);
   if (!sources)
   {
-    return storageFailedWhile("summing " + linkName, failureOf(readSources));
+    return storageFailedWhile("summing " + linkName, errorOf(readSources));
   }
 
   if (!targets)
   {
-    return storageFailedWhile("summing " + linkName, failureOf(readTargets));
+    return storageFailedWhile("summing " + linkName, errorOf(readTargets));
   }
 
   std::map<MoneyConfig, __int128> expected; // target money config -> Σ source x ratio

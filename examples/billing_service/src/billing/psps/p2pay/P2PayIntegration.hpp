@@ -42,11 +42,11 @@ private:
   /// POST /p2pay/deposit_webhook (today's AccountAPI::processP2PayDepositWebhook): the body JSON
   /// {"data": "<JSON text>", "signature": "<base64 DER ECDSA>"}, the signature verified over `data` exactly as
   /// received with P2Pay's public key.
-  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's P2PayPp::processDepositWebhook: the row the signed `data`'s status records for the payment
   /// P2Pay's id (searchRequestId) names.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
   /// Null when P2Pay has no settings (every deposit is refused).

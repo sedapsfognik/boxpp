@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillRows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Rows.hpp"
 
 namespace billing::psps::fourbill
@@ -33,7 +33,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> nextRow(const PaymentTransaction
   const std::optional<billing_api::CentsOrZero> tax = payments::centsOrZero(0);
   if (!amount || !fee || !tax)
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(
       internal("a 4bill row's amount or fee is out of range: amount " + std::to_string(amountCents) + ", fee " + std::to_string(feeCents)));
   }
 

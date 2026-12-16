@@ -1,6 +1,6 @@
 #include "billing/withdrawals/MandatoryMethods.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
 
@@ -39,7 +39,7 @@ std::optional<WithdrawalMethod> withAccount(const WithdrawalMethod& method, cons
   return made.model ? std::optional<WithdrawalMethod>(*made.model) : std::nullopt;
 }
 
-boxpp::Failure noAccount(const WithdrawalMethod& method) noexcept
+boxpp::ServiceError noAccount(const WithdrawalMethod& method) noexcept
 {
   // TODO(billing): a payment method whose data isn't JSON with an `account` (Internal's '' rows, every
   // method since M/V1.351) makes the legacy request and the hints fail for its player (bug B17); kept,
@@ -73,7 +73,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::
       const std::optional<FundsOrZero> funds = fundsOrZero(row.money_type_id(), row.currency_id(), row.amount().value());
       if (!funds)
       {
-        return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(
+        return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(
           internal("deposit row " + std::to_string(row.id().value()) + " has a negative amount"));
       }
 
@@ -86,7 +86,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::
       });
       if (!method.model)
       {
-        return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + method.error.value_or("")));
+        return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("a withdrawal method breaks its model: " + method.error.value_or("")));
       }
 
       methods.push_back(*method.model);
@@ -213,7 +213,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> withParsedAccounts(const std
     const std::optional<WithdrawalMethod> named = account ? withAccount(method, *account) : std::nullopt;
     if (!named)
     {
-      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(noAccount(method));
+      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(noAccount(method));
     }
 
     parsed.push_back(*named);
@@ -239,7 +239,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> compressByAccount(const std:
       const std::optional<WithdrawalMethod> merged = withFunds(*last, last->funds().amount().value() + method.funds().amount().value());
       if (!merged)
       {
-        return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(internal("merged withdrawal funds overflow"));
+        return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("merged withdrawal funds overflow"));
       }
 
       compressed.pop_back();

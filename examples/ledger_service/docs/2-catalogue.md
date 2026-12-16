@@ -580,4 +580,4 @@ its clearing account): 1 Skrill, 2 MuchBetter, 3 Neteller, 4 Paysoft, 5 InterKas
 | `ConfiscatedFrom` | 1 Available, 2 PendingWithdrawal, 3 Withheld | [`FundsConfiscated`](3-operations/payments.md#fundsconfiscated--post-fundsconfiscate) |
 | `HangingMoney` | 1 Table, 2 WaitlistEntry | [`PokerRestored`](3-operations/poker.md#pokerrestored--post-pokerrestore) |
 | `CasinoBonusState` | 1 NotActive, 2 Active, 3 Completed, 4 Cancelled | the casino bonus ([states](3-operations/casino-bonus.md#the-bonus-states)) |
-| `StorageFault` | 1 Failed, 2 Retryable, 3 Duplicate, 4 ConcurrencyViolation, 5 Corrupt | boxpp's (`service/spec/enums/StorageFault.yaml`), internal: why the database failed a call (logged; the caller sees `Unavailable`) |
+| `StorageErrorType` | 1 Unavailable, 2 Retryable, 3 Duplicate, 4 ConcurrencyViolation, 5 Corrupt, 6 Rejected | boxpp's (`service/spec/enums/StorageErrorType.yaml`), internal: why the database failed a call (logged; the caller sees `Unavailable`) |

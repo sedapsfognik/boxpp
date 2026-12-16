@@ -1,7 +1,7 @@
 #include <utility>
 
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/chron/ChronResult.hpp>
 #include <boxpp/service/chron/ChronSchedule.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
@@ -56,7 +56,7 @@ Outbox::Outbox(BaseService& service,
   , delivery_(settings, everySender(senders, rmqSenders_))
 {
   const ChronSchedule schedule{
-    .kind       = ChronSchedule::Kind::Interval,
+    .type       = ChronSchedule::Type::Interval,
     .interval   = settings.interval(),
     .cron       = {},
     .runOnStart = true,
@@ -68,7 +68,7 @@ Outbox::Outbox(BaseService& service,
                                        const ServiceResult<std::uint32_t> delivered = deliverDue();
                                        if (!delivered.value)
                                        {
-                                         return ChronResult::error(failureText(delivered.failure.value_or(internal("no outcome"))));
+                                         return ChronResult::error(errorText(delivered.error.value_or(internal("no outcome"))));
                                        }
 
                                        if (*delivered.value > 0)
@@ -95,7 +95,7 @@ ServiceResult<std::uint32_t> Outbox::deliverDue() const noexcept
   StorageResult<PostgresConnectionGuard> lent = lentConnection(database_, lend_);
   if (!lent.value)
   {
-    return ServiceResult<std::uint32_t>::fail(asFailure(failureOf(lent)));
+    return ServiceResult<std::uint32_t>::ofError(asServiceError(errorOf(lent)));
   }
 
   SqlTransaction sql(std::move(*lent.value), database_, *this);

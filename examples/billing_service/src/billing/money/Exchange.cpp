@@ -1,6 +1,6 @@
 #include "billing/money/Exchange.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/money/Amounts.hpp"
 #include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -103,7 +103,7 @@ boxpp::ServiceResult<double> Exchange::apiRate(billing_api::Currency from, billi
   const std::string toName   = billing_api::toStringStd(to);
   if (!configured_)
   {
-    return boxpp::ServiceResult<double>::fail(badRequest("the exchange rate API is not configured"));
+    return boxpp::ServiceResult<double>::ofError(badRequest("the exchange rate API is not configured"));
   }
 
   const boxpp::ClientResult<ExchangeRatesAnswer> answer = api_.latest({
@@ -112,24 +112,24 @@ boxpp::ServiceResult<double> Exchange::apiRate(billing_api::Currency from, billi
   });
   if (!answer.ok() || !answer.data)
   {
-    return boxpp::ServiceResult<double>::fail(badRequest("exchange rate API: " + answer.error.value_or("no answer")));
+    return boxpp::ServiceResult<double>::ofError(badRequest("exchange rate API: " + answer.error.value_or("no answer")));
   }
 
   if (!answer.data->success() || !answer.data->rates())
   {
-    return boxpp::ServiceResult<double>::fail(badRequest("exchange rate API: no success or no rates"));
+    return boxpp::ServiceResult<double>::ofError(badRequest("exchange rate API: no success or no rates"));
   }
 
   const nlohmann::json rates = nlohmann::json::parse(*answer.data->rates(), nullptr, false);
   if (!rates.is_object())
   {
-    return boxpp::ServiceResult<double>::fail(badRequest("exchange rate API: rates is not an object"));
+    return boxpp::ServiceResult<double>::ofError(badRequest("exchange rate API: rates is not an object"));
   }
 
   const auto found = rates.find(toName);
   if (found == rates.end() || !found->is_number() || found->get<double>() == 0.0)
   {
-    return boxpp::ServiceResult<double>::fail(badRequest("exchange rate API: no rate of " + toName));
+    return boxpp::ServiceResult<double>::ofError(badRequest("exchange rate API: no rate of " + toName));
   }
 
   const double rate = sixDecimals(found->get<double>());
@@ -177,7 +177,7 @@ boxpp::ServiceResult<std::int64_t> Exchange::convert(std::int64_t cents, billing
   const boxpp::ServiceResult<double> rated = rate(from, to);
   if (!rated.ok())
   {
-    return boxpp::ServiceResult<std::int64_t>::fail(*rated.failure);
+    return boxpp::ServiceResult<std::int64_t>::ofError(*rated.error);
   }
 
   return boxpp::ServiceResult<std::int64_t>::of(centsOfMajor(major * *rated.value));
@@ -187,7 +187,7 @@ boxpp::ServiceResult<std::int64_t> Exchange::fromBaseToPsp(std::int64_t cents, b
 {
   if (from != settings_.base_currency())
   {
-    return boxpp::ServiceResult<std::int64_t>::fail(
+    return boxpp::ServiceResult<std::int64_t>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "funds are not in the base currency: " + billing_api::toStringStd(from)));
   }
 

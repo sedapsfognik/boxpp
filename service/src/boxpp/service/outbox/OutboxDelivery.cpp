@@ -1,11 +1,11 @@
-#include "enums/DeliveryKindConversions.hpp"
+#include "enums/DeliveryTypeConversions.hpp"
 
 #include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/outbox/Deliveries.hpp>
 #include <boxpp/service/outbox/OutboxDelivery.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -26,7 +26,7 @@ std::string callText(const OutboxCallData& call) noexcept
 // Why a store call wasn't done, for the log; std::nullopt when it was.
 std::optional<std::string> whyNot(const StorageResult<void>& result) noexcept
 {
-  return result.ok() ? std::nullopt : std::optional<std::string>(failureOf(result).message());
+  return result.ok() ? std::nullopt : std::optional<std::string>(errorOf(result).message());
 }
 
 } // namespace
@@ -51,9 +51,9 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
   {
     // Delivered or refused already, held by another worker, or waiting behind an older call of its key.
     store.rollback();
-    if (locked.failure)
+    if (locked.error)
     {
-      spdlog::warn("[outbox] call {}: {}", id, locked.failure->message());
+      spdlog::warn("[outbox] call {}: {}", id, locked.error->message());
     }
 
     return false;
@@ -75,7 +75,7 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
     return false;
   }
 
-  return delivery.kind() == DeliveryKind::Delivered;
+  return delivery.type() == DeliveryType::Delivered;
 }
 
 ServiceResult<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, const RefusalHook& onRefused) const noexcept
@@ -84,7 +84,7 @@ ServiceResult<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, cons
   const std::vector<std::int64_t>* const ids         = valueOf(due);
   if (!ids)
   {
-    return ServiceResult<std::uint32_t>::fail(asFailure(failureOf(due)));
+    return ServiceResult<std::uint32_t>::ofError(asServiceError(errorOf(due)));
   }
 
   std::uint32_t delivered = 0;
@@ -131,13 +131,13 @@ std::optional<std::string>
 OutboxDelivery::record(OutboxStore& store, const OutboxCallData& call, const Delivery& delivery, const RefusalHook& onRefused) const noexcept
 {
   const std::uint32_t attempts = call.attempts() + 1;
-  const std::string reason     = delivery.reason().value_or(toStringStd(delivery.kind()));
-  if (delivery.kind() == DeliveryKind::Delivered)
+  const std::string reason     = delivery.reason().value_or(toStringStd(delivery.type()));
+  if (delivery.type() == DeliveryType::Delivered)
   {
     return whyNot(store.markDelivered(call.id()));
   }
 
-  if (delivery.kind() == DeliveryKind::Refused)
+  if (delivery.type() == DeliveryType::Refused)
   {
     spdlog::error("[outbox] {} refused after {} attempt(s): {}", callText(call), attempts, reason);
     if (const std::optional<std::string> notMarked = whyNot(store.markRefused(call.id(), reason)))
@@ -145,8 +145,8 @@ OutboxDelivery::record(OutboxStore& store, const OutboxCallData& call, const Del
       return notMarked;
     }
 
-    const std::optional<Failure> hooked = onRefused ? onRefused(call, delivery) : std::nullopt;
-    return hooked ? std::optional<std::string>(failureText(*hooked)) : std::nullopt;
+    const std::optional<ServiceError> hooked = onRefused ? onRefused(call, delivery) : std::nullopt;
+    return hooked ? std::optional<std::string>(errorText(*hooked)) : std::nullopt;
   }
 
   const std::chrono::milliseconds wait = backoffAfter(attempts);

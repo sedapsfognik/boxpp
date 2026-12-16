@@ -1,7 +1,7 @@
 #include "billing/withdrawals/ApproveWithdrawal.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/FinalizeApproval.hpp"
@@ -20,28 +20,28 @@ boxpp::ServiceResult<PspAnswer> approveLocked(BillingTx& tx,
                                               const std::optional<bool>& failFundsConversion,
                                               const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
-  if (const std::optional<boxpp::Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latest))
+  if (const std::optional<boxpp::ServiceError> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latest))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*refused);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }
 
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
     tx.firstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
   if (!original.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(boxpp::failureOf(original));
+    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(original));
   }
 
   if (!*original.value)
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(
+    return boxpp::ServiceResult<PspAnswer>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "original withdrawal request not found"));
   }
 
   const boxpp::ServiceResult<WithdrawalRequest> request = requestOfRow(**original.value);
   if (!request.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*request.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*request.error);
   }
 
   // The approval row copies the latest row's fee (V2 and the Risk Manager; the legacy approval doesn't).
@@ -49,14 +49,14 @@ boxpp::ServiceResult<PspAnswer> approveLocked(BillingTx& tx,
     decisionRow(latest, billing_api::TransactionType::WithdrawalApprovedByPrm, latest.fee().value(), 0, response);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*row.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
   }
 
   // WithdrawalApproveByPrm (reason 7) moves no money: no posting.
   const boxpp::ServiceResult<PaymentTransactionData> approval = payments::record(tx, billing.settings(), *row.value);
   if (!approval.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*approval.failure);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*approval.error);
   }
 
   return finalizeWithdrawalApproval(tx, billing, *approval.value, **original.value, *request.value, failFundsConversion, failWithdrawalPreparation);
@@ -64,9 +64,9 @@ boxpp::ServiceResult<PspAnswer> approveLocked(BillingTx& tx,
 
 boxpp::ServiceResult<PspAnswer> approveWithdrawal(const BillingService& billing, const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*noIp);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
   }
 
   // TODO(billing): today a body without withdrawal_request_uuid answered 400 WithdrawalPreparationFailed
@@ -82,12 +82,12 @@ boxpp::ServiceResult<PspAnswer> approveWithdrawal(const BillingService& billing,
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::ServiceResult<PspAnswer>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(latest));
       }
 
       if (!*latest.value)
       {
-        return boxpp::ServiceResult<PspAnswer>::fail(
+        return boxpp::ServiceResult<PspAnswer>::ofError(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 

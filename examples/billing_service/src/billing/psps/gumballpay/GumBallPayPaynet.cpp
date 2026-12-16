@@ -1,7 +1,7 @@
 #include "billing/psps/gumballpay/GumBallPayPaynet.hpp"
 
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -34,7 +34,7 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& b
   const std::shared_ptr<boxpp::HttpTransport>& transport = billing.clientTransport();
   if (!transport)
   {
-    return boxpp::ServiceResult<boxpp::HttpClientResponse>::fail(internal("GumBallPay: no HTTP transport"));
+    return boxpp::ServiceResult<boxpp::HttpClientResponse>::ofError(internal("GumBallPay: no HTTP transport"));
   }
 
   const std::string url                    = std::string(settings.base_url().value()) + "/" + std::string(operation) + "/group/" + settings.group_id();
@@ -45,7 +45,7 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& b
                                                              settings.timeout());
   if (response.statusCode == 0)
   {
-    return boxpp::ServiceResult<boxpp::HttpClientResponse>::fail(internal("GumBallPay " + std::string(operation) + ": no answer"));
+    return boxpp::ServiceResult<boxpp::HttpClientResponse>::ofError(internal("GumBallPay " + std::string(operation) + ": no answer"));
   }
 
   return boxpp::ServiceResult<boxpp::HttpClientResponse>::of(response);
@@ -79,7 +79,7 @@ boxpp::ServiceResult<std::map<std::string, std::string>> parseAnswer(std::string
     const std::uint64_t equals    = pair.find('=');
     if (equals == std::string_view::npos)
     {
-      return boxpp::ServiceResult<std::map<std::string, std::string>>::fail(
+      return boxpp::ServiceResult<std::map<std::string, std::string>>::ofError(
         internal(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, std::string(pair)));
     }
 

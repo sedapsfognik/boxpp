@@ -19,7 +19,7 @@ StorageResult<T> SqlTransaction::outside(const PostgresConnectionGuard::Lender& 
   StorageResult<PostgresConnectionGuard> lent = lentConnection(database, lend);
   if (!lent.value)
   {
-    return StorageResult<T>::fail(failureOf(lent));
+    return StorageResult<T>::ofError(errorOf(lent));
   }
 
   SqlTransaction sql(std::move(*lent.value), std::string(database));

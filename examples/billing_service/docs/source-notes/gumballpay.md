@@ -207,7 +207,7 @@ What it would do, every `check_deposit_frequency_ms` (default 30000 ms, read onc
    `DepositLinkExpired` (28) with the row's amount and `paynet-order-id`, reason `ExpireDepositLink` (row only). **No status query first** (`:385-414`).
 3. For each younger row, call **order status** (2.2) (`:547-548`). If `type == status-response`:
    - Look up the latest row by `merchant-order-id` (`:560-579`). None → throw (aborts the whole batch).
-   - Funds = `{RealMoney, currency}`, amount = `(money_t)(double(amount) * 100)` (truncation) (`:556-557,615`), converted to base (`:616`). Failure → `DepositCurrencyConversionFailed` row, `continue` (`:617-622`).
+   - Funds = `{RealMoney, currency}`, amount = `(money_t)(double(amount) * 100)` (truncation) (`:556-557,615`), converted to base (`:616`). ServiceError → `DepositCurrencyConversionFailed` row, `continue` (`:617-622`).
    - Map the status (table below).
 4. Otherwise throw `InternalError(…error_code…)` (aborts the batch) (`:765-771`).
 5. All exceptions are logged; the loop sleeps and repeats (`:774-797`).

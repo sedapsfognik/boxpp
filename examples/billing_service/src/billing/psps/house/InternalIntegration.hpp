@@ -28,7 +28,7 @@ public:
 private:
   /// POST /internal/deposit_webhook: the body as an InternalDepositWebhook, then InternalWebhooks'
   /// recordDepositApproval.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
 };

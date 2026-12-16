@@ -75,7 +75,7 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
     const std::vector<JournalEntryData>* const linked              = boxpp::valueOf(read);
     if (!linked)
     {
-      return refusedReceipt(ledger::PostingResult::Unavailable, storageFailureText(boxpp::failureOf(read)));
+      return refusedReceipt(ledger::PostingResult::Unavailable, storageErrorText(boxpp::errorOf(read)));
     }
 
     const JournalEntryData* const callback = callbackJournalEntry(*linked, callbackId.value());

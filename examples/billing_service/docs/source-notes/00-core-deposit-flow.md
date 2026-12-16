@@ -68,7 +68,7 @@ Conventions in the old code:
 
 Routes are bound in `AccountAPI::setupRoutes` (AA:1015-1016, 1085, 1104, 1107-1152, 1163, 1190-1194). Auth works in two layers:
 
-1. Router middleware (AA:100-122): any path containing `/private/` (and `/public/telegram/`) requires header `X-Auth-Token` equal to setting `api.auth_token` (AA:756-759, SET:340). Failure: 401 `{"error":"invalid auth token: <the token sent>"}` (AA:112).
+1. Router middleware (AA:100-122): any path containing `/private/` (and `/public/telegram/`) requires header `X-Auth-Token` equal to setting `api.auth_token` (AA:756-759, SET:340). ServiceError: 401 `{"error":"invalid auth token: <the token sent>"}` (AA:112).
 2. Per-route validator (RV):
    - `ZeroValidator` — nothing (RV:264-273).
    - `BodyValidator` / `OrderedBodyValidator` — body must parse as JSON (nlohmann `json` / `ordered_json`), else 400 `{"error":"body is not a valid json: <body> -> <what>"}` (AA:511-555, RV:279-317).

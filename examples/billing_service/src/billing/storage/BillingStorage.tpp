@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/postgres/LentConnection.hpp>
@@ -20,13 +20,13 @@ boxpp::ServiceResult<T> BillingStorage::write(const std::function<boxpp::Service
   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection(billingDatabase, lender_);
   if (!lent.value)
   {
-    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(lent)));
+    return boxpp::ServiceResult<T>::ofError(boxpp::asServiceError(boxpp::errorOf(lent)));
   }
 
   boxpp::SqlTransaction sql(std::move(*lent.value), std::string(billingDatabase), outbox_);
   if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok())
   {
-    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(begun)));
+    return boxpp::ServiceResult<T>::ofError(boxpp::asServiceError(boxpp::errorOf(begun)));
   }
 
   BillingTx tx(sql, ledgerAdmin_, events_);
@@ -39,7 +39,7 @@ boxpp::ServiceResult<T> BillingStorage::write(const std::function<boxpp::Service
 
   if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok())
   {
-    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(committed)));
+    return boxpp::ServiceResult<T>::ofError(boxpp::asServiceError(boxpp::errorOf(committed)));
   }
 
   return outcome;
@@ -51,7 +51,7 @@ boxpp::ServiceResult<T> BillingStorage::read(const std::function<boxpp::ServiceR
   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection(billingDatabase, lender_);
   if (!lent.value)
   {
-    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(lent)));
+    return boxpp::ServiceResult<T>::ofError(boxpp::asServiceError(boxpp::errorOf(lent)));
   }
 
   boxpp::SqlTransaction sql(std::move(*lent.value), std::string(billingDatabase));

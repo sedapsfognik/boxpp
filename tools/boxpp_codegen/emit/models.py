@@ -12,7 +12,7 @@ An enum spec is handed to emit/enums.py.
     boxpp models <spec.yaml>... -o <dir> [--namespace <ns>] [--model-namespace <ns>]
 
 A project's models are global; `--model-namespace` puts them in a C++ namespace (boxpp's own
-models: `boxpp::Failure`, service/spec/).
+models: `boxpp::ServiceError`, service/spec/).
 """
 
 from __future__ import annotations

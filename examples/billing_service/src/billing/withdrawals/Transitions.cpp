@@ -1,6 +1,6 @@
 #include "billing/withdrawals/Transitions.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/withdrawals/TerminalResponse.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 
@@ -102,12 +102,12 @@ boxpp::ServiceResult<bool> isTransitionAllowed(billing_api::TransactionType newT
     default:
       // TODO(billing): WithdrawalWebhookExpiredByPaymentProvider (55) and the conversion failures (18/19)
       // have no rule, so asking for them refuses (bug B24); kept. Today: WithdrawalAPI.cpp:2943-2948.
-      return boxpp::ServiceResult<bool>::fail(
+      return boxpp::ServiceResult<bool>::ofError(
         badRequest(billing_api::DepositErrorCode::IncorrectNewTransactionTypeId, "incorrect new transaction type id: " + typeNumber(newType)));
   }
 }
 
-std::optional<boxpp::Failure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
+std::optional<boxpp::ServiceError> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
 {
   const std::optional<billing_api::TransactionType> previous = latest ? std::optional<billing_api::TransactionType>(latest->type_id()) : std::nullopt;
   const std::optional<std::string> response =
@@ -115,7 +115,7 @@ std::optional<boxpp::Failure> checkTransition(billing_api::TransactionType newTy
   const boxpp::ServiceResult<bool> allowed = isTransitionAllowed(newType, previous, response);
   if (!allowed.ok())
   {
-    return allowed.failure;
+    return allowed.error;
   }
 
   if (!*allowed.value)

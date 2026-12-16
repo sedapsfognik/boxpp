@@ -36,11 +36,11 @@ std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t
 
 /// The player's BalanceUpdated notification for a webhook's row (today's notifyBalanceUpdated in the
 /// handlers, after their commit; here in the row's transaction).
-std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx,
-                                           const BillingService& billing,
-                                           const PaymentTransactionData& row,
-                                           billing_api::UpdateBalanceReason reason,
-                                           const std::optional<FundsOrZero>& delta,
-                                           bool bonusesUpdated) noexcept;
+std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx,
+                                                const BillingService& billing,
+                                                const PaymentTransactionData& row,
+                                                billing_api::UpdateBalanceReason reason,
+                                                const std::optional<FundsOrZero>& delta,
+                                                bool bonusesUpdated) noexcept;
 
 } // namespace billing::psps::fourbill

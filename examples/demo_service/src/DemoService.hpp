@@ -9,7 +9,7 @@
 // (`return Result::of(service.findNote(query->public_id()));`): no storage, no SQL, no logic there.
 //
 // The methods take and return generated models: a value, or a boxpp::ServiceResult<T> that may carry the
-// boxpp::Failure saying why there is none. They are defined by area: DemoService.cpp (lifetime, the
+// boxpp::ServiceError saying why there is none. They are defined by area: DemoService.cpp (lifetime, the
 // heartbeat), DemoServiceNotes.cpp, DemoServiceEcho.cpp, DemoServiceTelegram.cpp.
 
 #include "generated/cpp/models/EchoResponse.hpp"

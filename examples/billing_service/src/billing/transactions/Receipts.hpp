@@ -21,6 +21,6 @@ boxpp::ServiceResult<ReceiptRef> receiptId(BillingService& billing, const boxpp:
 
 /// Today's POST /private/transactions/:id/receipt (setTransactionReceipt, GE:650-692): names the receipt on every
 /// row of the payment; NotFound "Resource not found" for no such payment.
-std::optional<boxpp::Failure> setReceipt(BillingService& billing, const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept;
+std::optional<boxpp::ServiceError> setReceipt(BillingService& billing, const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept;
 
 } // namespace billing::transactions

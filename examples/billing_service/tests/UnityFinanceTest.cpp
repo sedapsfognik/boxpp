@@ -100,7 +100,7 @@ TEST(UnityFinanceTest, refusesTheStatusesTodayRefuses)
   {
     const boxpp::ServiceResult<billing_api::TransactionType> mapped = depositRowTypeOf(status);
     ASSERT_FALSE(mapped.ok()) << status;
-    EXPECT_EQ(mapped.failure->code(), std::optional<std::string>("IncorrectDepositWebhookStatus")) << status;
+    EXPECT_EQ(mapped.error->code(), std::optional<std::string>("IncorrectDepositWebhookStatus")) << status;
   }
 }
 

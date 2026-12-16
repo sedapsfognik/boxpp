@@ -1,5 +1,5 @@
 #include "BillingService.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 
 // The providers' webhooks: the integration of the provider the endpoint is for receives the request as
@@ -11,7 +11,7 @@ boxpp::ServiceResult<void> BillingService::depositWebhook(const billing_api::Psp
   billing::PspIntegration* const found = integration(psp);
   if (found == nullptr)
   {
-    return boxpp::ServiceResult<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
+    return boxpp::ServiceResult<void>::ofError(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
 
   return answered(found->receiveDepositWebhook(request), as400Or503);
@@ -22,7 +22,7 @@ boxpp::ServiceResult<void> BillingService::withdrawalWebhook(const billing_api::
   billing::PspIntegration* const found = integration(psp);
   if (found == nullptr)
   {
-    return boxpp::ServiceResult<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
+    return boxpp::ServiceResult<void>::ofError(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
 
   return answered(found->receiveWithdrawalWebhook(request), as400Or503);

@@ -4,20 +4,20 @@
 // (lentConnection(), LentConnection.hpp), and the one place a storage catches sqlpp11, which throws.
 //
 //   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection("postgres 'billing'", lend);
-//   if (!lent.value) { return boxpp::StorageResult<T>::fail(boxpp::failureOf(lent)); }
+//   if (!lent.value) { return boxpp::StorageResult<T>::ofError(boxpp::errorOf(lent)); }
 //   boxpp::SqlTransaction sql(std::move(*lent.value), "postgres 'billing'");
-//   if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok()) { return …fail(failureOf(begun)); }
+//   if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok()) { return …fail(errorOf(begun)); }
 //   boxpp::StorageResult<T> stored = work(sql);     // queries through sql.run() / sql.guarded()
 //   if (!stored.ok()) { sql.rollback(); return stored; }
-//   if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok()) { return …fail(failureOf(committed)); }
+//   if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok()) { return …fail(errorOf(committed)); }
 //
 // Without begin() it is a connection for several reads, outside a transaction: SqlTransaction::outside()
-// lends the connection, answers Failed when there is none and runs the work on it. A transaction that
+// lends the connection, answers Unavailable when there is none and runs the work on it. A transaction that
 // began and neither committed nor rolled back is rolled back when the SqlTransaction goes, and the
 // connection goes back to its pool.
 //
-// Every call answers a boxpp::StorageResult. What sqlpp11 throws becomes its StorageFailure, naming
-// the database (boxpp::postgresFailure): Failed for a broken connection or a lock timeout, Retryable
+// Every call answers a boxpp::StorageResult. What sqlpp11 throws becomes its StorageError, naming
+// the database (boxpp::postgresError): Unavailable for a broken connection or a lock timeout, Retryable
 // for a dead transaction the caller may retry whole (a deadlock, a serialization failure), Duplicate
 // for a unique violation, Rejected for any other refused statement.
 //
@@ -27,8 +27,8 @@
 // delivers the calls it wrote right after its commit, on this thread and this connection; the Outbox's
 // retry job sends again what that didn't deliver.
 
-#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/boxpp/NewOutboxCallData.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -65,7 +65,7 @@ public:
   ~SqlTransaction() noexcept override;
 
   /// `work` (a lambda taking SqlTransaction& and answering StorageResult<T>) on a connection `lend` lends,
-  /// never begun: reads and single statements outside a transaction. Failed when `lend` lends none
+  /// never begun: reads and single statements outside a transaction. Unavailable when `lend` lends none
   /// (lentConnection()); the connection goes back to its pool when it returns.
   template<typename T, typename Work>
   static StorageResult<T> outside(const PostgresConnectionGuard::Lender& lend, std::string_view database, const Work& work) noexcept;
@@ -92,12 +92,12 @@ public:
 
   /// Writes an at-least-once call in boxpp_outbox, delivered after the commit. Only inside a transaction
   /// begun with the service's Outbox: anything else is a programming error (boxpp::fatal).
-  std::optional<Failure> writeCall(const NewOutboxCallData& call) noexcept override;
+  std::optional<ServiceError> writeCall(const NewOutboxCallData& call) noexcept override;
 
   /// One raw statement with no result (an advisory lock), guarded.
   StorageResult<void> execute(const std::string& sql) noexcept;
 
-  /// `work` (sqlpp11 statements on connection()), what it throws as its StorageFailure.
+  /// `work` (sqlpp11 statements on connection()), what it throws as its StorageError.
   StorageResult<void> guarded(const std::function<StorageResult<void>()>& work) const noexcept;
   /// The same for work with a value (a lambda answering StorageResult<T>): its answer, or the failure
   /// for what it threw.

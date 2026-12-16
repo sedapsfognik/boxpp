@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/outbox/RmqAtLeastOnce.hpp>
 #include <nlohmann/json.hpp>
 
@@ -16,7 +16,7 @@ RmqAtLeastOnce::RmqAtLeastOnce(OutboxWriter& writer, std::string connection, std
 {
 }
 
-std::optional<Failure> RmqAtLeastOnce::publish(const std::string& exchange, const std::string& routingKey, const std::string& message) const noexcept
+std::optional<ServiceError> RmqAtLeastOnce::publish(const std::string& exchange, const std::string& routingKey, const std::string& message) const noexcept
 {
   const nlohmann::json request = {
     {"exchange", exchange},

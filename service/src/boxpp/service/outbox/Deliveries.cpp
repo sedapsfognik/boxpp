@@ -1,4 +1,4 @@
-#include "enums/DeliveryKindConversions.hpp"
+#include "enums/DeliveryTypeConversions.hpp"
 #include "generated/cpp/boxpp/DeliveryValidator.hpp"
 
 #include <cstdint>
@@ -15,15 +15,15 @@ namespace boxpp
 namespace
 {
 
-Delivery deliveryOfKind(const DeliveryKind kind, const std::optional<std::string>& reason) noexcept
+Delivery deliveryOfType(const DeliveryType type, const std::optional<std::string>& reason) noexcept
 {
   const CreateResult<Delivery> made = DeliveryValidator::create(Delivery::Fields{
-    .kind   = kind,
+    .type   = type,
     .reason = reason,
   });
   if (!made.model)
   {
-    // Delivery's fields have no constraints: every kind and reason is valid.
+    // Delivery's fields have no constraints: every type and reason is valid.
     fatal("boxpp::Delivery refused: " + made.error.value_or("no model"));
   }
 
@@ -34,17 +34,17 @@ Delivery deliveryOfKind(const DeliveryKind kind, const std::optional<std::string
 
 Delivery delivered() noexcept
 {
-  return deliveryOfKind(DeliveryKind::Delivered, std::nullopt);
+  return deliveryOfType(DeliveryType::Delivered, std::nullopt);
 }
 
 Delivery retry(const std::string& reason) noexcept
 {
-  return deliveryOfKind(DeliveryKind::Retry, reason);
+  return deliveryOfType(DeliveryType::Retry, reason);
 }
 
 Delivery refused(const std::string& reason) noexcept
 {
-  return deliveryOfKind(DeliveryKind::Refused, reason);
+  return deliveryOfType(DeliveryType::Refused, reason);
 }
 
 Delivery deliveryOf(const std::int32_t status, const std::optional<std::string>& error) noexcept
@@ -70,8 +70,8 @@ Delivery deliveryOf(const std::int32_t status, const std::optional<std::string>&
 
 std::string deliveryText(const Delivery& delivery) noexcept
 {
-  const std::string kind = toStringStd(delivery.kind());
-  return delivery.reason() ? kind + ": " + *delivery.reason() : kind;
+  const std::string type = toStringStd(delivery.type());
+  return delivery.reason() ? type + ": " + *delivery.reason() : type;
 }
 
 } // namespace boxpp

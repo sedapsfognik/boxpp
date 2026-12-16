@@ -685,7 +685,7 @@ bonuses (`PlayerData`), `traffic` (fft additional data in the observer event, BC
 | `payments.payplace.card.payout.private_api_key`, `payments.payplace.iban.payout.private_api_key` (ST:605, ST:615) | Payplace webhook signature keys (secret) |
 | `rabbitmq.fiscal_processor_service_requests_queue` (ST:322) | queue for fiscal receipts on Payplace payout approval |
 | `rabbitmq.withdrawal_requested_routing_key` (ST:326) | routing key of the `WithdrawalRequested` outbox event |
-| `email_messaging.email_from` (ST:262), `email_templates` (ST:254-255) | sender and localized template ids (`WithdrawalDecline` used; Request/Success/Failure/Cancellation defined but unused) |
+| `email_messaging.email_from` (ST:262), `email_templates` (ST:254-255) | sender and localized template ids (`WithdrawalDecline` used; Request/Success/ServiceError/Cancellation defined but unused) |
 | Interkassa withdrawal poller settings (`getInterkassaWithdrawalAllowedMillisecondsNumberToApproveTransaction`, `getInterkassaWithdrawalsRefreshThreadsCount`, IK:1166, IK:1181) | only for the never-started expiry poller |
 
 ---

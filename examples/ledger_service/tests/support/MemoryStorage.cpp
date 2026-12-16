@@ -39,8 +39,8 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map
     const std::optional<Cents> next = checked::add(sum, account.balance());
     if (!next)
     {
-      return boxpp::StorageResult<std::vector<MoneyConfigSumData>>::fail(boxpp::StorageFault::Failed,
-                                                                         "the balances of money config " + moneyConfig.toJson() + " overflow");
+      return boxpp::StorageResult<std::vector<MoneyConfigSumData>>::ofError(boxpp::StorageErrorType::Unavailable,
+                                                                            "the balances of money config " + moneyConfig.toJson() + " overflow");
     }
 
     sum = *next;

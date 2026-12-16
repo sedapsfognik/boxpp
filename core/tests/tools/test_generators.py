@@ -328,7 +328,7 @@ class TestModels(unittest.TestCase):
         self.assertIn("// One word, folded over two lines.", (p.out / "Word.proto").read_text())
 
 class TestModelNamespace(unittest.TestCase):
-    """`--model-namespace`: the models themselves in a C++ namespace (boxpp's own, boxpp::Failure);
+    """`--model-namespace`: the models themselves in a C++ namespace (boxpp's own, boxpp::ServiceError);
     without it a project's models are global."""
 
     def setUp(self):
@@ -995,19 +995,19 @@ class TestServiceAndClients(unittest.TestCase):
         get_header = (results / "HttpMainGetItemsIdResult.hpp").read_text()
         get_impl = (results / "HttpMainGetItemsIdResult.cpp").read_text()
         self.assertIn("static HttpMainGetItemsIdResult of(const boxpp::ServiceResult<Item>& outcome) noexcept;", get_header)
-        self.assertIn("static HttpMainGetItemsIdResult failed(const boxpp::Failure& failure) noexcept;", get_header)
+        self.assertIn("static HttpMainGetItemsIdResult ofError(const boxpp::ServiceError& failure) noexcept;", get_header)
         self.assertIn('#include <boxpp/service/ServiceResult.hpp>', get_header)
         self.assertIn("    return ok(*outcome.value);", get_impl)
-        self.assertIn("    return failed(*outcome.failure);", get_impl)
-        self.assertIn("const std::uint16_t status = boxpp::failureStatus(failure.kind());", get_impl)
+        self.assertIn("    return ofError(*outcome.error);", get_impl)
+        self.assertIn("const std::uint16_t status = boxpp::errorStatus(failure.type());", get_impl)
         self.assertIn("  if (status == 404)\n  {\n    return notFound(failure.message(), failure.code());\n  }", get_impl)
-        self.assertIn('return internalError("failed: " + boxpp::failureText(failure));', get_impl)
+        self.assertIn('return internalError("failed: " + boxpp::errorText(failure));', get_impl)
         # A `none` 2xx: ServiceResult<void>; no declared error status: every failure is boxpp's 500.
         patch_header = (results / "PatchItemResult.hpp").read_text()
         patch_impl = (results / "PatchItemResult.cpp").read_text()
         self.assertIn("static PatchItemResult of(const boxpp::ServiceResult<void>& outcome) noexcept;", patch_header)
         self.assertIn("  return noContent();", patch_impl)
-        self.assertNotIn("failureStatus", patch_impl)
+        self.assertNotIn("errorStatus", patch_impl)
         # Every Result has boxpp's 500, a model 2xx or not.
         self.assertIn("static PatchItemResult internalError(const std::string& detail) noexcept;", patch_header)
         self.assertNotIn("unsendable", patch_header + get_header)
@@ -1100,9 +1100,9 @@ class TestServiceAndClients(unittest.TestCase):
         header = (self.p.out / "ItemServiceMainAtLeastOnce.hpp").read_text()
         impl = (self.p.out / "ItemServiceMainAtLeastOnce.cpp").read_text()
         self.assertIn("ItemServiceMainAtLeastOnce(boxpp::OutboxWriter& writer, std::optional<std::string> orderingKey) noexcept;", header)
-        self.assertIn("std::optional<boxpp::Failure> httpMainGetItemsId(const ItemRef::Fields& query, "
+        self.assertIn("std::optional<boxpp::ServiceError> httpMainGetItemsId(const ItemRef::Fields& query, "
                       "std::optional<std::string> xRequestId = std::nullopt) const noexcept;", header)
-        self.assertIn("std::optional<boxpp::Failure> putItem(const Item::Fields& request) const noexcept;", header)
+        self.assertIn("std::optional<boxpp::ServiceError> putItem(const Item::Fields& request) const noexcept;", header)
         self.assertNotRegex(header, r"noexcept\s*\{")
         self.assertIn('return boxpp::badRequest("query: " + queryResult.error.value_or("invalid"));', impl)
         self.assertIn('call.emplace("query", *queryWritten.data);', impl)
@@ -1151,10 +1151,10 @@ class TestServiceAndClients(unittest.TestCase):
         header = (self.p.out / "LedgerishAdminAtLeastOnce.hpp").read_text()
         impl = (self.p.out / "LedgerishAdminAtLeastOnce.cpp").read_text()
         # Not idempotent: calling it at least once doesn't compile.
-        self.assertIn("std::optional<boxpp::Failure> charge(const Item::Fields& request) const noexcept = delete;", header)
+        self.assertIn("std::optional<boxpp::ServiceError> charge(const Item::Fields& request) const noexcept = delete;", header)
         self.assertIn("idempotent: false", header)
         self.assertNotIn("::charge(", impl)
-        self.assertIn("std::optional<boxpp::Failure> approve(const std::vector<Item::Fields>& request) const noexcept;", header)
+        self.assertIn("std::optional<boxpp::ServiceError> approve(const std::vector<Item::Fields>& request) const noexcept;", header)
         # A 207 carries refusals: the service's verdict decides, through the generated interface.
         verdicts = (self.p.out / "LedgerishAdminVerdicts.hpp").read_text()
         self.assertIn("virtual boxpp::Delivery verdictOf(const std::vector<ItemRef>& answer) const noexcept = 0;", verdicts)

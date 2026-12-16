@@ -1,6 +1,6 @@
 #include "billing/payments/Rows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/storage/NewPaymentTransactionDataValidator.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
@@ -35,7 +35,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> newRow(const NewPaymentTransacti
   const boxpp::CreateResult<NewPaymentTransactionData> made = NewPaymentTransactionDataValidator::create(fields);
   if (!made.model)
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("a payment row breaks its model: " + made.error.value_or("")));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("a payment row breaks its model: " + made.error.value_or("")));
   }
 
   return boxpp::ServiceResult<NewPaymentTransactionData>::of(*made.model);

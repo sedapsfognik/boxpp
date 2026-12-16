@@ -42,7 +42,7 @@ boxpp::StorageResult<void> applyMigrationFile(sqlpp::postgresql::connection& con
   const std::string migration = fileText(path);
   if (migration.empty())
   {
-    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "can't read migration " + path);
+    return boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Unavailable, "can't read migration " + path);
   }
 
   // From the `up` marker (or the start) to the `down` marker (or the end).

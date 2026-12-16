@@ -478,7 +478,7 @@ def _alo_implementation(op: Dict, class_name: str) -> str:
     method_name = _op_to_client_method(op["name"])
     params_str = ", ".join(_make_params(op, with_defaults=False))
     body_model = op.get("bodyModel")
-    lines = [f"std::optional<boxpp::Failure> {class_name}::{method_name}({params_str}) const noexcept\n{{",
+    lines = [f"std::optional<boxpp::ServiceError> {class_name}::{method_name}({params_str}) const noexcept\n{{",
              "    boxpp::ensureNlohmannJsonWriterRegistered();",
              "    nlohmann::json call = nlohmann::json::object();"]
     if body_model and op.get("bodyArray"):
@@ -527,12 +527,12 @@ def _alo_header(spec: Dict, class_name: str, client_class: str, operations: List
         params_str = ", ".join(_make_params(op, with_defaults=True))
         if _at_least_once(op):
             declarations.append(f"  // {op['method'].upper()} {op['path']}\n"
-                                f"  std::optional<boxpp::Failure> {method_name}({params_str}) const noexcept;")
+                                f"  std::optional<boxpp::ServiceError> {method_name}({params_str}) const noexcept;")
         else:
             why = "idempotent: false: a duplicate would do it twice" if not op.get("idempotent", True) \
                 else "a multipart body isn't written"
             declarations.append(f"  // {op['method'].upper()} {op['path']}: not at least once ({why})\n"
-                                f"  std::optional<boxpp::Failure> {method_name}({params_str}) const noexcept = delete;")
+                                f"  std::optional<boxpp::ServiceError> {method_name}({params_str}) const noexcept = delete;")
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
 #pragma once
@@ -543,7 +543,7 @@ def _alo_header(spec: Dict, class_name: str, client_class: str, operations: List
 #include <string_view>
 #include <vector>
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include <boxpp/service/outbox/OutboxWriter.hpp>
 
 {model_includes}
@@ -565,7 +565,7 @@ public:
 {chr(10).join(declarations)}
 
 private:
-    std::optional<boxpp::Failure> write(std::string_view endpoint, const std::string& request) const noexcept;
+    std::optional<boxpp::ServiceError> write(std::string_view endpoint, const std::string& request) const noexcept;
 
     boxpp::OutboxWriter& writer_;
     const std::optional<std::string> orderingKey_;
@@ -586,7 +586,7 @@ def _alo_impl(spec: Dict, class_name: str, client_class: str, operations: List[D
 #include "generated/cpp/boxpp/NewOutboxCallDataValidator.hpp"
 #include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
 #include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
-#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <nlohmann/json.hpp>
 
 {validator_includes}
@@ -601,7 +601,7 @@ namespace {namespace} {{
 {{
 }}
 
-std::optional<boxpp::Failure> {class_name}::write(std::string_view endpoint, const std::string& request) const noexcept
+std::optional<boxpp::ServiceError> {class_name}::write(std::string_view endpoint, const std::string& request) const noexcept
 {{
     const boxpp::CreateResult<boxpp::NewOutboxCallData> call = boxpp::NewOutboxCallDataValidator::create(
         boxpp::NewOutboxCallData::Fields{{std::string({client_class}::kName), std::string(endpoint), request, orderingKey_}});

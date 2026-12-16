@@ -134,20 +134,20 @@ for `S::GeneratedBase` (what the generated `setup*Routes()` binds); the route fu
 the handler. Handlers keep `[[maybe_unused]]` on their parameters. Nothing derives from the service
 and nothing is `reinterpret_cast`.
 
-**Failures are values: `boxpp::Failure` and `boxpp::ServiceResult<T>`.** boxpp's own models
-(`service/spec/`: `Failure` — `kind`, optional `code`, `message` — and the enum `FailureKind`:
+**Errors are values: `boxpp::ServiceError` and `boxpp::ServiceResult<T>`.** boxpp's own models
+(`service/spec/`: `ServiceError` — `type`, optional `code`, `message` — and the enum `ServiceErrorType`:
 BadRequest, NotFound, Conflict, Unavailable, BadGateway, Internal) are generated in namespace `boxpp`
-into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures.hpp>` holds the
-builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
-500) and `failureText`; `<boxpp/service/ServiceResult.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
-`value`, `failure`; `ServiceResult<void>` for no value; `of(StorageResult)` answers a storage call (`asFailure`); `of(CreateResult)` makes a refused model an
-Internal failure, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
-`Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
-(`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
-(an Internal failure always); `WsResult::of` / `failed` reply with the kind's status as the code (an
-Internal one as "internal error", logged); `RmqResult::of` / `failed` retry an Unavailable failure and
-nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from a failure to
-a status in a service: it is `failureStatus`'s.
+into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/ServiceErrors.hpp>` holds the
+builders (`boxpp::notFound(message[, code])`, …), `errorStatus(type)` (400, 404, 409, 503, 502,
+500) and `errorText`; `<boxpp/service/ServiceResult.hpp>` the value-or-error (`of`, `ofError`, `ok()`,
+`value`, `error`; `ServiceResult<void>` for no value; `of(StorageResult)` answers a storage call (`asServiceError`); `of(CreateResult)` makes a refused model an
+Internal error, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(result)` /
+`Result::ofError(error)` answer the status the error's type maps to **only when the endpoint declares it**
+(`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the error logged
+(an Internal error always); `WsResult::of` / `ofError` reply with the type's status as the code (an
+Internal one as "internal error", logged); `RmqResult::of` / `ofError` retry an Unavailable error and
+nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from an error to
+a status in a service: it is `errorStatus`'s.
 
 **A batch is answered item by item: `boxpp::eachOf`** (`EachOf.hpp`). A list body (`items`) whose
 2xx is a 207 is `Result::multiStatus(boxpp::eachOf(service, items, &S::operation))`: one answer per
@@ -206,20 +206,20 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   storage spec or generator; the tables it uses are generated from the committed `schema.sql`.
 - **A storage call answers a `boxpp::StorageResult<T>`** (`storage/StorageResult.hpp`, the library
   `boxpp_storage`, so a service's storage library links it without the runtime): the value, or a
-  `boxpp::StorageFailure` — boxpp's own model (`service/spec/models/StorageFailure.yaml`), a
-  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt, Rejected) and a message —
-  built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
-  `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
-  COMMIT): `of()` or `fail(…)`, checked with `ok()`. Business code keeps the `StorageResult` it was
-  answered and turns only its failure into a ServiceResult's: `if (!rows.ok()) { return
-  ServiceResult<T>::fail(failureOf(rows)); }`; `ServiceResult<T>::of(storageResult)` is for an operation whose whole
-  answer is one storage call. Either way the failure is what `asFailure()` makes of its fault
-  (`Failures.hpp`): Failed, Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and
-  Rejected Internal, the fault the code. Never wrap a call whose value the code goes on with in an
-  ServiceResult: it copies the value for nothing.
+  `boxpp::StorageError` — boxpp's own model (`service/spec/models/StorageError.yaml`), a
+  `StorageErrorType` (Unavailable, Retryable, Duplicate, ConcurrencyViolation, Corrupt, Rejected) and a message —
+  built with `storageError(type, message)` or `ofError(type, message)`, read with `valueOf` /
+  `errorOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
+  COMMIT): `of()` or `ofError(…)`, checked with `ok()`. Business code keeps the `StorageResult` it was
+  answered and turns only its error into a ServiceResult's: `if (!rows.ok()) { return
+  ServiceResult<T>::ofError(errorOf(rows)); }`; `ServiceResult<T>::of(storageResult)` is for an operation whose whole
+  answer is one storage call. Either way the error is what `asServiceError()` makes of its type
+  (`ServiceErrors.hpp`): Unavailable, Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt
+  and Rejected Internal, the storage type the code. Never wrap a call whose value the code goes on with
+  in a ServiceResult: it copies the value for nothing.
 - **A storage borrows its connections through boxpp** (`storage/postgres/LentConnection.hpp`): its pool's
   lender is a `PostgresConnectionGuard::Lender` (`[&] { return notesPostgres().acquireConnection(); }`, a
-  test's own pool), `lentConnection(database, lend)` takes a connection (Failed, `notConnected`, when there
+  test's own pool), `lentConnection(database, lend)` takes a connection (Unavailable, `notConnected`, when there
   is none; what lending throws is caught), `onLentConnection<T>(database, lend, query)` runs one read or
   statement on it outside a transaction, and `SqlTransaction::outside<T>(lend, database, work)` gives the
   work a SqlTransaction that never begins (billing's reads through `BillingTx`). A storage writes no lending
@@ -242,14 +242,14 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   a hand-written reader `enumFromColumn` / `strongFromColumn`. A storage writes no converter of its own.
 - **sqlpp11 is caught in one place: `boxpp::guardedPostgres<T>(database, work)`**
   (`storage/postgres/GuardedPostgres.hpp`, library `boxpp_storage_postgres`), which `SqlTransaction`
-  and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the
-  database (`postgresFailure`): a broken or terminated connection or a lock timeout Failed, a deadlock or a
+  and the ledger's storage both run their statements in. What it caught is a StorageError naming the
+  database (`postgresError`): a broken or terminated connection or a lock timeout Unavailable, a deadlock or a
   serialization failure Retryable, a unique violation Duplicate, any other refused statement Rejected.
 - **MySQL and Redis likewise**: `guardedMysql<T>(database, connection, work)` (`storage/mysql/`, library
-  `boxpp_storage_mysql`; the fault from the connection's `mysql_errno`: a duplicate key Duplicate, a
-  deadlock Retryable, a client error or a lock wait timeout Failed, another server error Rejected) and
+  `boxpp_storage_mysql`; the type from the connection's `mysql_errno`: a duplicate key Duplicate, a
+  deadlock Retryable, a client error or a lock wait timeout Unavailable, another server error Rejected) and
   `guardedRedis<T>(store, work)` (`storage/redis/`, `boxpp_storage_redis`: a reply error Rejected, an
-  aborted WATCH Retryable, the rest Failed). A storage has no `try` of its own.
+  aborted WATCH Retryable, the rest Unavailable). A storage has no `try` of its own.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
@@ -275,7 +275,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   first, `FOR UPDATE SKIP LOCKED`, one ordering key's calls in order, the backoff doubling up to
   `max_backoff`. A call never gives up on its own; past `loud_after` attempts each retry logs an error.
   `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory), a storage like any other:
-  every call answers a `StorageResult` (a failed statement by its SQLSTATE, `postgresFault`, the faults `guardedPostgres` gives).
+  every call answers a `StorageResult` (a failed statement by its SQLSTATE, `postgresErrorType`, the faults `guardedPostgres` gives).
 - **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
   none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
   `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,
@@ -303,7 +303,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - A handler returns its endpoint's generated `Result` (a `boxpp::HttpResponse`),
   made only through one static constructor per status the spec declares; its
   constructor is private, so a handler can't answer an undeclared status or body.
-  Never add a public way to build an `HttpResponse` from a code; a `boxpp::Failure` becomes a status
+  Never add a public way to build an `HttpResponse` from a code; a `boxpp::ServiceError` becomes a status
   only through `Result::of` / `Result::failed`, and only a declared one.
 - Connections stay open (`keepConnectionAlive`, `http/HttpKeepAlive.hpp`, called by the route
   binding before anything else): Pistache 0.4.25 answers `Connection: Close` to every request that

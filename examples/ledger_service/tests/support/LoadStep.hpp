@@ -11,7 +11,7 @@ struct LoadStep
 {
   std::uint64_t posted = 0;
   std::uint64_t failed = 0;
-  std::string failure; // the first failure's words, when one failed
+  std::string error; // the first error's words, when one failed
 };
 
 } // namespace ledger::test

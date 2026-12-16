@@ -90,7 +90,7 @@ There is **no closing `--<boundary>--` line**. The boundary is a static read onc
 #### 2.1.1 Amount computation (`UF.cpp:115-136`)
 
 1. `parameters.first` = requested funds in base currency (USD cents, from the client's `amount`/`currency`/`money_type`).
-2. `convertedFunds = ExchangeCalculator::fromBaseCurToPaymentCur(parameters.first, EUR)` → EUR cents, `std::lrint(usd/100 * rate * 100)` (`ExchangeCalculator.cpp:177-180`). Failure → section 5 "conversion failed".
+2. `convertedFunds = ExchangeCalculator::fromBaseCurToPaymentCur(parameters.first, EUR)` → EUR cents, `std::lrint(usd/100 * rate * 100)` (`ExchangeCalculator.cpp:177-180`). ServiceError → section 5 "conversion failed".
 3. `feeFunds = BasePp::calculateFee(db, convertedFunds, isDeposit=true, UnityFinance)`:
    `fee = ceil(x/(1-0.08) - x) + 35` cents (ratio from `deposit_fee_ratio`, plus the flat `deposit_fee_funds` added raw in cents, `BasePp.cpp:61-78`).
 4. `totalDepositAmount = converted + fee` (`UF.cpp:136`), sent as `"%.2f"` of `total/100.0`.
@@ -200,7 +200,7 @@ Full UF status vocabulary (strings, case-sensitive): `new, wait_accept, process,
 ### 3.7 Amounts on the webhook (`UF.cpp:390-414`)
 
 1. `currency = CurrencyTools::fromString(ik_cur)`; `amount = (money_t)(lexical_cast<double>(ik_am) * 100)` — **truncation**, not rounding.
-2. `baseCurrActualPaid = fromPaymentCurToBaseCur({RealMoney, currency}, amount)` (EUR→USD at the current rate). Failure → `DepositCurrencyConversionFailed` row, then 500.
+2. `baseCurrActualPaid = fromPaymentCurToBaseCur({RealMoney, currency}, amount)` (EUR→USD at the current rate). ServiceError → `DepositCurrencyConversionFailed` row, then 500.
 3. `baseCurrActualPaid -= latestRow.fee` (`UF.cpp:403-404`).
 4. `initialFunds = {latestRow.money_type, latestRow.currency, a}` — the base-currency amount recorded at link generation; `initialFeeFunds = {…, b}`.
 5. `baseCurrFunds = baseCurrActualPaid - b` (`UF.cpp:411-412`) — the fee is subtracted a second time.

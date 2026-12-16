@@ -1,6 +1,6 @@
 #include "billing/psps/p2pay/P2PayConversionFailure.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 
@@ -19,7 +19,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
   if (!amount || !zero)
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(internal("a conversion failure's amount is not Cents: " + std::to_string(cents)));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("a conversion failure's amount is not Cents: " + std::to_string(cents)));
   }
 
   NewPaymentTransactionData::Fields fields                  = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
@@ -34,7 +34,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
   return payments::record(tx, settings, *row.value);

@@ -1,6 +1,6 @@
 #include "billing/psps/test/TestRows.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 
@@ -23,7 +23,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> testRow(const boxpp::Uuid& uuid,
   const std::optional<billing_api::PspTxId> pspTxId     = pspTransactionId ? payments::pspTxId(*pspTransactionId) : std::nullopt;
   if (!cents || !noCents || (pspTransactionId && !pspTxId))
   {
-    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(
+    return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(
       billing::internal("a Test payment row refused its amount " + std::to_string(amount) + " or its provider id"));
   }
 

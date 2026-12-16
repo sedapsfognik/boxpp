@@ -12,7 +12,7 @@
 class CapturingOutboxWriter : public boxpp::OutboxWriter
 {
 public:
-  std::optional<boxpp::Failure> writeCall(const boxpp::NewOutboxCallData& call) noexcept override;
+  std::optional<boxpp::ServiceError> writeCall(const boxpp::NewOutboxCallData& call) noexcept override;
 
   std::vector<boxpp::NewOutboxCallData> calls = {};
 };

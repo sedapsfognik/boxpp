@@ -12,11 +12,11 @@ namespace ledger::test
 {
 
 // A transaction whose `failAt`-th storage call (counted across the whole posting) fails with
-// `fault` instead of reaching the in-memory storage.
+// `type` instead of reaching the in-memory storage.
 class FaultyTx final : public StorageTx
 {
 public:
-  FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, std::uint32_t failAt, boxpp::StorageFault fault) noexcept;
+  FaultyTx(std::unique_ptr<StorageTx> inner, std::uint32_t& calls, std::uint32_t failAt, boxpp::StorageErrorType type) noexcept;
   boxpp::StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
   boxpp::StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
   boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
@@ -34,12 +34,12 @@ public:
 
 private:
   bool failing() noexcept;
-  boxpp::StorageFailure failure() const noexcept;
+  boxpp::StorageError error() const noexcept;
 
   std::unique_ptr<StorageTx> inner_;
   std::uint32_t& calls_;
   std::uint32_t failAt_;
-  boxpp::StorageFault fault_;
+  boxpp::StorageErrorType fault_;
 };
 
 } // namespace ledger::test

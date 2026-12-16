@@ -44,7 +44,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql:
                                               });
   if (!existing.ok())
   {
-    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::failureOf(existing));
+    return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(boxpp::errorOf(existing));
   }
 
   if (*existing.value)
@@ -67,12 +67,12 @@ boxpp::StorageResult<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql:
                                                                                                                         });
   if (!stored.ok())
   {
-    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::failureOf(stored));
+    return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(boxpp::errorOf(stored));
   }
 
   if (!*stored.value)
   {
-    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Failed, "player_payment_method insert returned no row");
+    return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(boxpp::StorageErrorType::Unavailable, "player_payment_method insert returned no row");
   }
 
   return boxpp::StorageResult<PlayerPaymentMethodData>::of(**stored.value);
@@ -121,12 +121,12 @@ boxpp::StorageResult<PaymentTransactionData> BillingTx::appendRow(const NewPayme
         boxpp::firstModel<PaymentTransactionDataValidator>(inserted, "payment_transaction");
       if (!stored.ok())
       {
-        return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::failureOf(stored));
+        return boxpp::StorageResult<PaymentTransactionData>::ofError(boxpp::errorOf(stored));
       }
 
       if (!*stored.value)
       {
-        return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::StorageFault::Failed, "payment_transaction insert returned no row");
+        return boxpp::StorageResult<PaymentTransactionData>::ofError(boxpp::StorageErrorType::Unavailable, "payment_transaction insert returned no row");
       }
 
       return boxpp::StorageResult<PaymentTransactionData>::of(**stored.value);
@@ -155,7 +155,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow
       boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = boxpp::modelsFrom<PaymentTransactionDataValidator>(result, "payment_transaction");
       if (!rows.ok())
       {
-        return boxpp::StorageResult<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
+        return boxpp::StorageResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(rows));
       }
 
       if (rows.value->empty())
@@ -439,20 +439,20 @@ boxpp::StorageResult<void> BillingTx::updatePsp(const PspUpdate& update) noexcep
   const boxpp::StorageResult<std::optional<PspData>> current = psp(update.id());
   if (!current.ok())
   {
-    return boxpp::StorageResult<void>::fail(boxpp::failureOf(current));
+    return boxpp::StorageResult<void>::ofError(boxpp::errorOf(current));
   }
 
   const boxpp::StorageResult<std::vector<PspHintsData>> rows = hintsOf(update.id());
   if (!rows.ok())
   {
-    return boxpp::StorageResult<void>::fail(boxpp::failureOf(rows));
+    return boxpp::StorageResult<void>::ofError(boxpp::errorOf(rows));
   }
 
   const PspHintsData* const first = boxpp::firstOf(*rows.value);
   if (!*current.value || !first)
   {
-    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed,
-                                            "payment provider " + billing_api::toStringStd(update.id()) + " has no row or no hints row to update");
+    return boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Unavailable,
+                                               "payment provider " + billing_api::toStringStd(update.id()) + " has no row or no hints row to update");
   }
 
   const PspData& was = **current.value;

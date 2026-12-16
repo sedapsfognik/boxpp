@@ -1,6 +1,6 @@
 #include "billing/psps/fourbill/FourBillMercadoPagoIntegration.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/psps/fourbill/FourBillDeposits.hpp"
 #include "billing/psps/fourbill/FourBillPayouts.hpp"
 #include "billing/psps/fourbill/FourBillRouting.hpp"
@@ -24,7 +24,7 @@ boxpp::ServiceResult<DepositStarted> FourBillMercadoPagoIntegration::requestDepo
 {
   if (!gateway_)
   {
-    return boxpp::ServiceResult<DepositStarted>::fail(
+    return boxpp::ServiceResult<DepositStarted>::ofError(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "4bill has no settings (psps.fourbill)"));
   }
 
@@ -35,7 +35,7 @@ boxpp::ServiceResult<PspAnswer> FourBillMercadoPagoIntegration::requestWithdrawa
 {
   if (!gateway_)
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(internal("4bill has no settings (psps.fourbill)"));
+    return boxpp::ServiceResult<PspAnswer>::ofError(internal("4bill has no settings (psps.fourbill)"));
   }
 
   return requestPayout(billing_, *gateway_, tx, context);

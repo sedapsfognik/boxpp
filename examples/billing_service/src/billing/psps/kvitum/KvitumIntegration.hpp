@@ -36,10 +36,10 @@ private:
   /// POST /kvitum/deposit_webhook (today's AccountAPI::processKvitumDepositWebhook): the form read as
   /// received (KvitumForm), validated as a KvitumDepositCallback, and its `sign` checked with the secret key
   /// (today's checkSignatures, KvitumPp.cpp:350-361).
-  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's KvitumPp::processDepositWebhook: the row for the deposit the callback's shop_order_id names.
-  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::ServiceError> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
   BillingService& billing_;
 };

@@ -1,6 +1,6 @@
 #include "billing/ledger/LedgerPort.hpp"
 
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/clients/LedgerServicePublicClient.hpp"
 
 #include <boxpp/Fatal.hpp>
@@ -17,7 +17,7 @@ boxpp::ServiceResult<billing_api::Cents> LedgerPort::availableBalance(const bill
   const boxpp::ClientResult<PlayerBalances> balances = reads_.playerBalances({.player_id = player});
   if (!balances.ok() || !balances.data)
   {
-    return boxpp::ServiceResult<billing_api::Cents>::fail(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));
+    return boxpp::ServiceResult<billing_api::Cents>::ofError(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));
   }
 
   for (const AccountBalance& account : balances.data->accounts())

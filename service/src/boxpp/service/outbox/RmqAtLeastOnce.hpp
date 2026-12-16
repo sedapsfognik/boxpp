@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <optional>
 #include <string>
@@ -22,7 +22,7 @@ public:
   RmqAtLeastOnce(OutboxWriter& writer, std::string connection, std::optional<std::string> orderingKey) noexcept;
 
   /// Writes the publish (persistent, as RmqClient::publish's default); why it couldn't, otherwise.
-  std::optional<Failure> publish(const std::string& exchange, const std::string& routingKey, const std::string& message) const noexcept;
+  std::optional<ServiceError> publish(const std::string& exchange, const std::string& routingKey, const std::string& message) const noexcept;
 
   /// The client a publish names: "rmq/<connection>".
   static std::string clientOf(const std::string& connection) noexcept;

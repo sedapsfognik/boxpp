@@ -21,7 +21,7 @@ boxpp::ServiceResult<CardMasks> cardMasks(BillingService& billing, const billing
   const boxpp::StorageResult<std::vector<KycCardData>> cards = billing.storage().kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::ServiceResult<CardMasks>::fail(boxpp::failureOf(cards));
+    return boxpp::ServiceResult<CardMasks>::ofError(boxpp::errorOf(cards));
   }
 
   // TODO(billing): today the latest approved deposit is the newest by created_at (PD:474-481); here the newest by
@@ -30,7 +30,7 @@ boxpp::ServiceResult<CardMasks> cardMasks(BillingService& billing, const billing
     billing.storage().playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!approved.ok())
   {
-    return boxpp::ServiceResult<CardMasks>::fail(boxpp::failureOf(approved));
+    return boxpp::ServiceResult<CardMasks>::ofError(boxpp::errorOf(approved));
   }
 
   std::vector<billing_api::CardMask> masks;

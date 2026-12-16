@@ -40,7 +40,7 @@ private:
   using Row = std::vector<std::optional<std::string>>;
 
   /// One statement, its `parameters` bound ($1, $2, …; std::nullopt is NULL): its rows, or its failure
-  /// as guardedPostgres names one, by its SQLSTATE: a broken connection or a lock timeout Failed, a
+  /// as guardedPostgres names one, by its SQLSTATE: a broken connection or a lock timeout Unavailable, a
   /// deadlock or a serialization failure Retryable, a unique violation Duplicate, any other Rejected.
   StorageResult<std::vector<Row>> query(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept;
   /// The same for a statement whose rows aren't read (an UPDATE).

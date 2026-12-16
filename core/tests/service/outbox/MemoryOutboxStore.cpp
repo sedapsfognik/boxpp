@@ -41,7 +41,7 @@ StorageResult<std::int64_t> MemoryOutboxStore::add(const NewOutboxCallData& call
   });
   if (!row.model)
   {
-    return StorageResult<std::int64_t>::fail(StorageFault::Corrupt, row.error.value_or("refused"));
+    return StorageResult<std::int64_t>::ofError(StorageErrorType::Corrupt, row.error.value_or("refused"));
   }
 
   calls_.insert_or_assign(id, *row.model);
@@ -80,7 +80,7 @@ StorageResult<void> MemoryOutboxStore::markDelivered(const std::int64_t id) noex
   const auto found = calls_.find(id);
   if (found == calls_.end())
   {
-    return StorageResult<void>::fail(StorageFault::Failed, "no call " + std::to_string(id));
+    return StorageResult<void>::ofError(StorageErrorType::Unavailable, "no call " + std::to_string(id));
   }
 
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, std::nullopt));
@@ -93,7 +93,7 @@ StorageResult<void> MemoryOutboxStore::markRefused(const std::int64_t id, const 
   const auto found = calls_.find(id);
   if (found == calls_.end())
   {
-    return StorageResult<void>::fail(StorageFault::Failed, "no call " + std::to_string(id));
+    return StorageResult<void>::ofError(StorageErrorType::Unavailable, "no call " + std::to_string(id));
   }
 
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, reason));
@@ -106,7 +106,7 @@ StorageResult<void> MemoryOutboxStore::markRetry(const std::int64_t id, const st
   const auto found = calls_.find(id);
   if (found == calls_.end())
   {
-    return StorageResult<void>::fail(StorageFault::Failed, "no call " + std::to_string(id));
+    return StorageResult<void>::ofError(StorageErrorType::Unavailable, "no call " + std::to_string(id));
   }
 
   calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, error));

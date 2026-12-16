@@ -2,7 +2,7 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/storage/BillingStorage.hpp"
 #include "billing/transactions/PaymentGroups.hpp"
 #include "billing/transactions/ReportCsv.hpp"
@@ -49,7 +49,7 @@ bound(const std::optional<billing_api::DateText>& day, bool end, const std::opti
   {
     // TODO(billing): today an impossible date is read by std::get_time into whatever mktime makes of it
     // (UT:59-65); here it is a 400.
-    return boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>>::fail(badRequest("not a date: " + day->value()));
+    return boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>>::ofError(badRequest("not a date: " + day->value()));
   }
 
   return boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>>::of(time);
@@ -67,7 +67,7 @@ boxpp::ServiceResult<std::vector<PaymentTransactionData>> searched(BillingServic
   {
     // TODO(billing): today RequestTransactionsErrorCode::InvalidTimerange, an enum billing doesn't have; the 400
     // carries no code.
-    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::fail(badRequest("'time_from' is greater than 'time_to'"));
+    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::ofError(badRequest("'time_from' is greater than 'time_to'"));
   }
 
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
@@ -75,7 +75,7 @@ boxpp::ServiceResult<std::vector<PaymentTransactionData>> searched(BillingServic
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().allPlayerRows(player);
   if (!rows.ok())
   {
-    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::ofError(boxpp::errorOf(rows));
   }
 
   return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::of(latestOfPayments(*rows.value, from, to, searchedStatuses(search.statuses())));
@@ -103,13 +103,13 @@ boxpp::ServiceResult<TransactionPage> transactionPage(BillingService& billing, c
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = bound(search.to(), true, std::nullopt);
   if (!from.ok() || !to.ok())
   {
-    return boxpp::ServiceResult<TransactionPage>::fail(from.ok() ? *to.failure : *from.failure);
+    return boxpp::ServiceResult<TransactionPage>::ofError(from.ok() ? *to.error : *from.error);
   }
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
   if (!latest.ok())
   {
-    return boxpp::ServiceResult<TransactionPage>::fail(*latest.failure);
+    return boxpp::ServiceResult<TransactionPage>::ofError(*latest.error);
   }
 
   const std::uint64_t limit = std::min<std::uint64_t>(searchedLimit(search), limitMax);
@@ -129,7 +129,7 @@ transactionReport(BillingService& billing, const billing_api::PlayerId& player, 
   {
     // TODO(billing): today RequestTransactionsErrorCode::MaximumTransactionLimitFailed, an enum billing doesn't have;
     // the 400 carries no code.
-    return boxpp::ServiceResult<TransactionReport>::fail(badRequest("maximum transactions limit is: " + std::to_string(limitMax)));
+    return boxpp::ServiceResult<TransactionReport>::ofError(badRequest("maximum transactions limit is: " + std::to_string(limitMax)));
   }
 
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
@@ -139,13 +139,13 @@ transactionReport(BillingService& billing, const billing_api::PlayerId& player, 
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = bound(search.to(), true, now);
   if (!from.ok() || !to.ok())
   {
-    return boxpp::ServiceResult<TransactionReport>::fail(from.ok() ? *to.failure : *from.failure);
+    return boxpp::ServiceResult<TransactionReport>::ofError(from.ok() ? *to.error : *from.error);
   }
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
   if (!latest.ok())
   {
-    return boxpp::ServiceResult<TransactionReport>::fail(*latest.failure);
+    return boxpp::ServiceResult<TransactionReport>::ofError(*latest.error);
   }
 
   // TODO(billing): review — changed from today: today's formatter iterates the {data, meta} answer instead of its

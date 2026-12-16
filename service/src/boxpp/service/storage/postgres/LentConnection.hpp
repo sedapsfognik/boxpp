@@ -18,9 +18,9 @@
 namespace boxpp
 {
 
-/// A connection `lend` lends, of the database `database` names ("postgres 'notes'"): Failed, "<database>
+/// A connection `lend` lends, of the database `database` names ("postgres 'notes'"): Unavailable, "<database>
 /// is not connected" (notConnected()), when it lends none or there is no lender. What lending throws (a
-/// pool that opens its connections with sqlpp11, the ledger tests') is its StorageFailure
+/// pool that opens its connections with sqlpp11, the ledger tests') is its StorageError
 /// (guardedPostgres).
 StorageResult<PostgresConnectionGuard> lentConnection(std::string_view database, const PostgresConnectionGuard::Lender& lend) noexcept;
 

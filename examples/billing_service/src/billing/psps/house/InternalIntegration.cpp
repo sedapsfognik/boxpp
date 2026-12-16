@@ -2,8 +2,8 @@
 
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/house/InternalDepositOrder.hpp"
@@ -43,7 +43,7 @@ std::string conversionFailureText(const std::string& errorText) noexcept
 
 /// WithdrawalConversionToPaymentProviderCurrencyFailed (reason WithdrawalCurrencyToPpCurrencyConversionFail:
 /// the amount back to available) with `errorText`, inside the approval's transaction.
-std::optional<boxpp::Failure>
+std::optional<boxpp::ServiceError>
 recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& errorText) noexcept
 {
   const boxpp::ServiceResult<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
@@ -58,7 +58,7 @@ recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const Pay
                                                                           errorText);
   if (!row.ok())
   {
-    return row.failure;
+    return row.error;
   }
 
   return payments::record(tx,
@@ -69,7 +69,7 @@ recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const Pay
                             return ledger::withdrawalReturned(
                               stored, stored.amount().value(), billing_api::UpdateBalanceReason::WithdrawalCurrencyToPpCurrencyConversionFail);
                           })
-    .failure;
+    .error;
 }
 
 } // namespace
@@ -92,7 +92,7 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::ServiceResult<DepositStarted>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(latest));
       }
 
       // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,
@@ -101,7 +101,7 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
       // Today: InternalPp.cpp:181-197, DepositAPI.cpp:512-538.
       if (!latest.value->has_value())
       {
-        return boxpp::ServiceResult<DepositStarted>::fail(
+        return boxpp::ServiceResult<DepositStarted>::ofError(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + uuid.value()));
       }
 
@@ -109,7 +109,7 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
       const billing_api::TransactionType next     = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
       if (!depositOrderAllowed(previous, next))
       {
-        return boxpp::ServiceResult<DepositStarted>::fail(
+        return boxpp::ServiceResult<DepositStarted>::ofError(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, depositOrderRefusal(previous, next, uuid)));
       }
 
@@ -126,13 +126,13 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
                                                                               std::nullopt);
       if (!row.ok())
       {
-        return boxpp::ServiceResult<DepositStarted>::fail(*row.failure);
+        return boxpp::ServiceResult<DepositStarted>::ofError(*row.error);
       }
 
       const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
       if (!recorded.ok())
       {
-        return boxpp::ServiceResult<DepositStarted>::fail(*recorded.failure);
+        return boxpp::ServiceResult<DepositStarted>::ofError(*recorded.error);
       }
 
       return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
@@ -148,10 +148,10 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
 {
   // TODO(billing): the payout currency is UAH, hard-coded, whatever the provider's settings say; kept.
   // Today: InternalPp.cpp:77-82.
-  if (const std::optional<boxpp::Failure> refused =
+  if (const std::optional<boxpp::ServiceError> refused =
         checkPspCurrency(tx, billing_api::PspId::Internal, billing_api::Currency::UAH, "no payment provider currency match for player's withdraw currency"))
   {
-    return boxpp::ServiceResult<PspAnswer>::fail(*refused);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }
 
   const PaymentTransactionData& original = context.original_row();
@@ -161,16 +161,16 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
   {
     // TODO(billing): the reason after "to payment currency funds: " is billing's Exchange's text, not today's
     // ExchangeCalculator's. Today: InternalPp.cpp:84-90.
-    const std::string errorText = "to payment currency funds: " + converted.failure->message();
+    const std::string errorText = "to payment currency funds: " + converted.error->message();
     // TODO(billing): the conversion-failure row (and its return of the money) is written and then rolled back
     // with the whole approval: it is never stored, as today (its "own" guard is a nested no-op, bug M11).
     // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
-    if (const std::optional<boxpp::Failure> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
+    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
     {
-      return boxpp::ServiceResult<PspAnswer>::fail(*failed);
+      return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
     }
 
-    return boxpp::ServiceResult<PspAnswer>::fail(billing::internal(conversionFailureText(errorText)));
+    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal(conversionFailureText(errorText)));
   }
 
   // TODO(billing): no card is checked here, as today: the withdrawal request requires one for Internal.
@@ -179,7 +179,7 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
   return recordManualPayout(tx, billing_.settings(), context, billing_api::PspId::Internal, request);
 }
 
-std::optional<boxpp::Failure> InternalIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+std::optional<boxpp::ServiceError> InternalIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
   // The body boxpp validated before the handler took only the request: the same model, the same 400 text.
   const boxpp::CreateResult<InternalDepositWebhook> body = modelOfJson<InternalDepositWebhook, InternalDepositWebhookValidator>(request.body());

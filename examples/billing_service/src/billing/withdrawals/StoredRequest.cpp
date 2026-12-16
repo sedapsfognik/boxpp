@@ -1,7 +1,7 @@
 #include "billing/withdrawals/StoredRequest.hpp"
 
-#include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 
@@ -41,13 +41,13 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
   const nlohmann::json request = nlohmann::json::parse(stored, nullptr, false);
   if (request.is_discarded() || !request.is_object())
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request is not JSON"));
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("withdrawal " + original.uuid().value() + ": its stored request is not JSON"));
   }
 
   const std::optional<billing_api::PositiveCents> amount = billing_api::PositiveCents::create(original.amount().value()).value;
   if (!amount)
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
   }
 
   const boxpp::CreateResult<Funds> funds = FundsValidator::create({
@@ -57,7 +57,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
   });
   if (!funds.model)
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("withdrawal funds: " + funds.error.value_or("")));
   }
 
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
@@ -76,7 +76,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
   });
   if (!made.model)
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(
       internal("withdrawal " + original.uuid().value() + ": its stored request: " + made.error.value_or("")));
   }
 
@@ -94,7 +94,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfRow(const PaymentTransactionDat
 {
   if (!original.request_to_psp() || original.request_to_psp()->value().empty())
   {
-    return boxpp::ServiceResult<WithdrawalRequest>::fail(
+    return boxpp::ServiceResult<WithdrawalRequest>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_psp' data"));
   }
 

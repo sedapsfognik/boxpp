@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/models/psps/UnityFinanceDepositNotification.hpp"
 #include "generated/cpp/models/psps/UnityFinanceSettings.hpp"
 
@@ -27,10 +27,10 @@ boxpp::ServiceResult<UnityFinanceDepositNotification> notificationOf(const std::
 /// status, the paid amount in the base currency, the new row (approved: a credit of the amount requested at
 /// link generation; `fields` as the row's response) and the player's notification; the ledger posting after
 /// the commit. std::nullopt answers 200 empty; a failed conversion is answered after its row is committed.
-std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
-                                                    const UnityFinanceSettings& settings,
-                                                    const UnityFinanceDepositNotification& notification,
-                                                    const std::map<std::string, std::string>& fields,
-                                                    const boxpp::Uuid& uuid) noexcept;
+std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing,
+                                                         const UnityFinanceSettings& settings,
+                                                         const UnityFinanceDepositNotification& notification,
+                                                         const std::map<std::string, std::string>& fields,
+                                                         const boxpp::Uuid& uuid) noexcept;
 
 } // namespace billing::psps::unityfinance

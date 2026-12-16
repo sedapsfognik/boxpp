@@ -20,7 +20,7 @@ std::string processBody(const std::map<std::string, std::string>& fields, const 
 
 /// UnityFinance's process call (requestRedirectUrl, UnityFinancePp.cpp:458-525): POSTs the signed fields to
 /// base_url as multipart/form-data and expects 302 Found with a Location. Any other answer, or none, is a
-/// boxpp::Failure, Internal DepositPreparationFailed: today's code throws then, and the core writes the failed row.
+/// boxpp::ServiceError, Internal DepositPreparationFailed: today's code throws then, and the core writes the failed row.
 /// TODO(boxpp): the generated client can't send a multipart body nor read a header (UnityFinanceApi.yaml), so
 /// the call goes through the transport here.
 boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,

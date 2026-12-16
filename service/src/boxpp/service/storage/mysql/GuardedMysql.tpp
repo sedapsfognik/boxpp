@@ -2,7 +2,7 @@
 
 #include <exception>
 
-#include <boxpp/service/storage/mysql/MysqlFailures.hpp>
+#include <boxpp/service/storage/mysql/MysqlErrors.hpp>
 
 namespace boxpp
 {
@@ -16,7 +16,7 @@ StorageResult<T> guardedMysql(const std::string_view database, sqlpp::mysql::con
   }
   catch (const std::exception& error)
   {
-    return StorageResult<T>::fail(mysqlFailure(database, connection, error));
+    return StorageResult<T>::ofError(mysqlError(database, connection, error));
   }
 }
 
