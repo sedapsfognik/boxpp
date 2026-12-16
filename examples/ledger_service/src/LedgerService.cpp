@@ -132,8 +132,8 @@ bool LedgerService::onInit() noexcept
     return false;
   }
 
-  const ledger::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
-  const std::vector<std::string>* const differences              = ledger::valueOf(verified);
+  const boxpp::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
+  const std::vector<std::string>* const differences             = ledger::valueOf(verified);
   if (!differences)
   {
     spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(ledger::failureOf(verified)));
@@ -165,7 +165,7 @@ ledger::Ledger& LedgerService::engine() noexcept
   return ledger_;
 }
 
-ledger::StorageResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
 {
   return storage_->account(id);
 }
