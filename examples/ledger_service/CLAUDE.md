@@ -60,7 +60,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   never defines its own enum or numeric constant for them. A new account type or operation is a YAML
   value first, then the chart's description of it (`src/ledger/operations/chart/StandardCatalog.cpp`).
 - **Nothing in the ledger throws.** Operations that can refuse return `Result<JournalEntrySpec>`,
-  postings a `PostingOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
+  postings a `PostingOutcome`, reads and the storage a `StorageResult`; sqlpp11's
   exceptions are caught at one boundary, `ledger/storage/detail/SqlppBoundary.hpp` (`guarded()`,
   `try // nothrow: sqlpp11`) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined

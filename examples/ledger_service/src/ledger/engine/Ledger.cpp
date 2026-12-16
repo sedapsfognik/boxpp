@@ -390,42 +390,42 @@ PostingResult Ledger::closeAccount(const Account& account) noexcept
     .result();
 }
 
-ReadResult<Cents> Ledger::balanceOf(const Account& account) const noexcept
+StorageResult<Cents> Ledger::balanceOf(const Account& account) const noexcept
 {
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return ReadResult<Cents>::fail(StorageFault::Failed, notReady(catalog_));
+    return StorageResult<Cents>::fail(StorageFault::Failed, notReady(catalog_));
   }
 
   const StorageResult<std::optional<AccountData>> read = storage->findAccount(account);
   const std::optional<AccountData>* const found        = valueOf(read);
   if (!found)
   {
-    return ReadResult<Cents>::fail(failureOf(read));
+    return StorageResult<Cents>::fail(failureOf(read));
   }
 
-  return ReadResult<Cents>::of(*found ? (*found)->balance() : asCents(0));
+  return StorageResult<Cents>::of(*found ? (*found)->balance() : asCents(0));
 }
 
-ReadResult<std::optional<AccountData>> Ledger::account(const Account& account) const noexcept
+StorageResult<std::optional<AccountData>> Ledger::account(const Account& account) const noexcept
 {
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return ReadResult<std::optional<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
+    return StorageResult<std::optional<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
   }
 
   return storage->findAccount(account);
 }
 
-ReadResult<std::vector<AccountData>>
+StorageResult<std::vector<AccountData>>
 Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig) const noexcept
 {
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return ReadResult<std::vector<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
+    return StorageResult<std::vector<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
   }
 
   std::vector<AccountType> types;
@@ -439,14 +439,14 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
 
   if (types.empty())
   {
-    return ReadResult<std::vector<AccountData>>::of({});
+    return StorageResult<std::vector<AccountData>>::of({});
   }
 
   const StorageResult<std::vector<AccountData>> read = storage->accountsOfOwner(owner, types);
   const std::vector<AccountData>* const accounts     = valueOf(read);
   if (!accounts)
   {
-    return ReadResult<std::vector<AccountData>>::fail(failureOf(read));
+    return StorageResult<std::vector<AccountData>>::fail(failureOf(read));
   }
 
   std::vector<AccountData> matching;
@@ -458,23 +458,23 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
     }
   }
 
-  return ReadResult<std::vector<AccountData>>::of(std::move(matching));
+  return StorageResult<std::vector<AccountData>>::of(std::move(matching));
 }
 
-ReadResult<std::optional<JournalEntryId>>
+StorageResult<std::optional<JournalEntryId>>
 Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return ReadResult<std::optional<JournalEntryId>>::fail(StorageFault::Failed, notReady(catalog_));
+    return StorageResult<std::optional<JournalEntryId>>::fail(StorageFault::Failed, notReady(catalog_));
   }
 
   const StorageResult<std::vector<AccountData>> read = storage->accountsOfOwner(owner, {type});
   const std::vector<AccountData>* const accounts     = valueOf(read);
   if (!accounts)
   {
-    return ReadResult<std::optional<JournalEntryId>>::fail(failureOf(read));
+    return StorageResult<std::optional<JournalEntryId>>::fail(failureOf(read));
   }
 
   std::vector<AccountId> ids;
@@ -487,30 +487,30 @@ Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const
   return storage->latestJournalEntryOf(ids, ledgerOperation);
 }
 
-ReadResult<std::optional<JournalEntryData>> Ledger::journalEntry(const JournalEntryId& id) const noexcept
+StorageResult<std::optional<JournalEntryData>> Ledger::journalEntry(const JournalEntryId& id) const noexcept
 {
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return ReadResult<std::optional<JournalEntryData>>::fail(StorageFault::Failed, notReady(catalog_));
+    return StorageResult<std::optional<JournalEntryData>>::fail(StorageFault::Failed, notReady(catalog_));
   }
 
   return storage->journalEntry(id);
 }
 
-ReadResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const JournalEntryLink& link) const noexcept
+StorageResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const JournalEntryLink& link) const noexcept
 {
   Storage* const storage = liveStorage();
   if (!storage)
   {
-    return ReadResult<std::vector<JournalEntryData>>::fail(StorageFault::Failed, notReady(catalog_));
+    return StorageResult<std::vector<JournalEntryData>>::fail(StorageFault::Failed, notReady(catalog_));
   }
 
   const StorageResult<std::vector<JournalEntryId>> read = storage->journalEntriesByLink(link);
   const std::vector<JournalEntryId>* const ids          = valueOf(read);
   if (!ids)
   {
-    return ReadResult<std::vector<JournalEntryData>>::fail(failureOf(read));
+    return StorageResult<std::vector<JournalEntryData>>::fail(failureOf(read));
   }
 
   std::vector<JournalEntryData> journalEntries;
@@ -521,7 +521,7 @@ ReadResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const Jou
     const std::optional<JournalEntryData>* const found         = valueOf(entry);
     if (!found)
     {
-      return ReadResult<std::vector<JournalEntryData>>::fail(failureOf(entry));
+      return StorageResult<std::vector<JournalEntryData>>::fail(failureOf(entry));
     }
 
     if (*found)
@@ -530,7 +530,7 @@ ReadResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const Jou
     }
   }
 
-  return ReadResult<std::vector<JournalEntryData>>::of(std::move(journalEntries));
+  return StorageResult<std::vector<JournalEntryData>>::of(std::move(journalEntries));
 }
 
 } // namespace ledger

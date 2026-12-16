@@ -165,7 +165,7 @@ ledger::Ledger& LedgerService::engine() noexcept
   return ledger_;
 }
 
-ledger::ReadResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
+ledger::StorageResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
 {
   return storage_->account(id);
 }

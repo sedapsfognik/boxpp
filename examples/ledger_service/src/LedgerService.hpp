@@ -197,7 +197,7 @@ private:
   // The engine.
   ledger::Ledger& engine() noexcept;
   // An account by its row id (the journal names accounts by id), committed data.
-  ledger::ReadResult<std::optional<AccountData>> storedAccount(const ledger::AccountId& id) noexcept;
+  ledger::StorageResult<std::optional<AccountData>> storedAccount(const ledger::AccountId& id) noexcept;
   // Every account the transfers of a stored journal entry (`named` in the words) name by row id,
   // read into `accounts`. Why the entry can't be shown, or nullopt.
   std::optional<std::string>

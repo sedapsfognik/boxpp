@@ -16,7 +16,7 @@ Paths are from the service's root (`examples/ledger_service`); `src/` is the inc
 
 | Path | Contents |
 | --- | --- |
-| `src/ledger/core` | The vocabulary, pure: `ProtocolTypes.hpp` (the protocol's enums and strong types by the ledger's names), `AsCents.hpp` (any amount, or what arithmetic on amounts gives, as a `Cents`), the results (`Result`, `StorageResult`, `ReadResult`, `StorageStatus`, and `asResult`/`expectValid`/`valueOf`/`failureOf`), the words for people (`TextForPeople.hpp`), the catalog (owner/ref/link types, account types, operations and what each allows, balance links; `check()` holds a journal entry against it before any I/O), the request hash, `JournalEntrySpec` with its `Planner` and `BalanceView`. |
+| `src/ledger/core` | The vocabulary, pure: `ProtocolTypes.hpp` (the protocol's enums and strong types by the ledger's names), `AsCents.hpp` (any amount, or what arithmetic on amounts gives, as a `Cents`), the results (`Result`, `StorageResult`, `StorageStatus`, and `asResult`/`expectValid`/`valueOf`/`failureOf`), the words for people (`TextForPeople.hpp`), the catalog (owner/ref/link types, account types, operations and what each allows, balance links; `check()` holds a journal entry against it before any I/O), the request hash, `JournalEntrySpec` with its `Planner` and `BalanceView`. |
 | `src/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads), one posting's steps (`detail/PostingRun`), and the storage port (`Storage`, `StorageReader`, `StorageTx`). |
 | `src/ledger/storage` | `pg::PostgresStorage` (sqlpp11), its parts in `storage/detail/`. The in-memory storage, the differential tests' oracle, is test code: `tests/support/MemoryStorage.hpp`. |
 | `src/ledger/operations` | What every operation builds with (`Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp`, `JournalEntries.hpp`), the standard chart (`chart/`), and the operation modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`), each a `<Module>Operations.hpp` and one `<LedgerOperation>.cpp` per operation beside the module's helpers. Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
@@ -71,7 +71,7 @@ narrowed back to an ancestor only with `XValidator::toAncestor()` (`AccountDataV
 ## How a posting works
 
 Nothing in the library throws (boxpp's error model): an operation that can refuse returns
-`Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read a `ReadResult`, the storage a
+`Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read and the storage a
 `StorageResult` with a `StorageFault`. sqlpp11's exceptions are caught at one boundary, `storage/detail/SqlppBoundary.hpp`.
 
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
