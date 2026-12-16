@@ -59,7 +59,11 @@
     "username": "guest",
     "password": "guest",
     "tls": false,
-    "heartbeat": 60
+    "heartbeat": 60,
+    "loop_pause": 2,
+    "publish_timeout": 5000,
+    "reconnect_first_backoff": 1000,
+    "reconnect_max_backoff": 30000
   },
   "ledger_admin": {
     "base_url": "http://127.0.0.1:9181",

@@ -311,6 +311,22 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   fails) when Pistache can't bind or serve.
 - `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own
   threads.
+- **AMQP-CPP is called only on its connection's loop thread** (`RmqClient`, `rmq/RmqClient.cpp`): the
+  consumers' callbacks, and the acks, nacks and response publishes they make, run there already; a
+  `publish()` from any other thread (an outbox delivery on a request's thread) is handed to the loop
+  thread, which wakes for it, and waits for it to be taken. Never call the channel or the connection
+  from another thread: concurrent publishes interleave their frames and the broker closes the
+  connection. While the channel is closed `publish()` answers false (the outbox retries).
+- **A publish is confirmed**: the channel is in confirm mode, and `publish()` off the loop thread answers
+  true only once the broker acked it (`RmqSettings.publish_timeout` at most); a nack, a lost channel or
+  no ack in time answers false and the outbox sends it again, so a consumer may get a message twice. A
+  publish on the loop thread (a consumer's response) can't wait for its own ack and answers whether it
+  was sent.
+- **A lost RabbitMQ connection comes back by itself**: the client records every exchange, queue,
+  binding and consumer it declared, and when the broker closes the channel or the connection (or
+  refuses it at start), its loop thread opens a new one after a backoff (`reconnect_first_backoff`,
+  doubling to `reconnect_max_backoff`) and declares all of it again. The loop's timings are the
+  connection's settings (`RmqSettings`), never constants.
 - The Telegram client sends and reads the Bot API only as models
   (`service/telegram/*.yaml`, `boxpp_service_telegram`), through their generated
   validators: no hand-read JSON, no try/catch. A field boxpp needs is required; the

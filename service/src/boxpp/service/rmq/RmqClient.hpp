@@ -2,16 +2,23 @@
 
 #include <amqpcpp.h>
 #include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <deque>
 #include <functional>
+#include <future>
+#include <map>
 #include <memory>
 #include <mutex>
-#include <queue>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <amqpcpp/libevent.h>
 #include <event2/event.h>
 #include <settings/RmqSettings.hpp>
+
+#include <condition_variable>
 
 namespace boxpp
 {
@@ -24,6 +31,25 @@ namespace boxpp
  * client runs its event loop on its own thread from then on, delivering
  * messages to the consumers and sending publishes and acks — and stop() /
  * disconnect() / the destructor, which stop the loop and join the thread.
+ *
+ * AMQP-CPP's connection and channel are not thread-safe: once the loop runs, every
+ * call into them happens on the loop thread. The consumers' callbacks (and the
+ * acks, nacks and response publishes they make) already run there; publish() from
+ * any other thread (a request's outbox delivery) is handed to the loop thread and
+ * waits for it, so publishes from many threads never interleave their frames.
+ *
+ * The channel is in confirm mode: a publish off the loop thread answers true only once the broker
+ * confirmed it (at most the settings' publish_timeout), so what the outbox marks delivered is the
+ * broker's. A nack, a lost channel or no confirm in time answers false and the outbox sends it again
+ * (a consumer may get a message twice: at least once). A publish on the loop thread (a consumer's
+ * response) can't wait for its own confirm, which only the loop reads: it answers whether it was sent.
+ *
+ * The client remembers what it declared (exchanges, queues, bindings, consumers). When the broker
+ * closes the channel or the connection, or refuses it at start (still starting), the loop thread
+ * opens a new connection after a backoff (the settings' reconnect_first_backoff, doubling to
+ * reconnect_max_backoff) and declares all of it again, consumers included; publish() answers false
+ * meanwhile, so the outbox keeps what it couldn't send. The loop's timings are the connection's
+ * settings (RmqSettings).
  */
 class RmqClient
 {
@@ -87,11 +113,17 @@ public:
 
   /**
    * @brief Publish a message to an exchange
+   *
+   * From any thread. Off the loop thread, the publish is handed to it and this waits until
+   * the broker confirmed it (at most the settings' publish_timeout).
    * @param exchange Exchange name
    * @param routingKey Routing key
    * @param message Message content
    * @param persistent Whether the message survives broker restart
-   * @return true if successful
+   * @return true when the broker confirmed the message (on the loop thread or before
+   *         start(): when it was sent); false when not connected, while the channel is
+   *         down (the loop thread reconnects), when the broker refused it, or when no
+   *         confirm came in time: the caller keeps the message, the outbox retries it
    */
   bool publish(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent = true) noexcept;
 
@@ -151,8 +183,85 @@ public:
   const std::string& name() const noexcept;
 
 private:
-  // The event loop, run by loopThread_ until stop().
+  // What declareExchange, declareQueue, bindQueue and consume asked for, declared again on every new
+  // connection.
+  struct ExchangeDeclaration
+  {
+    std::string name;
+    std::string type;
+    bool durable;
+    bool autoDelete;
+  };
+
+  struct QueueDeclaration
+  {
+    std::string name;
+    bool durable;
+    bool exclusive;
+    bool autoDelete;
+  };
+
+  struct QueueBinding
+  {
+    std::string queue;
+    std::string exchange;
+    std::string routingKey;
+  };
+
+  struct Consumer
+  {
+    std::string queue;
+    MessageCallback onMessage;
+    ErrorCallback onError;
+    bool autoAck;
+  };
+
+  // A publish handed to the loop thread, and where its result goes.
+  struct PendingPublish
+  {
+    std::string exchange;
+    std::string routingKey;
+    std::string message;
+    bool persistent;
+    std::promise<bool> taken;
+  };
+
+  // The event loop, run by loopThread_ until stop(): it runs the handed publishes, then
+  // AMQP-CPP's ready events, then waits (at most the settings' loop_pause) for the next publish.
   void eventLoop() noexcept;
+
+  // The publish itself, on the thread that may call AMQP-CPP: its delivery tag on the current
+  // channel (what the broker's confirm names), or 0 when it wasn't sent.
+  std::uint64_t publishNow(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent) noexcept;
+
+  // The broker confirmed (taken) or refused the publish `deliveryTag`, or every one up to it.
+  void confirm(std::uint64_t deliveryTag, bool multiple, bool taken) noexcept;
+
+  // Answers false to every publish still waiting for its confirm (its channel is gone).
+  void failUnconfirmed() noexcept;
+
+  // Runs the publishes handed so far, on the loop thread.
+  void runPendingPublishes() noexcept;
+
+  // Answers false to the publishes still waiting (the loop stopped).
+  void failPendingPublishes() noexcept;
+
+  // A new connection and its channel from the settings (connect(), and every reconnect on the loop
+  // thread); the channel's callbacks act only while it is the current one (channelGeneration_).
+  bool openChannel() noexcept;
+
+  // On the loop thread: a lost channel is replaced once its backoff is over, and every declaration
+  // made again.
+  void reconnectIfDue() noexcept;
+
+  // Declares again everything declared so far, on the current channel.
+  void declareAll() noexcept;
+
+  // The declarations themselves, on the current channel.
+  bool applyExchange(const ExchangeDeclaration& exchange) noexcept;
+  bool applyQueue(const QueueDeclaration& queue) noexcept;
+  bool applyBinding(const QueueBinding& binding) noexcept;
+  bool applyConsumer(const Consumer& consumer) noexcept;
 
   std::string name_;
   RmqSettings::CPtr settings_;
@@ -163,9 +272,32 @@ private:
   std::unique_ptr<AMQP::TcpChannel> channel_;
 
   bool connected_;
+  std::atomic<bool> channelOpen_;
   std::atomic<bool> running_;
   std::thread loopThread_;
+  std::atomic<std::thread::id> loopThreadId_; // set by the loop thread itself, so no caller reads loopThread_ while start() assigns it
   std::mutex mutex_;
+
+  std::deque<std::shared_ptr<PendingPublish>> pending_;
+  std::mutex pendingMutex_;
+  std::condition_variable wake_;
+
+  // How long the loop waits for a publish before it looks at the socket again (the
+  // 10 ms the loop always slept between turns), and how long a publish waits for the loop.
+  std::vector<ExchangeDeclaration> exchanges_;
+  std::vector<QueueDeclaration> queues_;
+  std::vector<QueueBinding> bindings_;
+  std::vector<Consumer> consumers_;
+  std::mutex declarationsMutex_;
+
+  // The current channel's number: a callback of an older channel finds it changed and does nothing.
+  std::atomic<std::uint64_t> channelGeneration_;
+  // Only the loop thread reads and writes these once it runs.
+  std::chrono::steady_clock::time_point nextReconnect_;
+  std::chrono::milliseconds reconnectBackoff_;
+  std::uint32_t reconnectAttempts_;
+  std::uint64_t publishedTag_;                                           // the current channel's last delivery tag
+  std::map<std::uint64_t, std::shared_ptr<PendingPublish>> unconfirmed_; // by delivery tag
 };
 
 } // namespace boxpp

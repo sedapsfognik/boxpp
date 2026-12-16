@@ -24,6 +24,27 @@ properties:
   heartbeat:
     type: u16
     description: Heartbeat interval in seconds
+  loop_pause:
+    type: ms
+    minimum: 1
+    description: >
+      How long the connection's loop waits for a publish before it reads the socket again, in milliseconds.
+      A publish wakes it at once; a broker's confirm or a consumed message waits for the next turn, so this
+      bounds their latency (1-10)
+  publish_timeout:
+    type: ms
+    minimum: 1
+    description: >
+      How long a publish waits for the broker to confirm it, in milliseconds. Unconfirmed in time, it answers
+      false (the outbox sends it again: the consumer may get it twice)
+  reconnect_first_backoff:
+    type: ms
+    minimum: 1
+    description: How long the client waits before its first reconnect after losing the connection, in milliseconds
+  reconnect_max_backoff:
+    type: ms
+    minimum: 1
+    description: The longest it waits between reconnects, in milliseconds (the wait doubles up to it)
   exchange_type:
     type: optional<string>
     maxLength: 16
