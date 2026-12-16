@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 #include <system_error>
 
