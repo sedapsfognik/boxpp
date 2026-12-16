@@ -49,6 +49,45 @@ ingress.
 | D21 | **The settings are one model** (owner, 2026-12-15, docs/proposals/SETTINGS.md): `BillingSettings` derives from the generated `BillingServiceSettingsBase` (`public_http`, `admin_http`, `callbacks_http`, `billing_postgres`, `events_rmq`); the settings JSON is that model, flat (no `service` section, no named lists) and refuses unknown keys; `main()` reads it and builds `BillingService(const BillingSettings&)`; `settings()` replaces `serviceSettings()` | The generic `Settings` + `validate()` | One model is the proof the settings are complete; a misspelt resource is a read error. Behaviour unchanged; the settings file's shape changed. |
 | D22 | **At-least-once calls replace billing's outboxes** (owner, 2026-12-15, ../../docs/proposals/OUTBOX.md): every ledger posting is `tx.ledgerAtLeastOnce(payment).httpAdminPost…({request})` (LedgerRequests returns a `LedgerPosting` that `payments::record` writes with the row; the payment's uuid is the ordering key) and every event `tx.eventsAtLeastOnce().publish(exchange, routingKey, json)`, both rows of boxpp's `boxpp_outbox`, delivered by boxpp right after the commit (`SqlTransaction` begun with BillingService's `boxpp::Outbox`) and retried by boxpp's own job (`BillingSettings.outbox`: interval 2 s, batch 100). The ledger's 207 is judged by `ledger/LedgerVerdicts` (Posted/AlreadyPosted/NothingToPost delivered, Unavailable/RetryTransaction retried, the rest refused, as `LedgerPort::post` did); `BillingService::onRefused` closes a refused withdrawal hold (`withdrawals/RefusedHold`). Gone: `ledger_posting`, `event_outbox` (migration `…_at_least_once`), `LedgerOutbox` (deliver, deliverFor, deliverPending), `LedgerPort::post`, `chron/ledger_outbox`, `chron/event_outbox`, the models, enums and types only they used. **No data is moved: nothing is in production.** `BillingTx` holds the ledger admin client and the `events` connection to make the two forms (`storage/`), so the 35 call sites that build a posting from a row stay as they were | Pass `BillingService&` (or the clients) to every function that records a row: ~60 call sites that take only `settings` | Changes in behaviour, all small: (1) a hold the ledger refuses at once is closed by `onRefused` like a late one, so its row's response is "the ledger refused the hold: <reason>" instead of `settleRequest`'s "not enough money of type …" text (settleRequest reads that row back and answers today's Internal failure, its log text built as before); (2) a commit delivers only the calls it wrote: older pending postings of the same payment wait for the retry job (deliverFor sent them too); (3) a 4xx from the ledger other than 401/403/408/429 is refused (boxpp's default; before, any non-207 was retried), a 401/403 is retried; (4) `chron/ledger_outbox` (5 s) and `chron/event_outbox` (2 s) are one job, every `outbox.interval`, and like every chron job it runs only where `base.chron_enabled`; (5) the event's routing key and payload are no longer limited to the old columns' sizes. Every TODO(billing) is kept (the deposit hold/release/refund/charge-back one moved to LedgerRequests.hpp; settleRequest's two stay). |
 
+## End-to-end and load test (2026-12-16, taken while the owner was away)
+
+The owner asked for test PSPs that emulate today's providers and a load test of billing connected to the ledger
+on DigitalOcean, the whole cycle (Terraform, deploy, the ledger link, performance), with decisions recorded for
+later. Branch `feature/billing-load`, PR #26. Results are in PR #26's description.
+
+| # | Decision | Alternative not taken | Why |
+| --- | --- | --- | --- |
+| L1 | **The test PSPs are a separate fake server** (`tests/psp_emulator`) that billing's real integrations call, not new `PspIntegration`s inside billing | "Test" integrations in billing, like PspId 6 | Only an outside fake exercises billing's real provider code: the generated clients, the signing transports, the webhooks' signature checks, the status mapping. |
+| L2 | **Python (aiohttp) for the emulator**, its signatures tested on billing's own C++ test vectors | A boxpp service generated from `protocol/spec/clients/*.yaml` | Webhooks need the providers' signing schemes and raw bodies; a fake is test tooling, written in an hour and changed often. The client specs stay the one contract; a boxpp server of them is a good later step (they'd be proven from both sides). |
+| L3 | **Emulated: the providers live today** — P2Pay (9), Payplay (16), FourBill Pix (13) and Mercado Pago (17), Payplace IBAN (18) and Apple/Google Pay (20) | The 8 archived ones; Payplace Card (19, archived, a chron preauth flow) | The test is of what runs in production. |
+| L4 | **The emulator also fakes account_service** (profile with KYC, a limit check that allows all), **the exchange-rate API** and account_service's events consumer | Deploying account_service | Its billing endpoints don't exist (D6); billing can't take a deposit without them. The events queue proves billing's events leave. |
+| L5 | **Outcomes are picked by the payment's id** (md5 bucket: 5 % declined, 5 % final webhook sent twice), the deposit link says `outcome=…` | Random, or k6 telling the emulator | The load test knows what each flow must end in, so it checks every one. |
+| L6 | **Realistic flows**: pending statuses before the final one, webhooks after the provider's answer with a delay (0.3–0.5 s), retried on 5xx | Final webhook at once | That's what billing gets in production, and the order matters (a payout's call runs inside billing's approval transaction). FourBill's pending nudge is off in the load runs (F1). |
+| L7 | **Deposits in USD; `tests/load/seed.sql` adds Payplace's USD hints** (18, 20) | UAH deposits | Every provider converts from the base currency only (`Exchange::fromBaseToPsp`); the seeded Payplace hints are UAH only, so a USD deposit is refused. See Q7. |
+| L8 | **One template for the PSPs' settings** (`tests/load/psps.json.tftpl`) rendered for billing and the emulator: by `local_settings.py` locally, by Terraform's `templatefile` on DigitalOcean; secrets and P2Pay's EC key pair made at deploy time | Two copies | The keys and URLs can't drift; no secret is committed. |
+| L9 | **Billing gets its own managed PostgreSQL** (`ledger-staging-billing`, db-s-2vcpu-4gb, ~$60/month) in the ledger's VPC, and its own RabbitMQ in namespace `billing`; billing runs in the ledger's DOKS cluster | Billing's database on the ledger's cluster | A database per service (boxpp's rule), and the same plan as the ledger's so a load test shows which saturates first. **Destroy it after the tests** unless it is wanted (`infra/digitalocean/README.md`). |
+| L10 | **Billing's stacks read the ledger's** (`terraform_remote_state`: the cluster, the registry, the ledger's endpoints and API keys) | One stack for both | The services are deployed apart and connected by outputs, as two teams would. |
+| L11 | **Images from a GitHub workflow** (`billing-image.yml`: billing-service and psp-emulator, amd64) | Building on the Mac | The Mac is arm64 (as for the ledger). |
+| L12 | **The ledger on staging moved to 4f7cd35** (develop's ledger, the same code as this branch) and its cloud stack's outputs were refreshed (the old `name` in DbSettings made the new image refuse its settings) | Keep 6bba100 | Billing's ledger client is generated from the ledger's spec at this commit. |
+| L13 | **Fixed in boxpp**: `service-environment` and `local-environment` didn't parse since #19 (`merge(list..., {...})`) | — | No service could be planned from develop. |
+
+Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime changes want the owner's design):
+
+- **F1 (high) — FourBill Mercado Pago credits a negative amount after a pending nudge** (`FourBillDepositWebhook.cpp`,
+  `recordStatus`, bug 7 kept from `MP.cpp:590-599`). The fee in ARS cents is converted as USD: $40 → the approved row is
+  −311 831 cents with a 316 130 fee; the webhook answers 200, the player sees "approved", and **no ledger posting is
+  written**. Pix is credited 3 493 instead of 4 000. Whether today's FourBill sends a pending callback decides if
+  production has it now.
+- **F2 (high) — RabbitMQ.** A boxpp service whose broker refuses the first connection (still starting) never connects
+  again (both the ledger's `payments` and billing's `events`), and billing's outbox then marks every event
+  `Delivered` (`RmqClient::publish` answers true on a dead channel): 37 of 37 events lost in the first local run, silently.
+  Publishing to an exchange nobody declared closes the channel the same way; billing declares none (the emulator's
+  account_service consumer does here).
+- **F3 — Payplay's `DECLINED` deposit webhook is refused** (400 IncorrectDepositWebhookStatus): a declined top-up stays
+  open in billing for ever.
+- **F4 — Payplace IBAN payouts go only to the deposit's sender IBAN** (`WithdrawalCardNotMatchingDeposit` otherwise):
+  correct, noted because the load test had to learn it.
+
 ## Owner's review notes (2026-12-14, during the port)
 
 - Done: `ProviderTxId` → `PspTxId`, `ProviderName` → `PspName`, `FeeRatio` → `PspFeeRatio`;
@@ -70,6 +109,12 @@ ingress.
 - Q4 Should the archived providers (InterKassa, GumBallPay, Kvitum, MonoFop, InternalCrypto, UnityFinance,
   InsideEx, PayplaceCard) be ported at all? They are, as asked; deleting them is cheap.
 - Q5 (D16) The security findings (S1-S7) are public with this branch: fix S1 in account_service first?
+- Q6 (F1) Fix FourBill's fee conversion now (it is a money bug), or keep today's behaviour until the port is live?
+- Q7 (L7) Should Payplace get USD hints for real (every deposit is requested in USD), or should deposits be requested
+  in the PSP's currency?
+- Q8 (F2) boxpp's RabbitMQ: reconnect with backoff, and a publish on a dead channel answered as not delivered (so the
+  outbox retries)? And should a service declare the exchanges it publishes to?
+- Q9 (L9) Keep billing's staging database after the load test, or destroy it?
 
 ## Moving the data
 
