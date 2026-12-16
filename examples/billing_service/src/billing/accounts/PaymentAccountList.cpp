@@ -43,8 +43,7 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
 
 boxpp::Outcome<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods =
-    boxpp::Outcome<std::vector<PlayerPaymentMethodData>>::of(billing.storage().paymentMethods(player));
+  const auto methods = boxpp::Outcome<std::vector<PlayerPaymentMethodData>>::of(billing.storage().paymentMethods(player));
   if (!methods.ok())
   {
     return boxpp::Outcome<PaymentAccounts>::fail(*methods.failure);

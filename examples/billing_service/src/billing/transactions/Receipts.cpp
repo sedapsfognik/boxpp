@@ -16,7 +16,7 @@ namespace billing::transactions
 
 boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().history(uuid));
+  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().history(uuid));
   if (!rows.ok())
   {
     return boxpp::Outcome<ReceiptRef>::fail(*rows.failure);

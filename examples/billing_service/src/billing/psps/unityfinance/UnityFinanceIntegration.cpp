@@ -85,8 +85,7 @@ std::map<std::string, std::string> formOf(const UnityFinanceProcessRequest& requ
 /// nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::Failure> checkCurrencies(BillingService& billing) noexcept
 {
-  const boxpp::Outcome<std::vector<PspHintsData>> hints =
-    boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().hintsOf(billing_api::PspId::UnityFinance));
+  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().hintsOf(billing_api::PspId::UnityFinance));
   if (!hints.ok())
   {
     return *hints.failure;
@@ -116,7 +115,7 @@ std::optional<boxpp::Failure> checkCurrencies(BillingService& billing) noexcept
 /// (nuance 4); right only while the provider row's currency is EUR.
 boxpp::Outcome<std::int64_t> feeOf(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::Outcome<std::optional<PspData>> psp = boxpp::Outcome<std::optional<PspData>>::of(billing.storage().psp(billing_api::PspId::UnityFinance));
+  const auto psp = boxpp::Outcome<std::optional<PspData>>::of(billing.storage().psp(billing_api::PspId::UnityFinance));
   if (!psp.ok())
   {
     return boxpp::Outcome<std::int64_t>::fail(*psp.failure);

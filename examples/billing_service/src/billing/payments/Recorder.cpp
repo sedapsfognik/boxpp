@@ -9,7 +9,7 @@ namespace billing::payments
 boxpp::Outcome<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept
 {
-  const boxpp::Outcome<PaymentTransactionData> stored = boxpp::Outcome<PaymentTransactionData>::of(tx.appendRow(row));
+  const auto stored = boxpp::Outcome<PaymentTransactionData>::of(tx.appendRow(row));
   if (!stored.ok())
   {
     return stored;

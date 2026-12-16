@@ -23,16 +23,14 @@ boxpp::Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
                                                        std::chrono::system_clock::time_point now) noexcept
 {
   const Funds& requested = request.funds();
-  const boxpp::Outcome<std::optional<PspHintsData>> hints =
-    boxpp::Outcome<std::optional<PspHintsData>>::of(tx.hints(request.psp_id(), requested.currency_id()));
+  const auto hints       = boxpp::Outcome<std::optional<PspHintsData>>::of(tx.hints(request.psp_id(), requested.currency_id()));
   if (!hints.ok())
   {
     return boxpp::Outcome<DepositLimitVerdict>::fail(*hints.failure);
   }
 
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows =
-    boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.playerRows(player, transactions::depositTypes(), std::nullopt));
+  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.playerRows(player, transactions::depositTypes(), std::nullopt));
   if (!rows.ok())
   {
     return boxpp::Outcome<DepositLimitVerdict>::fail(*rows.failure);

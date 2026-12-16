@@ -120,8 +120,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
-        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid.value));
+      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid.value));
       if (!latest.ok())
       {
         return latest.failure;

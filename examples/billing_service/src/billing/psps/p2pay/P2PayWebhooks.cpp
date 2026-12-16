@@ -91,8 +91,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 {
   // TODO(billing): no filter on the provider or the payment's kind: any payment with this provider id
   // matches (bug 2); kept. Today: P2PayPp.cpp:300-314.
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> found =
-    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowByPspTxId(searchRequestId));
+  const auto found = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowByPspTxId(searchRequestId));
   if (!found.ok())
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*found.failure);
@@ -105,8 +104,8 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 
   // TODO(billing): today the latest row with this provider id is the one read; here it is the payment's
   // latest row, locked (every later P2Pay row carries the id, so they are the same row).
-  const boxpp::Uuid uuid                                             = (*found.value)->uuid();
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::Uuid uuid = (*found.value)->uuid();
+  const auto latest      = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latest.ok())
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*latest.failure);
@@ -159,7 +158,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  const boxpp::Outcome<PlayerPaymentMethodData> saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
+  const auto saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
   if (!saved.ok())
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(*saved.failure);

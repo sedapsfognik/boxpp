@@ -49,14 +49,14 @@ std::optional<boxpp::Failure> refusedLatestRow(const std::optional<PaymentTransa
 // WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager, whose amount and fee the payout is.
 boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& transactionUuid) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> byPrm =
+  const auto byPrm =
     boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
   if (!byPrm.ok())
   {
     return byPrm;
   }
 
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> byRiskManager = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
+  const auto byRiskManager = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
     tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
   if (!byRiskManager.ok() || !*byRiskManager.value)
   {
@@ -340,8 +340,7 @@ std::optional<boxpp::Failure> recordPayoutStatus(BillingService& billing, const 
   const boxpp::Outcome<std::optional<boxpp::Failure>> written = billing.storage().write<std::optional<boxpp::Failure>>(
     [&](BillingTx& tx) -> boxpp::Outcome<std::optional<boxpp::Failure>>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> locked =
-        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(transactionUuid));
+      const auto locked = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(transactionUuid));
       if (!locked.ok())
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*locked.failure);

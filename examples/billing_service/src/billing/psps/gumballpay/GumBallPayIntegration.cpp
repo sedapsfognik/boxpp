@@ -48,8 +48,7 @@ boxpp::Failure preparationFailed(const std::string& text) noexcept
 // which the generic catch answers as DepositPreparationFailed; kept.
 std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing, billing_api::Currency base) noexcept
 {
-  const boxpp::Outcome<std::vector<PspHintsData>> hints =
-    boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().hintsOf(billing_api::PspId::GumBallPay));
+  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().hintsOf(billing_api::PspId::GumBallPay));
   if (!hints.ok())
   {
     return preparationFailed(hints.failure->message());
@@ -72,8 +71,7 @@ std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing,
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 boxpp::Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> row =
-    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(context.requested_row_id()));
+  const auto row = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(context.requested_row_id()));
   if (!row.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);

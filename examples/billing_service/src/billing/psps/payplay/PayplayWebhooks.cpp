@@ -79,7 +79,7 @@ boxpp::Outcome<Model> transactionOf(const nlohmann::ordered_json& body) noexcept
 /// PayplayPp.cpp:276-300).
 boxpp::Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
+  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
   if (!rows.ok())
   {
     return boxpp::Outcome<std::int64_t>::fail(*rows.failure);
@@ -112,7 +112,7 @@ boxpp::Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) n
 /// getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-33).
 boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
+  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
   if (!rows.ok())
   {
     return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(*rows.failure);
@@ -232,7 +232,7 @@ boxpp::Outcome<std::int64_t> paidAmountOf(const PayplayDepositTransaction& trans
 boxpp::Outcome<std::optional<boxpp::Failure>>
 recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayDepositTransaction& transaction, const std::string& bodies) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latest.ok())
   {
     return rolledBack(*latest.failure);
@@ -367,7 +367,7 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
 boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
   BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayWithdrawalTransaction& transaction, const std::string& bodies) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
   if (!latest.ok())
   {
     return rolledBack(*latest.failure);

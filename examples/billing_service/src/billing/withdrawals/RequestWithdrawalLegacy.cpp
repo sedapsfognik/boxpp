@@ -45,8 +45,7 @@ boxpp::Outcome<WithdrawalMethod> chosenMethod(const BillingService& billing,
   }
 
   const billing_api::PlayerPaymentMethodId& id = *request.withdrawal_method_id();
-  const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method =
-    boxpp::Outcome<std::optional<PlayerPaymentMethodData>>::of(billing.storage().paymentMethod(id));
+  const auto method                            = boxpp::Outcome<std::optional<PlayerPaymentMethodData>>::of(billing.storage().paymentMethod(id));
   if (!method.ok())
   {
     return boxpp::Outcome<WithdrawalMethod>::fail(*method.failure);
