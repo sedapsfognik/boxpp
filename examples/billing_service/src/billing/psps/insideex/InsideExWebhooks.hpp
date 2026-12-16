@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -23,10 +23,10 @@ namespace billing::psps::insideex
 
 /// The callback inside today's envelope {"data": "<JSON text>"} (DepositAPI.cpp:1561-1567,
 /// WithdrawalAPI.cpp:1933-1940).
-boxpp::Outcome<nlohmann::json> callbackOf(const std::string& body) noexcept;
+boxpp::ServiceResult<nlohmann::json> callbackOf(const std::string& body) noexcept;
 
 /// The fields today's code reads from the callback's `data` (which must be there).
-boxpp::Outcome<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept;
+boxpp::ServiceResult<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept;
 
 /// The deposit `uuid`'s next row for the callback's `data`; `callback` is stored as the row's response.
 std::optional<boxpp::Failure>

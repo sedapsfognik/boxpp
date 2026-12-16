@@ -25,7 +25,7 @@ WsResult<T> WsResult<T>::makeError(std::string error, const std::int32_t code) n
 }
 
 template<typename T>
-WsResult<T> WsResult<T>::of(const Outcome<T>& outcome) noexcept
+WsResult<T> WsResult<T>::of(const ServiceResult<T>& outcome) noexcept
 {
   if (outcome.value)
   {
@@ -37,7 +37,7 @@ WsResult<T> WsResult<T>::of(const Outcome<T>& outcome) noexcept
     return failed(*outcome.failure);
   }
 
-  spdlog::error("[ws] an Outcome with neither a value nor a failure");
+  spdlog::error("[ws] a ServiceResult with neither a value nor a failure");
   return makeError("internal error", 500);
 }
 

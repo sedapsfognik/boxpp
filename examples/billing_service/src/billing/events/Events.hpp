@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::events
 {

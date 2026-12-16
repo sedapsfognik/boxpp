@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/outbox/OutboxSender.hpp>
 #include <boxpp/service/outbox/OutboxStore.hpp>
 #include <settings/OutboxSettings.hpp>
@@ -44,7 +44,7 @@ public:
   /// One run of the retry job: the due calls (OutboxStore::dueCalls), at most the settings' batch, oldest
   /// first, each delivered as deliver() does. How many were delivered, or why the due calls couldn't be
   /// read.
-  Outcome<std::uint32_t> deliverDue(OutboxStore& store, const RefusalHook& onRefused) const noexcept;
+  ServiceResult<std::uint32_t> deliverDue(OutboxStore& store, const RefusalHook& onRefused) const noexcept;
 
   /// How long a call waits after its `attempts`-th failed attempt: first_backoff, doubled for each
   /// attempt before it, at most max_backoff.

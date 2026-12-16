@@ -7,7 +7,7 @@
 
 #include <optional>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -22,12 +22,12 @@ namespace billing::withdrawals
 /// and writes the BalanceUpdated notice with today's reason for that provider. A failure rolls the whole
 /// approval back, the provider's rows included, as today; the caller delivers the postings after its
 /// commit. The Test provider's flags come from the approval's body.
-boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                                     const BillingService& billing,
-                                                     const PaymentTransactionData& approval,
-                                                     const PaymentTransactionData& original,
-                                                     const WithdrawalRequest& request,
-                                                     const std::optional<bool>& failFundsConversion,
-                                                     const std::optional<bool>& failWithdrawalPreparation) noexcept;
+boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
+                                                           const BillingService& billing,
+                                                           const PaymentTransactionData& approval,
+                                                           const PaymentTransactionData& original,
+                                                           const WithdrawalRequest& request,
+                                                           const std::optional<bool>& failFundsConversion,
+                                                           const std::optional<bool>& failWithdrawalPreparation) noexcept;
 
 } // namespace billing::withdrawals

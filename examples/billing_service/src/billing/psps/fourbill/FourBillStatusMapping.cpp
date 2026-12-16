@@ -33,67 +33,67 @@ std::optional<billing_api::FourBillStatus> statusOf(std::int64_t code) noexcept
   return boxpp::fromInt<billing_api::FourBillStatus>(static_cast<std::uint8_t>(code));
 }
 
-boxpp::Outcome<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept
+boxpp::ServiceResult<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept
 {
   const std::optional<billing_api::FourBillStatus> status = statusOf(code);
   if (!status)
   {
-    return boxpp::Outcome<billing_api::TransactionType>::fail(
+    return boxpp::ServiceResult<billing_api::TransactionType>::fail(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(invalidStatusText)));
   }
 
   switch (*status)
   {
     case billing_api::FourBillStatus::Success:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
     case billing_api::FourBillStatus::Failed:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositRequestedByPlayerFailed);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositRequestedByPlayerFailed);
     case billing_api::FourBillStatus::Cancelled:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider);
     case billing_api::FourBillStatus::Pending:
       // Today's "TODO: better reason?" (ZP-4355): a pending payment is "awaiting fiat received".
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookAwaitFiatReceived);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookAwaitFiatReceived);
     case billing_api::FourBillStatus::Expired:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositLinkExpired);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositLinkExpired);
     case billing_api::FourBillStatus::New:
     case billing_api::FourBillStatus::Reversed:
     case billing_api::FourBillStatus::Authorized:
       break;
   }
 
-  return boxpp::Outcome<billing_api::TransactionType>::fail(
+  return boxpp::ServiceResult<billing_api::TransactionType>::fail(
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(unhandledStatusText)));
 }
 
-boxpp::Outcome<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept
+boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept
 {
   const std::optional<billing_api::FourBillStatus> status = statusOf(code);
   if (!status)
   {
-    return boxpp::Outcome<billing_api::TransactionType>::fail(
+    return boxpp::ServiceResult<billing_api::TransactionType>::fail(
       badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(invalidStatusText)));
   }
 
   switch (*status)
   {
     case billing_api::FourBillStatus::Success:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
     case billing_api::FourBillStatus::Failed:
     case billing_api::FourBillStatus::Cancelled:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
     case billing_api::FourBillStatus::Pending:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
     case billing_api::FourBillStatus::Expired:
       // TODO(billing): an expired payout is recorded as a deposit's DepositLinkExpired with no balance effect
       // (bug 4): the money stays pending for good, no refund. Kept. Today: Pix.cpp:672-676, MP.cpp:703-707.
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositLinkExpired);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositLinkExpired);
     case billing_api::FourBillStatus::New:
     case billing_api::FourBillStatus::Reversed:
     case billing_api::FourBillStatus::Authorized:
       break;
   }
 
-  return boxpp::Outcome<billing_api::TransactionType>::fail(
+  return boxpp::ServiceResult<billing_api::TransactionType>::fail(
     badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(unhandledStatusText)));
 }
 

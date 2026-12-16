@@ -38,26 +38,27 @@ namespace
 
 /// What today's requestDeposit throws: the core records DepositLinkGenerationByPaymentProviderFailed with
 /// the text and answers 500 DepositPreparationFailed (DepositAPI.cpp:512-538).
-boxpp::Outcome<DepositStarted> thrown(const std::string& text) noexcept
+boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 {
-  return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, text));
+  return boxpp::ServiceResult<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, text));
 }
 
 /// Kvitum's catalog row, once its currencies are known to include UAH (today's getPspCurrencies
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
-boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
+boxpp::ServiceResult<PspData> kvitumPsp(BillingTx& tx) noexcept
 {
   const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::Kvitum);
   if (!hints.ok())
   {
-    return boxpp::Outcome<PspData>::fail(boxpp::failureOf(hints));
+    return boxpp::ServiceResult<PspData>::fail(boxpp::failureOf(hints));
   }
 
   if (hints.value->empty())
   {
     // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
     // DepositPreparationFailed like any throw; the code is lost there too. Today: KvitumPp.cpp:261-264.
-    return boxpp::Outcome<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
+    return boxpp::ServiceResult<PspData>::fail(
+      internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
   }
 
   const bool takesUah = std::any_of(hints.value->begin(),
@@ -68,54 +69,54 @@ boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
                                     });
   if (!takesUah)
   {
-    return boxpp::Outcome<PspData>::fail(
+    return boxpp::ServiceResult<PspData>::fail(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
 
   const boxpp::StorageResult<std::optional<PspData>> row = tx.psp(billing_api::PspId::Kvitum);
   if (!row.ok())
   {
-    return boxpp::Outcome<PspData>::fail(boxpp::failureOf(row));
+    return boxpp::ServiceResult<PspData>::fail(boxpp::failureOf(row));
   }
 
   if (!*row.value)
   {
-    return boxpp::Outcome<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider Kvitum"));
+    return boxpp::ServiceResult<PspData>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider Kvitum"));
   }
 
-  return boxpp::Outcome<PspData>::of(**row.value);
+  return boxpp::ServiceResult<PspData>::of(**row.value);
 }
 
 /// The deposit's latest row, locked (the DepositRequestedByPlayer row the core committed).
-boxpp::Outcome<PaymentTransactionData> depositRow(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<PaymentTransactionData> depositRow(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(internal("no payment transaction " + uuid.value()));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(internal("no payment transaction " + uuid.value()));
   }
 
-  return boxpp::Outcome<PaymentTransactionData>::of(**latest.value);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(**latest.value);
 }
 
 /// A failed conversion (today's depositCurrencyConversionFail): its row, then Internal
 /// DepositCurrencyConversionFailed (today's {"error": …} answer, a 500 at the core).
-boxpp::Outcome<DepositStarted> conversionFailed(BillingService& billing,
-                                                const boxpp::Uuid& uuid,
-                                                const std::string& requestJson,
-                                                billing_api::Currency currency,
-                                                std::int64_t cents,
-                                                const std::string& text) noexcept
+boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing,
+                                                      const boxpp::Uuid& uuid,
+                                                      const std::string& requestJson,
+                                                      billing_api::Currency currency,
+                                                      std::int64_t cents,
+                                                      const std::string& text) noexcept
 {
-  const boxpp::Outcome<PaymentTransactionData> recorded = billing.storage().write<PaymentTransactionData>(
-    [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = billing.storage().write<PaymentTransactionData>(
+    [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::Outcome<PaymentTransactionData> previous = depositRow(tx, uuid);
+      const boxpp::ServiceResult<PaymentTransactionData> previous = depositRow(tx, uuid);
       if (!previous.ok())
       {
         return previous;
@@ -125,10 +126,10 @@ boxpp::Outcome<DepositStarted> conversionFailed(BillingService& billing,
     });
   if (!recorded.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*recorded.failure);
+    return boxpp::ServiceResult<DepositStarted>::fail(*recorded.failure);
   }
 
-  return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
+  return boxpp::ServiceResult<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
 }
 
 } // namespace
@@ -142,7 +143,7 @@ billing_api::PspId KvitumIntegration::psp() const noexcept
   return billing_api::PspId::Kvitum;
 }
 
-boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   const std::optional<KvitumSettings>& settings = billing_.settings().psps().kvitum();
   if (!settings)
@@ -158,7 +159,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
     return thrown("X-Real-Ip is empty");
   }
 
-  const boxpp::Outcome<PspData> catalogRow = billing_.storage().read<PspData>(
+  const boxpp::ServiceResult<PspData> catalogRow = billing_.storage().read<PspData>(
     [](BillingTx& tx)
     {
       return kvitumPsp(tx);
@@ -174,7 +175,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
   const std::string requestJson               = jsonOf<DepositRequest, DepositRequestValidator>(context.request());
   const billing_api::Currency depositCurrency = billing_api::Currency::UAH; // today's hard-coded depositCurrency (KvitumPp.cpp:266-267)
 
-  const boxpp::Outcome<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requestedCents, requested.currency_id(), depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requestedCents, requested.currency_id(), depositCurrency);
   if (!converted.ok())
   {
     return conversionFailed(billing_, uuid, requestJson, requested.currency_id(), requestedCents, "to payment currency funds: " + converted.failure->message());
@@ -224,22 +225,22 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
 
   // TODO(billing): the request is already in the base currency (anything else failed above), so this
   // "conversion" is the identity; kept as today. Today: KvitumPp.cpp:308-313.
-  const boxpp::Outcome<std::int64_t> baseAmount = billing_.exchange().toBase(requestedCents, requested.currency_id());
+  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.exchange().toBase(requestedCents, requested.currency_id());
   if (!baseAmount.ok())
   {
     return conversionFailed(billing_, uuid, requestJson, requested.currency_id(), requestedCents, "to base currency funds: " + baseAmount.failure->message());
   }
 
-  const boxpp::Outcome<std::int64_t> baseFee = billing_.exchange().toBase(fee, depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> baseFee = billing_.exchange().toBase(fee, depositCurrency);
   if (!baseFee.ok())
   {
     return conversionFailed(billing_, uuid, requestJson, depositCurrency, fee, "to base currency fee funds: " + baseFee.failure->message());
   }
 
-  const boxpp::Outcome<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
-    [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+  const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
+    [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::Outcome<PaymentTransactionData> previous = depositRow(tx, uuid);
+      const boxpp::ServiceResult<PaymentTransactionData> previous = depositRow(tx, uuid);
       if (!previous.ok())
       {
         return previous;
@@ -249,7 +250,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
       const std::optional<billing_api::CentsOrZero> rowFee = payments::centsOrZero(*baseFee.value);
       if (!rowAmount || !rowFee)
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(
           internal("Kvitum link amounts are out of range: " + std::to_string(*baseAmount.value) + ", fee " + std::to_string(*baseFee.value)));
       }
 
@@ -259,17 +260,17 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
       fields.fee                               = *rowFee;
       fields.psp_id                            = billing_api::PspId::Kvitum;
       fields.request_to_psp                    = payments::payload(redirectUrl);
-      const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+      const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
       if (!row.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
       }
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
+    return boxpp::ServiceResult<DepositStarted>::fail(*linked.failure);
   }
 
   const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create({
@@ -279,10 +280,10 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
   });
   if (!started.model)
   {
-    return boxpp::Outcome<DepositStarted>::fail(internal("DepositStarted: " + started.error.value_or("")));
+    return boxpp::ServiceResult<DepositStarted>::fail(internal("DepositStarted: " + started.error.value_or("")));
   }
 
-  return boxpp::Outcome<DepositStarted>::of(*started.model);
+  return boxpp::ServiceResult<DepositStarted>::of(*started.model);
 }
 
 std::optional<boxpp::Failure> KvitumIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept

@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::withdrawals
 {
@@ -17,10 +17,10 @@ namespace billing::withdrawals
 /// saveTransaction writes it: `from`'s uuid, player, money, amount, provider and payment method, the
 /// given fee and country tax (today's TransactionParams: 0 when unset), the response text (a comment or
 /// a review envelope) when there is one.
-boxpp::Outcome<NewPaymentTransactionData> decisionRow(const PaymentTransactionData& from,
-                                                      billing_api::TransactionType type,
-                                                      std::int64_t fee,
-                                                      std::int64_t countryTax,
-                                                      const std::optional<std::string>& response) noexcept;
+boxpp::ServiceResult<NewPaymentTransactionData> decisionRow(const PaymentTransactionData& from,
+                                                            billing_api::TransactionType type,
+                                                            std::int64_t fee,
+                                                            std::int64_t countryTax,
+                                                            const std::optional<std::string>& response) noexcept;
 
 } // namespace billing::withdrawals

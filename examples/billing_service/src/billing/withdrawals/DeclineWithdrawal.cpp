@@ -13,16 +13,16 @@
 namespace billing::withdrawals
 {
 
-boxpp::Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
-                                                     const BillingSettings& settings,
-                                                     const PaymentTransactionData& latest,
-                                                     billing_api::UpdateBalanceReason reason,
-                                                     const std::string& response) noexcept
+boxpp::ServiceResult<PaymentTransactionData> recordDecline(BillingTx& tx,
+                                                           const BillingSettings& settings,
+                                                           const PaymentTransactionData& latest,
+                                                           billing_api::UpdateBalanceReason reason,
+                                                           const std::string& response) noexcept
 {
-  const boxpp::Outcome<NewPaymentTransactionData> row = decisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = decisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
   if (!row.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
   }
 
   // TODO(billing): review — changed from today: a decline took the amount out of pending for good
@@ -39,12 +39,12 @@ boxpp::Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
                           });
 }
 
-boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing, const WithdrawalDecision& request) noexcept
+boxpp::ServiceResult<TerminalDecision> declineWithdrawal(const BillingService& billing, const WithdrawalDecision& request) noexcept
 {
-  const boxpp::Uuid& uuid                               = request.withdrawal_request_uuid();
-  const std::string comment                             = request.comment() ? std::string(request.comment()->value()) : std::string();
-  const boxpp::Outcome<PaymentTransactionData> declined = billing.storage().write<PaymentTransactionData>(
-    [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+  const boxpp::Uuid& uuid                                     = request.withdrawal_request_uuid();
+  const std::string comment                                   = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::ServiceResult<PaymentTransactionData> declined = billing.storage().write<PaymentTransactionData>(
+    [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       // TODO(billing): review — changed from today: the decline checked the transition before its
       // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
@@ -52,32 +52,32 @@ boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
       }
 
       if (!*latest.value)
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
       if (const std::optional<boxpp::Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*refused);
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(*refused);
       }
 
       return recordDecline(tx, billing.settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
     });
   if (!declined.ok())
   {
-    return boxpp::Outcome<TerminalDecision>::fail(*declined.failure);
+    return boxpp::ServiceResult<TerminalDecision>::fail(*declined.failure);
   }
 
   // TODO(account_service): today the decline e-mails the player (template WithdrawalDecline, data {uuid,
   // amount: the latest row's funds as text, comment}) from a detached thread after the answer; e-mails
   // are account_service's, which must send it on billing's PaymentTransactionRecorded event of the
   // WithdrawalDeclinedByPrm row. Today: WithdrawalAPI.cpp:3017-3043.
-  return boxpp::Outcome<TerminalDecision>::of(expectValid(TerminalDecisionValidator::create(true), "TerminalDecision"));
+  return boxpp::ServiceResult<TerminalDecision>::of(expectValid(TerminalDecisionValidator::create(true), "TerminalDecision"));
 }
 
 } // namespace billing::withdrawals

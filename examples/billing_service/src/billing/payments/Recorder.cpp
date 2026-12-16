@@ -8,18 +8,18 @@
 namespace billing::payments
 {
 
-boxpp::Outcome<PaymentTransactionData>
+boxpp::ServiceResult<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept
 {
   const boxpp::StorageResult<PaymentTransactionData> stored = tx.appendRow(row);
   if (!stored.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(stored));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(stored));
   }
 
   if (const std::optional<boxpp::Failure> evented = events::rowRecorded(tx, settings, *stored.value))
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*evented);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*evented);
   }
 
   const ledger::LedgerPosting posting = effect ? effect(*stored.value) : ledger::LedgerPosting{};
@@ -27,14 +27,14 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
   {
     if (const std::optional<boxpp::Failure> owed = posting(tx))
     {
-      return boxpp::Outcome<PaymentTransactionData>::fail(*owed);
+      return boxpp::ServiceResult<PaymentTransactionData>::fail(*owed);
     }
   }
 
-  return boxpp::Outcome<PaymentTransactionData>::of(*stored.value);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(*stored.value);
 }
 
-boxpp::Outcome<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept
+boxpp::ServiceResult<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept
 {
   return record(tx, settings, row, LedgerEffect{});
 }

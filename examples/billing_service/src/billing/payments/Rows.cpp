@@ -30,15 +30,15 @@ NewPaymentTransactionData::Fields nextRowFields(const PaymentTransactionData& pr
   };
 }
 
-boxpp::Outcome<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept
 {
   const boxpp::CreateResult<NewPaymentTransactionData> made = NewPaymentTransactionDataValidator::create(fields);
   if (!made.model)
   {
-    return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("a payment row breaks its model: " + made.error.value_or("")));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("a payment row breaks its model: " + made.error.value_or("")));
   }
 
-  return boxpp::Outcome<NewPaymentTransactionData>::of(*made.model);
+  return boxpp::ServiceResult<NewPaymentTransactionData>::of(*made.model);
 }
 
 std::optional<billing_api::Cents> cents(std::int64_t value) noexcept

@@ -117,7 +117,7 @@ std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxSt
 }
 
 /// Whether a paid invoice's payer is the player (PayplacePp.cpp:557-702): nothing held, or the row that holds it.
-boxpp::Outcome<PayplaceMatch> paidVerdict(
+boxpp::ServiceResult<PayplaceMatch> paidVerdict(
   BillingService& billing, BillingTx& tx, billing_api::PayplaceService service, const PayplaceInvoice& invoice, const BillingPlayerProfile& profile) noexcept
 {
   const PayplaceInvoiceAttributes& attributes = *invoice.data().attributes();
@@ -126,18 +126,18 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
   // (operator[] on a const JSON, bug B16); here it is today's 400 for an empty one. Today: PayplacePp.cpp:559-566.
   if (customer == nullptr)
   {
-    return boxpp::Outcome<PayplaceMatch>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "invalid or missing 'included' field"));
+    return boxpp::ServiceResult<PayplaceMatch>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "invalid or missing 'included' field"));
   }
 
   const std::string name  = customer->attributes() ? trimmed(customer->attributes()->name().value_or("")) : std::string();
   const std::string taxId = customer->attributes() ? customer->attributes()->individual_tax_id().value_or("") : std::string();
   if (name.empty() || taxId.empty())
   {
-    return boxpp::Outcome<PayplaceMatch>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "missing full name and/or tax id"));
+    return boxpp::ServiceResult<PayplaceMatch>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "missing full name and/or tax id"));
   }
 
   // NOTE (today): included[0] is the customer billing created from KYC, so this nearly always passes (payplace.md N11).
-  const boxpp::Outcome<PayplaceMatch> person = personMatch(profile.kyc(), name, taxId);
+  const boxpp::ServiceResult<PayplaceMatch> person = personMatch(profile.kyc(), name, taxId);
   if (!person.ok() || person.value->held_as())
   {
     return person;
@@ -148,7 +148,7 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
   const bool skipCardholder = isWalletOrCard(service) && billing.settings().psps().payplace() && billing.settings().psps().payplace()->skip_cardholder_check();
   if (!skipCardholder)
   {
-    const boxpp::Outcome<PayplaceMatch> again = personMatch(profile.kyc(), name, taxId);
+    const boxpp::ServiceResult<PayplaceMatch> again = personMatch(profile.kyc(), name, taxId);
     if (!again.ok() || again.value->held_as())
     {
       return again;
@@ -160,10 +160,10 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
     const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(profile.player_id());
     if (!cards.ok())
     {
-      return boxpp::Outcome<PayplaceMatch>::fail(boxpp::failureOf(cards));
+      return boxpp::ServiceResult<PayplaceMatch>::fail(boxpp::failureOf(cards));
     }
 
-    return boxpp::Outcome<PayplaceMatch>::of(cardMatch(attributes, *cards.value));
+    return boxpp::ServiceResult<PayplaceMatch>::of(cardMatch(attributes, *cards.value));
   }
 
   if (service == billing_api::PayplaceService::MtbUahInvoice)
@@ -171,12 +171,12 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
     const PayplaceMatch account = accountMatch(profile.kyc(), attributes);
     // TODO(billing): an IBAN deposit held for its payer keeps no commentary: today's `break` comes before it is set
     // (bug B18); kept. Today: PayplacePp.cpp:669-678.
-    return boxpp::Outcome<PayplaceMatch>::of(account.held_as() ? verdictOf(account.held_as(), std::nullopt) : account);
+    return boxpp::ServiceResult<PayplaceMatch>::of(account.held_as() ? verdictOf(account.held_as(), std::nullopt) : account);
   }
 
   // Apple Pay and Google Pay: a wallet's card is a token (DPAN), which no verified card matches; the wallet's own
   // device authentication is trusted (PayplacePp.cpp:635-665).
-  return boxpp::Outcome<PayplaceMatch>::of(verdictOf(std::nullopt, std::nullopt));
+  return boxpp::ServiceResult<PayplaceMatch>::of(verdictOf(std::nullopt, std::nullopt));
 }
 
 /// The fiscal receipt of an approved card or wallet deposit (PayplacePp.cpp:514-522,640-661,692-700): the paid
@@ -269,16 +269,16 @@ std::optional<boxpp::Failure> notifyDeposit(BillingTx& tx,
 /// The row a callback gets once its type is known (PayplacePp.cpp:752-826): the paid amount in the base currency,
 /// its balance effect, the account saved, the notification, the fiscal receipt. A failed conversion is stored too
 /// (DepositCurrencyConversionFailed), its text in `conversionError`.
-boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
-                                                        BillingTx& tx,
-                                                        billing_api::PspId psp,
-                                                        const PaymentTransactionData& previous,
-                                                        const PayplaceInvoice& invoice,
-                                                        const std::string& rawBody,
-                                                        billing_api::TransactionType type,
-                                                        const std::optional<std::string>& commentary,
-                                                        const std::optional<BillingPlayerProfile>& profile,
-                                                        std::string& conversionError) noexcept
+boxpp::ServiceResult<PaymentTransactionData> appendDepositRow(BillingService& billing,
+                                                              BillingTx& tx,
+                                                              billing_api::PspId psp,
+                                                              const PaymentTransactionData& previous,
+                                                              const PayplaceInvoice& invoice,
+                                                              const std::string& rawBody,
+                                                              billing_api::TransactionType type,
+                                                              const std::optional<std::string>& commentary,
+                                                              const std::optional<BillingPlayerProfile>& profile,
+                                                              std::string& conversionError) noexcept
 {
   const PayplaceInvoiceAttributes& attributes                          = *invoice.data().attributes();
   const std::optional<billing_api::PaymentResolution> storedResolution = storedResolutionOf(attributes.resolution());
@@ -288,7 +288,7 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
   const std::optional<std::int64_t> fee        = feeCents(attributes);
   if (!paidAmount || !fee)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
       badRequest(billing_api::DepositErrorCode::DepositNoAmountOfMoney, "the callback's amount or fee is out of range"));
   }
 
@@ -298,13 +298,13 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
   {
     // TODO(billing): today an unknown currency is CurrencyTools' Invalid, whose conversion fails: a
     // DepositCurrencyConversionFailed row in no currency and a 500; billing has no such currency, so no row.
-    return boxpp::Outcome<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
       internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "to base currency funds: unknown currency '" + currencyText + "'"));
   }
 
   const std::optional<billing_api::PspTxId> invoiceId = invoiceIdOf(invoice.data().id());
   // TODO(billing): the exchange may ask the rate API while the payment is locked (a cache miss).
-  const boxpp::Outcome<std::int64_t> baseCents = billing.exchange().toBase(*paidAmount, *currency);
+  const boxpp::ServiceResult<std::int64_t> baseCents = billing.exchange().toBase(*paidAmount, *currency);
   if (!baseCents.ok())
   {
     conversionError                          = conversionErrorJson("to base currency funds: " + baseCents.failure->message());
@@ -329,24 +329,24 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
   fields.amount                            = centsOf(*baseCents.value);
   // TODO(billing): Payplace's fee is in the provider's currency and is stored in the base currency's config without
   // converting (bug B23); kept. Today: PayplacePp.cpp:771-772.
-  fields.fee                                           = zeroOrMore(*fee);
-  fields.country_tax                                   = zeroOrMore(0);
-  fields.resolution_id                                 = storedResolution;
-  fields.psp_id                                        = psp;
-  fields.player_payment_method_id                      = std::nullopt;
-  fields.psp_transaction_id                            = invoiceId;
-  fields.request_to_psp                                = payments::payload(rawBody);
-  fields.psp_response                                  = payments::payload(rawBody);
-  fields.commentary                                    = commentOf(commentary);
-  const bool approved                                  = type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-  const boxpp::Outcome<PaymentTransactionData> written = approved ? appendRow(tx,
-                                                                              billing.settings(),
-                                                                              fields,
-                                                                              [](const PaymentTransactionData& row)
-                                                                              {
-                                                                                return ledger::depositApproved(row, row.amount().value());
-                                                                              })
-                                                                  : appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
+  fields.fee                                                 = zeroOrMore(*fee);
+  fields.country_tax                                         = zeroOrMore(0);
+  fields.resolution_id                                       = storedResolution;
+  fields.psp_id                                              = psp;
+  fields.player_payment_method_id                            = std::nullopt;
+  fields.psp_transaction_id                                  = invoiceId;
+  fields.request_to_psp                                      = payments::payload(rawBody);
+  fields.psp_response                                        = payments::payload(rawBody);
+  fields.commentary                                          = commentOf(commentary);
+  const bool approved                                        = type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  const boxpp::ServiceResult<PaymentTransactionData> written = approved ? appendRow(tx,
+                                                                                    billing.settings(),
+                                                                                    fields,
+                                                                                    [](const PaymentTransactionData& row)
+                                                                                    {
+                                                                                      return ledger::depositApproved(row, row.amount().value());
+                                                                                    })
+                                                                        : appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
   if (!written.ok())
   {
     return written;
@@ -356,13 +356,13 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
   {
     if (const std::optional<boxpp::Failure> notSaved = saveApprovedAccount(tx, psp, previous.player_id(), attributes))
     {
-      return boxpp::Outcome<PaymentTransactionData>::fail(*notSaved);
+      return boxpp::ServiceResult<PaymentTransactionData>::fail(*notSaved);
     }
   }
 
   if (const std::optional<boxpp::Failure> notNotified = notifyDeposit(tx, billing.settings(), *written.value, storedResolution, failureReason))
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*notNotified);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*notNotified);
   }
 
   // TODO(billing): review — changed from today: today an approved IBAN deposit skips its fiscal receipt and falls
@@ -373,7 +373,7 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
     const PayplaceFiscalReceipt receipt = depositReceipt(psp, previous.uuid(), attributes, *currency, *paidAmount, profile);
     if (const std::optional<boxpp::Failure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
     {
-      return boxpp::Outcome<PaymentTransactionData>::fail(*notQueued);
+      return boxpp::ServiceResult<PaymentTransactionData>::fail(*notQueued);
     }
   }
 
@@ -382,32 +382,32 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
 
 /// Today's processDepositWebhook from the uuid lookup on (PayplacePp.cpp:403-826), the payment locked: the new row as
 /// stored. A failed conversion is stored too (DepositCurrencyConversionFailed), its text in `conversionError`.
-boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
-                                                     BillingTx& tx,
-                                                     billing_api::PspId psp,
-                                                     billing_api::PayplaceService service,
-                                                     const PayplaceInvoice& invoice,
-                                                     const std::string& rawBody,
-                                                     std::string& conversionError) noexcept
+boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billing,
+                                                           BillingTx& tx,
+                                                           billing_api::PspId psp,
+                                                           billing_api::PayplaceService service,
+                                                           const PayplaceInvoice& invoice,
+                                                           const std::string& rawBody,
+                                                           std::string& conversionError) noexcept
 {
   const PayplaceInvoiceAttributes& attributes = *invoice.data().attributes();
   const std::string uuidText                  = attributes.reference_id().value_or("");
   const std::optional<boxpp::Uuid> uuid       = boxpp::Uuid::create(uuidText).value;
   if (!uuid)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
@@ -418,14 +418,16 @@ boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
   if (previousType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider ||
       previousType == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider || previousType == billing_api::TransactionType::DepositLinkExpired)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished"));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+      badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished"));
   }
 
   if (previousType == billing_api::TransactionType::DepositRefundedByPrmPersonMismatch ||
       previousType == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard ||
       previousType == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedAccount)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already refunded"));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+      badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already refunded"));
   }
 
   const std::optional<billing_api::PayplaceTrxStatus> status      = statusOf(attributes.status());
@@ -433,7 +435,7 @@ boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
 
   if (!status)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status - payment status is invalid or empty."));
   }
 
@@ -441,8 +443,9 @@ boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
   const std::optional<billing_api::TransactionType> plainType = rowTypeOf(*status, resolution);
   if (!paid && !plainType)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus,
-                                                                   "Failed to determine payment status. Received status: " + attributes.status().value_or("")));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(
+      badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus,
+                 "Failed to determine payment status. Received status: " + attributes.status().value_or("")));
   }
 
   if (!paid)
@@ -452,16 +455,16 @@ boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
 
   // A paid invoice: whose money it is. TODO(account_service): today KYC is read from account_service's tables; here
   // through its API, inside the payment's transaction (the lock is held for the call).
-  const boxpp::Outcome<BillingPlayerProfile> profile = billing.players().profile(previous.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(previous.player_id());
   if (!profile.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*profile.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*profile.failure);
   }
 
-  const boxpp::Outcome<PayplaceMatch> verdict = paidVerdict(billing, tx, service, invoice, *profile.value);
+  const boxpp::ServiceResult<PayplaceMatch> verdict = paidVerdict(billing, tx, service, invoice, *profile.value);
   if (!verdict.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*verdict.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*verdict.failure);
   }
 
   return appendDepositRow(billing,
@@ -484,8 +487,8 @@ std::optional<boxpp::Failure> recordDepositCallback(
   // The payment is locked (BillingTx::latestRowLocked), so of two concurrent callbacks the second sees the first one's
   // row. TODO(billing): review — changed from today: today's lookup takes no lock (bug B7), so two could both credit.
   std::string conversionError;
-  const boxpp::Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
-    [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+  const boxpp::ServiceResult<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
+    [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       return recordDeposit(billing, tx, psp, service, invoice, rawBody, conversionError);
     });

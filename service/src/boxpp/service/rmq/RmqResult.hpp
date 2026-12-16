@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace boxpp
 {
@@ -20,7 +20,7 @@ namespace boxpp
  * makeRetry() is a transient failure (a database that is down or busy): the message is nacked and
  * requeued, so it comes back. Only for a handler whose effect is idempotent.
  *
- * of(outcome) and failed(failure) answer a boxpp::Outcome / boxpp::Failure: an Unavailable failure
+ * of(outcome) and failed(failure) answer a boxpp::ServiceResult / boxpp::Failure: an Unavailable failure
  * is a retry, every other kind an error.
  *
  * A handler without a `response:` returns RmqResult<void>, spelled RmqAck (RmqAck.hpp).
@@ -49,7 +49,7 @@ public:
 
   /// The outcome of the handler's operation: its value as the response, its failure as failed()
   /// answers it.
-  static RmqResult<Model> of(const Outcome<Model>& outcome) noexcept;
+  static RmqResult<Model> of(const ServiceResult<Model>& outcome) noexcept;
 
   /// A failure: Unavailable is a retry (makeRetry), every other kind an error (makeError).
   static RmqResult<Model> failed(const Failure& failure) noexcept;

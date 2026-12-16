@@ -12,7 +12,7 @@ time; 3-5 are clean-ups that change nothing today.
   /// The latest row (any payment, any provider) whose psp_transaction_id is `id`,
   /// std::nullopt when none has it (ORDER BY id DESC LIMIT 1). Not locked: the caller locks the payment
   /// with latestRowLocked(row.uuid()).
-  Outcome<std::optional<PaymentTransactionData>> latestRowByPspTxId(BillingTx& tx, const billing_api::PspTxId& id) noexcept;
+  ServiceResult<std::optional<PaymentTransactionData>> latestRowByPspTxId(BillingTx& tx, const billing_api::PspTxId& id) noexcept;
   ```
   An index on `payment_transaction (psp_transaction_id, id)` would keep it cheap.
 - **Why**: P2Pay's webhook names the payment only by P2Pay's own id (`searchRequestId`, the create call's

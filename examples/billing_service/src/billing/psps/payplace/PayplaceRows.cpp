@@ -48,13 +48,13 @@ std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::st
   return billing_api::ManagerComment::create(std::string(boxpp::slice(*text, 0, 4096))).value;
 }
 
-boxpp::Outcome<PaymentTransactionData>
+boxpp::ServiceResult<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept
 {
-  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
   }
 
   return payments::record(tx, settings, *row.value, effect);

@@ -31,7 +31,7 @@ namespace
 
 /// What one callback did once its transaction committed: std::nullopt, answered 200; or a boxpp::Failure to
 /// answer although its row was recorded (a failed conversion, as today).
-using Settled = boxpp::Outcome<std::optional<boxpp::Failure>>;
+using Settled = boxpp::ServiceResult<std::optional<boxpp::Failure>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings), for the rows' response column.
 /// TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
@@ -65,19 +65,19 @@ std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx,
 
 /// The callback's row: `previous` with the new type, the credited (or declined) amount in the base
 /// currency, the fee of the latest row, our own uuid as the provider's id and the callback as the answer.
-boxpp::Outcome<PaymentTransactionData> recordCallback(BillingTx& tx,
-                                                      BillingService& billing,
-                                                      const PaymentTransactionData& previous,
-                                                      billing_api::TransactionType type,
-                                                      std::int64_t delta,
-                                                      const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                      const std::string& orderId,
-                                                      const std::string& callback) noexcept
+boxpp::ServiceResult<PaymentTransactionData> recordCallback(BillingTx& tx,
+                                                            BillingService& billing,
+                                                            const PaymentTransactionData& previous,
+                                                            billing_api::TransactionType type,
+                                                            std::int64_t delta,
+                                                            const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                            const std::string& orderId,
+                                                            const std::string& callback) noexcept
 {
   const std::optional<billing_api::Cents> amount = payments::cents(delta);
   if (!amount)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(internal("a Kvitum delta is not Cents: " + std::to_string(delta)));
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(internal("a Kvitum delta is not Cents: " + std::to_string(delta)));
   }
 
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, type);
@@ -87,12 +87,12 @@ boxpp::Outcome<PaymentTransactionData> recordCallback(BillingTx& tx,
   fields.player_payment_method_id          = method;
   // TODO(billing): the provider's id column holds our own uuid; Kvitum's payment_id is only in the stored
   // callback (bug 9); kept. Today: KvitumPp.cpp:139, 191.
-  fields.psp_transaction_id                           = payments::pspTxId(orderId);
-  fields.psp_response                                 = payments::payload(callback);
-  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  fields.psp_transaction_id                                 = payments::pspTxId(orderId);
+  fields.psp_response                                       = payments::payload(callback);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
   }
 
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
@@ -157,13 +157,13 @@ Settled settle(BillingTx& tx,
   const std::string stored = callbackJson(fields);
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate
   // needs no call).
-  const boxpp::Outcome<std::int64_t> base = billing.exchange().toBase(*paid, *paidCurrency);
+  const boxpp::ServiceResult<std::int64_t> base = billing.exchange().toBase(*paid, *paidCurrency);
   if (!base.ok())
   {
     // TODO(billing): every retry of this callback records another DepositCurrencyConversionFailed row and
     // answers 500; the deposit stays pending (bug 14); kept. Today: KvitumPp.cpp:118-123.
-    const std::string text                                = "to base currency funds: " + base.failure->message();
-    const boxpp::Outcome<PaymentTransactionData> recorded = recordConversionFailure(tx, billing.settings(), previous, *paidCurrency, *paid, stored, text);
+    const std::string text                                      = "to base currency funds: " + base.failure->message();
+    const boxpp::ServiceResult<PaymentTransactionData> recorded = recordConversionFailure(tx, billing.settings(), previous, *paidCurrency, *paid, stored, text);
     if (!recorded.ok())
     {
       return Settled::fail(*recorded.failure);
@@ -179,7 +179,7 @@ Settled settle(BillingTx& tx,
 
   if (type == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
   {
-    const boxpp::Outcome<PaymentTransactionData> declined = recordCallback(tx, billing, previous, type, delta, std::nullopt, orderId, stored);
+    const boxpp::ServiceResult<PaymentTransactionData> declined = recordCallback(tx, billing, previous, type, delta, std::nullopt, orderId, stored);
     if (!declined.ok())
     {
       return Settled::fail(*declined.failure);
@@ -218,7 +218,7 @@ Settled settle(BillingTx& tx,
     return Settled::fail(boxpp::failureOf(saved));
   }
 
-  const boxpp::Outcome<PaymentTransactionData> approved = recordCallback(tx, billing, previous, type, delta, saved.value->id(), orderId, stored);
+  const boxpp::ServiceResult<PaymentTransactionData> approved = recordCallback(tx, billing, previous, type, delta, saved.value->id(), orderId, stored);
   if (!approved.ok())
   {
     return Settled::fail(*approved.failure);

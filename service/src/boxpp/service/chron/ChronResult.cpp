@@ -18,7 +18,7 @@ ChronResult ChronResult::error(std::string reason) noexcept
   return ChronResult(std::move(reason));
 }
 
-ChronResult ChronResult::of(const Outcome<void>& outcome) noexcept
+ChronResult ChronResult::of(const ServiceResult<void>& outcome) noexcept
 {
   if (outcome.failure)
   {

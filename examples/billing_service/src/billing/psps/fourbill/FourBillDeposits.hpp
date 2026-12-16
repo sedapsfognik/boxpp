@@ -4,7 +4,7 @@
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -18,6 +18,6 @@ namespace billing::psps::fourbill
 /// currency), or its own failure row (DepositCurrencyConversionFailed,
 /// DepositLinkGenerationByPaymentProviderFailed). Where today's code throws, the failure is
 /// internal(DepositPreparationFailed) and nothing is written here: the core writes its row.
-boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const FourBillGateway& gateway, const DepositContext& context) noexcept;
+boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, const FourBillGateway& gateway, const DepositContext& context) noexcept;
 
 } // namespace billing::psps::fourbill

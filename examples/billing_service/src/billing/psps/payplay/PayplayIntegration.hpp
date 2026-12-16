@@ -29,10 +29,10 @@ public:
   billing_api::PspId psp() const noexcept override;
 
   /// Today's PayplayPp::requestDeposit (PayplayPp.cpp:78-252).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's PayplayPp::requestWithdrawal (PayplayPp.cpp:663-825), inside the approval's transaction.
-  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /payplay/deposit_webhook (today's AccountAPI::processPayplayDepositWebhook): the body parsed with

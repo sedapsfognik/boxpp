@@ -10,42 +10,42 @@
 // latest status, the history and its CSV report, the fiscal receipt, the card masks, the saved payment
 // accounts and GumBallPay's card check (src/billing/transactions/, accounts/).
 
-boxpp::Outcome<TransactionView> BillingService::transaction(const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<TransactionView> BillingService::transaction(const boxpp::Uuid& uuid) noexcept
 {
   return answered(billing::transactions::transaction(*this, uuid), as404Or503);
 }
 
-boxpp::Outcome<TransactionPage> BillingService::transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
+boxpp::ServiceResult<TransactionPage> BillingService::transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
   return answered(billing::transactions::transactionPage(*this, player, search), as400Or503);
 }
 
-boxpp::Outcome<TransactionReport> BillingService::formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
+boxpp::ServiceResult<TransactionReport> BillingService::formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
   return answered(billing::transactions::transactionReport(*this, player, search), as400Or503);
 }
 
-boxpp::Outcome<ReceiptRef> BillingService::receiptId(const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<ReceiptRef> BillingService::receiptId(const boxpp::Uuid& uuid) noexcept
 {
   return answered(billing::transactions::receiptId(*this, uuid), as404Or503);
 }
 
-boxpp::Outcome<void> BillingService::setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
+boxpp::ServiceResult<void> BillingService::setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
 {
   return answered(billing::transactions::setReceipt(*this, uuid, receipt), as404Or503);
 }
 
-boxpp::Outcome<CardMasks> BillingService::cardMasks(const billing_api::PlayerId& player) noexcept
+boxpp::ServiceResult<CardMasks> BillingService::cardMasks(const billing_api::PlayerId& player) noexcept
 {
   return answered(billing::accounts::cardMasks(*this, player), as503);
 }
 
-boxpp::Outcome<PaymentAccounts> BillingService::paymentAccounts(const billing_api::PlayerId& player) noexcept
+boxpp::ServiceResult<PaymentAccounts> BillingService::paymentAccounts(const billing_api::PlayerId& player) noexcept
 {
   return answered(billing::accounts::paymentAccounts(*this, player), as503);
 }
 
-boxpp::Outcome<CardValidated> BillingService::validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept
+boxpp::ServiceResult<CardValidated> BillingService::validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept
 {
   return answered(billing::accounts::validateCard(*this, player, validation), as400Or503);
 }

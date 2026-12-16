@@ -12,20 +12,20 @@
 namespace billing::catalog
 {
 
-boxpp::Outcome<ExchangeRateAnswer> exchangeRate(BillingService& billing, const ExchangeRateQuery& query) noexcept
+boxpp::ServiceResult<ExchangeRateAnswer> exchangeRate(BillingService& billing, const ExchangeRateQuery& query) noexcept
 {
   if (query.from_currency() == query.to_currency())
   {
-    return boxpp::Outcome<ExchangeRateAnswer>::fail(badRequest("Similar currency types provided"));
+    return boxpp::ServiceResult<ExchangeRateAnswer>::fail(badRequest("Similar currency types provided"));
   }
 
-  const boxpp::Outcome<double> rate = billing.exchange().rate(query.from_currency(), query.to_currency());
+  const boxpp::ServiceResult<double> rate = billing.exchange().rate(query.from_currency(), query.to_currency());
   const std::optional<billing_api::ExchangeRate> typed =
     rate.ok() ? billing_api::ExchangeRate::create(*rate.value).value : std::optional<billing_api::ExchangeRate>();
   if (!typed)
   {
     const std::string error = rate.ok() ? "the rate " + std::to_string(*rate.value) + " is not a rate" : rate.failure->message();
-    return boxpp::Outcome<ExchangeRateAnswer>::fail(
+    return boxpp::ServiceResult<ExchangeRateAnswer>::fail(
       badRequest("No exchange rate found for 'from_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.from_currency()))) +
                  " and 'to_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.to_currency()))) + ". Error: " + error));
   }
@@ -33,10 +33,10 @@ boxpp::Outcome<ExchangeRateAnswer> exchangeRate(BillingService& billing, const E
   const boxpp::CreateResult<ExchangeRateAnswer> answer = ExchangeRateAnswerValidator::create({.rate = *typed});
   if (!answer.model)
   {
-    return boxpp::Outcome<ExchangeRateAnswer>::fail(internal("ExchangeRateAnswer: " + answer.error.value_or("")));
+    return boxpp::ServiceResult<ExchangeRateAnswer>::fail(internal("ExchangeRateAnswer: " + answer.error.value_or("")));
   }
 
-  return boxpp::Outcome<ExchangeRateAnswer>::of(*answer.model);
+  return boxpp::ServiceResult<ExchangeRateAnswer>::of(*answer.model);
 }
 
 } // namespace billing::catalog

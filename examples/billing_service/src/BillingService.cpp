@@ -86,9 +86,9 @@ billing::PspIntegration* BillingService::integration(const billing_api::PspId ps
   return found == integrations_.end() ? nullptr : found->second.get();
 }
 
-boxpp::Outcome<BillingHealth> BillingService::health() noexcept
+boxpp::ServiceResult<BillingHealth> BillingService::health() noexcept
 {
-  return boxpp::Outcome<BillingHealth>::of(BillingHealthValidator::create(std::string("ok")));
+  return boxpp::ServiceResult<BillingHealth>::of(BillingHealthValidator::create(std::string("ok")));
 }
 
 bool BillingService::onInit() noexcept
@@ -138,12 +138,12 @@ boxpp::Failure BillingService::as400(const boxpp::Failure& failure) noexcept
   return boxpp::failure(boxpp::FailureKind::BadRequest, failure.message(), failure.code());
 }
 
-boxpp::Outcome<void> BillingService::answered(const std::optional<boxpp::Failure>& failed, const Fold fold) noexcept
+boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::Failure>& failed, const Fold fold) noexcept
 {
   if (failed)
   {
-    return boxpp::Outcome<void>::fail(fold(*failed));
+    return boxpp::ServiceResult<void>::fail(fold(*failed));
   }
 
-  return boxpp::Outcome<void>::of();
+  return boxpp::ServiceResult<void>::of();
 }

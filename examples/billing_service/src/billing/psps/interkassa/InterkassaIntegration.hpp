@@ -10,7 +10,7 @@
 
 #include <memory>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -40,14 +40,14 @@ public:
   /// action. A failed conversion writes DepositCurrencyConversionFailed and answers Internal
   /// DepositCurrencyConversionFailed; what today's code throws answers Internal DepositPreparationFailed
   /// without a row (the core writes it).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's requestWithdrawal (InterkassaP2PPp.cpp:408-608), inside the approval's transaction: the payout
   /// POST, the GET by paymentNo that always follows, and today's decision (payoutDecision). Accepted: the
   /// WithdrawalRequestApprovedByPaymentProvider row (no balance effect; the money stays pending) and
   /// {"withdrawal_info": <the GET's answer>}. Declined: BadGateway "interkassa responded: …", which rolls
   /// the approval back, as today.
-  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /interkassa/deposit_webhook (today's DepositAPI.cpp:1243-1314, InterkassaP2PPp.cpp:222-240): the

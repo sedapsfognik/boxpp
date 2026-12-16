@@ -2,7 +2,7 @@ name: Failure
 type: object
 description: >
   Why an operation didn't happen: the kind says how it is answered, the message what the caller
-  reads, the code (optional) a name the caller can match. boxpp::Outcome<T> carries one; the
+  reads, the code (optional) a name the caller can match. boxpp::ServiceResult<T> carries one; the
   builders (boxpp::notFound(…), <boxpp/service/Failures.hpp>) make it, Result::of(outcome) answers
   it.
 properties:

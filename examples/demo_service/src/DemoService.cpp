@@ -22,17 +22,17 @@ DemoService::DemoService(const DemoServiceSettingsBase& settings) noexcept : Dem
 {
 }
 
-boxpp::Outcome<void> DemoService::heartbeat() noexcept
+boxpp::ServiceResult<void> DemoService::heartbeat() noexcept
 {
   const boxpp::StorageResult<CounterData> counted = storage_.countHeartbeat();
   const CounterData* const count                  = boxpp::valueOf(counted);
   if (!count)
   {
-    return boxpp::Outcome<void>::fail(boxpp::asFailure(boxpp::failureOf(counted)));
+    return boxpp::ServiceResult<void>::fail(boxpp::asFailure(boxpp::failureOf(counted)));
   }
 
   spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count->value(), getServiceName());
-  return boxpp::Outcome<void>::of();
+  return boxpp::ServiceResult<void>::of();
 }
 
 bool DemoService::onInit() noexcept

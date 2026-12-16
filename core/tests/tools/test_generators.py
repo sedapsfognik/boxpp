@@ -991,21 +991,21 @@ class TestServiceAndClients(unittest.TestCase):
         out = self.p.out
         _run("service", self.spec, "-o", out, "--namespace", "demo")
         results = out / "results"
-        # A model 2xx: Outcome<Model>; a declared json::Error status answers its failure kind.
+        # A model 2xx: ServiceResult<Model>; a declared json::Error status answers its failure kind.
         get_header = (results / "HttpMainGetItemsIdResult.hpp").read_text()
         get_impl = (results / "HttpMainGetItemsIdResult.cpp").read_text()
-        self.assertIn("static HttpMainGetItemsIdResult of(const boxpp::Outcome<Item>& outcome) noexcept;", get_header)
+        self.assertIn("static HttpMainGetItemsIdResult of(const boxpp::ServiceResult<Item>& outcome) noexcept;", get_header)
         self.assertIn("static HttpMainGetItemsIdResult failed(const boxpp::Failure& failure) noexcept;", get_header)
-        self.assertIn('#include <boxpp/service/Outcome.hpp>', get_header)
+        self.assertIn('#include <boxpp/service/ServiceResult.hpp>', get_header)
         self.assertIn("    return ok(*outcome.value);", get_impl)
         self.assertIn("    return failed(*outcome.failure);", get_impl)
         self.assertIn("const std::uint16_t status = boxpp::failureStatus(failure.kind());", get_impl)
         self.assertIn("  if (status == 404)\n  {\n    return notFound(failure.message(), failure.code());\n  }", get_impl)
         self.assertIn('return internalError("failed: " + boxpp::failureText(failure));', get_impl)
-        # A `none` 2xx: Outcome<void>; no declared error status: every failure is boxpp's 500.
+        # A `none` 2xx: ServiceResult<void>; no declared error status: every failure is boxpp's 500.
         patch_header = (results / "PatchItemResult.hpp").read_text()
         patch_impl = (results / "PatchItemResult.cpp").read_text()
-        self.assertIn("static PatchItemResult of(const boxpp::Outcome<void>& outcome) noexcept;", patch_header)
+        self.assertIn("static PatchItemResult of(const boxpp::ServiceResult<void>& outcome) noexcept;", patch_header)
         self.assertIn("  return noContent();", patch_impl)
         self.assertNotIn("failureStatus", patch_impl)
         # Every Result has boxpp's 500, a model 2xx or not.
@@ -1029,7 +1029,7 @@ class TestServiceAndClients(unittest.TestCase):
         _run("service", spec, "-o", self.p.out, "--namespace", "demo")
         header = (self.p.out / "results/ListItemsResult.hpp").read_text()
         impl = (self.p.out / "results/ListItemsResult.cpp").read_text()
-        self.assertIn("static ListItemsResult of(const boxpp::Outcome<std::vector<Item>>& outcome) noexcept;", header)
+        self.assertIn("static ListItemsResult of(const boxpp::ServiceResult<std::vector<Item>>& outcome) noexcept;", header)
         self.assertIn("(here: 409, 503)", header)
         self.assertIn("  if (status == 409)\n  {\n    return conflict(failure.message(), failure.code());\n  }", impl)
         self.assertIn("  if (status == 503)\n  {\n    return serviceUnavailable();\n  }", impl)

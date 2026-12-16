@@ -24,7 +24,7 @@ const std::string terminalEnvelope = R"({"entries":[],"stage":"risk_manager_revi
 
 bool allowed(TransactionType newType, std::optional<TransactionType> previous)
 {
-  const boxpp::Outcome<bool> answer = isTransitionAllowed(newType, previous, std::nullopt);
+  const boxpp::ServiceResult<bool> answer = isTransitionAllowed(newType, previous, std::nullopt);
   return answer.value.value_or(false);
 }
 
@@ -108,7 +108,7 @@ TEST(TransitionsTest, DepositChain)
 TEST(TransitionsTest, TypesWithoutARuleAreRefused)
 {
   // Kept bug B24: today's switch has no rule for these and throws.
-  const boxpp::Outcome<bool> expired =
+  const boxpp::ServiceResult<bool> expired =
     isTransitionAllowed(TransactionType::WithdrawalWebhookExpiredByPaymentProvider, TransactionType::WithdrawalRequestApprovedByPaymentProvider, std::nullopt);
   ASSERT_FALSE(expired.ok());
   EXPECT_EQ(expired.failure->code(), std::optional<std::string>("IncorrectNewTransactionTypeId"));

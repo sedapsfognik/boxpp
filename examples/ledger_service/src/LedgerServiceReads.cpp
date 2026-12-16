@@ -102,19 +102,19 @@ journalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::Accoun
 
 } // namespace
 
-boxpp::Outcome<PlayerBalances> LedgerService::playerBalances(const ledger_api::PlayerId& player) noexcept
+boxpp::ServiceResult<PlayerBalances> LedgerService::playerBalances(const ledger_api::PlayerId& player) noexcept
 {
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
   {
-    return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
+    return boxpp::ServiceResult<PlayerBalances>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
   const boxpp::StorageResult<std::vector<AccountData>> read = engine().balancesOf(ledger::OwnerType::Player, *owner);
   const std::vector<AccountData>* const accounts            = boxpp::valueOf(read);
   if (!accounts)
   {
-    return boxpp::Outcome<PlayerBalances>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
+    return boxpp::ServiceResult<PlayerBalances>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
   }
 
   std::vector<AccountBalance> balances;
@@ -124,19 +124,19 @@ boxpp::Outcome<PlayerBalances> LedgerService::playerBalances(const ledger_api::P
     balances.push_back(AccountDataValidator::toAccountBalance(account));
   }
 
-  return boxpp::Outcome<PlayerBalances>::of(ledger::expectValid(PlayerBalancesValidator::create({
-                                                                  .player_id = player,
-                                                                  .accounts  = balances,
-                                                                }),
-                                                                "a player's balances"));
+  return boxpp::ServiceResult<PlayerBalances>::of(ledger::expectValid(PlayerBalancesValidator::create({
+                                                                        .player_id = player,
+                                                                        .accounts  = balances,
+                                                                      }),
+                                                                      "a player's balances"));
 }
 
-boxpp::Outcome<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept
+boxpp::ServiceResult<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept
 {
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
   {
-    return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
+    return boxpp::ServiceResult<WithdrawalRevision>::fail(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
   const boxpp::StorageResult<std::optional<ledger::JournalEntryId>> read =
@@ -144,45 +144,45 @@ boxpp::Outcome<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const
   const std::optional<ledger::JournalEntryId>* const revision = boxpp::valueOf(read);
   if (!revision)
   {
-    return boxpp::Outcome<WithdrawalRevision>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
+    return boxpp::ServiceResult<WithdrawalRevision>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
   }
 
-  return boxpp::Outcome<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
-                                                                      .player_id = player,
-                                                                      .revision  = *revision,
-                                                                    }),
-                                                                    "a withdrawal revision"));
+  return boxpp::ServiceResult<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
+                                                                            .player_id = player,
+                                                                            .revision  = *revision,
+                                                                          }),
+                                                                          "a withdrawal revision"));
 }
 
-boxpp::Outcome<JournalEntry> LedgerService::journalEntry(const ledger_api::JournalEntryId& id) noexcept
+boxpp::ServiceResult<JournalEntry> LedgerService::journalEntry(const ledger_api::JournalEntryId& id) noexcept
 {
   const std::string named                                          = "journal entry " + id.toString();
   const boxpp::StorageResult<std::optional<JournalEntryData>> read = engine().journalEntry(id);
   const std::optional<JournalEntryData>* const found               = boxpp::valueOf(read);
   if (!found)
   {
-    return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
+    return boxpp::ServiceResult<JournalEntry>::fail(boxpp::unavailable(storageFailureText(boxpp::failureOf(read))));
   }
 
   if (!*found)
   {
-    return boxpp::Outcome<JournalEntry>::fail(boxpp::notFound("no " + named));
+    return boxpp::ServiceResult<JournalEntry>::fail(boxpp::notFound("no " + named));
   }
 
   const JournalEntryData& stored = **found;
   std::map<ledger::AccountId, Account> accounts;
   if (const std::optional<std::string> unavailable = readTransferAccounts(stored, named, accounts))
   {
-    return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(*unavailable));
+    return boxpp::ServiceResult<JournalEntry>::fail(boxpp::unavailable(*unavailable));
   }
 
   std::vector<PostingLine> postings;
   if (const std::optional<std::string> unavailable = addPostingLines(stored, named, accounts, postings))
   {
-    return boxpp::Outcome<JournalEntry>::fail(boxpp::unavailable(*unavailable));
+    return boxpp::ServiceResult<JournalEntry>::fail(boxpp::unavailable(*unavailable));
   }
 
-  return boxpp::Outcome<JournalEntry>::of(journalEntryAnswer(stored, accounts, postings));
+  return boxpp::ServiceResult<JournalEntry>::of(journalEntryAnswer(stored, accounts, postings));
 }
 
 std::optional<std::string>

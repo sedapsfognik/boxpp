@@ -29,10 +29,10 @@ public:
   billing_api::PspId psp() const noexcept override;
 
   /// Today's InsideExPp::requestDeposit (InsideExPp.cpp:75-268).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's InsideExPp::requestWithdrawal (InsideExPp.cpp:697-856), inside the approval's transaction.
-  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /insideex/deposit_webhook (today's AccountAPI::processInsideExDepositWebhook): the envelope's

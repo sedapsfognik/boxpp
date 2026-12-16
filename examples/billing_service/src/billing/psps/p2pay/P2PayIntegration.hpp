@@ -7,7 +7,7 @@
 
 #include <memory>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -36,7 +36,7 @@ public:
   /// conversion records DepositCurrencyConversionFailed and answers Internal DepositCurrencyConversionFailed;
   /// whatever today's code throws (a failed call included) is Internal DepositPreparationFailed with no row
   /// (the core records it).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /p2pay/deposit_webhook (today's AccountAPI::processP2PayDepositWebhook): the body JSON

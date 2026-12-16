@@ -43,15 +43,15 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
                      "PaymentAccounts");
 }
 
-boxpp::Outcome<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept
+boxpp::ServiceResult<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept
 {
   const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = billing.storage().paymentMethods(player);
   if (!methods.ok())
   {
-    return boxpp::Outcome<PaymentAccounts>::fail(boxpp::failureOf(methods));
+    return boxpp::ServiceResult<PaymentAccounts>::fail(boxpp::failureOf(methods));
   }
 
-  return boxpp::Outcome<PaymentAccounts>::of(paymentAccountsOf(*methods.value));
+  return boxpp::ServiceResult<PaymentAccounts>::of(paymentAccountsOf(*methods.value));
 }
 
 } // namespace billing::accounts

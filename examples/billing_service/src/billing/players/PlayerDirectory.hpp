@@ -5,7 +5,7 @@
 #include "generated/cpp/models/account/LimitCheckRequest.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing_api
 {
@@ -26,11 +26,11 @@ public:
 
   /// The player's e-mail, language, traffic country, KYC data and limits. NotFound for an unknown
   /// player; Unavailable when account_service doesn't answer.
-  boxpp::Outcome<BillingPlayerProfile> profile(const billing_api::PlayerId& player) const noexcept;
+  boxpp::ServiceResult<BillingPlayerProfile> profile(const billing_api::PlayerId& player) const noexcept;
 
   /// The player-side limits of a payment: Ludoman and the player's own limits (account_service's part
   /// of today's checkLimits).
-  boxpp::Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
+  boxpp::ServiceResult<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
 
 private:
   const billing_api::AccountServiceApiPrivateClient& client_;

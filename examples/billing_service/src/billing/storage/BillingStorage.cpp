@@ -23,15 +23,15 @@ BillingTx BillingStorage::inside(boxpp::SqlTransaction& sql) const noexcept
 
 std::optional<boxpp::Failure> BillingStorage::writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept
 {
-  const boxpp::Outcome<bool> outcome = write<bool>(
-    [&work](BillingTx& tx) -> boxpp::Outcome<bool>
+  const boxpp::ServiceResult<bool> outcome = write<bool>(
+    [&work](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
       if (const std::optional<boxpp::Failure> failed = work(tx))
       {
-        return boxpp::Outcome<bool>::fail(*failed);
+        return boxpp::ServiceResult<bool>::fail(*failed);
       }
 
-      return boxpp::Outcome<bool>::of(true);
+      return boxpp::ServiceResult<bool>::of(true);
     });
   return outcome.failure;
 }

@@ -108,7 +108,7 @@ set_target_properties(boxpp_service_settings PROPERTIES UNITY_BUILD ON UNITY_BUI
 # boxpp's own models (spec/models/*.yaml, spec/enums/*.yaml → generated/cpp/boxpp/, enums/)
 # =============================================================================
 # What every service's code shares: boxpp::Failure and its boxpp::FailureKind, which
-# boxpp::Outcome<T> carries and every transport's result answers (Result::of). The models are
+# boxpp::ServiceResult<T> carries and every transport's result answers (Result::of). The models are
 # generated in namespace boxpp (`--model-namespace`); code includes them as
 # "generated/cpp/boxpp/Failure.hpp". A static library on boxpp::core, like the settings.
 set(BOXPP_MODELS_SPEC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spec")

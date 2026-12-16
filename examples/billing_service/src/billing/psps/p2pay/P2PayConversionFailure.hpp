@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::p2pay
 {
@@ -19,12 +19,12 @@ namespace billing::psps::p2pay
 /// was sent and the error text as the answer. No balance effect (reason DepositCurrencyConversionFail).
 /// TODO(billing): copied in every provider today (bug 14) and here once per provider; belongs in
 /// billing/payments (docs/requests/kvitum-p2pay.md).
-boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
-                                                               const BillingSettings& settings,
-                                                               const PaymentTransactionData& previous,
-                                                               billing_api::Currency currency,
-                                                               std::int64_t cents,
-                                                               const std::string& request,
-                                                               const std::string& errorText) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
+                                                                     const BillingSettings& settings,
+                                                                     const PaymentTransactionData& previous,
+                                                                     billing_api::Currency currency,
+                                                                     std::int64_t cents,
+                                                                     const std::string& request,
+                                                                     const std::string& errorText) noexcept;
 
 } // namespace billing::psps::p2pay

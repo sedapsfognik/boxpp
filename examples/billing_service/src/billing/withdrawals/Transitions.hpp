@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::withdrawals
 {
@@ -25,9 +25,9 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
 
 /// Whether `newType` may follow `previous`; a BadRequest IncorrectNewTransactionTypeId for a type the
 /// gate has no rule for (today's throw).
-boxpp::Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
-                                         const std::optional<billing_api::TransactionType>& previous,
-                                         const std::optional<std::string>& latestResponse) noexcept;
+boxpp::ServiceResult<bool> isTransitionAllowed(billing_api::TransactionType newType,
+                                               const std::optional<billing_api::TransactionType>& previous,
+                                               const std::optional<std::string>& latestResponse) noexcept;
 
 /// The gate on a payment's latest row (std::nullopt: no row), as every flow answers it: nothing when
 /// allowed, else 400 IncorrectPreviousTransactionTypeId "inappropriate previous transaction type state

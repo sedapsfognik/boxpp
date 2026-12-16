@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace boxpp
 {
@@ -28,7 +28,7 @@ public:
   static ChronResult error(std::string reason) noexcept;
 
   /// Done: ok(); its failure: error() with the failure as the reason (boxpp::failureText).
-  static ChronResult of(const Outcome<void>& outcome) noexcept;
+  static ChronResult of(const ServiceResult<void>& outcome) noexcept;
 
   bool isError() const noexcept;
 

@@ -4,16 +4,16 @@
 #include <utility>
 
 #include <boxpp/service/Failures.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace boxpp
 {
 
 template<typename T>
-Outcome<T> Outcome<T>::of(T value) noexcept
+ServiceResult<T> ServiceResult<T>::of(T value) noexcept
 {
-  return Outcome{
+  return ServiceResult{
     .value   = std::move(value),
     .failure = std::nullopt,
   };
@@ -21,7 +21,7 @@ Outcome<T> Outcome<T>::of(T value) noexcept
 
 template<typename T>
 template<typename Made>
-Outcome<T> Outcome<T>::of(const CreateResult<Made>& made) noexcept
+ServiceResult<T> ServiceResult<T>::of(const CreateResult<Made>& made) noexcept
 {
   if (!made.model)
   {
@@ -33,7 +33,7 @@ Outcome<T> Outcome<T>::of(const CreateResult<Made>& made) noexcept
 
 template<typename T>
 template<typename Stored>
-Outcome<T> Outcome<T>::of(const StorageResult<Stored>& stored) noexcept
+ServiceResult<T> ServiceResult<T>::of(const StorageResult<Stored>& stored) noexcept
 {
   if (!stored.ok() || !stored.value)
   {
@@ -44,22 +44,22 @@ Outcome<T> Outcome<T>::of(const StorageResult<Stored>& stored) noexcept
 }
 
 template<typename T>
-Outcome<T> Outcome<T>::fail(Failure failure) noexcept
+ServiceResult<T> ServiceResult<T>::fail(Failure failure) noexcept
 {
-  return Outcome{
+  return ServiceResult{
     .value   = std::nullopt,
     .failure = std::move(failure),
   };
 }
 
 template<typename T>
-Outcome<T> Outcome<T>::fail(const StorageFailure& failure) noexcept
+ServiceResult<T> ServiceResult<T>::fail(const StorageFailure& failure) noexcept
 {
   return fail(asFailure(failure));
 }
 
 template<typename T>
-bool Outcome<T>::ok() const noexcept
+bool ServiceResult<T>::ok() const noexcept
 {
   return value.has_value();
 }

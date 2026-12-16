@@ -21,7 +21,7 @@
 #include <optional>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <boxpp/types/Uuid.hpp>
@@ -61,11 +61,11 @@ public:
   /// statement waits at most 2 s for a lock (today's code waits forever; a request that can't get its
   /// row answers Unavailable instead).
   template<class T>
-  boxpp::Outcome<T> write(const std::function<boxpp::Outcome<T>(BillingTx&)>& work) const noexcept;
+  boxpp::ServiceResult<T> write(const std::function<boxpp::ServiceResult<T>(BillingTx&)>& work) const noexcept;
 
   /// `work` on a connection, outside a transaction: several reads on one connection.
   template<class T>
-  boxpp::Outcome<T> read(const std::function<boxpp::Outcome<T>(BillingTx&)>& work) const noexcept;
+  boxpp::ServiceResult<T> read(const std::function<boxpp::ServiceResult<T>(BillingTx&)>& work) const noexcept;
 
   /// The same as write(), for work with no value.
   std::optional<boxpp::Failure> writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept;

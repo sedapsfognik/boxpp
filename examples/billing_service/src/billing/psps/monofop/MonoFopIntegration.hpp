@@ -26,7 +26,7 @@ public:
 
   /// Today's requestDeposit (MonoFopPp.cpp:439-604): the amount plus the fee, in the base currency, as a
   /// form to CastaPay, which answers the Monobank invoice page.
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /casta_pay/deposit_webhook (today's processCastaPayMonoFopDepositWebhook, DepositAPI.cpp:1316-1383):

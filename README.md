@@ -1626,8 +1626,8 @@ class DemoService final : public DemoServiceBase
 public:
   explicit DemoService(const DemoServiceSettingsBase& settings) noexcept;   // its settings model, valid by construction
 
-  boxpp::Outcome<Note> createNote(const CreateNoteRequest& request) noexcept;
-  boxpp::Outcome<Note> findNote(const boxpp::Uuid& publicId) noexcept;
+  boxpp::ServiceResult<Note> createNote(const CreateNoteRequest& request) noexcept;
+  boxpp::ServiceResult<Note> findNote(const boxpp::Uuid& publicId) noexcept;
   // …
 
 protected:
@@ -1662,21 +1662,21 @@ The forms: `BOXPP_HTTP(S, S& service[, Model kind]…)` (up to four after the se
 `BOXPP_CHRON(S, S& service)`. A first parameter that isn't `S& service` doesn't compile. A
 handler is a plain function: no storage, no SQL, no logic in it.
 
-### Failures: `boxpp::Failure`, `boxpp::Outcome<T>`, `Result::of`
+### Failures: `boxpp::Failure`, `boxpp::ServiceResult<T>`, `Result::of`
 
-An operation that may not give its value returns a `boxpp::Outcome<T>`: the value, or a
+An operation that may not give its value returns a `boxpp::ServiceResult<T>`: the value, or a
 `boxpp::Failure` (boxpp's own model, `service/spec/models/Failure.yaml`): a `kind`, a `message`
 and an optional `code`. The builders make one, `<boxpp/service/Failures.hpp>`:
 
 ```cpp
-boxpp::Outcome<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
+boxpp::ServiceResult<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
 {
   const std::optional<boxpp::CreateResult<Note>> found = storage_.findNote(publicId);
   if (!found)
   {
-    return boxpp::Outcome<Note>::fail(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
+    return boxpp::ServiceResult<Note>::fail(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
   }
-  return boxpp::Outcome<Note>::of(*found);   // a model its validator refused: an Internal failure
+  return boxpp::ServiceResult<Note>::of(*found);   // a model its validator refused: an Internal failure
 }
 ```
 
@@ -1694,30 +1694,30 @@ value as the endpoint's 2xx and the failure through `Result::failed(failure)`, w
 status its kind maps to **when the spec declares it** (with the message and code in the `Error`)
 and boxpp's 500 otherwise, the failure logged. `boxpp::WsResult<T>::of` / `failed`,
 `boxpp::RmqResult<T>::of` / `failed` (`RmqAck` too) and `boxpp::ChronResult::of` do the same
-for their transports. `boxpp::Outcome<void>` is an operation with no value (an HTTP `none` 2xx,
-an `RmqAck`, a job). `Outcome<T>::of({})` is T's empty value (an empty list): only `of(T)` takes a
+for their transports. `boxpp::ServiceResult<void>` is an operation with no value (an HTTP `none` 2xx,
+an `RmqAck`, a job). `ServiceResult<T>::of({})` is T's empty value (an empty list): only `of(T)` takes a
 braced value, so it never means the `CreateResult` overload.
 
 A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageResult.hpp>`): the
 value, or a `boxpp::StorageFailure` (boxpp's model: a `StorageFault` — `Failed`, `Retryable`,
 `Duplicate`, `ConcurrencyViolation`, `Corrupt` — and a message); `StorageResult<void>` for a call with
 no value. The business code keeps what the storage answered and turns only its failure into its
-outcome's, `Outcome<T>::fail(failureOf(result))`; an operation whose whole answer is one storage call
-is `Outcome<T>::of(result)`. The failure is what `boxpp::asFailure()` makes of its fault
+outcome's, `ServiceResult<T>::fail(failureOf(result))`; an operation whose whole answer is one storage call
+is `ServiceResult<T>::of(result)`. The failure is what `boxpp::asFailure()` makes of its fault
 (`Failed`/`Retryable`/`Duplicate` Unavailable, `ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
 
 ```cpp
-boxpp::Outcome<Note> DemoService::note(const boxpp::Uuid& publicId) noexcept
+boxpp::ServiceResult<Note> DemoService::note(const boxpp::Uuid& publicId) noexcept
 {
-  return boxpp::Outcome<Note>::of(storage_.note(publicId));   // StorageResult<Note>: the whole answer
+  return boxpp::ServiceResult<Note>::of(storage_.note(publicId));   // StorageResult<Note>: the whole answer
 }
 
-boxpp::Outcome<bool> DemoService::hasPinned() noexcept
+boxpp::ServiceResult<bool> DemoService::hasPinned() noexcept
 {
   const boxpp::StorageResult<NoteList> notes = storage_.listNotes();
   if (!notes.ok())
   {
-    return boxpp::Outcome<bool>::fail(boxpp::failureOf(notes));   // only the failure becomes the Outcome's
+    return boxpp::ServiceResult<bool>::fail(boxpp::failureOf(notes));   // only the failure becomes the ServiceResult's
   }
 
   …   // *notes.value, read where the storage left it
@@ -2010,7 +2010,7 @@ BOXPP_RMQ(DemoService, DemoService& service, StoreNote body)    // body: the val
 ```
 
 `Result` is `boxpp::RmqResult<NoteStored>`; without `response:` it is `boxpp::RmqAck`
-(`ok()`, `makeError(…)`, `makeRetry(…)`, `of(boxpp::Outcome<void>)`). A failure is nacked,
+(`ok()`, `makeError(…)`, `makeRetry(…)`, `of(boxpp::ServiceResult<void>)`). A failure is nacked,
 and requeued when it is `Unavailable`.
 
 #### Chron (scheduled jobs)

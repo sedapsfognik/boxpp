@@ -9,23 +9,23 @@
 
 // Health and echo: the same text back over every transport.
 
-boxpp::Outcome<HealthResponse> DemoService::health() noexcept
+boxpp::ServiceResult<HealthResponse> DemoService::health() noexcept
 {
-  return boxpp::Outcome<HealthResponse>::of(HealthResponseValidator::create(std::string{"OK"}));
+  return boxpp::ServiceResult<HealthResponse>::of(HealthResponseValidator::create(std::string{"OK"}));
 }
 
-boxpp::Outcome<EchoResponse> DemoService::echo(const std::string& text) noexcept
+boxpp::ServiceResult<EchoResponse> DemoService::echo(const std::string& text) noexcept
 {
-  return boxpp::Outcome<EchoResponse>::of(EchoResponseValidator::create(text));
+  return boxpp::ServiceResult<EchoResponse>::of(EchoResponseValidator::create(text));
 }
 
-boxpp::Outcome<Echoed> DemoService::echoEvent(const std::string& text) noexcept
+boxpp::ServiceResult<Echoed> DemoService::echoEvent(const std::string& text) noexcept
 {
-  return boxpp::Outcome<Echoed>::of(EchoedValidator::create(text));
+  return boxpp::ServiceResult<Echoed>::of(EchoedValidator::create(text));
 }
 
-boxpp::Outcome<void> DemoService::echoed(const Echoed& event) noexcept
+boxpp::ServiceResult<void> DemoService::echoed(const Echoed& event) noexcept
 {
   spdlog::info("[demo] echoed: '{}'", event.text());
-  return boxpp::Outcome<void>::of();
+  return boxpp::ServiceResult<void>::of();
 }

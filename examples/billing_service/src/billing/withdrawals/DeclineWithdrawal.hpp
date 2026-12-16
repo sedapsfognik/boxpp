@@ -9,7 +9,7 @@
 
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -23,14 +23,14 @@ namespace billing::withdrawals
 /// locked the payment and checked the transition: the WithdrawalDeclinedByPrm row after `latest` (its
 /// amount, no fee, `response` as its response) and the WithdrawalWithheld posting of that amount under
 /// `reason`. No BalanceUpdated notice, as today.
-boxpp::Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
-                                                     const BillingSettings& settings,
-                                                     const PaymentTransactionData& latest,
-                                                     billing_api::UpdateBalanceReason reason,
-                                                     const std::string& response) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> recordDecline(BillingTx& tx,
+                                                           const BillingSettings& settings,
+                                                           const PaymentTransactionData& latest,
+                                                           billing_api::UpdateBalanceReason reason,
+                                                           const std::string& response) noexcept;
 
 /// PRM declines a withdrawal (today's declineWithdrawalByPrm, WithdrawalAPI.cpp:2228-2308): locks the
 /// payment, checks the transition, recordDecline with the comment, delivers the posting; {"terminal": true}.
-boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing, const WithdrawalDecision& request) noexcept;
+boxpp::ServiceResult<TerminalDecision> declineWithdrawal(const BillingService& billing, const WithdrawalDecision& request) noexcept;
 
 } // namespace billing::withdrawals

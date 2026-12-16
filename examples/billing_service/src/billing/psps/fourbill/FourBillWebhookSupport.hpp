@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class BillingService;
@@ -23,7 +23,7 @@ namespace billing::psps::fourbill
 
 /// The payment's latest row, read without a lock (the checks made before asking 4bill; the write repeats
 /// them on the locked row). std::nullopt for an unknown uuid.
-boxpp::Outcome<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept;
+boxpp::ServiceResult<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept;
 
 /// The request column of a webhook's row: today's synthetic body {"transaction_uuid": "<uuid>"}.
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept;

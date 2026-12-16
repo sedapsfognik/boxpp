@@ -23,21 +23,21 @@ std::string refusalOf(const PaymentTransactionData& closed) noexcept
   return closed.psp_response() ? std::string(closed.psp_response()->value()) : std::string("refused by the ledger");
 }
 
-boxpp::Outcome<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
-                                                     billing_api::TransactionType type,
-                                                     const billing_api::PlayerId& player,
-                                                     const MoneyConfig& moneyConfig,
-                                                     std::int64_t amount,
-                                                     billing_api::PspId psp,
-                                                     const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                     const std::string& storedRequest,
-                                                     const std::optional<std::string>& response) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
+                                                           billing_api::TransactionType type,
+                                                           const billing_api::PlayerId& player,
+                                                           const MoneyConfig& moneyConfig,
+                                                           std::int64_t amount,
+                                                           billing_api::PspId psp,
+                                                           const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                           const std::string& storedRequest,
+                                                           const std::optional<std::string>& response) noexcept
 {
   const std::optional<billing_api::Cents> cents      = payments::cents(amount);
   const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
   if (!cents || !zero)
   {
-    return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("a withdrawal request's amount is not cents"));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("a withdrawal request's amount is not cents"));
   }
 
   // Request rows carry no fee or tax (today's TransactionParams leave them unset): the amount is gross.
@@ -62,27 +62,27 @@ boxpp::Outcome<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
 
 } // namespace
 
-boxpp::Outcome<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
-                                                          const billing_api::PlayerId& player,
-                                                          const MoneyConfig& moneyConfig,
-                                                          std::int64_t amount,
-                                                          billing_api::PspId psp,
-                                                          const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                          const std::string& storedRequest,
-                                                          const std::string& description) noexcept
+boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
+                                                                const billing_api::PlayerId& player,
+                                                                const MoneyConfig& moneyConfig,
+                                                                std::int64_t amount,
+                                                                billing_api::PspId psp,
+                                                                const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                                const std::string& storedRequest,
+                                                                const std::string& description) noexcept
 {
-  const boxpp::Outcome<NewPaymentTransactionData> row = requestRow(boxpp::generateUuid(),
-                                                                   billing_api::TransactionType::WithdrawalRequestedByPlayerFailed,
-                                                                   player,
-                                                                   moneyConfig,
-                                                                   amount,
-                                                                   psp,
-                                                                   method,
-                                                                   storedRequest,
-                                                                   description);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = requestRow(boxpp::generateUuid(),
+                                                                         billing_api::TransactionType::WithdrawalRequestedByPlayerFailed,
+                                                                         player,
+                                                                         moneyConfig,
+                                                                         amount,
+                                                                         psp,
+                                                                         method,
+                                                                         storedRequest,
+                                                                         description);
   if (!row.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
   }
 
   // WithdrawalRequestedByPlayerFail (reason 42) moves no money.
@@ -93,27 +93,27 @@ boxpp::Outcome<PaymentTransactionData> recordLimitFailure(const BillingService& 
     });
 }
 
-boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billing,
-                                                     const boxpp::Uuid& uuid,
-                                                     const billing_api::PlayerId& player,
-                                                     const MoneyConfig& moneyConfig,
-                                                     std::int64_t amount,
-                                                     billing_api::PspId psp,
-                                                     const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                     const std::string& storedRequest,
-                                                     const std::optional<BalanceUpdated::Fields>& notice) noexcept
+boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService& billing,
+                                                           const boxpp::Uuid& uuid,
+                                                           const billing_api::PlayerId& player,
+                                                           const MoneyConfig& moneyConfig,
+                                                           std::int64_t amount,
+                                                           billing_api::PspId psp,
+                                                           const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                           const std::string& storedRequest,
+                                                           const std::optional<BalanceUpdated::Fields>& notice) noexcept
 {
-  const boxpp::Outcome<NewPaymentTransactionData> row =
+  const boxpp::ServiceResult<NewPaymentTransactionData> row =
     requestRow(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, psp, method, storedRequest, std::nullopt);
   if (!row.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::ServiceResult<PaymentTransactionData>::fail(*row.failure);
   }
 
   return billing.storage().write<PaymentTransactionData>(
-    [&billing, &row, &notice](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+    [&billing, &row, &notice](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::Outcome<PaymentTransactionData> requested =
+      const boxpp::ServiceResult<PaymentTransactionData> requested =
         payments::record(tx,
                          billing.settings(),
                          *row.value,
@@ -130,7 +130,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
       // announced too (today the notice followed the balance move); the apps re-read the balances.
       if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*noticed);
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(*noticed);
       }
 
       return requested;

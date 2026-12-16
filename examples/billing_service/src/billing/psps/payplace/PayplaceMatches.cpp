@@ -48,12 +48,13 @@ std::string storedTaxId(const KycPersonalData& kyc) noexcept
 
 } // namespace
 
-boxpp::Outcome<PayplaceMatch> personMatch(const std::optional<KycPersonalData>& kyc, std::string_view callbackName, std::string_view callbackTaxId) noexcept
+boxpp::ServiceResult<PayplaceMatch>
+personMatch(const std::optional<KycPersonalData>& kyc, std::string_view callbackName, std::string_view callbackTaxId) noexcept
 {
   if (!kyc)
   {
     spdlog::error("[payplace] player personal data is empty");
-    return boxpp::Outcome<PayplaceMatch>::fail(internal(billing_api::DepositErrorCode::DepositInsufficientData, "internal error"));
+    return boxpp::ServiceResult<PayplaceMatch>::fail(internal(billing_api::DepositErrorCode::DepositInsufficientData, "internal error"));
   }
 
   const std::string storedName = storedFullName(*kyc);
@@ -64,24 +65,24 @@ boxpp::Outcome<PayplaceMatch> personMatch(const std::optional<KycPersonalData>& 
   const std::string taxId      = std::string(callbackTaxId);
   if (!namesMatch && !taxIdsMatch)
   {
-    return boxpp::Outcome<PayplaceMatch>::of(held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch,
-                                                  "Full name and tax ID mismatch: full name received '" + name + "', stored '" + storedName +
-                                                    "'; tax ID received '" + taxId + "', stored '" + storedTax + "'"));
+    return boxpp::ServiceResult<PayplaceMatch>::of(held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch,
+                                                        "Full name and tax ID mismatch: full name received '" + name + "', stored '" + storedName +
+                                                          "'; tax ID received '" + taxId + "', stored '" + storedTax + "'"));
   }
 
   if (!namesMatch)
   {
-    return boxpp::Outcome<PayplaceMatch>::of(
+    return boxpp::ServiceResult<PayplaceMatch>::of(
       held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch, "Full name mismatch: received '" + name + "', stored '" + storedName + "'"));
   }
 
   if (!taxIdsMatch)
   {
-    return boxpp::Outcome<PayplaceMatch>::of(
+    return boxpp::ServiceResult<PayplaceMatch>::of(
       held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch, "Tax ID mismatch: received '" + taxId + "', stored '" + storedTax + "'"));
   }
 
-  return boxpp::Outcome<PayplaceMatch>::of(matched(std::nullopt));
+  return boxpp::ServiceResult<PayplaceMatch>::of(matched(std::nullopt));
 }
 
 PayplaceMatch cardMatch(const PayplaceInvoiceAttributes& attributes, const std::vector<KycCardData>& verifiedCards) noexcept

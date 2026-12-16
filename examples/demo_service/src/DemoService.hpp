@@ -8,7 +8,7 @@
 // gets it as its first parameter, `DemoService& service`, calls one method and answers the result
 // (`return Result::of(service.findNote(query->public_id()));`): no storage, no SQL, no logic there.
 //
-// The methods take and return generated models: a value, or a boxpp::Outcome<T> that may carry the
+// The methods take and return generated models: a value, or a boxpp::ServiceResult<T> that may carry the
 // boxpp::Failure saying why there is none. They are defined by area: DemoService.cpp (lifetime, the
 // heartbeat), DemoServiceNotes.cpp, DemoServiceEcho.cpp, DemoServiceTelegram.cpp.
 
@@ -25,7 +25,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class DemoService final : public DemoServiceBase
@@ -36,33 +36,33 @@ public:
   // --- Health and echo (DemoServiceEcho.cpp) -----------------------------------------------------
 
   // The service is up.
-  boxpp::Outcome<HealthResponse> health() noexcept;
+  boxpp::ServiceResult<HealthResponse> health() noexcept;
   // The text back, as an EchoResponse (HTTP and WebSocket).
-  boxpp::Outcome<EchoResponse> echo(const std::string& text) noexcept;
+  boxpp::ServiceResult<EchoResponse> echo(const std::string& text) noexcept;
   // The text back, as the Echoed event (RabbitMQ).
-  boxpp::Outcome<Echoed> echoEvent(const std::string& text) noexcept;
+  boxpp::ServiceResult<Echoed> echoEvent(const std::string& text) noexcept;
   // An Echoed event came back: logs it.
-  boxpp::Outcome<void> echoed(const Echoed& event) noexcept;
+  boxpp::ServiceResult<void> echoed(const Echoed& event) noexcept;
 
   // --- Notes (DemoServiceNotes.cpp) --------------------------------------------------------------
 
   // Stores the note (PostgreSQL `notes`, its audit row in MySQL `audit`) and returns it as stored.
-  boxpp::Outcome<Note> createNote(const CreateNoteRequest& request) noexcept;
+  boxpp::ServiceResult<Note> createNote(const CreateNoteRequest& request) noexcept;
   // Stores the note and returns the NoteStored event about it (RabbitMQ).
-  boxpp::Outcome<NoteStored> storeNote(const CreateNoteRequest& request) noexcept;
+  boxpp::ServiceResult<NoteStored> storeNote(const CreateNoteRequest& request) noexcept;
   // A NoteStored event came back: counts it (Redis `cache`) and logs the count.
-  boxpp::Outcome<void> noteStored(const NoteStored& event) noexcept;
+  boxpp::ServiceResult<void> noteStored(const NoteStored& event) noexcept;
   // Every stored note, oldest first.
-  boxpp::Outcome<NoteList> listNotes() noexcept;
+  boxpp::ServiceResult<NoteList> listNotes() noexcept;
   // The newest `limit` notes, newest first.
-  boxpp::Outcome<NoteList> latestNotes(std::uint32_t limit) noexcept;
+  boxpp::ServiceResult<NoteList> latestNotes(std::uint32_t limit) noexcept;
   // The note with this public id; NotFound when there is none.
-  boxpp::Outcome<Note> findNote(const boxpp::Uuid& publicId) noexcept;
+  boxpp::ServiceResult<Note> findNote(const boxpp::Uuid& publicId) noexcept;
 
   // --- The chron job (DemoService.cpp) -----------------------------------------------------------
 
   // One more heartbeat: counts it (Redis `cache`) and logs that the service is alive.
-  boxpp::Outcome<void> heartbeat() noexcept;
+  boxpp::ServiceResult<void> heartbeat() noexcept;
 
   // --- The bots' answers (DemoServiceTelegram.cpp) -----------------------------------------------
 

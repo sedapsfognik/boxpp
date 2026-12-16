@@ -51,7 +51,7 @@ public:
   // One method per operation, named like the trigger's operationId.
   Receipt casinoBetPlaced(const CasinoBetPlaced& request) noexcept;
   Receipt depositApproved(const DepositApproved& request) noexcept;
-  boxpp::Outcome<PlayerBalances> playerBalances(const PlayerId& player) noexcept;
+  boxpp::ServiceResult<PlayerBalances> playerBalances(const PlayerId& player) noexcept;
   // …
 
 protected:
@@ -102,11 +102,11 @@ class LedgerStorage
 public:
   explicit LedgerStorage(boxpp::PostgresResource& database) noexcept;
 
-  boxpp::Outcome<std::optional<AccountData>> account(const AccountId& id) noexcept;
-  boxpp::Outcome<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept;
+  boxpp::ServiceResult<std::optional<AccountData>> account(const AccountId& id) noexcept;
+  boxpp::ServiceResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept;
   // … every read, one class, however long
 
-  boxpp::Outcome<LedgerStorageTx> begin() noexcept;   // the writes that commit together
+  boxpp::ServiceResult<LedgerStorageTx> begin() noexcept;   // the writes that commit together
 };
 ```
 
@@ -120,8 +120,8 @@ public:
 ### 4. One error model, one way to answer
 
 - boxpp gets one failure model in its own spec (`Failure`: a `FailureKind` — BadRequest, NotFound,
-  Conflict, Unavailable, Upstream, Internal — a code and a message) and `boxpp::Outcome<T>` (a value or a
-  `Failure`). Billing's `BillingFailure`/`Outcome` and the ledger's `Result`/`StorageResult` become it.
+  Conflict, Unavailable, Upstream, Internal — a code and a message) and `boxpp::ServiceResult<T>` (a value or a
+  `Failure`). Billing's `BillingFailure`/`ServiceResult` and the ledger's `Result`/`StorageResult` become it.
 - Every generated `Result` gets `Result::of(outcome)`: the value as the 2xx, the failure as the status
   its kind maps to, when the spec declares it (else 500, logged). That replaces billing's
   `answerFailure`, the ledger's receipt/RMQ answer glue and the demo's inline mapping.
@@ -135,7 +135,7 @@ Each of these is written today in two services, differently:
 | Clients of other services | billing builds each by hand over one `CurlTransport` | the base owns the shared transport (`clientTransport()`); the service's settings model names each called service as a `ClientSettings` field, and the service holds its generated client as a `const` member built from it (owner, 2026-12-15: no `clients:` resources) |
 | A service's own settings | ledger: spec `settings:`; billing: a second JSON file | spec `settings:` everywhere |
 | SQL transaction boundary | ledger `SqlppBoundary`, billing `BillingTx`/`Run`: both catch sqlpp11 around a transaction | `boxpp::SqlTransaction` (begin, guarded work, commit/rollback, lock timeout) |
-| Failure + answers | three versions (section 4) | `boxpp::Failure`, `Outcome<T>`, `Result::of` |
+| Failure + answers | three versions (section 4) | `boxpp::Failure`, `ServiceResult<T>`, `Result::of` |
 | A batch's 207 answer | ledger `postEach` | `Result::multiStatus` over a per-item method |
 | Outbox (write with the row, deliver after commit, retry on chron) | billing `ledger_posting`, `event_outbox` | later, once a second service needs it |
 
@@ -193,7 +193,7 @@ outbox/events:
 ## Order of work
 
 1. boxpp: the explicit `Service& service` handler parameter, `<Name>Base` naming, `Failure` /
-   `Outcome` / `Result::of`, `clients:` resources, `SqlTransaction`. Demo first, as the reference.
+   `ServiceResult` / `Result::of`, `clients:` resources, `SqlTransaction`. Demo first, as the reference.
 2. Ledger: `LedgerService` holds the engine's pieces; `glue/` goes; operations become its methods.
 3. Billing: `BillingService` absorbs `Billing` and the free functions' entry points; settings into the
    spec; PSP integrations stay as members.
@@ -212,6 +212,6 @@ Each step is its own PR, behaviour unchanged, every build green.
 ## Stages
 
 1. The shape: the `service` parameter (no more route helpers), `<Name>Base` + the written `<Name>`,
-   `boxpp::Failure` / `Outcome<T>` / `Result::of`; the demo, the ledger and billing moved onto it.
+   `boxpp::Failure` / `ServiceResult<T>` / `Result::of`; the demo, the ledger and billing moved onto it.
 2. What boxpp takes over: `clients:` resources, `SqlTransaction`, the outbox, the 207 batch answer,
    billing's settings into its spec.

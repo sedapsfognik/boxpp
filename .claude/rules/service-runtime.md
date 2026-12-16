@@ -28,7 +28,7 @@ class the team writes) and the storage (one class, below).
   there (a member keeps the base and takes a resource per call, since the connections exist only
   after `start()`); there is no member that is only valid after `onInit()`. It overrides `onInit()`
   / `onShutdown()`, and has one method
-  per operation, taking and returning generated models (`boxpp::Outcome<T>` where it may fail).
+  per operation, taking and returning generated models (`boxpp::ServiceResult<T>` where it may fail).
   Nothing a handler reaches is global.
 - **The settings are one model, valid by construction.** boxpp generates `<Name>SettingsBase` from the
   spec's `resources:` (`base` and a required field per resource, `<name>_<kind>`: `public_http`,
@@ -134,13 +134,13 @@ for `S::GeneratedBase` (what the generated `setup*Routes()` binds); the route fu
 the handler. Handlers keep `[[maybe_unused]]` on their parameters. Nothing derives from the service
 and nothing is `reinterpret_cast`.
 
-**Failures are values: `boxpp::Failure` and `boxpp::Outcome<T>`.** boxpp's own models
+**Failures are values: `boxpp::Failure` and `boxpp::ServiceResult<T>`.** boxpp's own models
 (`service/spec/`: `Failure` — `kind`, optional `code`, `message` — and the enum `FailureKind`:
 BadRequest, NotFound, Conflict, Unavailable, BadGateway, Internal) are generated in namespace `boxpp`
 into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures.hpp>` holds the
 builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
-500) and `failureText`; `<boxpp/service/Outcome.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
-`value`, `failure`; `Outcome<void>` for no value; `of(StorageResult)` answers a storage call (`asFailure`); `of(CreateResult)` makes a refused model an
+500) and `failureText`; `<boxpp/service/ServiceResult.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
+`value`, `failure`; `ServiceResult<void>` for no value; `of(StorageResult)` answers a storage call (`asFailure`); `of(CreateResult)` makes a refused model an
 Internal failure, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
 `Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
 (`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
@@ -211,12 +211,12 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
   `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
   COMMIT): `of()` or `fail(…)`, checked with `ok()`. Business code keeps the `StorageResult` it was
-  answered and turns only its failure into an Outcome's: `if (!rows.ok()) { return
-  Outcome<T>::fail(failureOf(rows)); }`; `Outcome<T>::of(storageResult)` is for an operation whose whole
+  answered and turns only its failure into a ServiceResult's: `if (!rows.ok()) { return
+  ServiceResult<T>::fail(failureOf(rows)); }`; `ServiceResult<T>::of(storageResult)` is for an operation whose whole
   answer is one storage call. Either way the failure is what `asFailure()` makes of its fault
   (`Failures.hpp`): Failed, Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and
   Rejected Internal, the fault the code. Never wrap a call whose value the code goes on with in an
-  Outcome: it copies the value for nothing.
+  ServiceResult: it copies the value for nothing.
 - **A storage borrows its connections through boxpp** (`storage/postgres/LentConnection.hpp`): its pool's
   lender is a `PostgresConnectionGuard::Lender` (`[&] { return notesPostgres().acquireConnection(); }`, a
   test's own pool), `lentConnection(database, lend)` takes a connection (Failed, `notConnected`, when there

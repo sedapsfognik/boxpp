@@ -41,10 +41,10 @@ std::string jsonText(const nlohmann::json& document) noexcept
 // name without a space) reaches the method's catch (...), which answers this text without a decline row
 // and loses the reason (bug 12); kept, the reason logged. The approval rolls back, as today. Today:
 // FourBillPp.cpp:129-176, Pix.cpp:338-341, MP.cpp:350-353.
-boxpp::Outcome<PspAnswer> unknownFailure(const std::string& reason) noexcept
+boxpp::ServiceResult<PspAnswer> unknownFailure(const std::string& reason) noexcept
 {
   spdlog::error("[billing] FourBill withdrawal creation failed before the call: {}", reason);
-  return boxpp::Outcome<PspAnswer>::fail(internal("unknown error occurred during withdrawal creation"));
+  return boxpp::ServiceResult<PspAnswer>::fail(internal("unknown error occurred during withdrawal creation"));
 }
 
 // Why 4bill didn't create the payout, in today's words (FourBillPp.cpp:203-218), or nothing when it did.
@@ -65,7 +65,7 @@ std::optional<std::string> refusalOf(const boxpp::ClientResult<FourBillCreatePay
 
 } // namespace
 
-boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   const PaymentTransactionData& original = context.original_row();
   const WithdrawalRequest& request       = context.request();
@@ -74,19 +74,19 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.psp(gateway.method());
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(pspRow));
+    return boxpp::ServiceResult<PspAnswer>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)
   {
-    return boxpp::Outcome<PspAnswer>::fail(
+    return boxpp::ServiceResult<PspAnswer>::fail(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
   }
 
   const PspData& psp                      = **pspRow.value;
   const billing_api::Currency pspCurrency = psp.currency_id();
 
-  const boxpp::Outcome<std::int64_t> converted = billing.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), pspCurrency);
+  const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), pspCurrency);
   if (!converted.ok())
   {
     // TODO(billing): today this writes WithdrawalConversionToPaymentProviderCurrencyFailed (refunding the
@@ -97,7 +97,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
       {"code", billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed)},
       {"description", errorText},
     };
-    return boxpp::Outcome<PspAnswer>::fail(
+    return boxpp::ServiceResult<PspAnswer>::fail(
       internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, jsonText(nlohmann::json{{"error", error}})));
   }
 
@@ -105,7 +105,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   const std::optional<std::int64_t> total = payoutTotal(*converted.value, fee);
   if (!total)
   {
-    return boxpp::Outcome<PspAnswer>::fail(internal("the payout's amount less its fee overflows"));
+    return boxpp::ServiceResult<PspAnswer>::fail(internal("the payout's amount less its fee overflows"));
   }
 
   const std::string customerIp = context.customer_ip() ? std::string(context.customer_ip()->value()) : std::string();
@@ -117,14 +117,14 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   // TODO(billing): a Pix payout sends the document id as the pix key (and so as tax_id, with tax_id_country
   // BRA): today's dispatch passes m_DocumentId for pix, "TODO: better handling"; kept. Today:
   // WithdrawalAPI.cpp:1306. Mercado Pago sends the request's pix (normally none).
-  const std::string pixKey                         = isPix ? request.document_id().value_or("") : request.pix().value_or("");
-  const std::string email                          = context.profile().email() ? std::string(context.profile().email()->value()) : std::string();
-  const boxpp::Outcome<FourBillPayoutFields> payer = payoutFields(pixKey,
-                                                                  request.document_id().value_or(""),
-                                                                  email,
-                                                                  request.phone_number().value_or(""),
-                                                                  request.cbu_cvu().value_or(""),
-                                                                  request.card_holder_name().value_or(""));
+  const std::string pixKey                               = isPix ? request.document_id().value_or("") : request.pix().value_or("");
+  const std::string email                                = context.profile().email() ? std::string(context.profile().email()->value()) : std::string();
+  const boxpp::ServiceResult<FourBillPayoutFields> payer = payoutFields(pixKey,
+                                                                        request.document_id().value_or(""),
+                                                                        email,
+                                                                        request.phone_number().value_or(""),
+                                                                        request.cbu_cvu().value_or(""),
+                                                                        request.card_holder_name().value_or(""));
   if (!payer.ok())
   {
     return unknownFailure(payer.failure->message());
@@ -181,39 +181,39 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
     // (WithdrawalAPI.cpp:1357), so a refused payout was committed with its decline row and refund, notified to
     // the player as WithdrawalRequestApproveByPp and answered 200 (bug 2): a failed payout reported as a
     // success. Here it is badGateway and the approval rolls back, as for Pix.
-    return boxpp::Outcome<PspAnswer>::fail(badGateway("failed to create Fourbill withdrawal transaction: " + jsonText(nlohmann::json(*refusal))));
+    return boxpp::ServiceResult<PspAnswer>::fail(badGateway("failed to create Fourbill withdrawal transaction: " + jsonText(nlohmann::json(*refusal))));
   }
 
   const std::optional<FourBillPayoutAnswer>& created = answer.data->response();
   if (!created)
   {
     // Today response.at("response") throws past the method (Pix.cpp:343): a 500, the approval rolled back.
-    return boxpp::Outcome<PspAnswer>::fail(internal("FourBill withdrawal answer has no 'response'"));
+    return boxpp::ServiceResult<PspAnswer>::fail(internal("FourBill withdrawal answer has no 'response'"));
   }
 
   const std::string received         = jsonOf<FourBillCreatePayoutResponse, FourBillCreatePayoutResponseValidator>(*answer.data);
   const std::string pspTransactionId = std::to_string(created->id().value_or(0));
 
-  const boxpp::Outcome<NewPaymentTransactionData> row = nextRow(context.approval_row(),
-                                                                billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                original.money_type_id(),
-                                                                pspCurrency,
-                                                                *converted.value,
-                                                                fee,
-                                                                original.player_payment_method_id(),
-                                                                pspTransactionId,
-                                                                sent,
-                                                                received);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = nextRow(context.approval_row(),
+                                                                      billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                                                                      original.money_type_id(),
+                                                                      pspCurrency,
+                                                                      *converted.value,
+                                                                      fee,
+                                                                      original.player_payment_method_id(),
+                                                                      pspTransactionId,
+                                                                      sent,
+                                                                      received);
   if (!row.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*row.failure);
+    return boxpp::ServiceResult<PspAnswer>::fail(*row.failure);
   }
 
   // WithdrawalRequestApproveByPp: the row alone, no balance effect (BalanceController.cpp:274-297).
-  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
+  const boxpp::ServiceResult<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
   if (!stored.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*stored.failure);
+    return boxpp::ServiceResult<PspAnswer>::fail(*stored.failure);
   }
 
   // Today the dispatch notifies after its commit (WithdrawalAPI.cpp:1318-1328); here in the same transaction.
@@ -235,13 +235,13 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
                                                   "BalanceUpdated");
   if (const std::optional<boxpp::Failure> evented = events::balanceUpdated(tx, billing.settings(), notification))
   {
-    return boxpp::Outcome<PspAnswer>::fail(*evented);
+    return boxpp::ServiceResult<PspAnswer>::fail(*evented);
   }
 
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({
-                                                     .answer = jsonText(nlohmann::json{{"withdrawal_info", "withdrawal requested succesfully"}}),
-                                                   }),
-                                                   "PspAnswer"));
+  return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({
+                                                           .answer = jsonText(nlohmann::json{{"withdrawal_info", "withdrawal requested succesfully"}}),
+                                                         }),
+                                                         "PspAnswer"));
 }
 
 } // namespace billing::psps::fourbill

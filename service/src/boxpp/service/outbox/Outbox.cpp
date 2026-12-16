@@ -65,7 +65,7 @@ Outbox::Outbox(BaseService& service,
                                      schedule,
                                      [this]() -> ChronResult
                                      {
-                                       const Outcome<std::uint32_t> delivered = deliverDue();
+                                       const ServiceResult<std::uint32_t> delivered = deliverDue();
                                        if (!delivered.value)
                                        {
                                          return ChronResult::error(failureText(delivered.failure.value_or(internal("no outcome"))));
@@ -90,12 +90,12 @@ void Outbox::deliverAfterCommit(SqlTransaction& sql, const std::vector<std::int6
   }
 }
 
-Outcome<std::uint32_t> Outbox::deliverDue() const noexcept
+ServiceResult<std::uint32_t> Outbox::deliverDue() const noexcept
 {
   StorageResult<PostgresConnectionGuard> lent = lentConnection(database_, lend_);
   if (!lent.value)
   {
-    return Outcome<std::uint32_t>::fail(asFailure(failureOf(lent)));
+    return ServiceResult<std::uint32_t>::fail(asFailure(failureOf(lent)));
   }
 
   SqlTransaction sql(std::move(*lent.value), database_, *this);

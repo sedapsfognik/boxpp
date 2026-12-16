@@ -39,7 +39,7 @@ RmqResult<Model> RmqResult<Model>::makeRetry(std::string error) noexcept
 }
 
 template<typename Model>
-RmqResult<Model> RmqResult<Model>::of(const Outcome<Model>& outcome) noexcept
+RmqResult<Model> RmqResult<Model>::of(const ServiceResult<Model>& outcome) noexcept
 {
   if (outcome.value)
   {
@@ -51,7 +51,7 @@ RmqResult<Model> RmqResult<Model>::of(const Outcome<Model>& outcome) noexcept
     return failed(*outcome.failure);
   }
 
-  return makeError("an Outcome with neither a value nor a failure");
+  return makeError("a ServiceResult with neither a value nor a failure");
 }
 
 template<typename Model>

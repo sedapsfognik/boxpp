@@ -1,11 +1,11 @@
 #pragma once
 
 template<typename T>
-boxpp::Outcome<T> BillingService::answered(const boxpp::Outcome<T>& outcome, const Fold fold) noexcept
+boxpp::ServiceResult<T> BillingService::answered(const boxpp::ServiceResult<T>& outcome, const Fold fold) noexcept
 {
   if (outcome.failure)
   {
-    return boxpp::Outcome<T>::fail(fold(*outcome.failure));
+    return boxpp::ServiceResult<T>::fail(fold(*outcome.failure));
   }
 
   return outcome;

@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class BillingService;
@@ -21,7 +21,7 @@ namespace billing::psps::unityfinance
 // today (decodedBodyForm) and checked its signature over every received `ik_` field.
 
 /// The decoded form's fields as the notification: a BadRequest when a required field is missing.
-boxpp::Outcome<UnityFinanceDepositNotification> notificationOf(const std::map<std::string, std::string>& fields) noexcept;
+boxpp::ServiceResult<UnityFinanceDepositNotification> notificationOf(const std::map<std::string, std::string>& fields) noexcept;
 
 /// In one transaction with the payment `uuid` locked: its latest row, the duplicate guard, the checkout id, the
 /// status, the paid amount in the base currency, the new row (approved: a credit of the amount requested at

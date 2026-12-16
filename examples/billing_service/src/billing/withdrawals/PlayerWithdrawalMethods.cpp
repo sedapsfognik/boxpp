@@ -17,7 +17,8 @@
 namespace billing::withdrawals
 {
 
-boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
+boxpp::ServiceResult<std::vector<WithdrawalMethod>>
+loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
     player,
@@ -25,7 +26,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
     std::nullopt);
   if (!newestFirst.ok())
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(newestFirst));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(newestFirst));
   }
 
   std::vector<PaymentTransactionData> rows = *newestFirst.value;
@@ -48,7 +49,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
     const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
     if (!method.ok())
     {
-      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(method));
+      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(method));
     }
 
     if (*method.value)
@@ -60,26 +61,26 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
   return mandatoryMethods(rows, dataByMethod, moneyConfig);
 }
 
-boxpp::Outcome<std::vector<WithdrawalMethod>>
+boxpp::ServiceResult<std::vector<WithdrawalMethod>>
 loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> deposits =
     tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!deposits.ok())
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(deposits));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(deposits));
   }
 
   const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
   if (!methods.ok())
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(methods));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(methods));
   }
 
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::of({});
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::of({});
   }
 
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
@@ -89,7 +90,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
   });
   if (!funds.model)
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
 
   // TODO(billing): today the deposits are filtered by the method's owner, not the row's player; the two
@@ -124,13 +125,13 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     });
     if (!made.model)
     {
-      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
+      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
     }
 
     offered.push_back(*made.model);
   }
 
-  return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(offered));
+  return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::of(std::move(offered));
 }
 
 } // namespace billing::withdrawals

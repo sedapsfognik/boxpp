@@ -13,21 +13,21 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
   // TODO(billing): today an empty or missing withdrawal_request_uuid answered 400
   // NoRequestedTransactionsToApproveWithdrawalByPrm "transaction not found"; here boxpp refuses the body
   // (400, no code). Today: WithdrawalAPI.cpp:2406-2410.
-  const boxpp::Uuid& uuid                                = request.withdrawal_request_uuid();
-  const std::string comment                              = request.comment() ? std::string(request.comment()->value()) : std::string();
-  const boxpp::Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
-    [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+  const boxpp::Uuid& uuid                                      = request.withdrawal_request_uuid();
+  const std::string comment                                    = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::ServiceResult<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
+    [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
         tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(original));
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(original));
       }
 
       if (!*original.value)
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 

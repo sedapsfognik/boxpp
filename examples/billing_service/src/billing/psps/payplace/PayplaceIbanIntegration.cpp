@@ -14,17 +14,18 @@ billing_api::PspId PayplaceIbanIntegration::psp() const noexcept
   return billing_api::PspId::PayplaceIban;
 }
 
-boxpp::Outcome<DepositStarted> PayplaceIbanIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::ServiceResult<DepositStarted> PayplaceIbanIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   return gateway_.requestDeposit(context);
 }
 
-boxpp::Outcome<PspAnswer> PayplaceIbanIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::ServiceResult<PspAnswer> PayplaceIbanIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   return gateway_.requestWithdrawal(tx, context);
 }
 
-boxpp::Outcome<PspAnswer> PayplaceIbanIntegration::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
+boxpp::ServiceResult<PspAnswer>
+PayplaceIbanIntegration::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
 {
   return gateway_.approveDepositByPrm(tx, transactionUuid, comment);
 }

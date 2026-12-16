@@ -15,7 +15,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::payplace
 {
@@ -37,7 +37,7 @@ std::optional<billing_api::PspTxId> invoiceIdOf(const std::optional<std::string>
 std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::string>& text) noexcept;
 
 /// Appends the row the fields make, with its balance effect (none when `effect` is empty).
-boxpp::Outcome<PaymentTransactionData>
+boxpp::ServiceResult<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept;
 
 /// Tells the player's apps their balance changed (events::balanceUpdated).

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/outbox/OutboxDelivery.hpp>
 #include <boxpp/service/outbox/OutboxSender.hpp>
 #include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
@@ -52,7 +52,7 @@ public:
 
   /// One run of the retry job, on a borrowed connection: how many calls it delivered, or why it couldn't
   /// read them.
-  Outcome<std::uint32_t> deliverDue() const noexcept;
+  ServiceResult<std::uint32_t> deliverDue() const noexcept;
 
 private:
   /// The service's onRefused, inside `sql`'s transaction.

@@ -29,31 +29,31 @@ std::optional<billing_api::UnityFinanceInvoiceStatus> invoiceStatusOf(std::strin
   return status && billing_api::toStringStd(*status) == text ? status : std::nullopt;
 }
 
-boxpp::Outcome<billing_api::TransactionType> depositRowTypeOf(std::string_view status) noexcept
+boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf(std::string_view status) noexcept
 {
   const std::optional<billing_api::UnityFinanceInvoiceStatus> known = invoiceStatusOf(status);
   if (!known)
   {
-    return boxpp::Outcome<billing_api::TransactionType>::fail(
+    return boxpp::ServiceResult<billing_api::TransactionType>::fail(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status - payment status is invalid or empty."));
   }
 
   switch (*known)
   {
     case billing_api::UnityFinanceInvoiceStatus::OnReview:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider);
     case billing_api::UnityFinanceInvoiceStatus::Blocked:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookDispute);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookDispute);
     case billing_api::UnityFinanceInvoiceStatus::Success:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
     case billing_api::UnityFinanceInvoiceStatus::Canceled:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider);
     case billing_api::UnityFinanceInvoiceStatus::WaitAccept:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookAwaitFiatSent);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookAwaitFiatSent);
     case billing_api::UnityFinanceInvoiceStatus::Process:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookAwaitFiatReceived);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookAwaitFiatReceived);
     case billing_api::UnityFinanceInvoiceStatus::Expired:
-      return boxpp::Outcome<billing_api::TransactionType>::of(billing_api::TransactionType::DepositLinkExpired);
+      return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositLinkExpired);
     case billing_api::UnityFinanceInvoiceStatus::New:
     case billing_api::UnityFinanceInvoiceStatus::Chargeback:
     case billing_api::UnityFinanceInvoiceStatus::Refunded:
@@ -66,7 +66,7 @@ boxpp::Outcome<billing_api::TransactionType> depositRowTypeOf(std::string_view s
 
   // TODO(billing): today the received status is passed as the exception's data, which the handler drops
   // (bug 13): the text doesn't name it. Kept.
-  return boxpp::Outcome<billing_api::TransactionType>::fail(
+  return boxpp::ServiceResult<billing_api::TransactionType>::fail(
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status. Received status: "));
 }
 

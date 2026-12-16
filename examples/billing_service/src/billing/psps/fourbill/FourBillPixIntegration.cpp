@@ -20,21 +20,22 @@ billing_api::PspId FourBillPixIntegration::psp() const noexcept
   return billing_api::PspId::FourBillPix;
 }
 
-boxpp::Outcome<DepositStarted> FourBillPixIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::ServiceResult<DepositStarted> FourBillPixIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   if (!gateway_)
   {
-    return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "4bill has no settings (psps.fourbill)"));
+    return boxpp::ServiceResult<DepositStarted>::fail(
+      internal(billing_api::DepositErrorCode::DepositPreparationFailed, "4bill has no settings (psps.fourbill)"));
   }
 
   return fourbill::requestDeposit(billing_, *gateway_, context);
 }
 
-boxpp::Outcome<PspAnswer> FourBillPixIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::ServiceResult<PspAnswer> FourBillPixIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   if (!gateway_)
   {
-    return boxpp::Outcome<PspAnswer>::fail(internal("4bill has no settings (psps.fourbill)"));
+    return boxpp::ServiceResult<PspAnswer>::fail(internal("4bill has no settings (psps.fourbill)"));
   }
 
   return requestPayout(billing_, *gateway_, tx, context);

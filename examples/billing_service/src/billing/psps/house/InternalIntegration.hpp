@@ -19,11 +19,11 @@ public:
   billing_api::PspId psp() const noexcept override;
 
   /// Today's InternalPp::requestDeposit (InternalPp.cpp:158-222): the link-generated row, no link.
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's InternalPp::approveWithdrawalByPrm (InternalPp.cpp:23-151), which finalizeWithdrawalApproval
   /// calls for this provider (WithdrawalAPI.cpp:1570-1604).
-  boxpp::Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /internal/deposit_webhook: the body as an InternalDepositWebhook, then InternalWebhooks'

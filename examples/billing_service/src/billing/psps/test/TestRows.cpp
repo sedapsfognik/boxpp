@@ -7,23 +7,23 @@
 namespace billing::psps::test
 {
 
-boxpp::Outcome<NewPaymentTransactionData> testRow(const boxpp::Uuid& uuid,
-                                                  const billing_api::PlayerId& player,
-                                                  billing_api::TransactionType type,
-                                                  billing_api::MoneyType moneyType,
-                                                  billing_api::Currency currency,
-                                                  std::int64_t amount,
-                                                  const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                  const std::optional<std::string>& pspTransactionId,
-                                                  const std::optional<std::string>& request,
-                                                  const std::optional<std::string>& response) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> testRow(const boxpp::Uuid& uuid,
+                                                        const billing_api::PlayerId& player,
+                                                        billing_api::TransactionType type,
+                                                        billing_api::MoneyType moneyType,
+                                                        billing_api::Currency currency,
+                                                        std::int64_t amount,
+                                                        const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                        const std::optional<std::string>& pspTransactionId,
+                                                        const std::optional<std::string>& request,
+                                                        const std::optional<std::string>& response) noexcept
 {
   const std::optional<billing_api::Cents> cents         = payments::cents(amount);
   const std::optional<billing_api::CentsOrZero> noCents = payments::centsOrZero(0);
   const std::optional<billing_api::PspTxId> pspTxId     = pspTransactionId ? payments::pspTxId(*pspTransactionId) : std::nullopt;
   if (!cents || !noCents || (pspTransactionId && !pspTxId))
   {
-    return boxpp::Outcome<NewPaymentTransactionData>::fail(
+    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(
       billing::internal("a Test payment row refused its amount " + std::to_string(amount) + " or its provider id"));
   }
 

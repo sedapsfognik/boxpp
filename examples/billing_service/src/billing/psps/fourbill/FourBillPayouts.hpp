@@ -5,7 +5,7 @@
 #include "generated/cpp/models/PspAnswer.hpp"
 #include "generated/cpp/models/core/WithdrawalContext.hpp"
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -19,6 +19,7 @@ namespace billing::psps::fourbill
 /// WithdrawalRequestApprovedByPaymentProvider (amount and fee in the provider's currency) and the player's
 /// WithdrawalRequestApproveByPp notification, and answers today's {"withdrawal_info": …}. Any failure rolls
 /// the approval back; a refused payout is badGateway.
-boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept;
+boxpp::ServiceResult<PspAnswer>
+requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept;
 
 } // namespace billing::psps::fourbill

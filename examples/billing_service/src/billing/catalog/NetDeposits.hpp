@@ -6,7 +6,7 @@
 
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -19,6 +19,6 @@ namespace billing::catalog
 NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept;
 
 /// Today's GET /public/deposit/net (requestNetDeposit, GE:1282-1326).
-boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQuery& query) noexcept;
+boxpp::ServiceResult<NetDeposit> netDeposit(BillingService& billing, const NetDepositQuery& query) noexcept;
 
 } // namespace billing::catalog

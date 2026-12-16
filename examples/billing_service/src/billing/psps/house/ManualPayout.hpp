@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::house
 {
@@ -25,7 +25,7 @@ std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId
 /// Appends WithdrawalRequestApprovedByPaymentProvider (state only, `request` as its request) and
 /// WithdrawalWebhookApprovedByPaymentProvider (the payout) for the original request's money and payment
 /// method, and answers {"id": the payout row's id, "uuid": the payment's uuid}.
-boxpp::Outcome<PspAnswer> recordManualPayout(
+boxpp::ServiceResult<PspAnswer> recordManualPayout(
   BillingTx& tx, const BillingSettings& settings, const WithdrawalContext& context, billing_api::PspId psp, const std::optional<std::string>& request) noexcept;
 
 } // namespace billing::psps::house

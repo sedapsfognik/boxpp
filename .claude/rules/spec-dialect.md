@@ -288,8 +288,8 @@ properties:
 - The handler returns its endpoint's generated `Result`, one static
   constructor per declared status (`Result::ok(note)`,
   `Result::notFound("no note 7")`, `Result::noContent()`): a status or body the
-  spec doesn't declare doesn't compile. `Result::of(outcome)` answers a `boxpp::Outcome` of the
-  2xx's body (`Outcome<void>` for `none`): its failure gets the status its kind maps to only when
+  spec doesn't declare doesn't compile. `Result::of(outcome)` answers a `boxpp::ServiceResult` of the
+  2xx's body (`ServiceResult<void>` for `none`): its failure gets the status its kind maps to only when
   declared here (`json::Error` or `none`), else boxpp's 500 (`service-runtime.md`, "Handlers").
 - `auth: <credential>(<place>)`, on the endpoint (`spec/service.py` `parse_auth`):
 

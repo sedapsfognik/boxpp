@@ -12,7 +12,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class BillingService;
@@ -24,27 +24,27 @@ namespace billing::withdrawals
 
 /// A request a limit refused: a WithdrawalRequestedByPlayerFailed row under a new uuid (no money moves),
 /// the request as `storedRequest` and the refusal as its response (today's WithdrawalAPI.cpp:736-765).
-boxpp::Outcome<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
-                                                          const billing_api::PlayerId& player,
-                                                          const MoneyConfig& moneyConfig,
-                                                          std::int64_t amount,
-                                                          billing_api::PspId psp,
-                                                          const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                          const std::string& storedRequest,
-                                                          const std::string& description) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
+                                                                const billing_api::PlayerId& player,
+                                                                const MoneyConfig& moneyConfig,
+                                                                std::int64_t amount,
+                                                                billing_api::PspId psp,
+                                                                const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                                const std::string& storedRequest,
+                                                                const std::string& description) noexcept;
 
 /// A request: the WithdrawalRequestedByPlayer row under `uuid`, its WithdrawalRequested posting (the
 /// amount from available to pending; the ledger refuses it when the player hasn't the money) and the
 /// notice when there is one, in one transaction (today's WithdrawalAPI.cpp:774-798).
-boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billing,
-                                                     const boxpp::Uuid& uuid,
-                                                     const billing_api::PlayerId& player,
-                                                     const MoneyConfig& moneyConfig,
-                                                     std::int64_t amount,
-                                                     billing_api::PspId psp,
-                                                     const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                     const std::string& storedRequest,
-                                                     const std::optional<BalanceUpdated::Fields>& notice) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService& billing,
+                                                           const boxpp::Uuid& uuid,
+                                                           const billing_api::PlayerId& player,
+                                                           const MoneyConfig& moneyConfig,
+                                                           std::int64_t amount,
+                                                           billing_api::PspId psp,
+                                                           const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                           const std::string& storedRequest,
+                                                           const std::optional<BalanceUpdated::Fields>& notice) noexcept;
 
 /// After a committed request, whose hold boxpp delivered with the commit: when the ledger refused it (not
 /// enough money) the request is closed already (WithdrawalRequestedByPlayerFailed on its uuid, written by

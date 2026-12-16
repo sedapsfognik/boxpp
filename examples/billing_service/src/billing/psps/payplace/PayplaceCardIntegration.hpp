@@ -21,13 +21,13 @@ public:
   billing_api::PspId psp() const noexcept override;
 
   /// Today's PayplacePp::requestDeposit (PayplaceGateway::requestDeposit).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's PayplacePp::requestWithdrawal (PayplaceGateway::requestWithdrawal).
-  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
   /// Today's PayplacePp::approveDepositByPrm (PayplaceGateway::approveDepositByPrm).
-  boxpp::Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept override;
+  boxpp::ServiceResult<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept override;
 
 private:
   PayplaceGateway gateway_;

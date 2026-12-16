@@ -12,47 +12,48 @@
 // Withdrawals: the player's request, hints and cancel; staff's risk review, approval (the provider's
 // payout: a failed one answers 502), decline and cancel (src/billing/withdrawals/).
 
-boxpp::Outcome<WithdrawalStarted> BillingService::requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
+boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
 {
   return answered(billing::withdrawals::requestWithdrawal(*this, player, request), as400Or503);
 }
 
-boxpp::Outcome<WithdrawalsStarted> BillingService::requestWithdrawalLegacy(const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept
+boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy(const billing_api::PlayerId& player,
+                                                                                 const WithdrawalRequestV1& request) noexcept
 {
   return answered(billing::withdrawals::requestWithdrawalLegacy(*this, player, request), as400Or503);
 }
 
-boxpp::Outcome<WithdrawalHints> BillingService::withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
+boxpp::ServiceResult<WithdrawalHints> BillingService::withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
 {
   return answered(billing::withdrawals::withdrawalHints(*this, player, request), as400Or503);
 }
 
-boxpp::Outcome<void> BillingService::cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
+boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
 {
   return answered(billing::withdrawals::cancelWithdrawalByPlayer(*this, player, request), as400Or503);
 }
 
-boxpp::Outcome<PspAnswer> BillingService::riskReview(const WithdrawalRiskReview& review) noexcept
+boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskReview& review) noexcept
 {
   return answered(billing::withdrawals::reviewWithdrawal(*this, review), as400Or502Or503);
 }
 
-boxpp::Outcome<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& approval) noexcept
+boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& approval) noexcept
 {
   return answered(billing::withdrawals::approveWithdrawal(*this, approval), as400Or502Or503);
 }
 
-boxpp::Outcome<PspAnswer> BillingService::approveWithdrawalLegacy(const WithdrawalApprove& approval) noexcept
+boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const WithdrawalApprove& approval) noexcept
 {
   return answered(billing::withdrawals::approveWithdrawalLegacy(*this, approval), as400Or502Or503);
 }
 
-boxpp::Outcome<TerminalDecision> BillingService::declineWithdrawal(const WithdrawalDecision& decision) noexcept
+boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const WithdrawalDecision& decision) noexcept
 {
   return answered(billing::withdrawals::declineWithdrawal(*this, decision), as400Or503);
 }
 
-boxpp::Outcome<void> BillingService::cancelWithdrawalByPrm(const WithdrawalDecision& decision) noexcept
+boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const WithdrawalDecision& decision) noexcept
 {
   return answered(billing::withdrawals::cancelWithdrawalByPrm(*this, decision), as400Or503);
 }
