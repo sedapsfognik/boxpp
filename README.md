@@ -1701,14 +1701,26 @@ braced value, so it never means the `CreateResult` overload.
 A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageResult.hpp>`): the
 value, or a `boxpp::StorageFailure` (boxpp's model: a `StorageFault` — `Failed`, `Retryable`,
 `Duplicate`, `ConcurrencyViolation`, `Corrupt` — and a message); `StorageResult<void>` for a call with
-no value. `Outcome<T>::of(storageResult)` turns it into an operation's outcome, the failure as
-`boxpp::asFailure()` maps its fault (`Failed`/`Retryable`/`Duplicate` Unavailable,
-`ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
+no value. The business code keeps what the storage answered and turns only its failure into its
+outcome's, `Outcome<T>::fail(failureOf(result))`; an operation whose whole answer is one storage call
+is `Outcome<T>::of(result)`. The failure is what `boxpp::asFailure()` makes of its fault
+(`Failed`/`Retryable`/`Duplicate` Unavailable, `ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
 
 ```cpp
 boxpp::Outcome<Note> DemoService::note(const boxpp::Uuid& publicId) noexcept
 {
-  return boxpp::Outcome<Note>::of(storage_.note(publicId));   // StorageResult<Note>
+  return boxpp::Outcome<Note>::of(storage_.note(publicId));   // StorageResult<Note>: the whole answer
+}
+
+boxpp::Outcome<bool> DemoService::hasPinned() noexcept
+{
+  const boxpp::StorageResult<NoteList> notes = storage_.listNotes();
+  if (!notes.ok())
+  {
+    return boxpp::Outcome<bool>::fail(boxpp::failureOf(notes));   // only the failure becomes the Outcome's
+  }
+
+  …   // *notes.value, read where the storage left it
 }
 ```
 

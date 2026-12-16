@@ -20,6 +20,8 @@
 #include "generated/cpp/models/requests/TestWithdrawalWebhookValidator.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -145,10 +147,10 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
     {
       // TODO(billing): the payment is found by any row's id, of any provider, and its next row is written as
       // provider Test whatever the payment's provider is (bug B1); kept. Today: TestsPspAPI.cpp:290-296.
-      const auto found = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(body.internal_transaction_id()));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> found = tx.rowById(body.internal_transaction_id());
       if (!found.ok())
       {
-        return boxpp::Outcome<boxpp::Uuid>::fail(*found.failure);
+        return boxpp::Outcome<boxpp::Uuid>::fail(boxpp::failureOf(found));
       }
 
       if (!found.value->has_value())
@@ -166,10 +168,10 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
 
       // TODO(billing): review — changed from today: the payment is locked before its status is checked, so two
       // concurrent callbacks can't both pass (bug B9; today an unlocked read, TestsPspAPI.cpp:300).
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(requested.uuid()));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(requested.uuid());
       if (!latest.ok())
       {
-        return boxpp::Outcome<boxpp::Uuid>::fail(*latest.failure);
+        return boxpp::Outcome<boxpp::Uuid>::fail(boxpp::failureOf(latest));
       }
 
       const billing_api::TransactionType type                    = depositRowType(*status);
@@ -255,10 +257,10 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
     {
       // TODO(billing): review — changed from today: the payment is locked before its status is checked (bug H8:
       // two approvals could both pay out). Today: TestsPspAPI.cpp:468-503.
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(body.withdrawal_request_uuid()));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(body.withdrawal_request_uuid());
       if (!latest.ok())
       {
-        return latest.failure;
+        return boxpp::asFailure(boxpp::failureOf(latest));
       }
 
       const billing_api::TransactionType type                    = withdrawalRowType(*status);

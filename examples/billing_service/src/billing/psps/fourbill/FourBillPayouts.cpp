@@ -22,6 +22,7 @@
 
 #include <string>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -70,10 +71,10 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   const WithdrawalRequest& request       = context.request();
   const bool isPix                       = gateway.method() == billing_api::PspId::FourBillPix;
 
-  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(gateway.method()));
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.psp(gateway.method());
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);
+    return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)

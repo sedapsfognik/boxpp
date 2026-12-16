@@ -25,6 +25,8 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::psps::gumballpay
 {
 
@@ -48,10 +50,10 @@ boxpp::Failure preparationFailed(const std::string& text) noexcept
 // which the generic catch answers as DepositPreparationFailed; kept.
 std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing, billing_api::Currency base) noexcept
 {
-  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().hintsOf(billing_api::PspId::GumBallPay));
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::GumBallPay);
   if (!hints.ok())
   {
-    return preparationFailed(hints.failure->message());
+    return preparationFailed(boxpp::failureOf(hints).message());
   }
 
   if (hints.value->empty())
@@ -71,10 +73,10 @@ std::optional<boxpp::Failure> baseCurrencyOffered(const BillingService& billing,
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 boxpp::Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const auto row = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(context.requested_row_id()));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
   if (!row.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(row));
   }
 
   if (!*row.value)

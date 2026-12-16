@@ -25,6 +25,7 @@
 #include <vector>
 
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::payplace
@@ -48,25 +49,27 @@ std::string conversionErrorJson(const std::string& description) noexcept
 /// (getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-31).
 boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto byPrm = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> byPrm = tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
   if (!byPrm.ok())
   {
-    return byPrm;
+    return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(byPrm));
   }
 
-  const auto byRiskManager =
-    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
-  if (!byRiskManager.ok() || !*byRiskManager.value)
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> byRiskManager =
+    tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+  if (!byRiskManager.ok())
   {
-    return !byRiskManager.ok() ? byRiskManager : byPrm;
+    return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(byRiskManager));
   }
 
-  if (!*byPrm.value)
+  const std::optional<PaymentTransactionData>& prm         = *byPrm.value;
+  const std::optional<PaymentTransactionData>& riskManager = *byRiskManager.value;
+  if (!riskManager || !prm)
   {
-    return byRiskManager;
+    return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(riskManager ? riskManager : prm);
   }
 
-  return (*byPrm.value)->id() < (*byRiskManager.value)->id() ? byRiskManager : byPrm;
+  return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(prm->id() < riskManager->id() ? riskManager : prm);
 }
 
 /// The row of a payout's status (PayplacePp.cpp:1021-1121); std::nullopt for one today refuses.
@@ -194,10 +197,10 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
@@ -231,11 +234,11 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
 
   const std::optional<billing_api::PayplaceTrxStatus> status = statusOf(attributes.status());
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
-  const auto requested = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
-    tx.latestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> requested =
+    tx.latestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
   if (!requested.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*requested.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(requested));
   }
 
   if (!*requested.value || (*requested.value)->psp_id() != psp)

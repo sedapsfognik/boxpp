@@ -14,6 +14,7 @@
 // boxpp::Outcome<void> is an operation with no value (an HTTP `none` 2xx): done, or its failure.
 
 #include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/StorageFailure.hpp"
 
 #include <optional>
 
@@ -35,12 +36,16 @@ struct Outcome
   /// `of({})` (an empty vector, a model's Fields), can't also mean a CreateResult and is T's.
   template<typename Made>
   static Outcome of(const CreateResult<Made>& made) noexcept;
-  /// What its storage answered: the value, or the storage failure as asFailure() maps it. `Stored` is
-  /// T, a template for the same reason as CreateResult's.
+  /// What its storage answered: the value, or the storage failure as asFailure() maps it, for an
+  /// operation whose whole answer is one storage call. `Stored` is T, a template for the same reason as
+  /// CreateResult's. Code that goes on with the value keeps the StorageResult and fails with its failure.
   template<typename Stored>
   static Outcome of(const StorageResult<Stored>& stored) noexcept;
   /// Why there is no value.
   static Outcome fail(Failure failure) noexcept;
+  /// The same for a storage call that failed, as asFailure() maps it:
+  /// `if (!rows.ok()) { return Outcome<bool>::fail(*rows.failure); }`.
+  static Outcome fail(const StorageFailure& failure) noexcept;
 
   bool ok() const noexcept;
 
@@ -58,6 +63,8 @@ struct Outcome<void>
   static Outcome of(const StorageResult<void>& stored) noexcept;
   /// Why it wasn't done.
   static Outcome fail(Failure failure) noexcept;
+  /// The same for a storage call that failed, as asFailure() maps it.
+  static Outcome fail(const StorageFailure& failure) noexcept;
 
   bool ok() const noexcept;
 

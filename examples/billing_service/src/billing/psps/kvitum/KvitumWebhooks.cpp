@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -117,10 +118,10 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: a Kvitum callback acts on any payment
   // with this uuid (bug 2); kept. Today: KvitumPp.cpp:43-56.
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return Settled::fail(*latest.failure);
+    return Settled::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
@@ -211,10 +212,10 @@ Settled settle(BillingTx& tx,
     return Settled::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  const auto saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
+  const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   if (!saved.ok())
   {
-    return Settled::fail(*saved.failure);
+    return Settled::fail(boxpp::failureOf(saved));
   }
 
   const boxpp::Outcome<PaymentTransactionData> approved = recordCallback(tx, billing, previous, type, delta, saved.value->id(), orderId, stored);

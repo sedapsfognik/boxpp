@@ -16,6 +16,8 @@
 
 #include <string>
 
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::house
@@ -120,10 +122,10 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid.value));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid.value);
       if (!latest.ok())
       {
-        return latest.failure;
+        return boxpp::asFailure(boxpp::failureOf(latest));
       }
 
       if (!latest.value->has_value())

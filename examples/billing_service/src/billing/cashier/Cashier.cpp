@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace billing::cashier
 {
@@ -76,24 +77,24 @@ boxpp::Outcome<CashierPsps> cashierPsps(BillingService& billing, const billing_a
     return boxpp::Outcome<CashierPsps>::fail(internal("No traffic country id found for player " + std::to_string(player.value())));
   }
 
-  const billing_api::CountryId country = *profile.value->traffic_country_id();
-  const auto visible                   = boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().visibleHints(country, player));
+  const billing_api::CountryId country                          = *profile.value->traffic_country_id();
+  const boxpp::StorageResult<std::vector<PspHintsData>> visible = billing.storage().visibleHints(country, player);
   if (!visible.ok())
   {
-    return boxpp::Outcome<CashierPsps>::fail(*visible.failure);
+    return boxpp::Outcome<CashierPsps>::fail(boxpp::failureOf(visible));
   }
 
-  const auto catalog = boxpp::Outcome<std::vector<PspData>>::of(billing.storage().psps());
+  const boxpp::StorageResult<std::vector<PspData>> catalog = billing.storage().psps();
   if (!catalog.ok())
   {
-    return boxpp::Outcome<CashierPsps>::fail(*catalog.failure);
+    return boxpp::Outcome<CashierPsps>::fail(boxpp::failureOf(catalog));
   }
 
-  const auto withdrawals = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
-    billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> withdrawals =
+    billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!withdrawals.ok())
   {
-    return boxpp::Outcome<CashierPsps>::fail(*withdrawals.failure);
+    return boxpp::Outcome<CashierPsps>::fail(boxpp::failureOf(withdrawals));
   }
 
   std::map<billing_api::PspId, const PspData*> byId;

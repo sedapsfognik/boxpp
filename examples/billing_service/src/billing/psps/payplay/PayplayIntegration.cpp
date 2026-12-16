@@ -39,6 +39,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -241,10 +242,10 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing_.storage().hintsOf(payplay));
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = billing_.storage().hintsOf(payplay);
   if (!hints.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*hints.failure);
+    return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(hints));
   }
 
   // The top-up is priced in USD, hard-coded ("TODO: improve this?"). Today: PayplayPp.cpp:131.
@@ -256,10 +257,10 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, *refused));
   }
 
-  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(billing_.storage().psp(payplay));
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.storage().psp(payplay);
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*pspRow.failure);
+    return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)
@@ -377,12 +378,12 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const PaymentTransactionData& original = context.original_row();
-  const std::int64_t funds               = original.amount().value();
-  const auto hints                       = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(payplay));
+  const PaymentTransactionData& original                      = context.original_row();
+  const std::int64_t funds                                    = original.amount().value();
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(payplay);
   if (!hints.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*hints.failure);
+    return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(hints));
   }
 
   // The payout is in USDT, hard-coded. Today: PayplayPp.cpp:682.
@@ -406,10 +407,10 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
 
-  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(payplay));
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.psp(payplay);
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);
+    return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)

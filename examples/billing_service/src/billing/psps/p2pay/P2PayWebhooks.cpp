@@ -17,6 +17,7 @@
 
 #include <string>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -91,10 +92,10 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 {
   // TODO(billing): no filter on the provider or the payment's kind: any payment with this provider id
   // matches (bug 2); kept. Today: P2PayPp.cpp:300-314.
-  const auto found = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowByPspTxId(searchRequestId));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> found = tx.latestRowByPspTxId(searchRequestId);
   if (!found.ok())
   {
-    return boxpp::Outcome<boxpp::Uuid>::fail(*found.failure);
+    return boxpp::Outcome<boxpp::Uuid>::fail(boxpp::failureOf(found));
   }
 
   if (!*found.value)
@@ -104,11 +105,11 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 
   // TODO(billing): today the latest row with this provider id is the one read; here it is the payment's
   // latest row, locked (every later P2Pay row carries the id, so they are the same row).
-  const boxpp::Uuid uuid = (*found.value)->uuid();
-  const auto latest      = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::Uuid uuid                                                   = (*found.value)->uuid();
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<boxpp::Uuid>::fail(*latest.failure);
+    return boxpp::Outcome<boxpp::Uuid>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
@@ -158,10 +159,10 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  const auto saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
+  const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   if (!saved.ok())
   {
-    return boxpp::Outcome<boxpp::Uuid>::fail(*saved.failure);
+    return boxpp::Outcome<boxpp::Uuid>::fail(boxpp::failureOf(saved));
   }
 
   const boxpp::Outcome<PaymentTransactionData> approved = recordWebhook(tx, settings, previous, type, saved.value->id(), searchRequestId, body);

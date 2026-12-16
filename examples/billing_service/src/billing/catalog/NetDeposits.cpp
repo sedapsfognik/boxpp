@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <optional>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::catalog
 {
 
@@ -45,16 +47,16 @@ boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQ
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
     billing.storage().playerRows(query.player_id(),
                                  {
                                    billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
                                    billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
                                  },
-                                 std::nullopt));
+                                 std::nullopt);
   if (!rows.ok())
   {
-    return boxpp::Outcome<NetDeposit>::fail(*rows.failure);
+    return boxpp::Outcome<NetDeposit>::fail(boxpp::failureOf(rows));
   }
 
   return boxpp::Outcome<NetDeposit>::of(netDepositOf(*rows.value, query));

@@ -5,6 +5,8 @@
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace billing::withdrawals
@@ -25,10 +27,10 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
     return std::nullopt;
   }
 
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
-    return latest.failure;
+    return boxpp::asFailure(boxpp::failureOf(latest));
   }
 
   // Only a request still waiting: a manager may have acted on it meanwhile (the ledger then refuses that

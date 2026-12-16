@@ -10,6 +10,7 @@
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -90,10 +91,10 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
   const boxpp::Outcome<PspAnswer> approved = billing.storage().write<PspAnswer>(
     [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::Outcome<PspAnswer>
     {
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::Outcome<PspAnswer>::fail(*latest.failure);
+        return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(latest));
       }
 
       if (!*latest.value)
@@ -120,10 +121,10 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
         return answer;
       }
 
-      const auto credited = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRow(uuid));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> credited = tx.latestRow(uuid);
       if (!credited.ok())
       {
-        return boxpp::Outcome<PspAnswer>::fail(*credited.failure);
+        return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(credited));
       }
 
       if (!*credited.value)

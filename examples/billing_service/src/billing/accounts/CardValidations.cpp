@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 #include <string_view>
 
@@ -85,10 +86,10 @@ boxpp::Outcome<CardValidated> validateCard(BillingService& billing, const billin
                  "invalid card mask: " + std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12))));
   }
 
-  const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(billing.storage().kycCards(player));
+  const boxpp::StorageResult<std::vector<KycCardData>> cards = billing.storage().kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::Outcome<CardValidated>::fail(*cards.failure);
+    return boxpp::Outcome<CardValidated>::fail(boxpp::failureOf(cards));
   }
 
   // The cards come oldest first: the first with this mask (DA:925-933).

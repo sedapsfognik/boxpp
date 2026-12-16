@@ -21,6 +21,7 @@
 #include <string>
 
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -139,10 +140,10 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: InterkassaP2PPp.cpp:244-258.
-  const auto latestRead = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRead = tx.latestRowLocked(uuid);
   if (!latestRead.ok())
   {
-    return Settled::fail(*latestRead.failure);
+    return Settled::fail(boxpp::failureOf(latestRead));
   }
 
   // Today's codes here are Interkassa's own (FailedToFindTransactionId = 2, 0, FailedCheckoutCheck = 3,

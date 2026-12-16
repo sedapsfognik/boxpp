@@ -210,10 +210,13 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt, Rejected) and a message —
   built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
   `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
-  COMMIT): `of()` or `fail(…)`, checked with `ok()`. The service turns it into its Outcome in one line,
-  `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed,
-  Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and Rejected Internal, the fault
-  the code.
+  COMMIT): `of()` or `fail(…)`, checked with `ok()`. Business code keeps the `StorageResult` it was
+  answered and turns only its failure into an Outcome's: `if (!rows.ok()) { return
+  Outcome<T>::fail(failureOf(rows)); }`; `Outcome<T>::of(storageResult)` is for an operation whose whole
+  answer is one storage call. Either way the failure is what `asFailure()` makes of its fault
+  (`Failures.hpp`): Failed, Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and
+  Rejected Internal, the fault the code. Never wrap a call whose value the code goes on with in an
+  Outcome: it copies the value for nothing.
 - **A storage borrows its connections through boxpp** (`storage/postgres/LentConnection.hpp`): its pool's
   lender is a `PostgresConnectionGuard::Lender` (`[&] { return notesPostgres().acquireConnection(); }`, a
   test's own pool), `lentConnection(database, lend)` takes a connection (Failed, `notConnected`, when there

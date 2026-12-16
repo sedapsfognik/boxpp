@@ -3,16 +3,18 @@
 #include "billing/events/Events.hpp"
 #include "billing/storage/BillingTx.hpp"
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::payments
 {
 
 boxpp::Outcome<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept
 {
-  const auto stored = boxpp::Outcome<PaymentTransactionData>::of(tx.appendRow(row));
+  const boxpp::StorageResult<PaymentTransactionData> stored = tx.appendRow(row);
   if (!stored.ok())
   {
-    return stored;
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(stored));
   }
 
   if (const std::optional<boxpp::Failure> evented = events::rowRecorded(tx, settings, *stored.value))
@@ -29,7 +31,7 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
     }
   }
 
-  return stored;
+  return boxpp::Outcome<PaymentTransactionData>::of(*stored.value);
 }
 
 boxpp::Outcome<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept

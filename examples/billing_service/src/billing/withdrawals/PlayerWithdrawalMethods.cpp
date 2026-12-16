@@ -12,19 +12,20 @@
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace billing::withdrawals
 {
 
 boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const auto newestFirst = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.playerRows(
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
-    std::nullopt));
+    std::nullopt);
   if (!newestFirst.ok())
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*newestFirst.failure);
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(newestFirst));
   }
 
   std::vector<PaymentTransactionData> rows = *newestFirst.value;
@@ -44,10 +45,10 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
       continue;
     }
 
-    const auto method = boxpp::Outcome<std::optional<PlayerPaymentMethodData>>::of(tx.paymentMethod(*row.player_payment_method_id()));
+    const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
     if (!method.ok())
     {
-      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*method.failure);
+      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(method));
     }
 
     if (*method.value)
@@ -62,17 +63,17 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
 boxpp::Outcome<std::vector<WithdrawalMethod>>
 loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
-  const auto deposits = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
-    tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> deposits =
+    tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!deposits.ok())
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*deposits.failure);
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(deposits));
   }
 
-  const auto methods = boxpp::Outcome<std::vector<PlayerPaymentMethodData>>::of(tx.paymentMethods(player));
+  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
   if (!methods.ok())
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*methods.failure);
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(boxpp::failureOf(methods));
   }
 
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;

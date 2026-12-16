@@ -26,7 +26,9 @@
 #include <vector>
 
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/Failures.hpp>
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -47,10 +49,10 @@ std::string compactText(const nlohmann::json& json) noexcept
 /// InsideExPp.cpp:300-317).
 boxpp::Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<std::int64_t>::fail(*rows.failure);
+    return boxpp::Outcome<std::int64_t>::fail(boxpp::failureOf(rows));
   }
 
   std::uint64_t links = 0;
@@ -81,10 +83,10 @@ boxpp::Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) n
 /// getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-33).
 boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(*rows.failure);
+    return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
   }
 
   std::optional<PaymentTransactionData> approval = std::nullopt;
@@ -181,10 +183,10 @@ std::string noArsBalanceText(const PaymentTransactionData& row) noexcept
 std::optional<boxpp::Failure>
 recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return latest.failure;
+    return boxpp::asFailure(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
@@ -321,10 +323,10 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
 std::optional<boxpp::Failure>
 recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return latest.failure;
+    return boxpp::asFailure(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)

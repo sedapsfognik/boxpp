@@ -18,6 +18,7 @@
 
 #include <cstdint>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::house
@@ -88,10 +89,10 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
   return billing_.storage().write<DepositStarted>(
     [this, &context, &uuid](BillingTx& tx) -> boxpp::Outcome<DepositStarted>
     {
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::Outcome<DepositStarted>::fail(*latest.failure);
+        return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(latest));
       }
 
       // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,

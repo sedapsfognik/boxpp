@@ -27,6 +27,8 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::fourbill
@@ -57,10 +59,10 @@ recordAfterRequest(BillingService& billing,
   return billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      const auto requested = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(context.requested_row_id()));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> requested = tx.rowById(context.requested_row_id());
       if (!requested.ok())
       {
-        return requested.failure;
+        return boxpp::asFailure(boxpp::failureOf(requested));
       }
 
       if (!*requested.value)
@@ -124,11 +126,11 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
   return billing.storage().read<bool>(
     [&](BillingTx& tx) -> boxpp::Outcome<bool>
     {
-      const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
-        tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
+      const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
+        tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
       if (!rows.ok())
       {
-        return boxpp::Outcome<bool>::fail(*rows.failure);
+        return boxpp::Outcome<bool>::fail(boxpp::failureOf(rows));
       }
 
       return boxpp::Outcome<bool>::of(std::any_of(rows.value->begin(),
@@ -216,10 +218,10 @@ boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const Fou
     return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value()));
   }
 
-  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(billing.storage().psp(gateway.method()));
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing.storage().psp(gateway.method());
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*pspRow.failure);
+    return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)

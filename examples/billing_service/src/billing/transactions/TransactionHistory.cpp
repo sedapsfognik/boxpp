@@ -17,6 +17,8 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::transactions
 {
 
@@ -70,10 +72,10 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> searched(BillingService& bil
 
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().allPlayerRows(player));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().allPlayerRows(player);
   if (!rows.ok())
   {
-    return rows;
+    return boxpp::Outcome<std::vector<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
   }
 
   return boxpp::Outcome<std::vector<PaymentTransactionData>>::of(latestOfPayments(*rows.value, from, to, searchedStatuses(search.statuses())));
