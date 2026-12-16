@@ -1,0 +1,114 @@
+# Builds billing_service's image and the PSP emulator's for linux/amd64 (DigitalOcean's nodes; a Mac
+# builds arm64) and pushes them to the DigitalOcean registry as billing-service:<commit sha> and
+# psp-emulator:<commit sha>, the tag examples/billing_service/infra/digitalocean/k8s deploys. Each
+# Dockerfile's tester stage runs its tests, so a pushed image passed them.
+#
+# Same triggers and secrets as the ledger's (ledger-image.yml): a pull request or a push to develop that
+# touches what the images are built from, or by hand.
+#   secret   DIGITALOCEAN_ACCESS_TOKEN  a DigitalOcean API token with registry write access
+#   variable DIGITALOCEAN_REGISTRY      the registry's name (the ledger cloud stack's registry_name)
+
+name: billing image
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/billing-image.yml
+      - CMakeLists.txt
+      - cmake/**
+      - core/**
+      - service/**
+      - spec/**
+      - tools/**
+      - examples/ledger_service/protocol/**
+      - examples/billing_service/**
+      - '!examples/billing_service/infra/**'
+      - '!examples/billing_service/docs/**'
+      - '!**/*.md'
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/billing-image.yml
+      - CMakeLists.txt
+      - cmake/**
+      - core/**
+      - service/**
+      - spec/**
+      - tools/**
+      - examples/ledger_service/protocol/**
+      - examples/billing_service/**
+      - '!examples/billing_service/infra/**'
+      - '!examples/billing_service/docs/**'
+      - '!**/*.md'
+
+concurrency:
+  group: billing-image-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  billing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Log in to the registry
+        run: doctl registry login --expiry-seconds 14400
+
+      - uses: docker/setup-buildx-action@v3
+
+      # The dependency stages are the ledger's line for line, so the ledger image's cache serves them.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: examples/billing_service/docker/Dockerfile.builder
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: registry.digitalocean.com/${{ vars.DIGITALOCEAN_REGISTRY }}/billing-service:${{ github.event.pull_request.head.sha || github.sha }}
+          cache-from: |
+            type=gha,scope=billing-image
+            type=gha,scope=ledger-image
+          cache-to: type=gha,scope=billing-image,mode=max
+
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Log in to the registry
+        run: doctl registry login --expiry-seconds 3600
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: examples/billing_service/tests/psp_emulator
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: registry.digitalocean.com/${{ vars.DIGITALOCEAN_REGISTRY }}/psp-emulator:${{ github.event.pull_request.head.sha || github.sha }}
+          cache-from: type=gha,scope=psp-emulator
+          cache-to: type=gha,scope=psp-emulator,mode=max

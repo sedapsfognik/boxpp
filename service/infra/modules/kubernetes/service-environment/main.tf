@@ -235,14 +235,16 @@ locals {
   }, [for requests in [var.http_keep_alive_requests] : { keep_alive_requests = requests } if requests != null]...) }
   rmq_settings = { for n in local.resources.rabbitmq : "${n}_rmq" => module.rabbitmq[n].settings }
 
-  settings = merge([for own in [var.service_settings] : own if own != null]..., {
+  # Terraform expands a list (`...`) only as a call's last argument: the service's own fields (none when
+  # null) come first in the list, so the generated keys after them win.
+  settings = merge(concat([for own in [var.service_settings] : own if own != null], [{
     base = {
       service_name       = local.snake
       crash_dumps_folder = "/app/crashes"
       logs_folder        = "/app/logs"
       chron_enabled      = false
     }
-  }, local.http_settings, { for n in local.resources.postgres : "${n}_postgres" => var.postgres[n].settings }, local.rmq_settings)
+  }, local.http_settings, { for n in local.resources.postgres : "${n}_postgres" => var.postgres[n].settings }, local.rmq_settings])...)
 
   chron_settings = merge(local.settings, {
     base = merge(local.settings.base, { chron_enabled = true })
