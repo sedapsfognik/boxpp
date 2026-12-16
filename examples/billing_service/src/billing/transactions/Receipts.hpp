@@ -5,7 +5,7 @@
 
 #include <optional>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class BillingService;
@@ -17,7 +17,7 @@ namespace billing::transactions
 /// receipt id; NotFound "Resource not found" for no such payment, "Receipt not found" for one without a receipt.
 /// TODO(billing): today the player's session is checked against the payment's player (403 Forbidden); the path
 /// names no player here, so nothing is (the public server's API key aside).
-boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid& uuid) noexcept;
+boxpp::ServiceResult<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid& uuid) noexcept;
 
 /// Today's POST /private/transactions/:id/receipt (setTransactionReceipt, GE:650-692): names the receipt on every
 /// row of the payment; NotFound "Resource not found" for no such payment.

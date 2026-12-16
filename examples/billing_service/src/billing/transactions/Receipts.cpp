@@ -15,12 +15,12 @@
 namespace billing::transactions
 {
 
-boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid& uuid) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<ReceiptRef>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<ReceiptRef>::fail(boxpp::failureOf(rows));
   }
 
   // Today's query takes the first row the database returns (GE:776-777); every row of a payment has the same
@@ -28,23 +28,23 @@ boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid&
   const PaymentTransactionData* const first = boxpp::firstOf(*rows.value);
   if (!first)
   {
-    return boxpp::Outcome<ReceiptRef>::fail(notFound("Resource not found"));
+    return boxpp::ServiceResult<ReceiptRef>::fail(notFound("Resource not found"));
   }
 
   if (!first->fiscal_receipt_id())
   {
-    return boxpp::Outcome<ReceiptRef>::fail(notFound("Receipt not found"));
+    return boxpp::ServiceResult<ReceiptRef>::fail(notFound("Receipt not found"));
   }
 
-  return boxpp::Outcome<ReceiptRef>::of(expectValid(ReceiptRefValidator::create({.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
+  return boxpp::ServiceResult<ReceiptRef>::of(expectValid(ReceiptRefValidator::create({.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
 }
 
 std::optional<boxpp::Failure> setReceipt(BillingService& billing, const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
 {
-  const boxpp::Outcome<std::uint64_t> updated = billing.storage().write<std::uint64_t>(
+  const boxpp::ServiceResult<std::uint64_t> updated = billing.storage().write<std::uint64_t>(
     [&uuid, &receipt](BillingTx& tx)
     {
-      return boxpp::Outcome<std::uint64_t>::of(tx.setReceipt(uuid, receipt));
+      return boxpp::ServiceResult<std::uint64_t>::of(tx.setReceipt(uuid, receipt));
     });
   if (!updated.ok())
   {

@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 #include <string_view>
 
@@ -23,9 +23,9 @@ std::optional<std::string> cardMaskOf(std::string_view cardNumber) noexcept;
 /// mask, std::nullopt when there is none (today's getGumBallPayCardRefId, GumBallPayPp.cpp:488-509).
 /// TODO(billing): card_masks.card_ref_id was dropped (V1.327); today's code sends KYC's verification id
 /// instead, which is likely not a Paynet card reference (bug #6, its own TODO at :490); kept.
-boxpp::Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept;
+boxpp::ServiceResult<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept;
 
 /// Whether the player has a KYC card with that mask (the poller only logs when not, GumBallPayPp.cpp:694-707).
-boxpp::Outcome<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept;
+boxpp::ServiceResult<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept;
 
 } // namespace billing::psps::gumballpay

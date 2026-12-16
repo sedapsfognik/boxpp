@@ -42,7 +42,7 @@ TEST(GumBallPayTest, theOrderControlStartsWithTheLogin)
 
 TEST(GumBallPayTest, anAnswerIsSplitWithoutDecoding)
 {
-  const boxpp::Outcome<std::map<std::string, std::string>> answer =
+  const boxpp::ServiceResult<std::map<std::string, std::string>> answer =
     parseAnswer("type=async-form-response\n&paynet-order-id=90210&redirect-url=https%3A%2F%2Fpay.example.com%2Fform%3Fid%3D1&serial-number=a=b");
   ASSERT_TRUE(answer.ok());
   EXPECT_EQ(answer.value->at("type"), "async-form-response");
@@ -55,14 +55,14 @@ TEST(GumBallPayTest, anAnswerIsSplitWithoutDecoding)
 TEST(GumBallPayTest, everyWhitespaceIsRemovedAsToday)
 {
   // Bug #9, kept: spaces inside values are lost.
-  const boxpp::Outcome<std::map<std::string, std::string>> answer = parseAnswer("type=validation-error&error-message=Invalid amount value\n");
+  const boxpp::ServiceResult<std::map<std::string, std::string>> answer = parseAnswer("type=validation-error&error-message=Invalid amount value\n");
   ASSERT_TRUE(answer.ok());
   EXPECT_EQ(answer.value->at("error-message"), "Invalidamountvalue");
 }
 
 TEST(GumBallPayTest, aPairWithoutEqualsCannotBeParsed)
 {
-  const boxpp::Outcome<std::map<std::string, std::string>> answer = parseAnswer("type=status-response&garbage");
+  const boxpp::ServiceResult<std::map<std::string, std::string>> answer = parseAnswer("type=status-response&garbage");
   ASSERT_FALSE(answer.ok());
   EXPECT_EQ(answer.failure->code(), std::optional<std::string>("DepositFailToParseStatusResponse"));
   EXPECT_EQ(answer.failure->message(), "garbage");

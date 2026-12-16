@@ -9,7 +9,7 @@
 
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::withdrawals
 {
@@ -21,11 +21,11 @@ namespace billing::withdrawals
 /// of the original's amount + fee + country tax, under `reason`) and the BalanceUpdated notice. The
 /// caller delivers the posting after its commit. BadRequest NoRequestedTransactionsToApproveWithdrawalByPrm
 /// when there is no such row; IncorrectPreviousTransactionTypeId when the payment has moved on.
-boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
-                                                        const BillingSettings& settings,
-                                                        const billing_api::PaymentTransactionRowId& requestRowId,
-                                                        billing_api::TransactionType type,
-                                                        billing_api::UpdateBalanceReason reason,
-                                                        const std::string& comment) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
+                                                              const BillingSettings& settings,
+                                                              const billing_api::PaymentTransactionRowId& requestRowId,
+                                                              billing_api::TransactionType type,
+                                                              billing_api::UpdateBalanceReason reason,
+                                                              const std::string& comment) noexcept;
 
 } // namespace billing::withdrawals

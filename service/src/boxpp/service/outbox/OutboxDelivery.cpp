@@ -78,13 +78,13 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
   return delivery.kind() == DeliveryKind::Delivered;
 }
 
-Outcome<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, const RefusalHook& onRefused) const noexcept
+ServiceResult<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, const RefusalHook& onRefused) const noexcept
 {
   const StorageResult<std::vector<std::int64_t>> due = store.dueCalls(settings_.batch());
   const std::vector<std::int64_t>* const ids         = valueOf(due);
   if (!ids)
   {
-    return Outcome<std::uint32_t>::fail(asFailure(failureOf(due)));
+    return ServiceResult<std::uint32_t>::fail(asFailure(failureOf(due)));
   }
 
   std::uint32_t delivered = 0;
@@ -93,7 +93,7 @@ Outcome<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, const Refu
     delivered += deliver(store, id, onRefused) ? 1 : 0;
   }
 
-  return Outcome<std::uint32_t>::of(delivered);
+  return ServiceResult<std::uint32_t>::of(delivered);
 }
 
 std::chrono::milliseconds OutboxDelivery::backoffAfter(const std::uint32_t attempts) const noexcept

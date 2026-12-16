@@ -19,7 +19,7 @@ bool isPayplacePayout(billing_api::PspId psp) noexcept
 }
 
 // The request the provider gets: today's WithdrawalParameters, with its per-provider substitutions.
-boxpp::Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request, const BillingPlayerProfile& profile, billing_api::PspId psp) noexcept
+boxpp::ServiceResult<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request, const BillingPlayerProfile& profile, billing_api::PspId psp) noexcept
 {
   WithdrawalRequest::Fields fields = request.fields();
   // FourBillPix's document id as its pix (today's dispatch, WithdrawalAPI.cpp:1306) is done by the 4bill
@@ -28,8 +28,9 @@ boxpp::Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request
   {
     if (!profile.kyc())
     {
-      return boxpp::Outcome<WithdrawalRequest>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData,
-                                                                "missing KYC personal data for playerId: " + std::to_string(profile.player_id().value())));
+      return boxpp::ServiceResult<WithdrawalRequest>::fail(
+        badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData,
+                   "missing KYC personal data for playerId: " + std::to_string(profile.player_id().value())));
     }
 
     // TODO(billing): today a KYC answer without full_name or document_id threw converting null to a
@@ -41,10 +42,10 @@ boxpp::Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(fields);
   if (!made.model)
   {
-    return boxpp::Outcome<WithdrawalRequest>::fail(internal("the payout request breaks its model: " + made.error.value_or("")));
+    return boxpp::ServiceResult<WithdrawalRequest>::fail(internal("the payout request breaks its model: " + made.error.value_or("")));
   }
 
-  return boxpp::Outcome<WithdrawalRequest>::of(*made.model);
+  return boxpp::ServiceResult<WithdrawalRequest>::of(*made.model);
 }
 
 // The notice after a successful payout call: today's notifyBalanceUpdated per provider
@@ -73,13 +74,13 @@ BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const Wi
 
 } // namespace
 
-boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                                     const BillingService& billing,
-                                                     const PaymentTransactionData& approval,
-                                                     const PaymentTransactionData& original,
-                                                     const WithdrawalRequest& request,
-                                                     const std::optional<bool>& failFundsConversion,
-                                                     const std::optional<bool>& failWithdrawalPreparation) noexcept
+boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
+                                                           const BillingService& billing,
+                                                           const PaymentTransactionData& approval,
+                                                           const PaymentTransactionData& original,
+                                                           const WithdrawalRequest& request,
+                                                           const std::optional<bool>& failFundsConversion,
+                                                           const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
   const billing_api::PspId psp = original.psp_id();
   const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
@@ -89,23 +90,23 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return boxpp::Outcome<PspAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
-                                                    "] available for transaction id: " + std::to_string(original.id().value())));
+    return boxpp::ServiceResult<PspAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+                                                          "] available for transaction id: " + std::to_string(original.id().value())));
   }
 
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const boxpp::Outcome<BillingPlayerProfile> profile = billing.players().profile(original.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(original.player_id());
   if (!profile.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*profile.failure);
+    return boxpp::ServiceResult<PspAnswer>::fail(*profile.failure);
   }
 
-  const boxpp::Outcome<WithdrawalRequest> payout = payoutRequest(request, *profile.value, psp);
+  const boxpp::ServiceResult<WithdrawalRequest> payout = payoutRequest(request, *profile.value, psp);
   if (!payout.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*payout.failure);
+    return boxpp::ServiceResult<PspAnswer>::fail(*payout.failure);
   }
 
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
@@ -121,14 +122,14 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   });
   if (!context.model)
   {
-    return boxpp::Outcome<PspAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
+    return boxpp::ServiceResult<PspAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
   }
 
   // TODO(billing): today the provider classes are called inside the database transaction; so are they here,
   // holding the payment's lock for the call. A payout the provider took but answered ambiguously is rolled
   // back with the approval, and the withdrawal can be approved again (bug B10); kept.
   const bool paidAtOnce = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
-  const boxpp::Outcome<PspAnswer> answer =
+  const boxpp::ServiceResult<PspAnswer> answer =
     paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model);
   if (!answer.ok())
   {
@@ -148,7 +149,7 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
 
   if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
   {
-    return boxpp::Outcome<PspAnswer>::fail(*noticed);
+    return boxpp::ServiceResult<PspAnswer>::fail(*noticed);
   }
 
   return answer;

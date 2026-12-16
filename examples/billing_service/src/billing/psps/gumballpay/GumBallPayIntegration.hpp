@@ -25,7 +25,7 @@ public:
 
   /// Today's requestDeposit (GumBallPayPp.cpp:57-257): the player's personal data and the amount in the base
   /// currency as a sale form; Paynet answers the page to send the player to.
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   BillingService& billing_;

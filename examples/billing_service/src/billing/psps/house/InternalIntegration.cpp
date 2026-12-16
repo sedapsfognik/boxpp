@@ -46,16 +46,16 @@ std::string conversionFailureText(const std::string& errorText) noexcept
 std::optional<boxpp::Failure>
 recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& errorText) noexcept
 {
-  const boxpp::Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
-                                                                    original.uuid(),
-                                                                    original.player_id(),
-                                                                    billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed,
-                                                                    original.money_type_id(),
-                                                                    original.currency_id(),
-                                                                    original.amount().value(),
-                                                                    std::nullopt,
-                                                                    std::nullopt,
-                                                                    errorText);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
+                                                                          original.uuid(),
+                                                                          original.player_id(),
+                                                                          billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed,
+                                                                          original.money_type_id(),
+                                                                          original.currency_id(),
+                                                                          original.amount().value(),
+                                                                          std::nullopt,
+                                                                          std::nullopt,
+                                                                          errorText);
   if (!row.ok())
   {
     return row.failure;
@@ -83,16 +83,16 @@ billing_api::PspId InternalIntegration::psp() const noexcept
   return billing_api::PspId::Internal;
 }
 
-boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   const boxpp::Uuid& uuid = context.transaction_uuid();
   return billing_.storage().write<DepositStarted>(
-    [this, &context, &uuid](BillingTx& tx) -> boxpp::Outcome<DepositStarted>
+    [this, &context, &uuid](BillingTx& tx) -> boxpp::ServiceResult<DepositStarted>
     {
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<DepositStarted>::fail(boxpp::failureOf(latest));
       }
 
       // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,
@@ -101,7 +101,7 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
       // Today: InternalPp.cpp:181-197, DepositAPI.cpp:512-538.
       if (!latest.value->has_value())
       {
-        return boxpp::Outcome<DepositStarted>::fail(
+        return boxpp::ServiceResult<DepositStarted>::fail(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + uuid.value()));
       }
 
@@ -109,53 +109,53 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
       const billing_api::TransactionType next     = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
       if (!depositOrderAllowed(previous, next))
       {
-        return boxpp::Outcome<DepositStarted>::fail(
+        return boxpp::ServiceResult<DepositStarted>::fail(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, depositOrderRefusal(previous, next, uuid)));
       }
 
-      const Funds& funds                                  = context.request().funds();
-      const boxpp::Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
-                                                                        uuid,
-                                                                        context.profile().player_id(),
-                                                                        next,
-                                                                        funds.money_type_id(),
-                                                                        funds.currency_id(),
-                                                                        funds.amount().value(),
-                                                                        std::nullopt,
-                                                                        std::nullopt,
-                                                                        std::nullopt);
+      const Funds& funds                                        = context.request().funds();
+      const boxpp::ServiceResult<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
+                                                                              uuid,
+                                                                              context.profile().player_id(),
+                                                                              next,
+                                                                              funds.money_type_id(),
+                                                                              funds.currency_id(),
+                                                                              funds.amount().value(),
+                                                                              std::nullopt,
+                                                                              std::nullopt,
+                                                                              std::nullopt);
       if (!row.ok())
       {
-        return boxpp::Outcome<DepositStarted>::fail(*row.failure);
+        return boxpp::ServiceResult<DepositStarted>::fail(*row.failure);
       }
 
-      const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
+      const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
       if (!recorded.ok())
       {
-        return boxpp::Outcome<DepositStarted>::fail(*recorded.failure);
+        return boxpp::ServiceResult<DepositStarted>::fail(*recorded.failure);
       }
 
-      return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
-                                                              .transaction_uuid = uuid,
-                                                              .url              = std::nullopt,
-                                                              .transaction_id   = context.requested_row_id(),
-                                                            }),
-                                                            "DepositStarted"));
+      return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
+                                                                    .transaction_uuid = uuid,
+                                                                    .url              = std::nullopt,
+                                                                    .transaction_id   = context.requested_row_id(),
+                                                                  }),
+                                                                  "DepositStarted"));
     });
 }
 
-boxpp::Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   // TODO(billing): the payout currency is UAH, hard-coded, whatever the provider's settings say; kept.
   // Today: InternalPp.cpp:77-82.
   if (const std::optional<boxpp::Failure> refused =
         checkPspCurrency(tx, billing_api::PspId::Internal, billing_api::Currency::UAH, "no payment provider currency match for player's withdraw currency"))
   {
-    return boxpp::Outcome<PspAnswer>::fail(*refused);
+    return boxpp::ServiceResult<PspAnswer>::fail(*refused);
   }
 
   const PaymentTransactionData& original = context.original_row();
-  const boxpp::Outcome<std::int64_t> converted =
+  const boxpp::ServiceResult<std::int64_t> converted =
     billing_.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), billing_api::Currency::UAH);
   if (!converted.ok())
   {
@@ -167,10 +167,10 @@ boxpp::Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx&
     // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
     if (const std::optional<boxpp::Failure> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
     {
-      return boxpp::Outcome<PspAnswer>::fail(*failed);
+      return boxpp::ServiceResult<PspAnswer>::fail(*failed);
     }
 
-    return boxpp::Outcome<PspAnswer>::fail(billing::internal(conversionFailureText(errorText)));
+    return boxpp::ServiceResult<PspAnswer>::fail(billing::internal(conversionFailureText(errorText)));
   }
 
   // TODO(billing): no card is checked here, as today: the withdrawal request requires one for Internal.

@@ -1,12 +1,12 @@
 // boxpp/service/storage/StorageResult.hpp — what every service's storage answers: a value or a
 // boxpp::StorageFailure (service/spec/models/StorageFailure.yaml), StorageResult<void> for no value,
-// and how an Outcome is made from one (asFailure, Outcome::of).
+// and how a ServiceResult is made from one (asFailure, ServiceResult::of).
 
 #include <optional>
 #include <string>
 
 #include <boxpp/service/Failures.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageFailures.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -63,37 +63,37 @@ TEST(StorageResultTest, EachFaultIsAnsweredAsItsFailureKind)
   EXPECT_EQ(failure.code(), std::optional<std::string>("Retryable"));
 }
 
-TEST(StorageResultTest, AnOutcomeIsMadeFromWhatTheStorageAnswered)
+TEST(StorageResultTest, AServiceResultIsMadeFromWhatTheStorageAnswered)
 {
-  const boxpp::Outcome<std::string> found = boxpp::Outcome<std::string>::of(boxpp::StorageResult<std::string>::of("row"));
+  const boxpp::ServiceResult<std::string> found = boxpp::ServiceResult<std::string>::of(boxpp::StorageResult<std::string>::of("row"));
   ASSERT_TRUE(found.ok());
   EXPECT_EQ(found.value, std::optional<std::string>("row"));
 
-  const boxpp::Outcome<std::string> refused =
-    boxpp::Outcome<std::string>::of(boxpp::StorageResult<std::string>::fail(boxpp::StorageFault::Corrupt, "a row breaks its model"));
+  const boxpp::ServiceResult<std::string> refused =
+    boxpp::ServiceResult<std::string>::of(boxpp::StorageResult<std::string>::fail(boxpp::StorageFault::Corrupt, "a row breaks its model"));
   ASSERT_FALSE(refused.ok());
   ASSERT_TRUE(refused.failure.has_value());
   EXPECT_EQ(refused.failure->kind(), boxpp::FailureKind::Internal);
 
-  EXPECT_TRUE(boxpp::Outcome<void>::of(boxpp::StorageResult<void>::of()).ok());
-  const boxpp::Outcome<void> busy = boxpp::Outcome<void>::of(boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "lock timeout"));
+  EXPECT_TRUE(boxpp::ServiceResult<void>::of(boxpp::StorageResult<void>::of()).ok());
+  const boxpp::ServiceResult<void> busy = boxpp::ServiceResult<void>::of(boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, "lock timeout"));
   ASSERT_FALSE(busy.ok());
   ASSERT_TRUE(busy.failure.has_value());
   EXPECT_EQ(busy.failure->kind(), boxpp::FailureKind::Unavailable);
 }
 
-TEST(StorageResultTest, AnOutcomeFailsWithWhatTheStorageFailedWith)
+TEST(StorageResultTest, AServiceResultFailsWithWhatTheStorageFailedWith)
 {
   const boxpp::StorageResult<std::string> rows = boxpp::StorageResult<std::string>::fail(boxpp::StorageFault::Retryable, "deadlock detected");
   ASSERT_TRUE(rows.failure.has_value());
 
-  const boxpp::Outcome<bool> answered = boxpp::Outcome<bool>::fail(*rows.failure);
+  const boxpp::ServiceResult<bool> answered = boxpp::ServiceResult<bool>::fail(*rows.failure);
   ASSERT_FALSE(answered.ok());
   ASSERT_TRUE(answered.failure.has_value());
   EXPECT_EQ(answered.failure->kind(), boxpp::FailureKind::Unavailable);
   EXPECT_EQ(answered.failure->code(), std::optional<std::string>("Retryable"));
 
-  const boxpp::Outcome<void> notDone = boxpp::Outcome<void>::fail(*rows.failure);
+  const boxpp::ServiceResult<void> notDone = boxpp::ServiceResult<void>::fail(*rows.failure);
   ASSERT_TRUE(notDone.failure.has_value());
   EXPECT_EQ(notDone.failure->kind(), boxpp::FailureKind::Unavailable);
 }

@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
 #include <boxpp/types/Uuid.hpp>
 
@@ -38,19 +38,19 @@ public:
   /// converts and computes the fee, calls the provider, appends the next row (normally
   /// DepositLinkGeneratedByPaymentProvider, or a failure row) in its own transaction, and answers where
   /// to send the player. A boxpp::Failure it returns after writing its own failure row is passed on as is.
-  virtual boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
+  virtual boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
 
   /// Pays an approved withdrawal out (today's requestWithdrawal from finalizeWithdrawalApproval), inside
   /// the approval's transaction `tx`: what it appends is rolled back with the approval when it fails,
   /// as today. TODO(billing): today's code calls the provider inside the database transaction; so does
   /// this, which holds the payment's lock for the call's duration.
-  virtual boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept;
+  virtual boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept;
 
   /// PRM approves a held deposit (Payplace): credits it, inside `tx`.
-  virtual boxpp::Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept;
+  virtual boxpp::ServiceResult<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept;
 
   /// The Internal providers' approval: no external call, the payout recorded at once.
-  virtual boxpp::Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept;
+  virtual boxpp::ServiceResult<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept;
 
   /// A deposit webhook as received: checkDepositSignature(), then, when it holds, depositWebhook().
   /// std::nullopt: answered 200; otherwise the failure is the answer.

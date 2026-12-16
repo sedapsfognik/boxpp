@@ -6,26 +6,26 @@
 namespace billing
 {
 
-boxpp::Outcome<DepositStarted> PspIntegration::requestDeposit(const DepositContext& /*context*/) noexcept
+boxpp::ServiceResult<DepositStarted> PspIntegration::requestDeposit(const DepositContext& /*context*/) noexcept
 {
-  return boxpp::Outcome<DepositStarted>::fail(badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
-                                                         "incorrect deposit payment provider id: " + std::to_string(static_cast<std::int32_t>(psp()))));
+  return boxpp::ServiceResult<DepositStarted>::fail(badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
+                                                               "incorrect deposit payment provider id: " + std::to_string(static_cast<std::int32_t>(psp()))));
 }
 
-boxpp::Outcome<PspAnswer> PspIntegration::requestWithdrawal(BillingTx& /*tx*/, const WithdrawalContext& /*context*/) noexcept
+boxpp::ServiceResult<PspAnswer> PspIntegration::requestWithdrawal(BillingTx& /*tx*/, const WithdrawalContext& /*context*/) noexcept
 {
-  return boxpp::Outcome<PspAnswer>::fail(internal("no such payment provider [" + billing_api::toStringStd(psp()) + "] available for withdrawals"));
+  return boxpp::ServiceResult<PspAnswer>::fail(internal("no such payment provider [" + billing_api::toStringStd(psp()) + "] available for withdrawals"));
 }
 
-boxpp::Outcome<PspAnswer>
+boxpp::ServiceResult<PspAnswer>
 PspIntegration::approveDepositByPrm(BillingTx& /*tx*/, const boxpp::Uuid& /*transactionUuid*/, const std::string& /*comment*/) noexcept
 {
-  return boxpp::Outcome<PspAnswer>::fail(badRequest("deposit approval is not supported for " + billing_api::toStringStd(psp())));
+  return boxpp::ServiceResult<PspAnswer>::fail(badRequest("deposit approval is not supported for " + billing_api::toStringStd(psp())));
 }
 
-boxpp::Outcome<PspAnswer> PspIntegration::approveWithdrawalByPrm(BillingTx& /*tx*/, const WithdrawalContext& /*context*/) noexcept
+boxpp::ServiceResult<PspAnswer> PspIntegration::approveWithdrawalByPrm(BillingTx& /*tx*/, const WithdrawalContext& /*context*/) noexcept
 {
-  return boxpp::Outcome<PspAnswer>::fail(internal("no such payment provider [" + billing_api::toStringStd(psp()) + "] available for withdrawals"));
+  return boxpp::ServiceResult<PspAnswer>::fail(internal("no such payment provider [" + billing_api::toStringStd(psp()) + "] available for withdrawals"));
 }
 
 std::optional<boxpp::Failure> PspIntegration::receiveDepositWebhook(const boxpp::HttpRequest& request) noexcept

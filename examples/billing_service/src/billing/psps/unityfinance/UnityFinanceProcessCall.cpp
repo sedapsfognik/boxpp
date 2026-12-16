@@ -43,15 +43,15 @@ std::string processBody(const std::map<std::string, std::string>& fields, const 
   return body;
 }
 
-boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,
-                                                        const UnityFinanceSettings& settings,
-                                                        const std::map<std::string, std::string>& fields) noexcept
+boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,
+                                                              const UnityFinanceSettings& settings,
+                                                              const std::map<std::string, std::string>& fields) noexcept
 {
   // TODO(billing): today's boundary is a function-local static read once per process (bug 11); here it is
   // the settings' each time.
   if (!transport)
   {
-    return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("no HTTP transport"));
+    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(preparationFailed("no HTTP transport"));
   }
 
   const std::string& boundary = settings.request_boundary();
@@ -69,29 +69,29 @@ boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<bo
   };
   if (response.statusCode == 0)
   {
-    return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("no answer: " + response.body));
+    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(preparationFailed("no answer: " + response.body));
   }
 
   if (response.statusCode != found)
   {
     // TODO(billing): today's text names the reason phrase too, which the transport doesn't give.
-    return boxpp::Outcome<UnityFinanceRedirect>::fail(
+    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(
       preparationFailed("response code: '" + std::to_string(response.statusCode) + "', reason: '', response body: '" + response.body + "'"));
   }
 
   const std::string* const location = boxpp::valueAt(headers, std::string("location"));
   if (location == nullptr)
   {
-    return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("missing or invalid 'location' header! response code: '" +
-                                                                        std::to_string(response.statusCode) + "', reason: '', response body: '" +
-                                                                        response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
+    return boxpp::ServiceResult<UnityFinanceRedirect>::fail(preparationFailed("missing or invalid 'location' header! response code: '" +
+                                                                              std::to_string(response.statusCode) + "', reason: '', response body: '" +
+                                                                              response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
   }
 
-  return boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
-                                                                .location = *location,
-                                                                .answer   = dumped(answer),
-                                                              }),
-                                                              "UnityFinanceRedirect"));
+  return boxpp::ServiceResult<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
+                                                                      .location = *location,
+                                                                      .answer   = dumped(answer),
+                                                                    }),
+                                                                    "UnityFinanceRedirect"));
 }
 
 } // namespace billing::psps::unityfinance

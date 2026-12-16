@@ -15,22 +15,22 @@ namespace billing
 {
 
 template<class T>
-boxpp::Outcome<T> BillingStorage::write(const std::function<boxpp::Outcome<T>(BillingTx&)>& work) const noexcept
+boxpp::ServiceResult<T> BillingStorage::write(const std::function<boxpp::ServiceResult<T>(BillingTx&)>& work) const noexcept
 {
   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection(billingDatabase, lender_);
   if (!lent.value)
   {
-    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::failureOf(lent)));
+    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(lent)));
   }
 
   boxpp::SqlTransaction sql(std::move(*lent.value), std::string(billingDatabase), outbox_);
   if (const boxpp::StorageResult<void> begun = sql.begin(std::chrono::seconds(2)); !begun.ok())
   {
-    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::failureOf(begun)));
+    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(begun)));
   }
 
   BillingTx tx(sql, ledgerAdmin_, events_);
-  boxpp::Outcome<T> outcome = work(tx);
+  boxpp::ServiceResult<T> outcome = work(tx);
   if (!outcome.ok())
   {
     sql.rollback();
@@ -39,19 +39,19 @@ boxpp::Outcome<T> BillingStorage::write(const std::function<boxpp::Outcome<T>(Bi
 
   if (const boxpp::StorageResult<void> committed = sql.commit(); !committed.ok())
   {
-    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::failureOf(committed)));
+    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(committed)));
   }
 
   return outcome;
 }
 
 template<class T>
-boxpp::Outcome<T> BillingStorage::read(const std::function<boxpp::Outcome<T>(BillingTx&)>& work) const noexcept
+boxpp::ServiceResult<T> BillingStorage::read(const std::function<boxpp::ServiceResult<T>(BillingTx&)>& work) const noexcept
 {
   boxpp::StorageResult<boxpp::PostgresConnectionGuard> lent = boxpp::lentConnection(billingDatabase, lender_);
   if (!lent.value)
   {
-    return boxpp::Outcome<T>::fail(boxpp::asFailure(boxpp::failureOf(lent)));
+    return boxpp::ServiceResult<T>::fail(boxpp::asFailure(boxpp::failureOf(lent)));
   }
 
   boxpp::SqlTransaction sql(std::move(*lent.value), std::string(billingDatabase));

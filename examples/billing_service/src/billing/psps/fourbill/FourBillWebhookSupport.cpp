@@ -16,9 +16,9 @@
 namespace billing::psps::fourbill
 {
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
+boxpp::ServiceResult<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
-  return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(billing.storage().latestRow(transactionUuid));
+  return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::of(billing.storage().latestRow(transactionUuid));
 }
 
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept

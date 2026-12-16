@@ -11,10 +11,10 @@
 // what billing does when the ledger refuses one of its at-least-once postings. Delivering the postings and
 // the events, and retrying them, is boxpp's (docs/proposals/OUTBOX.md).
 
-boxpp::Outcome<void> BillingService::payplacePreauth() noexcept
+boxpp::ServiceResult<void> BillingService::payplacePreauth() noexcept
 {
   const std::optional<boxpp::Failure> failed = billing::psps::payplace::runPreauth(*this);
-  return failed ? boxpp::Outcome<void>::fail(*failed) : boxpp::Outcome<void>::of();
+  return failed ? boxpp::ServiceResult<void>::fail(*failed) : boxpp::ServiceResult<void>::of();
 }
 
 std::optional<boxpp::Failure> BillingService::onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept

@@ -22,7 +22,7 @@ const std::string rejected = "WithdrawalRejectedByRiskManager";
 
 ReviewComment parsedOrFail(const std::string& json)
 {
-  const boxpp::Outcome<std::optional<ReviewComment>> parsed = parseManagerComment(json, rejected);
+  const boxpp::ServiceResult<std::optional<ReviewComment>> parsed = parseManagerComment(json, rejected);
   EXPECT_TRUE(parsed.ok());
   EXPECT_TRUE(parsed.value && parsed.value->has_value());
   return parsed.value && *parsed.value ? **parsed.value
@@ -80,7 +80,7 @@ TEST(ReviewCommentsTest, EntriesTheLastObjectIsTheLatest)
 
 TEST(ReviewCommentsTest, EntriesWithoutAnObjectAreNoComment)
 {
-  const boxpp::Outcome<std::optional<ReviewComment>> parsed = parseManagerComment(R"({"entries":[1,"two"]})", rejected);
+  const boxpp::ServiceResult<std::optional<ReviewComment>> parsed = parseManagerComment(R"({"entries":[1,"two"]})", rejected);
   ASSERT_TRUE(parsed.ok());
   EXPECT_FALSE(parsed.value->has_value());
   const ReviewComment empty = parsedOrFail(R"({"entries":[]})");
@@ -104,7 +104,7 @@ TEST(ReviewCommentsTest, OtherJsonIsNoComment)
 
 TEST(ReviewCommentsTest, TextThatIsNotAStringIsRefused)
 {
-  const boxpp::Outcome<std::optional<ReviewComment>> parsed = parseManagerComment(R"({"text":5})", rejected);
+  const boxpp::ServiceResult<std::optional<ReviewComment>> parsed = parseManagerComment(R"({"text":5})", rejected);
   ASSERT_FALSE(parsed.ok());
   EXPECT_EQ(parsed.failure->code(), std::optional<std::string>("WithdrawalInsufficientData"));
 }

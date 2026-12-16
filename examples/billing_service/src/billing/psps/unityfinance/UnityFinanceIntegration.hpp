@@ -5,7 +5,7 @@
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -29,7 +29,7 @@ public:
   /// player to. A failed conversion writes DepositCurrencyConversionFailed and answers Internal
   /// DepositCurrencyConversionFailed; what today's code throws answers Internal DepositPreparationFailed
   /// without a row (the core writes it).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /unityfinance/deposit_webhook (DepositAPI.cpp:1482-1553): the form decoded as today

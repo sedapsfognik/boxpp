@@ -23,7 +23,7 @@ RmqResult<void> RmqResult<void>::makeRetry(std::string error) noexcept
   return RmqResult<void>(std::move(error), true);
 }
 
-RmqResult<void> RmqResult<void>::of(const Outcome<void>& outcome) noexcept
+RmqResult<void> RmqResult<void>::of(const ServiceResult<void>& outcome) noexcept
 {
   if (outcome.failure)
   {

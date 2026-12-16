@@ -14,7 +14,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class BillingService;
@@ -41,16 +41,16 @@ public:
   PayplaceGateway(BillingService& billing, billing_api::PspId psp) noexcept;
 
   /// Today's requestDeposit (PayplacePp.cpp:176-386) with the KYC data of context.profile.kyc.
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
 
   /// Today's requestWithdrawal (PayplacePp.cpp:1245-1449) inside the approval's transaction, with the KYC
   /// full name and tax id as the payee (finalizeWithdrawalApproval, WithdrawalAPI.cpp:1466-1560).
-  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept;
+  boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept;
 
   /// Today's approveDepositByPrm (PayplacePp.cpp:57-174) inside the core's transaction: credits a deposit the
   /// webhook or the pre-auth job held (rows 56-58). Its answer is today's JSON, `fiscal_request` included; the core
   /// notifies the player and asks for the receipt (not for IBAN).
-  boxpp::Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept;
+  boxpp::ServiceResult<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept;
 
 private:
   /// Appends a deposit's own failure row: DepositCurrencyConversionFailed or

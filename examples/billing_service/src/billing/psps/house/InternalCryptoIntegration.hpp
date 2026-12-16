@@ -18,11 +18,11 @@ public:
   billing_api::PspId psp() const noexcept override;
 
   /// Today's InternalCryptoPp::requestDeposit (InternalCryptoPp.cpp:105-112): the ids, nothing written.
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's InternalCryptoPp::approveWithdrawalByPrm (InternalCryptoPp.cpp:21-98), which
   /// finalizeWithdrawalApproval calls for this provider (WithdrawalAPI.cpp:1606-1641).
-  boxpp::Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   BillingService& billing_;

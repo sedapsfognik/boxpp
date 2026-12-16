@@ -599,14 +599,14 @@ def _success(operation: Dict) -> Dict:
 
 
 def _outcome_type(operation: Dict) -> str:
-    """The boxpp::Outcome a handler's operation returns for the endpoint's 2xx: the body model,
+    """The boxpp::ServiceResult a handler's operation returns for the endpoint's 2xx: the body model,
     a vector of it for `json::array<Model>`, void for `none`."""
     ok = _success(operation)
     if ok["none"]:
-        return "boxpp::Outcome<void>"
+        return "boxpp::ServiceResult<void>"
     if ok["array"]:
-        return f"boxpp::Outcome<std::vector<{ok['model']}>>"
-    return f"boxpp::Outcome<{ok['model']}>"
+        return f"boxpp::ServiceResult<std::vector<{ok['model']}>>"
+    return f"boxpp::ServiceResult<{ok['model']}>"
 
 
 def _failure_statuses(operation: Dict) -> List[Dict]:
@@ -619,12 +619,12 @@ def _failure_statuses(operation: Dict) -> List[Dict]:
 def generate_result_header(spec: Dict, operation: Dict) -> str:
     """results/<Endpoint>Result.hpp: the endpoint's `Result`, a boxpp::HttpResponse made only
     through one static constructor per status its spec declares, so a handler can't answer
-    anything else; plus of(outcome) and failed(failure), which answer a boxpp::Outcome /
+    anything else; plus of(outcome) and failed(failure), which answer a boxpp::ServiceResult /
     boxpp::Failure with those statuses."""
     cls = result_class_name(operation)
     derived = ", ".join(str(s) for s in operation.get("derivedStatuses") or [])
     includes = ['#include <boxpp/service/http/HttpResponse.hpp>',
-                '#include <boxpp/service/Outcome.hpp>',
+                '#include <boxpp/service/ServiceResult.hpp>',
                 '#include "generated/cpp/boxpp/Failure.hpp"']
     for _model, rel, _protobuf in _result_models(spec, operation):
         includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
@@ -792,7 +792,7 @@ def _of_and_failed(cls: str, operation: Dict) -> List[str]:
                   "  {",
                   "    return failed(*outcome.failure);",
                   "  }",
-                  '  return internalError("of: an Outcome with neither a value nor a failure");',
+                  '  return internalError("of: a ServiceResult with neither a value nor a failure");',
                   "}",
                   ""]
     statuses = _failure_statuses(operation)

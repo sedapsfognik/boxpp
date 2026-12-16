@@ -7,7 +7,7 @@
 
 std::string DemoService::noteText(const boxpp::Uuid& publicId) noexcept
 {
-  const boxpp::Outcome<Note> found = findNote(publicId);
+  const boxpp::ServiceResult<Note> found = findNote(publicId);
   if (!found.value)
   {
     return found.failure ? "Could not show the note: " + found.failure->message() : std::string("Could not show the note");
@@ -19,7 +19,7 @@ std::string DemoService::noteText(const boxpp::Uuid& publicId) noexcept
 
 std::string DemoService::latestNotesText(const std::uint32_t limit) noexcept
 {
-  const boxpp::Outcome<NoteList> notes = latestNotes(limit);
+  const boxpp::ServiceResult<NoteList> notes = latestNotes(limit);
   if (!notes.value)
   {
     return notes.failure ? "Could not read the notes: " + notes.failure->message() : std::string("Could not read the notes");

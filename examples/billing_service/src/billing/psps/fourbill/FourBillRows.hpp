@@ -11,7 +11,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::fourbill
 {
@@ -22,15 +22,15 @@ namespace billing::psps::fourbill
 /// The row of `type` after `previous` (same uuid, player and provider), in the money config, amount and fee
 /// given, with the payment method, 4bill's id, what billing sent and what came back when given; no country
 /// tax (4bill's rows never carry one). Internal when the amount or the fee is out of range (a negative fee).
-boxpp::Outcome<NewPaymentTransactionData> nextRow(const PaymentTransactionData& previous,
-                                                  billing_api::TransactionType type,
-                                                  billing_api::MoneyType moneyType,
-                                                  billing_api::Currency currency,
-                                                  std::int64_t amountCents,
-                                                  std::int64_t feeCents,
-                                                  const std::optional<billing_api::PlayerPaymentMethodId>& paymentMethod,
-                                                  const std::optional<std::string>& pspTransactionId,
-                                                  const std::optional<std::string>& sent,
-                                                  const std::optional<std::string>& received) noexcept;
+boxpp::ServiceResult<NewPaymentTransactionData> nextRow(const PaymentTransactionData& previous,
+                                                        billing_api::TransactionType type,
+                                                        billing_api::MoneyType moneyType,
+                                                        billing_api::Currency currency,
+                                                        std::int64_t amountCents,
+                                                        std::int64_t feeCents,
+                                                        const std::optional<billing_api::PlayerPaymentMethodId>& paymentMethod,
+                                                        const std::optional<std::string>& pspTransactionId,
+                                                        const std::optional<std::string>& sent,
+                                                        const std::optional<std::string>& received) noexcept;
 
 } // namespace billing::psps::fourbill

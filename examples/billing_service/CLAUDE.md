@@ -28,7 +28,7 @@ client; what billing books there, and its events, are at-least-once calls (boxpp
   client shares (`clientTransport()`, which the providers' signing transports wrap). BillingService holds the
   generated clients of the ledger (admin and public), account_service and the exchange-rate API as `const`
   members built from those settings. One method per operation, answering
-  a `boxpp::Outcome` whose failure kind is the status the endpoint answers today (`answered()` and the
+  a `boxpp::ServiceResult` whose failure kind is the status the endpoint answers today (`answered()` and the
   `as400Or503`… folds). No globals.
 - `src/Http*.cpp`, `src/Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,
   `return Result::of(…)`. BillingService also holds boxpp's `Outbox` (built from `BillingSettings.outbox`,

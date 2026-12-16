@@ -6,7 +6,7 @@
 
 #include <optional>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 #include <string_view>
 
@@ -24,7 +24,7 @@ std::optional<billing_api::UnityFinanceInvoiceStatus> invoiceStatusOf(std::strin
 /// the link. Any other status, known or not, is a BadRequest IncorrectDepositWebhookStatus with today's text.
 /// TODO(billing): blocked, wait_accept and process reuse today's DepositQueueByPp reason (ZP-4355, bug 14);
 /// reasons are not stored any more, the row type says it.
-boxpp::Outcome<billing_api::TransactionType> depositRowTypeOf(std::string_view status) noexcept;
+boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf(std::string_view status) noexcept;
 
 /// The payment method of a deposit request's `platform` (UnityFinancePp.cpp:124-134): Apple Pay for ios,
 /// macos, osx and "apple computer, inc." (case-sensitive), Google Pay for anything else or none.

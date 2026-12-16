@@ -6,7 +6,7 @@
 
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -18,6 +18,6 @@ namespace billing::accounts
 PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& methods) noexcept;
 
 /// Today's GET /public/player_payment_accounts.
-boxpp::Outcome<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept;
+boxpp::ServiceResult<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept;
 
 } // namespace billing::accounts

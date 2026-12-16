@@ -88,34 +88,34 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
   const std::string comment = approvalComment(approval);
   // TODO(billing): review — changed from today: today a process-wide mutex serialised approvals of one replica only
   // (DA:1936, bugs B9, B34); here the payment's rows are locked (latestRowLocked) for the whole approval.
-  const boxpp::Outcome<PspAnswer> approved = billing.storage().write<PspAnswer>(
-    [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::Outcome<PspAnswer>
+  const boxpp::ServiceResult<PspAnswer> approved = billing.storage().write<PspAnswer>(
+    [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<PspAnswer>::fail(boxpp::failureOf(latest));
       }
 
       if (!*latest.value)
       {
-        return boxpp::Outcome<PspAnswer>::fail(badRequest("transaction not found by uuid: " + uuid.value()));
+        return boxpp::ServiceResult<PspAnswer>::fail(badRequest("transaction not found by uuid: " + uuid.value()));
       }
 
       const billing_api::PspId psp = (*latest.value)->psp_id();
       // Only Payplace card and IBAN deposits wait for PRM (DA:1955-1960); not Apple/Google Pay.
       if (psp != billing_api::PspId::PayplaceCard && psp != billing_api::PspId::PayplaceIban)
       {
-        return boxpp::Outcome<PspAnswer>::fail(badRequest("payment provider does not support deposit approval: " + billing_api::toStringStd(psp)));
+        return boxpp::ServiceResult<PspAnswer>::fail(badRequest("payment provider does not support deposit approval: " + billing_api::toStringStd(psp)));
       }
 
       PspIntegration* const integration = billing.integration(psp);
       if (!integration)
       {
-        return boxpp::Outcome<PspAnswer>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
+        return boxpp::ServiceResult<PspAnswer>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
       }
 
-      const boxpp::Outcome<PspAnswer> answer = integration->approveDepositByPrm(tx, uuid, comment);
+      const boxpp::ServiceResult<PspAnswer> answer = integration->approveDepositByPrm(tx, uuid, comment);
       if (!answer.ok())
       {
         return answer;
@@ -124,17 +124,17 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> credited = tx.latestRow(uuid);
       if (!credited.ok())
       {
-        return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(credited));
+        return boxpp::ServiceResult<PspAnswer>::fail(boxpp::failureOf(credited));
       }
 
       if (!*credited.value)
       {
-        return boxpp::Outcome<PspAnswer>::fail(internal("deposit " + uuid.value() + " has no row after its approval"));
+        return boxpp::ServiceResult<PspAnswer>::fail(internal("deposit " + uuid.value() + " has no row after its approval"));
       }
 
       if (const std::optional<boxpp::Failure> announced = announce(tx, billing.settings(), psp, **credited.value, *answer.value))
       {
-        return boxpp::Outcome<PspAnswer>::fail(*announced);
+        return boxpp::ServiceResult<PspAnswer>::fail(*announced);
       }
 
       return answer;

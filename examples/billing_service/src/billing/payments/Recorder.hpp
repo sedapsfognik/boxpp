@@ -10,7 +10,7 @@
 #include <functional>
 #include <optional>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::payments
 {
@@ -24,10 +24,10 @@ using LedgerEffect = std::function<ledger::LedgerPosting(const PaymentTransactio
 /// event, and the ledger posting `effect` gives (when it gives one), all or nothing. The posting and
 /// the event are at-least-once calls (docs/proposals/OUTBOX.md): boxpp delivers them right after the
 /// transaction commits, and again until they are delivered or refused. The returned row is as stored.
-boxpp::Outcome<PaymentTransactionData>
+boxpp::ServiceResult<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept;
 
 /// The same without a balance effect (today's saveTransaction alone).
-boxpp::Outcome<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept;
 
 } // namespace billing::payments

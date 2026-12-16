@@ -6,7 +6,7 @@
 #include <string>
 
 #include <boxpp/client/HttpClientResponse.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 #include <string_view>
 
@@ -24,10 +24,10 @@ inline constexpr std::string_view multipartBoundary = "----billing-gumballpay-5f
 
 /// The one call to Paynet: `fields` as multipart/form-data to <base_url>/<operation>/group/<group_id>. A
 /// boxpp::Failure only when nothing answered; the caller judges the status (TLS verification on, as today).
-boxpp::Outcome<boxpp::HttpClientResponse> postForm(const BillingService& billing,
-                                                   const GumBallPaySettings& settings,
-                                                   std::string_view operation,
-                                                   const std::map<std::string, std::string>& fields) noexcept;
+boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& billing,
+                                                         const GumBallPaySettings& settings,
+                                                         std::string_view operation,
+                                                         const std::map<std::string, std::string>& fields) noexcept;
 
 /// `fields` as a multipart/form-data body: each a part with its Content-Disposition, then the closing
 /// boundary (today's swagger client's MultipartFormData).
@@ -37,7 +37,7 @@ std::string multipartBody(const std::map<std::string, std::string>& fields, std:
 /// whitespace character removed from the whole text, split on '&', each pair at its first '='; values are not
 /// percent-decoded. A pair without '=' is DepositFailToParseStatusResponse, naming the pair.
 /// TODO(billing): whitespace inside values is lost and values stay encoded (bug #9); kept.
-boxpp::Outcome<std::map<std::string, std::string>> parseAnswer(std::string_view text) noexcept;
+boxpp::ServiceResult<std::map<std::string, std::string>> parseAnswer(std::string_view text) noexcept;
 
 /// The answer's keys as its model's fields: Paynet's '-' as '_' (paynet-order-id → paynet_order_id).
 /// TODO(boxpp): wire names.

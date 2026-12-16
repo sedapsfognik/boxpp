@@ -143,17 +143,17 @@ TEST(FourBillTest, UnhandledDepositStatusesAreIncorrectWebhookStatus)
 {
   for (const std::int64_t code : std::vector<std::int64_t>{0, 4, 6, 7, -1})
   {
-    const boxpp::Outcome<TransactionType> refused = depositRowType(code);
+    const boxpp::ServiceResult<TransactionType> refused = depositRowType(code);
     ASSERT_FALSE(refused.ok()) << code;
     ASSERT_TRUE(refused.failure.has_value());
     EXPECT_EQ(refused.failure->kind(), boxpp::FailureKind::BadRequest);
     EXPECT_EQ(refused.failure->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
   }
 
-  const boxpp::Outcome<TransactionType> invalid = depositRowType(-1);
+  const boxpp::ServiceResult<TransactionType> invalid = depositRowType(-1);
   ASSERT_TRUE(invalid.failure.has_value());
   EXPECT_EQ(invalid.failure->message(), "Failed to determine payment status - payment status is invalid or empty.");
-  const boxpp::Outcome<TransactionType> reversed = depositRowType(4);
+  const boxpp::ServiceResult<TransactionType> reversed = depositRowType(4);
   ASSERT_TRUE(reversed.failure.has_value());
   EXPECT_EQ(reversed.failure->message(), "Failed to determine payment status. Received status code: ");
 }
@@ -168,7 +168,7 @@ TEST(FourBillTest, PayoutStatusesWriteTodaysRows)
   EXPECT_EQ(withdrawalRowType(5).value, std::optional<TransactionType>(TransactionType::DepositLinkExpired));
   for (const std::int64_t code : std::vector<std::int64_t>{0, 4, 6, 99})
   {
-    const boxpp::Outcome<TransactionType> refused = withdrawalRowType(code);
+    const boxpp::ServiceResult<TransactionType> refused = withdrawalRowType(code);
     ASSERT_TRUE(refused.failure.has_value()) << code;
     EXPECT_EQ(refused.failure->code(), std::optional<std::string>("IncorrectWithdrawalWebhookStatus"));
   }
@@ -233,7 +233,7 @@ TEST(FourBillTest, CardHolderNameSplitsAtTheFirstSpace)
 
 TEST(FourBillTest, PixPayoutSendsThePixKeyAsTaxIdWithoutEmail)
 {
-  const boxpp::Outcome<FourBillPayoutFields> fields = payoutFields("12345678900", "12345678900", "player@example.com", "", "", "Joao Silva");
+  const boxpp::ServiceResult<FourBillPayoutFields> fields = payoutFields("12345678900", "12345678900", "player@example.com", "", "", "Joao Silva");
   ASSERT_TRUE(fields.ok());
   EXPECT_EQ(fields.value->pix_key(), std::optional<std::string>("12345678900"));
   EXPECT_EQ(fields.value->tax_id(), "12345678900");
@@ -246,7 +246,7 @@ TEST(FourBillTest, PixPayoutSendsThePixKeyAsTaxIdWithoutEmail)
 
 TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
 {
-  const boxpp::Outcome<FourBillPayoutFields> fields =
+  const boxpp::ServiceResult<FourBillPayoutFields> fields =
     payoutFields("", "20123456789", "player@example.com", "+5491100000000", "0000003100000000000001", "Maria de la Cruz");
   ASSERT_TRUE(fields.ok());
   EXPECT_FALSE(fields.value->pix_key().has_value());
@@ -261,7 +261,7 @@ TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
 
 TEST(FourBillTest, PayoutNameWithoutSpaceIsRefused)
 {
-  const boxpp::Outcome<FourBillPayoutFields> fields = payoutFields("", "20123456789", "", "", "", "Maria");
+  const boxpp::ServiceResult<FourBillPayoutFields> fields = payoutFields("", "20123456789", "", "", "", "Maria");
   ASSERT_FALSE(fields.ok());
   ASSERT_TRUE(fields.failure.has_value());
   EXPECT_EQ(fields.failure->code(), std::optional<std::string>("DepositInsufficientData"));

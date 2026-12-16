@@ -60,32 +60,32 @@ std::optional<FourBillPayeeName> payeeName(std::string_view cardHolderName) noex
                      "FourBillPayeeName");
 }
 
-boxpp::Outcome<FourBillPayoutFields> payoutFields(const std::string& pix,
-                                                  const std::string& documentId,
-                                                  const std::string& email,
-                                                  const std::string& phone,
-                                                  const std::string& cbuCvu,
-                                                  const std::string& cardHolderName) noexcept
+boxpp::ServiceResult<FourBillPayoutFields> payoutFields(const std::string& pix,
+                                                        const std::string& documentId,
+                                                        const std::string& email,
+                                                        const std::string& phone,
+                                                        const std::string& cbuCvu,
+                                                        const std::string& cardHolderName) noexcept
 {
   const bool isPix                            = !pix.empty();
   const std::optional<FourBillPayeeName> name = cardHolderName.empty() ? std::optional<FourBillPayeeName>() : payeeName(cardHolderName);
   if (!cardHolderName.empty() && !name)
   {
-    return boxpp::Outcome<FourBillPayoutFields>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "Invalid full name provided"));
+    return boxpp::ServiceResult<FourBillPayoutFields>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "Invalid full name provided"));
   }
 
   // Today's "TODO: make better": the e-mail only for a payout without a pix key.
-  return boxpp::Outcome<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create({
-                                                                .pix_key        = isPix ? givenOrNone(pix) : std::nullopt,
-                                                                .tax_id         = isPix ? pix : documentId,
-                                                                .tax_id_country = isPix ? std::optional<std::string>("BRA") : std::nullopt,
-                                                                .email          = isPix ? std::nullopt : givenOrNone(email),
-                                                                .phone          = givenOrNone(phone),
-                                                                .cbuCvu         = givenOrNone(cbuCvu),
-                                                                .first_name     = name ? std::optional<std::string>(name->first_name()) : std::nullopt,
-                                                                .last_name      = name ? std::optional<std::string>(name->last_name()) : std::nullopt,
-                                                              }),
-                                                              "FourBillPayoutFields"));
+  return boxpp::ServiceResult<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create({
+                                                                      .pix_key        = isPix ? givenOrNone(pix) : std::nullopt,
+                                                                      .tax_id         = isPix ? pix : documentId,
+                                                                      .tax_id_country = isPix ? std::optional<std::string>("BRA") : std::nullopt,
+                                                                      .email          = isPix ? std::nullopt : givenOrNone(email),
+                                                                      .phone          = givenOrNone(phone),
+                                                                      .cbuCvu         = givenOrNone(cbuCvu),
+                                                                      .first_name     = name ? std::optional<std::string>(name->first_name()) : std::nullopt,
+                                                                      .last_name      = name ? std::optional<std::string>(name->last_name()) : std::nullopt,
+                                                                    }),
+                                                                    "FourBillPayoutFields"));
 }
 
 } // namespace billing::psps::fourbill

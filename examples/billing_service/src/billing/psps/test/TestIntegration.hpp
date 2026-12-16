@@ -19,11 +19,11 @@ public:
   billing_api::PspId psp() const noexcept override;
 
   /// Today's prepareTestsPspDeposit (TestsPspAPI.cpp:41-142).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's prepareTestsPspWithdrawal (TestsPspAPI.cpp:144-253), as
   /// finalizeWithdrawalApproval calls it (commitImmediately = false: its rows go with the approval).
-  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /test/deposit_webhook: the body as a TestDepositWebhook, then TestWebhooks' recordDepositCallback.

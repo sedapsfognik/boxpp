@@ -6,22 +6,22 @@
 namespace billing::psps::house
 {
 
-boxpp::Outcome<NewPaymentTransactionData> internalRow(billing_api::PspId psp,
-                                                      const boxpp::Uuid& uuid,
-                                                      const billing_api::PlayerId& player,
-                                                      billing_api::TransactionType type,
-                                                      billing_api::MoneyType moneyType,
-                                                      billing_api::Currency currency,
-                                                      std::int64_t amount,
-                                                      const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                      const std::optional<std::string>& request,
-                                                      const std::optional<std::string>& response) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> internalRow(billing_api::PspId psp,
+                                                            const boxpp::Uuid& uuid,
+                                                            const billing_api::PlayerId& player,
+                                                            billing_api::TransactionType type,
+                                                            billing_api::MoneyType moneyType,
+                                                            billing_api::Currency currency,
+                                                            std::int64_t amount,
+                                                            const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                            const std::optional<std::string>& request,
+                                                            const std::optional<std::string>& response) noexcept
 {
   const std::optional<billing_api::Cents> cents         = payments::cents(amount);
   const std::optional<billing_api::CentsOrZero> noCents = payments::centsOrZero(0);
   if (!cents || !noCents)
   {
-    return boxpp::Outcome<NewPaymentTransactionData>::fail(billing::internal("an Internal payment row refused its amount " + std::to_string(amount)));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(billing::internal("an Internal payment row refused its amount " + std::to_string(amount)));
   }
 
   return payments::newRow(NewPaymentTransactionData::Fields{

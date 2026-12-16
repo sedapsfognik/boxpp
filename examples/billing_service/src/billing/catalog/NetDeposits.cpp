@@ -43,7 +43,7 @@ NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const N
                      "NetDeposit");
 }
 
-boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQuery& query) noexcept
+boxpp::ServiceResult<NetDeposit> netDeposit(BillingService& billing, const NetDepositQuery& query) noexcept
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
@@ -56,10 +56,10 @@ boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQ
                                  std::nullopt);
   if (!rows.ok())
   {
-    return boxpp::Outcome<NetDeposit>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<NetDeposit>::fail(boxpp::failureOf(rows));
   }
 
-  return boxpp::Outcome<NetDeposit>::of(netDepositOf(*rows.value, query));
+  return boxpp::ServiceResult<NetDeposit>::of(netDepositOf(*rows.value, query));
 }
 
 } // namespace billing::catalog

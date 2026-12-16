@@ -12,7 +12,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::payments
 {
@@ -27,7 +27,7 @@ namespace billing::payments
 NewPaymentTransactionData::Fields nextRowFields(const PaymentTransactionData& previous, billing_api::TransactionType type) noexcept;
 
 /// The row the fields make, or Internal when they break the model (a bug).
-boxpp::Outcome<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept;
+boxpp::ServiceResult<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept;
 
 /// Strong values from raw ones, for the fields above: std::nullopt when the type refuses the value.
 std::optional<billing_api::Cents> cents(std::int64_t value) noexcept;

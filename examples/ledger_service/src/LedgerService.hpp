@@ -14,9 +14,9 @@
 // (`return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::casinoBetPlaced));`): each
 // operation is a method taking one validated request and answering its Receipt, posted or refused
 // (Unavailable too, when the database failed it; never a 5xx for one item). The reads answer a
-// boxpp::Outcome (NotFound: nothing has the id; Unavailable: the database is down or busy, or holds a
-// row the API can't show), the RabbitMQ events an Outcome<EntryPosted> (Unavailable is requeued, a
-// refusal nacked), the reconciliation an Outcome<void>.
+// boxpp::ServiceResult (NotFound: nothing has the id; Unavailable: the database is down or busy, or holds a
+// row the API can't show), the RabbitMQ events a ServiceResult<EntryPosted> (Unavailable is requeued, a
+// refusal nacked), the reconciliation a ServiceResult<void>.
 //
 // The methods are defined by area: LedgerService.cpp (lifetime, health, receipts),
 // LedgerServiceReads.cpp, LedgerServiceCasino.cpp, LedgerServicePoker.cpp,
@@ -92,7 +92,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 
 class LedgerService final : public LedgerServiceBase
@@ -112,14 +112,14 @@ public:
   // --- Health and reads (LedgerService.cpp, LedgerServiceReads.cpp) ------------------------------
 
   // The service is up.
-  boxpp::Outcome<HealthResponse> health() noexcept;
+  boxpp::ServiceResult<HealthResponse> health() noexcept;
   // Every account the player has, with its balance.
-  boxpp::Outcome<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept;
+  boxpp::ServiceResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept;
   // The journal entry of the player's latest withdrawal request, absent if none (HANDOVER, D-R4).
-  boxpp::Outcome<WithdrawalRevision> playerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept;
+  boxpp::ServiceResult<WithdrawalRevision> playerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept;
   // One journal entry as stored, its transfers and postings naming accounts by what they are;
   // NotFound when there is none.
-  boxpp::Outcome<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
+  boxpp::ServiceResult<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
 
   // --- Casino (LedgerServiceCasino.cpp) ----------------------------------------------------------
 
@@ -159,8 +159,8 @@ public:
   Receipt withdrawalWithheld(const WithdrawalWithheld& request) noexcept;
   // The RabbitMQ twins of depositApproved / withdrawalPaid: the same operation and idempotency key,
   // answered as the EntryPosted to publish.
-  boxpp::Outcome<EntryPosted> depositApprovedEvent(const DepositApproved& event) noexcept;
-  boxpp::Outcome<EntryPosted> withdrawalPaidEvent(const WithdrawalPaid& event) noexcept;
+  boxpp::ServiceResult<EntryPosted> depositApprovedEvent(const DepositApproved& event) noexcept;
+  boxpp::ServiceResult<EntryPosted> withdrawalPaidEvent(const WithdrawalPaid& event) noexcept;
 
   // --- Everything else (LedgerServiceOther.cpp) -------------------------------------------------
 
@@ -185,7 +185,7 @@ public:
 
   // Re-checks the ledger's invariants from each account's last verified checkpoint; a violation is
   // logged, never "fixed", and fails the run, as a database that can't be read does.
-  boxpp::Outcome<void> reconcile() noexcept;
+  boxpp::ServiceResult<void> reconcile() noexcept;
 
 protected:
   // Checks the chart, and refuses (false) when the database's catalog tables differ from it.
@@ -216,7 +216,7 @@ private:
   static Receipt refusedReceipt(ledger::PostingResult result, const std::string& why) noexcept;
   // A posting's outcome as a RabbitMQ answer: the EntryPosted to publish; Unavailable (requeued:
   // postings are idempotent) or a refusal (nacked: it needs a person, not a retry loop), logged.
-  static boxpp::Outcome<EntryPosted> entryPostedOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept;
+  static boxpp::ServiceResult<EntryPosted> entryPostedOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept;
   // The words of a posting's refusal, or "" when it wasn't refused.
   static std::string refusalText(const PostingOutcome& outcome) noexcept;
   // A storage failure in words, for a log line or an answer: "<fault>: <message>".

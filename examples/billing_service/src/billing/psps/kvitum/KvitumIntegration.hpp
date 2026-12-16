@@ -5,7 +5,7 @@
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -30,7 +30,7 @@ public:
   /// the fee in the base currency. A failed conversion records DepositCurrencyConversionFailed and answers
   /// Internal DepositCurrencyConversionFailed; whatever today's code throws is Internal
   /// DepositPreparationFailed with no row (the core records it).
-  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /kvitum/deposit_webhook (today's AccountAPI::processKvitumDepositWebhook): the form read as

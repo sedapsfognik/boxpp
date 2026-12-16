@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -20,10 +20,10 @@ namespace billing::psps::p2pay
 // P2PayIntegration checks the signature over `data` before anything below runs.
 
 /// The body as the webhook's envelope: a BadRequest when it isn't JSON, Internal when it doesn't read as one.
-boxpp::Outcome<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept;
+boxpp::ServiceResult<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept;
 
 /// The envelope's signed `data` text, parsed: Internal when it doesn't read as one.
-boxpp::Outcome<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& webhook) noexcept;
+boxpp::ServiceResult<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& webhook) noexcept;
 
 /// In one transaction with the payment locked: the payment by P2Pay's id (`searchRequestId`), the duplicate
 /// check, and the row `status` records: DepositWebhookApprovedByPaymentProvider (credits the stored amount

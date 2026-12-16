@@ -8,7 +8,7 @@
 #include <string>
 
 #include <boxpp/client/HttpTransport.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::unityfinance
 {
@@ -23,8 +23,8 @@ std::string processBody(const std::map<std::string, std::string>& fields, const 
 /// boxpp::Failure, Internal DepositPreparationFailed: today's code throws then, and the core writes the failed row.
 /// TODO(boxpp): the generated client can't send a multipart body nor read a header (UnityFinanceApi.yaml), so
 /// the call goes through the transport here.
-boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,
-                                                        const UnityFinanceSettings& settings,
-                                                        const std::map<std::string, std::string>& fields) noexcept;
+boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<boxpp::HttpTransport>& transport,
+                                                              const UnityFinanceSettings& settings,
+                                                              const std::map<std::string, std::string>& fields) noexcept;
 
 } // namespace billing::psps::unityfinance

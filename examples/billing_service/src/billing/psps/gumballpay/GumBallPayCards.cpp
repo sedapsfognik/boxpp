@@ -39,27 +39,27 @@ std::optional<std::string> cardMaskOf(std::string_view cardNumber) noexcept
   return std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12));
 }
 
-boxpp::Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
+boxpp::ServiceResult<std::optional<std::string>> cardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
   const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::Outcome<std::optional<std::string>>::fail(boxpp::failureOf(cards));
+    return boxpp::ServiceResult<std::optional<std::string>>::fail(boxpp::failureOf(cards));
   }
 
   const std::optional<KycCardData> card = cardWithMask(*cards.value, mask);
-  return boxpp::Outcome<std::optional<std::string>>::of(card ? std::optional<std::string>(card->verification_id().value()) : std::nullopt);
+  return boxpp::ServiceResult<std::optional<std::string>>::of(card ? std::optional<std::string>(card->verification_id().value()) : std::nullopt);
 }
 
-boxpp::Outcome<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
+boxpp::ServiceResult<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
   const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return boxpp::Outcome<bool>::fail(boxpp::failureOf(cards));
+    return boxpp::ServiceResult<bool>::fail(boxpp::failureOf(cards));
   }
 
-  return boxpp::Outcome<bool>::of(cardWithMask(*cards.value, mask).has_value());
+  return boxpp::ServiceResult<bool>::of(cardWithMask(*cards.value, mask).has_value());
 }
 
 } // namespace billing::psps::gumballpay

@@ -6,23 +6,23 @@
 // received (PspIntegration::receiveDepositWebhook / receiveWithdrawalWebhook: the provider's signature
 // first, then the webhook).
 
-boxpp::Outcome<void> BillingService::depositWebhook(const billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept
+boxpp::ServiceResult<void> BillingService::depositWebhook(const billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept
 {
   billing::PspIntegration* const found = integration(psp);
   if (found == nullptr)
   {
-    return boxpp::Outcome<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
+    return boxpp::ServiceResult<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
 
   return answered(found->receiveDepositWebhook(request), as400Or503);
 }
 
-boxpp::Outcome<void> BillingService::withdrawalWebhook(const billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept
+boxpp::ServiceResult<void> BillingService::withdrawalWebhook(const billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept
 {
   billing::PspIntegration* const found = integration(psp);
   if (found == nullptr)
   {
-    return boxpp::Outcome<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
+    return boxpp::ServiceResult<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
 
   return answered(found->receiveWithdrawalWebhook(request), as400Or503);

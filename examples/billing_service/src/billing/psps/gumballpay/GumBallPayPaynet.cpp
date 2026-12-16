@@ -26,15 +26,15 @@ bool isSpace(char character) noexcept
 
 } // namespace
 
-boxpp::Outcome<boxpp::HttpClientResponse> postForm(const BillingService& billing,
-                                                   const GumBallPaySettings& settings,
-                                                   std::string_view operation,
-                                                   const std::map<std::string, std::string>& fields) noexcept
+boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& billing,
+                                                         const GumBallPaySettings& settings,
+                                                         std::string_view operation,
+                                                         const std::map<std::string, std::string>& fields) noexcept
 {
   const std::shared_ptr<boxpp::HttpTransport>& transport = billing.clientTransport();
   if (!transport)
   {
-    return boxpp::Outcome<boxpp::HttpClientResponse>::fail(internal("GumBallPay: no HTTP transport"));
+    return boxpp::ServiceResult<boxpp::HttpClientResponse>::fail(internal("GumBallPay: no HTTP transport"));
   }
 
   const std::string url                    = std::string(settings.base_url().value()) + "/" + std::string(operation) + "/group/" + settings.group_id();
@@ -45,10 +45,10 @@ boxpp::Outcome<boxpp::HttpClientResponse> postForm(const BillingService& billing
                                                              settings.timeout());
   if (response.statusCode == 0)
   {
-    return boxpp::Outcome<boxpp::HttpClientResponse>::fail(internal("GumBallPay " + std::string(operation) + ": no answer"));
+    return boxpp::ServiceResult<boxpp::HttpClientResponse>::fail(internal("GumBallPay " + std::string(operation) + ": no answer"));
   }
 
-  return boxpp::Outcome<boxpp::HttpClientResponse>::of(response);
+  return boxpp::ServiceResult<boxpp::HttpClientResponse>::of(response);
 }
 
 std::string multipartBody(const std::map<std::string, std::string>& fields, std::string_view boundary) noexcept
@@ -65,7 +65,7 @@ std::string multipartBody(const std::map<std::string, std::string>& fields, std:
   return body;
 }
 
-boxpp::Outcome<std::map<std::string, std::string>> parseAnswer(std::string_view text) noexcept
+boxpp::ServiceResult<std::map<std::string, std::string>> parseAnswer(std::string_view text) noexcept
 {
   std::string compact(text);
   compact.erase(std::remove_if(compact.begin(), compact.end(), isSpace), compact.end());
@@ -79,7 +79,7 @@ boxpp::Outcome<std::map<std::string, std::string>> parseAnswer(std::string_view 
     const std::uint64_t equals    = pair.find('=');
     if (equals == std::string_view::npos)
     {
-      return boxpp::Outcome<std::map<std::string, std::string>>::fail(
+      return boxpp::ServiceResult<std::map<std::string, std::string>>::fail(
         internal(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, std::string(pair)));
     }
 
@@ -92,7 +92,7 @@ boxpp::Outcome<std::map<std::string, std::string>> parseAnswer(std::string_view 
     start = ampersand + 1;
   }
 
-  return boxpp::Outcome<std::map<std::string, std::string>>::of(fields);
+  return boxpp::ServiceResult<std::map<std::string, std::string>>::of(fields);
 }
 
 std::map<std::string, std::string> modelKeys(const std::map<std::string, std::string>& answer) noexcept

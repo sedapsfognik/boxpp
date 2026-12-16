@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::withdrawals
 {
@@ -34,7 +34,7 @@ std::optional<std::uint64_t> tgManagerIdOfJson(const std::string& json) noexcept
 /// the latest (its `op` set to `operation`, its `tg_manager_id` normalised); an object without one is
 /// one entry of its `text` and `tg_manager_id`. std::nullopt for any other JSON, and for entries without
 /// an object among them. A BadRequest when the text the comment carries isn't a string (today a 500).
-boxpp::Outcome<std::optional<ReviewComment>> parseManagerComment(const std::string& json, const std::string& operation) noexcept;
+boxpp::ServiceResult<std::optional<ReviewComment>> parseManagerComment(const std::string& json, const std::string& operation) noexcept;
 
 /// The review envelope stored as the outcome row's response (today's buildRiskManagerReviewResponse):
 /// the comment's entries, `stage`, `action`, `source`, `terminal: true` and `actor_tg_id` when known;

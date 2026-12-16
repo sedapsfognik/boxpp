@@ -2,8 +2,8 @@
 
 // boxpp::StorageResult<T> — what a storage call returns: its value, or the StorageFailure that says why
 // there is none (service/spec/models/StorageFailure.yaml). Every service's storage answers in it; a
-// service's operation turns it into its Outcome in one line, `return Outcome<Note>::of(storage_.note(id));`
-// (Outcome.hpp), which answers the failure as asFailure() maps its fault.
+// service's operation turns it into its ServiceResult in one line, `return ServiceResult<Note>::of(storage_.note(id));`
+// (ServiceResult.hpp), which answers the failure as asFailure() maps its fault.
 //
 //   boxpp::StorageResult<Note> NotesStorage::note(const boxpp::Uuid& id) noexcept
 //   {

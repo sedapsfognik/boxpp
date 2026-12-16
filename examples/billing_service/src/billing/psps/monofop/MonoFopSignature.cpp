@@ -37,7 +37,7 @@ bool failed() noexcept
 
 } // namespace
 
-boxpp::Outcome<std::string> fetchPublicKey(const BillingService& billing, const MonoFopSettings& settings) noexcept
+boxpp::ServiceResult<std::string> fetchPublicKey(const BillingService& billing, const MonoFopSettings& settings) noexcept
 {
   // TODO(billing): today a Content-Type: application/json header on a GET without a body (bug #19); kept.
   const auto transport = std::make_shared<HeaderTransport>(billing.clientTransport(),
@@ -49,10 +49,10 @@ boxpp::Outcome<std::string> fetchPublicKey(const BillingService& billing, const 
   const boxpp::ClientResult<MonoFopPublicKey> answer = monobank.publicKey();
   if (!answer.ok() || !answer.data)
   {
-    return boxpp::Outcome<std::string>::fail(internal("error while acquiring Mono public key: " + answer.error.value_or("no answer")));
+    return boxpp::ServiceResult<std::string>::fail(internal("error while acquiring Mono public key: " + answer.error.value_or("no answer")));
   }
 
-  return boxpp::Outcome<std::string>::of(answer.data->key());
+  return boxpp::ServiceResult<std::string>::of(answer.data->key());
 }
 
 bool verifySignature(std::string_view base64Signature, std::string_view base64PublicKey, std::string_view body) noexcept

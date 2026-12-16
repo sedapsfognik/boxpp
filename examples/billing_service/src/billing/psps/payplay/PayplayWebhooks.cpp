@@ -30,7 +30,7 @@
 
 #include <boxpp/EnumConversions.hpp>
 #include <boxpp/service/Failures.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -44,16 +44,16 @@ namespace
 constexpr billing_api::PspId payplay = billing_api::PspId::Payplay;
 
 /// Rolls the callback's transaction back and answers `failure`.
-boxpp::Outcome<std::optional<boxpp::Failure>> rolledBack(const boxpp::Failure& failure) noexcept
+boxpp::ServiceResult<std::optional<boxpp::Failure>> rolledBack(const boxpp::Failure& failure) noexcept
 {
-  return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(failure);
+  return boxpp::ServiceResult<std::optional<boxpp::Failure>>::fail(failure);
 }
 
 /// Commits what the callback wrote, then answers `failure` (std::nullopt: 200). Today some failures are
 /// answered after their row was committed in its own TransactionGuard.
-boxpp::Outcome<std::optional<boxpp::Failure>> committed(const std::optional<boxpp::Failure>& failure) noexcept
+boxpp::ServiceResult<std::optional<boxpp::Failure>> committed(const std::optional<boxpp::Failure>& failure) noexcept
 {
-  return boxpp::Outcome<std::optional<boxpp::Failure>>::of(failure);
+  return boxpp::ServiceResult<std::optional<boxpp::Failure>>::of(failure);
 }
 
 std::string compactText(const nlohmann::ordered_json& json) noexcept
@@ -63,7 +63,7 @@ std::string compactText(const nlohmann::ordered_json& json) noexcept
 
 /// The fields today's code reads from `transaction`, as `Model`.
 template<typename Model, typename Validator>
-boxpp::Outcome<Model> transactionOf(const nlohmann::ordered_json& body) noexcept
+boxpp::ServiceResult<Model> transactionOf(const nlohmann::ordered_json& body) noexcept
 {
   const boxpp::CreateResult<Model> transaction = modelOfJson<Model, Validator>(compactText(body.at("transaction")));
   if (!transaction.model)
@@ -71,20 +71,20 @@ boxpp::Outcome<Model> transactionOf(const nlohmann::ordered_json& body) noexcept
     // TODO(billing): today a `transaction` that isn't an object, or a field read with value(key, "") that
     // is null or not a string (bug 16), throws (a 500); here it fails as Internal before the payment is
     // looked up. Today: PayplayPp.cpp:273, 314, 355, 395-410, 475, 507, 543-544.
-    return boxpp::Outcome<Model>::fail(internal("Payplay callback transaction: " + transaction.error.value_or("not valid")));
+    return boxpp::ServiceResult<Model>::fail(internal("Payplay callback transaction: " + transaction.error.value_or("not valid")));
   }
 
-  return boxpp::Outcome<Model>::of(*transaction.model);
+  return boxpp::ServiceResult<Model>::of(*transaction.model);
 }
 
 /// The fee of the deposit's DepositLinkGeneratedByPaymentProvider row (today's scalar subquery `a`,
 /// PayplayPp.cpp:276-300).
-boxpp::Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<std::int64_t>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<std::int64_t>::fail(boxpp::failureOf(rows));
   }
 
   std::uint64_t links = 0;
@@ -102,22 +102,22 @@ boxpp::Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) n
   {
     // TODO(billing): today the subquery has no LIMIT and MySQL refuses two link rows (a 500); kept. Today:
     // PayplayPp.cpp:285-292.
-    return boxpp::Outcome<std::int64_t>::fail(internal("Subquery returns more than 1 row"));
+    return boxpp::ServiceResult<std::int64_t>::fail(internal("Subquery returns more than 1 row"));
   }
 
   // TODO(billing): a deposit without a link row reads its fee as 0 (today's NULL check fires only when the
   // latest row is the link row, which here always has a fee). Today: PayplayPp.cpp:308-312, 424.
-  return boxpp::Outcome<std::int64_t>::of(fee);
+  return boxpp::ServiceResult<std::int64_t>::of(fee);
 }
 
 /// The latest WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager row (today's
 /// getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-33).
-boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
+    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
   }
 
   std::optional<PaymentTransactionData> approval = std::nullopt;
@@ -130,26 +130,26 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, 
     }
   }
 
-  return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(approval);
+  return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::of(approval);
 }
 
 /// A callback's row: today's TransactionParams{type, fee, {}, Payplay, {}, uuid, externalId, bodies,
 /// bodies} with `amount` in RealMoney `currency` (formPspBodies: the callback as both the
 /// request and the response).
-boxpp::Outcome<NewPaymentTransactionData> callbackRow(const PaymentTransactionData& previous,
-                                                      billing_api::TransactionType type,
-                                                      billing_api::Currency currency,
-                                                      std::int64_t amount,
-                                                      std::int64_t fee,
-                                                      const std::string& externalId,
-                                                      const std::string& bodies) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> callbackRow(const PaymentTransactionData& previous,
+                                                            billing_api::TransactionType type,
+                                                            billing_api::Currency currency,
+                                                            std::int64_t amount,
+                                                            std::int64_t fee,
+                                                            const std::string& externalId,
+                                                            const std::string& bodies) noexcept
 {
   const std::optional<billing_api::Cents> rowAmount    = payments::cents(amount);
   const std::optional<billing_api::CentsOrZero> rowFee = payments::centsOrZero(fee);
   const std::optional<billing_api::CentsOrZero> noTax  = payments::centsOrZero(0);
   if (!rowAmount || !rowFee || !noTax)
   {
-    return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("Payplay callback row: amount or fee out of range"));
+    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(internal("Payplay callback row: amount or fee out of range"));
   }
 
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, type);
@@ -205,7 +205,7 @@ std::optional<boxpp::Failure> notifyPlayer(
 }
 
 /// The amount of the external_currencies entry in `currency` (PayplayPp.cpp:394-410), or the failure.
-boxpp::Outcome<std::int64_t> paidAmountOf(const PayplayDepositTransaction& transaction, billing_api::Currency currency) noexcept
+boxpp::ServiceResult<std::int64_t> paidAmountOf(const PayplayDepositTransaction& transaction, billing_api::Currency currency) noexcept
 {
   const std::vector<PayplayExternalCurrency> entries = transaction.external_currencies().value_or(std::vector<PayplayExternalCurrency>{});
   for (const PayplayExternalCurrency& entry : entries)
@@ -218,20 +218,20 @@ boxpp::Outcome<std::int64_t> paidAmountOf(const PayplayDepositTransaction& trans
       if (!cents)
       {
         // TODO(billing): today boost::lexical_cast throws (a 500); kept as a failure. Today: PayplayPp.cpp:410.
-        return boxpp::Outcome<std::int64_t>::fail(internal("bad lexical cast: source type value could not be interpreted as target"));
+        return boxpp::ServiceResult<std::int64_t>::fail(internal("bad lexical cast: source type value could not be interpreted as target"));
       }
 
-      return boxpp::Outcome<std::int64_t>::of(*cents);
+      return boxpp::ServiceResult<std::int64_t>::of(*cents);
     }
   }
 
   // TODO(billing): the currency looked for is the latest row's: a row in another currency than the USD the
   // top-up was priced in matches no entry (bug 15); kept. Today: PayplayPp.cpp:394-406.
-  return boxpp::Outcome<std::int64_t>::fail(
+  return boxpp::ServiceResult<std::int64_t>::fail(
     badRequest(billing_api::DepositErrorCode::FundsInvalidCurrency, "No correct fiat currency provided among 'external_currency'"));
 }
 
-boxpp::Outcome<std::optional<boxpp::Failure>>
+boxpp::ServiceResult<std::optional<boxpp::Failure>>
 recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayDepositTransaction& transaction, const std::string& bodies) noexcept
 {
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
@@ -253,7 +253,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     return rolledBack(badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished"));
   }
 
-  const boxpp::Outcome<std::int64_t> linkFee = linkFeeOf(tx, uuid);
+  const boxpp::ServiceResult<std::int64_t> linkFee = linkFeeOf(tx, uuid);
   if (!linkFee.ok())
   {
     return rolledBack(*linkFee.failure);
@@ -277,28 +277,28 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status. Received status: " + statusText));
   }
 
-  const billing_api::Currency currency      = previous.currency_id();
-  const boxpp::Outcome<std::int64_t> amount = paidAmountOf(transaction, currency);
+  const billing_api::Currency currency            = previous.currency_id();
+  const boxpp::ServiceResult<std::int64_t> amount = paidAmountOf(transaction, currency);
   if (!amount.ok())
   {
     return rolledBack(*amount.failure);
   }
 
-  const std::string orderId               = transaction.order_id().value_or("");
-  const boxpp::Outcome<std::int64_t> paid = billing.exchange().toBase(*amount.value, currency);
+  const std::string orderId                     = transaction.order_id().value_or("");
+  const boxpp::ServiceResult<std::int64_t> paid = billing.exchange().toBase(*amount.value, currency);
   if (!paid.ok())
   {
     // Today's depositCurrencyConversionFail: its row of the paid funds, committed in its own guard, then
     // a 500 (PayplayPp.cpp:321-354, 413-420).
     const std::string errorText = "to base currency funds: " + paid.failure->message();
-    const boxpp::Outcome<NewPaymentTransactionData> row =
+    const boxpp::ServiceResult<NewPaymentTransactionData> row =
       callbackRow(previous, billing_api::TransactionType::DepositCurrencyConversionFailed, currency, *amount.value, 0, orderId, bodies);
     if (!row.ok())
     {
       return rolledBack(*row.failure);
     }
 
-    const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
+    const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
     if (!recorded.ok())
     {
       return rolledBack(*recorded.failure);
@@ -310,7 +310,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
 
   // "Player should receive exactly paid amount on webhook approval": the credit is the paid amount, the
   // link's fee recorded beside it, not deducted (PayplayPp.cpp:422-424).
-  const boxpp::Outcome<NewPaymentTransactionData> row =
+  const boxpp::ServiceResult<NewPaymentTransactionData> row =
     callbackRow(previous, *type, billing.exchange().baseCurrency(), *paid.value, *linkFee.value, orderId, bodies);
   if (!row.ok())
   {
@@ -322,7 +322,8 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   {
     return ledger::depositApproved(stored, stored.amount().value());
   };
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
+  const boxpp::ServiceResult<PaymentTransactionData> recorded =
+    payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
   if (!recorded.ok())
   {
     return rolledBack(*recorded.failure);
@@ -366,7 +367,7 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
   return payments::LedgerEffect{};
 }
 
-boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
+boxpp::ServiceResult<std::optional<boxpp::Failure>> recordPayout(
   BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayWithdrawalTransaction& transaction, const std::string& bodies) noexcept
 {
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
@@ -391,7 +392,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
     return rolledBack(badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished"));
   }
 
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> approval = approvalOf(tx, uuid);
+  const boxpp::ServiceResult<std::optional<PaymentTransactionData>> approval = approvalOf(tx, uuid);
   if (!approval.ok())
   {
     return rolledBack(*approval.failure);
@@ -432,7 +433,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
   const billing_api::Currency currency = previous.currency_id();
   const std::int64_t fee               = previous.fee().value();
   // The callback's value is converted only as a check: the row moves the approval's amount.
-  const boxpp::Outcome<std::int64_t> converted = billing.exchange().toBase(*amount, currency);
+  const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().toBase(*amount, currency);
   if (!converted.ok())
   {
     // Today's withdrawalCurrencyConversionFail: a WithdrawalConversionToPaymentProviderCurrencyFailed row,
@@ -441,7 +442,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
     // TODO(billing): the amount returned is the callback's value, not the approval's (the pending amount),
     // and the payout callback still pends; kept. Today: PayplayPp.cpp:597-606.
     const std::string errorText = "to base currency funds: " + converted.failure->message();
-    const boxpp::Outcome<NewPaymentTransactionData> row =
+    const boxpp::ServiceResult<NewPaymentTransactionData> row =
       callbackRow(previous, billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed, currency, *amount, fee, orderId, bodies);
     if (!row.ok())
     {
@@ -452,7 +453,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
     {
       return ledger::withdrawalReturned(stored, stored.amount().value(), billing_api::UpdateBalanceReason::WithdrawalCurrencyToPpCurrencyConversionFail);
     };
-    const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, returned);
+    const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, returned);
     if (!recorded.ok())
     {
       return rolledBack(*recorded.failure);
@@ -464,14 +465,14 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
     return committed(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, thrown));
   }
 
-  const boxpp::Outcome<NewPaymentTransactionData> row =
+  const boxpp::ServiceResult<NewPaymentTransactionData> row =
     callbackRow(previous, *type, billing.exchange().baseCurrency(), (*approval.value)->amount().value(), fee, orderId, bodies);
   if (!row.ok())
   {
     return rolledBack(*row.failure);
   }
 
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, payoutEffect(*type));
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, payoutEffect(*type));
   if (!recorded.ok())
   {
     return rolledBack(*recorded.failure);
@@ -490,7 +491,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
 }
 
 /// What both callbacks answer after recording (the commit delivered the posting).
-std::optional<boxpp::Failure> answered(const boxpp::Outcome<std::optional<boxpp::Failure>>& done) noexcept
+std::optional<boxpp::Failure> answered(const boxpp::ServiceResult<std::optional<boxpp::Failure>>& done) noexcept
 {
   if (!done.ok())
   {
@@ -502,12 +503,12 @@ std::optional<boxpp::Failure> answered(const boxpp::Outcome<std::optional<boxpp:
 
 } // namespace
 
-boxpp::Outcome<PayplayDepositTransaction> depositTransactionOf(const nlohmann::ordered_json& body) noexcept
+boxpp::ServiceResult<PayplayDepositTransaction> depositTransactionOf(const nlohmann::ordered_json& body) noexcept
 {
   return transactionOf<PayplayDepositTransaction, PayplayDepositTransactionValidator>(body);
 }
 
-boxpp::Outcome<PayplayWithdrawalTransaction> withdrawalTransactionOf(const nlohmann::ordered_json& body) noexcept
+boxpp::ServiceResult<PayplayWithdrawalTransaction> withdrawalTransactionOf(const nlohmann::ordered_json& body) noexcept
 {
   return transactionOf<PayplayWithdrawalTransaction, PayplayWithdrawalTransactionValidator>(body);
 }
@@ -517,9 +518,9 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
                                                     const PayplayDepositTransaction& transaction,
                                                     const nlohmann::ordered_json& body) noexcept
 {
-  const std::string bodies                                 = compactText(body);
-  const boxpp::Outcome<std::optional<boxpp::Failure>> done = billing.storage().write<std::optional<boxpp::Failure>>(
-    [&](BillingTx& tx) -> boxpp::Outcome<std::optional<boxpp::Failure>>
+  const std::string bodies                                       = compactText(body);
+  const boxpp::ServiceResult<std::optional<boxpp::Failure>> done = billing.storage().write<std::optional<boxpp::Failure>>(
+    [&](BillingTx& tx) -> boxpp::ServiceResult<std::optional<boxpp::Failure>>
     {
       return recordDeposit(billing, tx, uuid, transaction, bodies);
     });
@@ -531,9 +532,9 @@ std::optional<boxpp::Failure> recordPayoutCallback(BillingService& billing,
                                                    const PayplayWithdrawalTransaction& transaction,
                                                    const nlohmann::ordered_json& body) noexcept
 {
-  const std::string bodies                                 = compactText(body);
-  const boxpp::Outcome<std::optional<boxpp::Failure>> done = billing.storage().write<std::optional<boxpp::Failure>>(
-    [&](BillingTx& tx) -> boxpp::Outcome<std::optional<boxpp::Failure>>
+  const std::string bodies                                       = compactText(body);
+  const boxpp::ServiceResult<std::optional<boxpp::Failure>> done = billing.storage().write<std::optional<boxpp::Failure>>(
+    [&](BillingTx& tx) -> boxpp::ServiceResult<std::optional<boxpp::Failure>>
     {
       return recordPayout(billing, tx, uuid, transaction, bodies);
     });

@@ -8,7 +8,7 @@ point to the business logic: it holds the engine as members (built in its constr
 the settings JSON is that one model, flat, its resources' keys `<name>_<kind>` from the generated `LedgerServiceSettingsBase`;
 `onInit()` only checks the chart against the database; no globals), has
 one method per operation (defined by area in `src/LedgerService<Area>.cpp`) and turns outcomes into
-Receipts and `boxpp::Outcome`s. The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
+Receipts and `boxpp::ServiceResult`s. The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
 step when an endpoint or operation changes.
@@ -187,7 +187,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `return receiptOfPosting(ledger::operations::<area>::<fn>(request));`, so every outcome becomes
   the same Receipt (`refusedReceipt()` for what the service refuses itself, a rollback's missing
   target). Every other handler is `return Result::of(service.<method>(…));` (reads:
-  `boxpp::Outcome<Model>`, NotFound → 404, Unavailable → 503; RabbitMQ: `Outcome<EntryPosted>`,
-  Unavailable requeued, a refusal nacked; the chron job `Outcome<void>`). Handlers hold no logic;
+  `boxpp::ServiceResult<Model>`, NotFound → 404, Unavailable → 503; RabbitMQ: `ServiceResult<EntryPosted>`,
+  Unavailable requeued, a refusal nacked; the chron job `ServiceResult<void>`). Handlers hold no logic;
   nothing a handler reaches is global: the engine, its storages and the reconciliation checkpoint
   are `LedgerService`'s members.

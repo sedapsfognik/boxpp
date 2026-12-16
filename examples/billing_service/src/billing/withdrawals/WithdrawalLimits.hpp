@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -29,19 +29,19 @@ namespace billing::withdrawals
 /// PayplaceCard card, the requisite match of the Payplace payouts, the provider's bounds, the mandatory
 /// remainder of bonus players, the low balance and the global limits, in today's order. `externalId` is
 /// the card or IBAN the payout goes to ("" when the caller has none: the legacy request and the hints).
-boxpp::Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingService& billing,
-                                                             BillingTx& tx,
-                                                             const BillingPlayerProfile& profile,
-                                                             std::int64_t available,
-                                                             const MoneyConfig& moneyConfig,
-                                                             std::int64_t delta,
-                                                             billing_api::PspId psp,
-                                                             const std::string& externalId) noexcept;
+boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingService& billing,
+                                                                   BillingTx& tx,
+                                                                   const BillingPlayerProfile& profile,
+                                                                   std::int64_t available,
+                                                                   const MoneyConfig& moneyConfig,
+                                                                   std::int64_t delta,
+                                                                   billing_api::PspId psp,
+                                                                   const std::string& externalId) noexcept;
 
 /// Each configured global withdrawal limit (daily 1 day, weekly 7, monthly 31, in that order) with what
 /// the player was paid out in its window: WithdrawalWebhookApprovedByPaymentProvider rows of the money
 /// config since now − the window.
-boxpp::Outcome<std::vector<GlobalWindowUsage>>
+boxpp::ServiceResult<std::vector<GlobalWindowUsage>>
 globalWithdrawalUsage(const BillingSettings& settings, BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept;
 
 } // namespace billing::withdrawals

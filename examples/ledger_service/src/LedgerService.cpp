@@ -101,9 +101,9 @@ Receipt LedgerService::emptyItemAnswer() noexcept
   return refusedReceipt(ledger::PostingResult::Invalid, "an empty item");
 }
 
-boxpp::Outcome<HealthResponse> LedgerService::health() noexcept
+boxpp::ServiceResult<HealthResponse> LedgerService::health() noexcept
 {
-  return boxpp::Outcome<HealthResponse>::of(HealthResponseValidator::create()); // status is the spec's const: always "ok"
+  return boxpp::ServiceResult<HealthResponse>::of(HealthResponseValidator::create()); // status is the spec's const: always "ok"
 }
 
 bool LedgerService::onInit() noexcept

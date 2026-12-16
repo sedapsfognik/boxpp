@@ -17,7 +17,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <nlohmann/json.hpp>
 
 #include <string_view>
@@ -33,16 +33,16 @@ constexpr std::string_view depositService    = "payment-service";
 constexpr std::string_view withdrawalService = "payout-service";
 
 /// The callback's body as JSON. It is read untrusted, only to pick the key (payplace.md N1).
-boxpp::Outcome<nlohmann::json> documentOf(const boxpp::HttpRequest& request) noexcept
+boxpp::ServiceResult<nlohmann::json> documentOf(const boxpp::HttpRequest& request) noexcept
 {
   const nlohmann::json document = nlohmann::json::parse(request.body(), nullptr, false);
   if (document.is_discarded())
   {
     // TODO(billing): review — changed from today: a body that isn't JSON threw (500); here it is a 400.
-    return boxpp::Outcome<nlohmann::json>::fail(badRequest("Invalid JSON received from Payplace"));
+    return boxpp::ServiceResult<nlohmann::json>::fail(badRequest("Invalid JSON received from Payplace"));
   }
 
-  return boxpp::Outcome<nlohmann::json>::of(document);
+  return boxpp::ServiceResult<nlohmann::json>::of(document);
 }
 
 /// The service the body names under `relationship`; std::nullopt when it names none, or an unknown one.
@@ -70,22 +70,22 @@ std::optional<boxpp::Failure> keyRefusal(std::string_view signature, std::string
 }
 
 /// The callback as Payplace's invoice, with its attributes.
-boxpp::Outcome<PayplaceInvoice> invoiceOf(const boxpp::HttpRequest& request) noexcept
+boxpp::ServiceResult<PayplaceInvoice> invoiceOf(const boxpp::HttpRequest& request) noexcept
 {
   const boxpp::CreateResult<PayplaceInvoice> invoice = modelOfJson<PayplaceInvoice, PayplaceInvoiceValidator>(request.body());
   if (!invoice.model)
   {
     // TODO(billing): today a field of an unexpected type answered 500 or was read as its default; here the callback
     // is refused with the validator's words.
-    return boxpp::Outcome<PayplaceInvoice>::fail(badRequest("missing 'data': " + invoice.error.value_or("")));
+    return boxpp::ServiceResult<PayplaceInvoice>::fail(badRequest("missing 'data': " + invoice.error.value_or("")));
   }
 
   if (!invoice.model->data().attributes())
   {
-    return boxpp::Outcome<PayplaceInvoice>::fail(badRequest("missing 'attributes' in 'data'"));
+    return boxpp::ServiceResult<PayplaceInvoice>::fail(badRequest("missing 'attributes' in 'data'"));
   }
 
-  return boxpp::Outcome<PayplaceInvoice>::of(*invoice.model);
+  return boxpp::ServiceResult<PayplaceInvoice>::of(*invoice.model);
 }
 
 } // namespace
@@ -102,7 +102,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkDepositSignature(const b
     return badRequest("Invalid Payplace header provided - no 'x-signature' is found");
   }
 
-  const boxpp::Outcome<nlohmann::json> document = documentOf(request);
+  const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
     return document.failure;
@@ -131,7 +131,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(cons
     return badRequest("Invalid Payplace header provided - no 'x-signature' is found");
   }
 
-  const boxpp::Outcome<nlohmann::json> document = documentOf(request);
+  const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
     return document.failure;
@@ -154,7 +154,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(cons
 
 std::optional<boxpp::Failure> PayplaceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::Outcome<nlohmann::json> document = documentOf(request);
+  const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
     return document.failure;
@@ -167,7 +167,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::depositWebhook(const boxpp::H
     return unprocessableService(*document.value, depositService);
   }
 
-  const boxpp::Outcome<PayplaceInvoice> invoice = invoiceOf(request);
+  const boxpp::ServiceResult<PayplaceInvoice> invoice = invoiceOf(request);
   if (!invoice.ok())
   {
     return invoice.failure;
@@ -178,7 +178,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::depositWebhook(const boxpp::H
 
 std::optional<boxpp::Failure> PayplaceIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::Outcome<nlohmann::json> document = documentOf(request);
+  const boxpp::ServiceResult<nlohmann::json> document = documentOf(request);
   if (!document.ok())
   {
     return document.failure;
@@ -190,7 +190,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::withdrawalWebhook(const boxpp
     return unprocessableService(*document.value, withdrawalService);
   }
 
-  const boxpp::Outcome<PayplaceInvoice> invoice = invoiceOf(request);
+  const boxpp::ServiceResult<PayplaceInvoice> invoice = invoiceOf(request);
   if (!invoice.ok())
   {
     return invoice.failure;

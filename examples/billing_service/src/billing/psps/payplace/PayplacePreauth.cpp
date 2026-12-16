@@ -55,7 +55,7 @@ baseCentsOf(BillingService& billing, const std::optional<std::int64_t>& cents, c
     return std::nullopt;
   }
 
-  const boxpp::Outcome<std::int64_t> base = billing.exchange().toBase(*cents, *currency);
+  const boxpp::ServiceResult<std::int64_t> base = billing.exchange().toBase(*cents, *currency);
   if (!base.ok())
   {
     spdlog::error("[payplace] preauth check: currency conversion failed for uuid: {}: {}", uuid, base.failure->message());
@@ -99,19 +99,19 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
                                                     std::int64_t feeCents,
                                                     const std::string& answer) noexcept
 {
-  const std::string uuid                               = std::string(pending.uuid().value());
-  const boxpp::Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
-    [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
+  const std::string uuid                                     = std::string(pending.uuid().value());
+  const boxpp::ServiceResult<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
+    [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
       if (!latest.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(boxpp::failureOf(latest));
       }
 
       if (!*latest.value || (*latest.value)->type_id() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(badRequest("the deposit is no longer waiting for its hold"));
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(badRequest("the deposit is no longer waiting for its hold"));
       }
 
       NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, type);
@@ -119,13 +119,13 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       fields.currency_id                       = billing.exchange().baseCurrency();
       fields.amount                            = centsOf(baseCents);
       // TODO(billing): Payplace's fee is in UAH and is stored in the base currency's config (bug B23); kept.
-      fields.fee                                       = zeroOrMore(feeCents);
-      fields.country_tax                               = zeroOrMore(0);
-      fields.psp_id                                    = pending.psp_id();
-      fields.player_payment_method_id                  = std::nullopt;
-      fields.psp_transaction_id                        = pending.psp_transaction_id();
-      fields.psp_response                              = payments::payload(answer);
-      const boxpp::Outcome<PaymentTransactionData> row = appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
+      fields.fee                                             = zeroOrMore(feeCents);
+      fields.country_tax                                     = zeroOrMore(0);
+      fields.psp_id                                          = pending.psp_id();
+      fields.player_payment_method_id                        = std::nullopt;
+      fields.psp_transaction_id                              = pending.psp_transaction_id();
+      fields.psp_response                                    = payments::payload(answer);
+      const boxpp::ServiceResult<PaymentTransactionData> row = appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
       if (!row.ok())
       {
         return row;
@@ -141,7 +141,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
                                                                             .bonuses_updated  = false,
                                                                           }))
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*notNotified);
+        return boxpp::ServiceResult<PaymentTransactionData>::fail(*notNotified);
       }
 
       return row;

@@ -12,7 +12,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::deposits
 {
@@ -63,6 +63,6 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
 /// deposit limit[<result> -> <crossed limit>], requested: N, allowed: M"; std::nullopt when it allows the
 /// deposit. A refusal without a crossed limit is Internal: today's Funds::toString threw on the empty Funds
 /// (a 500 without a failure row); kept.
-boxpp::Outcome<std::optional<std::string>> refusalText(const DepositLimitVerdict& decided, const Funds& requested) noexcept;
+boxpp::ServiceResult<std::optional<std::string>> refusalText(const DepositLimitVerdict& decided, const Funds& requested) noexcept;
 
 } // namespace billing::deposits

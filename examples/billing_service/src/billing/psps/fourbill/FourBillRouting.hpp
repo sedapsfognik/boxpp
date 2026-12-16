@@ -5,7 +5,7 @@
 
 #include <memory>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 class BillingService;
 
@@ -19,6 +19,6 @@ std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billin
 
 /// The gateway of the method a stored payment was made with, for its webhooks: another provider is today's
 /// 400 "can't handle payment provider: <name>"; no 4bill settings is Internal.
-boxpp::Outcome<std::shared_ptr<FourBillGateway>> gatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept;
+boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> gatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept;
 
 } // namespace billing::psps::fourbill

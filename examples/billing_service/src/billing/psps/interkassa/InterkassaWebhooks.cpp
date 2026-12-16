@@ -20,7 +20,7 @@
 #include <map>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -33,7 +33,7 @@ namespace
 
 /// What the webhook's transaction did, once committed: std::nullopt, answered 200; or a boxpp::Failure to answer
 /// although its row was recorded (a failed conversion, as today).
-using Settled = boxpp::Outcome<std::optional<boxpp::Failure>>;
+using Settled = boxpp::ServiceResult<std::optional<boxpp::Failure>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings, keys in order), for the rows'
 /// response column. TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
@@ -100,7 +100,7 @@ Settled conversionFailed(BillingTx& tx,
     return Settled::fail(internal("an Interkassa amount is out of range"));
   }
 
-  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
     .type_id                  = billing_api::TransactionType::DepositCurrencyConversionFailed,
@@ -122,7 +122,7 @@ Settled conversionFailed(BillingTx& tx,
     return Settled::fail(*row.failure);
   }
 
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::fail(*recorded.failure);
@@ -192,7 +192,7 @@ Settled settle(BillingTx& tx,
 
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate needs
   // no call).
-  const boxpp::Outcome<std::int64_t> paidBase = billing.exchange().toBase(*paid, *currency);
+  const boxpp::ServiceResult<std::int64_t> paidBase = billing.exchange().toBase(*paid, *currency);
   if (!paidBase.ok())
   {
     return conversionFailed(tx, billing, latest, *currency, *paid, notification.ik_trn_id(), "to base currency funds: " + paidBase.failure->message());
@@ -218,7 +218,7 @@ Settled settle(BillingTx& tx,
     return Settled::fail(internal("an Interkassa amount is out of range"));
   }
 
-  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
     .uuid      = latest.uuid(),
     .player_id = latest.player_id(),
     .type_id =
@@ -241,14 +241,14 @@ Settled settle(BillingTx& tx,
     return Settled::fail(*row.failure);
   }
 
-  const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                      billing.settings(),
-                                                                                      *row.value,
-                                                                                      [](const PaymentTransactionData& stored)
-                                                                                      {
-                                                                                        return ledger::depositApproved(stored, stored.amount().value());
-                                                                                      })
-                                                                   : payments::record(tx, billing.settings(), *row.value);
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = approved ? payments::record(tx,
+                                                                                            billing.settings(),
+                                                                                            *row.value,
+                                                                                            [](const PaymentTransactionData& stored)
+                                                                                            {
+                                                                                              return ledger::depositApproved(stored, stored.amount().value());
+                                                                                            })
+                                                                         : payments::record(tx, billing.settings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::fail(*recorded.failure);

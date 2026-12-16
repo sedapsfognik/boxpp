@@ -14,7 +14,7 @@ billing_api::PspId PayplaceAppleGooglePayIntegration::psp() const noexcept
   return billing_api::PspId::PayplaceAppleGooglePay;
 }
 
-boxpp::Outcome<DepositStarted> PayplaceAppleGooglePayIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::ServiceResult<DepositStarted> PayplaceAppleGooglePayIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   return gateway_.requestDeposit(context);
 }

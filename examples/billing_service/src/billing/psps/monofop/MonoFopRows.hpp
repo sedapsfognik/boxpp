@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::monofop
 {
@@ -19,13 +19,13 @@ namespace billing::psps::monofop
 /// :454-487; bug #18): a DepositCurrencyConversionFailed row of the payment (`previous` gives its uuid and
 /// player) with the funds that failed to convert, no fee and no payment method, `request` and `errorText` as
 /// its request and response, in the caller's transaction. No balance effect (DepositCurrencyConversionFail).
-boxpp::Outcome<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
-                                                               const BillingSettings& settings,
-                                                               const PaymentTransactionData& previous,
-                                                               billing_api::MoneyType moneyType,
-                                                               billing_api::Currency currency,
-                                                               std::int64_t cents,
-                                                               const std::optional<std::string>& request,
-                                                               const std::string& errorText) noexcept;
+boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& tx,
+                                                                     const BillingSettings& settings,
+                                                                     const PaymentTransactionData& previous,
+                                                                     billing_api::MoneyType moneyType,
+                                                                     billing_api::Currency currency,
+                                                                     std::int64_t cents,
+                                                                     const std::optional<std::string>& request,
+                                                                     const std::string& errorText) noexcept;
 
 } // namespace billing::psps::monofop

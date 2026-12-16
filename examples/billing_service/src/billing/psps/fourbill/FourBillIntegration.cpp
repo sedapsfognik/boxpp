@@ -8,7 +8,7 @@
 #include <string>
 
 #include <boxpp/adapters/http/UrlParamsReader.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace billing::psps::fourbill
@@ -19,16 +19,16 @@ namespace
 
 /// The uuid of the request's path, read as boxpp read it before the handler took only the request:
 /// TransactionPath from the path matched against `pathPattern`, its failure the same 400 text.
-boxpp::Outcome<boxpp::Uuid> transactionUuidOf(const boxpp::HttpRequest& request, const std::string& pathPattern) noexcept
+boxpp::ServiceResult<boxpp::Uuid> transactionUuidOf(const boxpp::HttpRequest& request, const std::string& pathPattern) noexcept
 {
   boxpp::UrlParamsReader reader(pathPattern, request.path(), request.queryString());
   const boxpp::CreateResult<TransactionPath> path = TransactionPathValidator::read(reader);
   if (!path.model)
   {
-    return boxpp::Outcome<boxpp::Uuid>::fail(badRequest("Query validation error: " + path.error.value_or("not valid")));
+    return boxpp::ServiceResult<boxpp::Uuid>::fail(badRequest("Query validation error: " + path.error.value_or("not valid")));
   }
 
-  return boxpp::Outcome<boxpp::Uuid>::of(path.model->transaction_uuid());
+  return boxpp::ServiceResult<boxpp::Uuid>::of(path.model->transaction_uuid());
 }
 
 } // namespace
@@ -39,7 +39,7 @@ FourBillIntegration::FourBillIntegration(BillingService& billing) noexcept : bil
 
 std::optional<boxpp::Failure> FourBillIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::Outcome<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/deposit_webhook/{transaction_uuid}");
+  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/deposit_webhook/{transaction_uuid}");
   if (!transactionUuid.ok())
   {
     return transactionUuid.failure;
@@ -50,7 +50,7 @@ std::optional<boxpp::Failure> FourBillIntegration::depositWebhook(const boxpp::H
 
 std::optional<boxpp::Failure> FourBillIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::Outcome<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
+  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
   if (!transactionUuid.ok())
   {
     return transactionUuid.failure;

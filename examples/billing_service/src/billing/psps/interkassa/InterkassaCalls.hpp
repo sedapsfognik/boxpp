@@ -9,7 +9,7 @@
 #include <string>
 
 #include <boxpp/client/HttpTransport.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::interkassa
 {
@@ -22,16 +22,16 @@ namespace billing::psps::interkassa
 /// deposit_api_address itself and reads the form's action. Every failure is Internal
 /// DepositPreparationFailed, as today's code throws then (the core writes the failed row).
 /// TODO(billing): TLS verification is off for this call today (bug B25); boxpp's transport verifies.
-boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxpp::HttpTransport>& transport,
-                                                      const InterkassaSettings& settings,
-                                                      const std::map<std::string, std::string>& fields) noexcept;
+boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxpp::HttpTransport>& transport,
+                                                            const InterkassaSettings& settings,
+                                                            const std::map<std::string, std::string>& fields) noexcept;
 
 /// The payout, POST <withdrawal_api_address>/v1/withdraw (requestInterkassaWithdrawal, the generated client of
 /// today): `form` as the wire names it, `headers` the checkout's (withdrawApiHeaders). A failure is the text
 /// today's code appends after "withdrawal request failed: ".
-boxpp::Outcome<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_ptr<boxpp::HttpTransport>& transport,
-                                                        const InterkassaSettings& settings,
-                                                        const std::map<std::string, std::string>& form,
-                                                        const std::map<std::string, std::string>& headers) noexcept;
+boxpp::ServiceResult<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_ptr<boxpp::HttpTransport>& transport,
+                                                              const InterkassaSettings& settings,
+                                                              const std::map<std::string, std::string>& form,
+                                                              const std::map<std::string, std::string>& headers) noexcept;
 
 } // namespace billing::psps::interkassa

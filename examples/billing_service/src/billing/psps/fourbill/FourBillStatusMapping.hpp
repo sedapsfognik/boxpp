@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <optional>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 namespace billing::psps::fourbill
 {
@@ -21,11 +21,11 @@ std::optional<billing_api::FourBillStatus> statusOf(std::int64_t code) noexcept;
 /// DepositRequestedByPlayerFailed, Cancelled → DepositWebhookDeclinedByPaymentProvider, Pending →
 /// DepositWebhookAwaitFiatReceived, Expired → DepositLinkExpired. New, Reversed, Authorized and an unknown
 /// number are a 400 IncorrectDepositWebhookStatus, with today's texts.
-boxpp::Outcome<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept;
+boxpp::ServiceResult<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept;
 
 /// A payout's next row: Success → WithdrawalWebhookApprovedByPaymentProvider, Failed and Cancelled →
 /// WithdrawalWebhookDeclinedByPaymentProvider, Pending → WithdrawalWebhookQueuedByPaymentProvider, Expired →
 /// DepositLinkExpired (sic, kept). The rest a 400 IncorrectWithdrawalWebhookStatus.
-boxpp::Outcome<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept;
+boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept;
 
 } // namespace billing::psps::fourbill

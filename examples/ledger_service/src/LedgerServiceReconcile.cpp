@@ -48,7 +48,7 @@ void logFindings(const ReconcileReport& report) noexcept
 
 } // namespace
 
-boxpp::Outcome<void> LedgerService::reconcile() noexcept
+boxpp::ServiceResult<void> LedgerService::reconcile() noexcept
 {
   // Journal entries reconcile_overlap behind the last one a clean run checked are checked again: an
   // entry gets its id when its posting starts, so one with a lower id can commit after a higher one.
@@ -70,14 +70,14 @@ boxpp::Outcome<void> LedgerService::reconcile() noexcept
                  report.accounts_checked(),
                  report.postings_checked(),
                  report.journal_entries_checked());
-    return boxpp::Outcome<void>::of();
+    return boxpp::ServiceResult<void>::of();
   }
 
   logFindings(report);
   if (report.error())
   {
-    return boxpp::Outcome<void>::fail(boxpp::unavailable("reconciliation stopped: " + report.error()->value()));
+    return boxpp::ServiceResult<void>::fail(boxpp::unavailable("reconciliation stopped: " + report.error()->value()));
   }
 
-  return boxpp::Outcome<void>::fail(boxpp::internal(std::to_string(report.violations().size()) + " invariant violation(s)"));
+  return boxpp::ServiceResult<void>::fail(boxpp::internal(std::to_string(report.violations().size()) + " invariant violation(s)"));
 }

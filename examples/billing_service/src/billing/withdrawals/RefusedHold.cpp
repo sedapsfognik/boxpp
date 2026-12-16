@@ -42,7 +42,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
 
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
   fields.psp_response                      = payments::payload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
-  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
     return row.failure;

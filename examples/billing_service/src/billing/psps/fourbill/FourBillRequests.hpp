@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 
 #include <string_view>
 
@@ -33,11 +33,11 @@ std::optional<FourBillPayeeName> payeeName(std::string_view cardHolderName) noex
 /// the key, tax_id_country BRA), else tax_id is the document id and the e-mail goes along; phone and cbuCvu
 /// when given; the card holder's name split at its first space. A name without a space is a 400
 /// DepositInsufficientData "Invalid full name provided", as today.
-boxpp::Outcome<FourBillPayoutFields> payoutFields(const std::string& pix,
-                                                  const std::string& documentId,
-                                                  const std::string& email,
-                                                  const std::string& phone,
-                                                  const std::string& cbuCvu,
-                                                  const std::string& cardHolderName) noexcept;
+boxpp::ServiceResult<FourBillPayoutFields> payoutFields(const std::string& pix,
+                                                        const std::string& documentId,
+                                                        const std::string& email,
+                                                        const std::string& phone,
+                                                        const std::string& cbuCvu,
+                                                        const std::string& cardHolderName) noexcept;
 
 } // namespace billing::psps::fourbill

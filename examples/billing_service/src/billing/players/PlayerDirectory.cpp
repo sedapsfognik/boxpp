@@ -12,31 +12,31 @@ PlayerDirectory::PlayerDirectory(const billing_api::AccountServiceApiPrivateClie
 {
 }
 
-boxpp::Outcome<BillingPlayerProfile> PlayerDirectory::profile(const billing_api::PlayerId& player) const noexcept
+boxpp::ServiceResult<BillingPlayerProfile> PlayerDirectory::profile(const billing_api::PlayerId& player) const noexcept
 {
   const boxpp::ClientResult<BillingPlayerProfile> answered = client_.getBillingProfile({.player_id = player});
   if (answered.statusCode == 404)
   {
-    return boxpp::Outcome<BillingPlayerProfile>::fail(notFound("player " + std::to_string(player.value()) + " not found"));
+    return boxpp::ServiceResult<BillingPlayerProfile>::fail(notFound("player " + std::to_string(player.value()) + " not found"));
   }
 
   if (!answered.ok() || !answered.data)
   {
-    return boxpp::Outcome<BillingPlayerProfile>::fail(unavailable("account_service: " + answered.error.value_or("no answer")));
+    return boxpp::ServiceResult<BillingPlayerProfile>::fail(unavailable("account_service: " + answered.error.value_or("no answer")));
   }
 
-  return boxpp::Outcome<BillingPlayerProfile>::of(*answered.data);
+  return boxpp::ServiceResult<BillingPlayerProfile>::of(*answered.data);
 }
 
-boxpp::Outcome<LimitCheckAnswer> PlayerDirectory::checkLimits(const LimitCheckRequest::Fields& request) const noexcept
+boxpp::ServiceResult<LimitCheckAnswer> PlayerDirectory::checkLimits(const LimitCheckRequest::Fields& request) const noexcept
 {
   const boxpp::ClientResult<LimitCheckAnswer> answered = client_.checkLimits(request, {.player_id = request.player_id});
   if (!answered.ok() || !answered.data)
   {
-    return boxpp::Outcome<LimitCheckAnswer>::fail(unavailable("account_service limits: " + answered.error.value_or("no answer")));
+    return boxpp::ServiceResult<LimitCheckAnswer>::fail(unavailable("account_service limits: " + answered.error.value_or("no answer")));
   }
 
-  return boxpp::Outcome<LimitCheckAnswer>::of(*answered.data);
+  return boxpp::ServiceResult<LimitCheckAnswer>::of(*answered.data);
 }
 
 } // namespace billing

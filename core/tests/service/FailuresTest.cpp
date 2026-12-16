@@ -1,5 +1,5 @@
-// boxpp/service/Failures.hpp and Outcome.hpp — boxpp::Failure (service/spec/models/Failure.yaml,
-// generated in namespace boxpp), its builders, how its kind answers, and boxpp::Outcome<T>.
+// boxpp/service/Failures.hpp and ServiceResult.hpp — boxpp::Failure (service/spec/models/Failure.yaml,
+// generated in namespace boxpp), its builders, how its kind answers, and boxpp::ServiceResult<T>.
 
 #include <cstdint>
 #include <memory>
@@ -8,7 +8,7 @@
 
 #include <boxpp/model/CreateResult.hpp>
 #include <boxpp/service/Failures.hpp>
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/ServiceResult.hpp>
 #include <gtest/gtest.h>
 
 TEST(FailuresTest, EachBuilderMakesItsKind)
@@ -42,30 +42,30 @@ TEST(FailuresTest, EachKindAnswersItsHttpStatus)
   EXPECT_EQ(boxpp::failureStatus(boxpp::FailureKind::Internal), 500);
 }
 
-TEST(OutcomeTest, AValueOrAFailure)
+TEST(ServiceResultTest, AValueOrAFailure)
 {
-  const boxpp::Outcome<std::uint32_t> value = boxpp::Outcome<std::uint32_t>::of(7);
+  const boxpp::ServiceResult<std::uint32_t> value = boxpp::ServiceResult<std::uint32_t>::of(7);
   EXPECT_TRUE(value.ok());
   EXPECT_EQ(value.value, std::optional<std::uint32_t>(7));
   EXPECT_FALSE(value.failure.has_value());
 
-  const boxpp::Outcome<std::uint32_t> failed = boxpp::Outcome<std::uint32_t>::fail(boxpp::conflict("taken"));
+  const boxpp::ServiceResult<std::uint32_t> failed = boxpp::ServiceResult<std::uint32_t>::fail(boxpp::conflict("taken"));
   EXPECT_FALSE(failed.ok());
   EXPECT_FALSE(failed.value.has_value());
   ASSERT_TRUE(failed.failure.has_value());
   EXPECT_EQ(failed.failure->kind(), boxpp::FailureKind::Conflict);
 }
 
-TEST(OutcomeTest, AModelItsValidatorRefusedIsAnInternalFailure)
+TEST(ServiceResultTest, AModelItsValidatorRefusedIsAnInternalFailure)
 {
-  const boxpp::Failure model                = boxpp::badRequest("x");
-  const boxpp::Outcome<boxpp::Failure> made = boxpp::Outcome<boxpp::Failure>::of(boxpp::CreateResult<boxpp::Failure>{
+  const boxpp::Failure model                      = boxpp::badRequest("x");
+  const boxpp::ServiceResult<boxpp::Failure> made = boxpp::ServiceResult<boxpp::Failure>::of(boxpp::CreateResult<boxpp::Failure>{
     .model = std::make_shared<boxpp::Failure>(model),
     .error = std::nullopt,
   });
   EXPECT_TRUE(made.ok());
 
-  const boxpp::Outcome<boxpp::Failure> refused = boxpp::Outcome<boxpp::Failure>::of(boxpp::CreateResult<boxpp::Failure>{
+  const boxpp::ServiceResult<boxpp::Failure> refused = boxpp::ServiceResult<boxpp::Failure>::of(boxpp::CreateResult<boxpp::Failure>{
     .model = nullptr,
     .error = std::string("[message] too long"),
   });
@@ -75,10 +75,10 @@ TEST(OutcomeTest, AModelItsValidatorRefusedIsAnInternalFailure)
   EXPECT_EQ(refused.failure->message(), "[message] too long");
 }
 
-TEST(OutcomeTest, NothingIsDoneOrItsFailure)
+TEST(ServiceResultTest, NothingIsDoneOrItsFailure)
 {
-  EXPECT_TRUE(boxpp::Outcome<void>::of().ok());
-  const boxpp::Outcome<void> failed = boxpp::Outcome<void>::fail(boxpp::unavailable("database down"));
+  EXPECT_TRUE(boxpp::ServiceResult<void>::of().ok());
+  const boxpp::ServiceResult<void> failed = boxpp::ServiceResult<void>::fail(boxpp::unavailable("database down"));
   EXPECT_FALSE(failed.ok());
   ASSERT_TRUE(failed.failure.has_value());
   EXPECT_EQ(failed.failure->kind(), boxpp::FailureKind::Unavailable);

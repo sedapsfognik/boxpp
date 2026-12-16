@@ -16,16 +16,16 @@ std::optional<billing_api::PspPayload> payloadOf(const std::optional<std::string
 
 } // namespace
 
-boxpp::Outcome<NewPaymentTransactionData> nextRow(const PaymentTransactionData& previous,
-                                                  billing_api::TransactionType type,
-                                                  billing_api::MoneyType moneyType,
-                                                  billing_api::Currency currency,
-                                                  std::int64_t amountCents,
-                                                  std::int64_t feeCents,
-                                                  const std::optional<billing_api::PlayerPaymentMethodId>& paymentMethod,
-                                                  const std::optional<std::string>& pspTransactionId,
-                                                  const std::optional<std::string>& sent,
-                                                  const std::optional<std::string>& received) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> nextRow(const PaymentTransactionData& previous,
+                                                        billing_api::TransactionType type,
+                                                        billing_api::MoneyType moneyType,
+                                                        billing_api::Currency currency,
+                                                        std::int64_t amountCents,
+                                                        std::int64_t feeCents,
+                                                        const std::optional<billing_api::PlayerPaymentMethodId>& paymentMethod,
+                                                        const std::optional<std::string>& pspTransactionId,
+                                                        const std::optional<std::string>& sent,
+                                                        const std::optional<std::string>& received) noexcept
 {
   const NewPaymentTransactionData::Fields next      = payments::nextRowFields(previous, type);
   const std::optional<billing_api::Cents> amount    = payments::cents(amountCents);
@@ -33,7 +33,7 @@ boxpp::Outcome<NewPaymentTransactionData> nextRow(const PaymentTransactionData& 
   const std::optional<billing_api::CentsOrZero> tax = payments::centsOrZero(0);
   if (!amount || !fee || !tax)
   {
-    return boxpp::Outcome<NewPaymentTransactionData>::fail(
+    return boxpp::ServiceResult<NewPaymentTransactionData>::fail(
       internal("a 4bill row's amount or fee is out of range: amount " + std::to_string(amountCents) + ", fee " + std::to_string(feeCents)));
   }
 
