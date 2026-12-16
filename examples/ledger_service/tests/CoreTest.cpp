@@ -11,7 +11,6 @@
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/RequestHash.hpp"
-#include "ledger/core/Validation.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/JournalEntries.hpp"
@@ -170,7 +169,7 @@ TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
 TEST(Validation, AcceptsAWellFormedSpec)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
-  EXPECT_EQ(validateSpec(*catalog, p2pSpec(1, 2, 10), service()), std::nullopt);
+  EXPECT_EQ(catalog->check(p2pSpec(1, 2, 10), service()), std::nullopt);
 }
 
 TEST(Validation, RejectsBadTransfers)
@@ -179,7 +178,7 @@ TEST(Validation, RejectsBadTransfers)
   // An amount of 0 or less isn't a transfer: TransferLine's PositiveCents refuses it before any check.
   EXPECT_FALSE(operations::transfer(availableAccount(1), availableAccount(2), asCents(0)).ok());
   EXPECT_FALSE(operations::transfer(availableAccount(1), availableAccount(2), asCents(-5)).ok());
-  EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 1, 5), service())) << "same account";
+  EXPECT_TRUE(catalog->check(p2pSpec(1, 1, 5), service())) << "same account";
 
   const JournalEntrySpec crossing =
     changed(p2pSpec(1, 2, 5),
@@ -187,7 +186,7 @@ TEST(Validation, RejectsBadTransfers)
             {
               fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
             });
-  EXPECT_TRUE(validateSpec(*catalog, crossing, service())) << "transfer must stay in one money config";
+  EXPECT_TRUE(catalog->check(crossing, service())) << "transfer must stay in one money config";
 
   const JournalEntrySpec wrongFlow =
     changed(p2pSpec(1, 2, 5),
@@ -196,7 +195,7 @@ TEST(Validation, RejectsBadTransfers)
               fields.transfers = {
                 operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))};
             });
-  const std::optional<std::string> error = validateSpec(*catalog, wrongFlow, service());
+  const std::optional<std::string> error = catalog->check(wrongFlow, service());
   ASSERT_TRUE(error);
   EXPECT_NE(error->find("does not allow"), std::string::npos) << *error;
 
@@ -205,7 +204,7 @@ TEST(Validation, RejectsBadTransfers)
     .operation_version = version1(),
     .reason_id         = UpdateBalanceReason::TransferMoneyP2P,
   }));
-  EXPECT_TRUE(validateSpec(*catalog, empty, service()));
+  EXPECT_TRUE(catalog->check(empty, service()));
 }
 
 TEST(Validation, ChecksOperationPolicy)
@@ -216,25 +215,25 @@ TEST(Validation, ChecksOperationPolicy)
                                             {
                                               fields.operation_version = strong<LedgerOperationVersion>(2);
                                             });
-  EXPECT_TRUE(validateSpec(*catalog, version2, service())) << "unknown operation version";
+  EXPECT_TRUE(catalog->check(version2, service())) << "unknown operation version";
 
   catalog->restrictReasons(version1Of(LedgerOperation::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
-  EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 2, 5), service()));
+  EXPECT_TRUE(catalog->check(p2pSpec(1, 2, 5), service()));
   const JournalEntrySpec allowedReason = changed(p2pSpec(1, 2, 5),
                                                  [](JournalEntryDraft::Fields& fields) noexcept
                                                  {
                                                    fields.reason_id = UpdateBalanceReason::CasinoRollback;
                                                  });
-  EXPECT_FALSE(validateSpec(*catalog, allowedReason, service()));
+  EXPECT_FALSE(catalog->check(allowedReason, service()));
 
   // The posting service is the engine's (LedgerOptions), not the journal entry's.
   const ServiceName account = strong<ServiceName>("account");
   catalog->restrictServices(version1Of(LedgerOperation::P2pTransferred), {account});
-  EXPECT_TRUE(validateSpec(*catalog, allowedReason, service())) << "service not allowed";
-  EXPECT_FALSE(validateSpec(*catalog, allowedReason, account));
+  EXPECT_TRUE(catalog->check(allowedReason, service())) << "service not allowed";
+  EXPECT_FALSE(catalog->check(allowedReason, account));
 
   catalog->setOperationEnabled(version1Of(LedgerOperation::P2pTransferred), false);
-  EXPECT_TRUE(validateSpec(*catalog, allowedReason, account)) << "kill switch";
+  EXPECT_TRUE(catalog->check(allowedReason, account)) << "kill switch";
 }
 
 TEST(Validation, ManualOperationsNeedActorAndComment)
@@ -247,24 +246,24 @@ TEST(Validation, ManualOperationsNeedActorAndComment)
   const BalanceAdjusted request             = test::request<BalanceAdjustedValidator>(withoutActor + R"(,"actor":"admin:7","comment":"support ticket 42"})");
   const Result<JournalEntrySpec> adjustment = operations::balance::adjusted(request);
   ASSERT_TRUE(adjustment.ok()) << adjustment.error;
-  EXPECT_FALSE(validateSpec(*catalog, *adjustment.value, service()));
+  EXPECT_FALSE(catalog->check(*adjustment.value, service()));
   const JournalEntrySpec anonymous = changed(*adjustment.value,
                                              [](JournalEntryDraft::Fields& fields) noexcept
                                              {
                                                fields.actor   = std::nullopt;
                                                fields.comment = std::nullopt;
                                              });
-  EXPECT_TRUE(validateSpec(*catalog, anonymous, service()));
+  EXPECT_TRUE(catalog->check(anonymous, service()));
 }
 
 TEST(Validation, ChecksLinks)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
   const Catalog noLinks;
-  EXPECT_TRUE(validateSpec(noLinks, linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "x")}), service())) << "a link type the catalog doesn't describe";
+  EXPECT_TRUE(noLinks.check(linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "x")}), service())) << "a link type the catalog doesn't describe";
   EXPECT_FALSE(ledger_api::LinkRef::create("").value) << "a link without a ref";
-  EXPECT_TRUE(validateSpec(*catalog, linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h1"), link(LinkType::GameRound, "h1")}), service()));
-  EXPECT_FALSE(validateSpec(*catalog, linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h1"), link(LinkType::GameSession, "t1")}), service()));
+  EXPECT_TRUE(catalog->check(linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h1"), link(LinkType::GameRound, "h1")}), service()));
+  EXPECT_FALSE(catalog->check(linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h1"), link(LinkType::GameSession, "t1")}), service()));
 }
 
 TEST(RequestHash, StableAndSensitive)

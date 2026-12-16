@@ -5,8 +5,8 @@
 #include "TransferLineValidator.hpp"
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
+#include "ledger/core/Catalog.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/Validation.hpp"
 #include "ledger/engine/detail/PostingOutcomes.hpp"
 #include "ledger/engine/detail/PostingRun.hpp"
 
@@ -347,7 +347,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     return outcome(PostingResult::Invalid, notReady(catalog_));
   }
 
-  if (const std::optional<std::string> error = validateSpec(*catalog, spec, options_.service(), reverses.has_value()))
+  if (const std::optional<std::string> error = catalog->check(spec, options_.service(), reverses.has_value()))
   {
     return outcome(PostingResult::Invalid, *error);
   }

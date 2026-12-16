@@ -14,12 +14,12 @@
 #include "generated/cpp/types/RequestHash.hpp"
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
+#include "ledger/core/Catalog.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/RequestHash.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/Validation.hpp"
 #include "ledger/engine/detail/LockedView.hpp"
 #include "ledger/engine/detail/PostingOutcomes.hpp"
 
@@ -416,7 +416,7 @@ std::optional<PostingOutcome> PostingRun::runPlanner() noexcept
 
   for (const TransferLine& transferLine : plan.transfers())
   {
-    if (const std::optional<std::string> error = validateTransfer(catalog_, operationDef_, transferLine, reverses_.has_value()))
+    if (const std::optional<std::string> error = catalog_.checkTransfer(operationDef_, transferLine, reverses_.has_value()))
     {
       return outcome(PostingResult::Invalid, "planner: " + *error);
     }

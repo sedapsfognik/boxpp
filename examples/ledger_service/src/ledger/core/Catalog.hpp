@@ -16,7 +16,9 @@
 #include "LedgerOperationRef.hpp"
 #include "LinkTypeDef.hpp"
 #include "OwnerTypeDef.hpp"
+#include "TransferLine.hpp"
 #include "ledger/core/BalanceLink.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
 
@@ -74,11 +76,24 @@ public:
   // an error message or nullopt.
   std::optional<std::string> checkAccountShape(const Account& account) const noexcept;
 
+  // A journal entry against the chart, before any I/O: its operation (known, enabled, the reason and
+  // the posting `service` allowed, actor and comment where it requires them), its links' types (known,
+  // no duplicate), something to post, and every transfer and account it declares. What a type or a
+  // model says (an amount above 0, an idempotency key's length, an actor that isn't empty) the
+  // generated models already checked when the draft was built. Returns an error or nullopt.
+  // `reversal` skips the reason check and reads the flows backwards (a reversal mirrors a journal
+  // entry that was already checked).
+  std::optional<std::string> check(const JournalEntrySpec& spec, const ServiceName& service, bool reversal = false) const noexcept;
+
+  // One transfer: two different accounts in one money config, each the shape of its type, on a flow
+  // the operation allows (reversed for a reversal).
+  std::optional<std::string> checkTransfer(const LedgerOperationDef& definition, const TransferLine& transfer, bool reversal = false) const noexcept;
+
   // What an operation allows: a transfer between two account types (`flows`), a reason (`reasons`,
   // empty: any), a posting service (`services`, empty: any).
-  static bool allowsFlow(const LedgerOperationDef& operationDef, AccountType from, AccountType to) noexcept;
-  static bool allowsReason(const LedgerOperationDef& operationDef, UpdateBalanceReason reason) noexcept;
-  static bool allowsService(const LedgerOperationDef& operationDef, const ServiceName& service) noexcept;
+  static bool allowsFlow(const LedgerOperationDef& definition, AccountType from, AccountType to) noexcept;
+  static bool allowsReason(const LedgerOperationDef& definition, UpdateBalanceReason reason) noexcept;
+  static bool allowsService(const LedgerOperationDef& definition, const ServiceName& service) noexcept;
 
 private:
   std::optional<std::string> fail(std::string error) noexcept;
