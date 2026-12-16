@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include <boost/regex_fwd.hpp>
 #include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/FieldValidatorBase.hpp>
 
@@ -22,9 +23,9 @@ public:
                                 bool isOptional                         = false,
                                 bool isNullable                         = false) noexcept;
 
-  ~StringFieldValidator() noexcept;
-  StringFieldValidator(StringFieldValidator&&) noexcept;
-  StringFieldValidator& operator=(StringFieldValidator&&) noexcept;
+  ~StringFieldValidator() noexcept                                 = default;
+  StringFieldValidator(StringFieldValidator&&) noexcept            = default;
+  StringFieldValidator& operator=(StringFieldValidator&&) noexcept = default;
 
   bool setPattern(const std::string& regexPattern) noexcept;
   StringFieldValidator& setMinLength(std::uint64_t minLength) noexcept;
@@ -34,15 +35,14 @@ public:
   std::optional<std::string> validateValue(const std::string& value) const noexcept;
 
 private:
-  // The compiled pattern (StringFieldValidator.cpp). Boost.Regex, not std::regex:
-  // libstdc++'s std::regex recurses per matched character and overflows the
-  // stack on long input (a ~100 KB value crashed the process). Boost.Regex
-  // matches without recursion, with the same ECMAScript syntax (lookaheads
-  // included).
-  struct CompiledPattern;
-
+  // Boost.Regex, not std::regex: libstdc++'s std::regex recurses per matched character and
+  // overflows the stack on long input (a ~100 KB value crashed the process). Boost.Regex matches
+  // without recursion, with the same ECMAScript syntax (lookaheads included). Compiled once per
+  // pattern text and thread, and shared by every validator on that thread (StringFieldValidator.cpp):
+  // a model's validator is built for every validation, and compiling the regex each time cost more
+  // than validating.
   std::optional<std::string> pattern_;
-  std::unique_ptr<CompiledPattern> regex_;
+  std::shared_ptr<const boost::regex> regex_;
   std::optional<std::uint64_t> minLength_;
   std::optional<std::uint64_t> maxLength_;
   std::optional<std::string> example_;
