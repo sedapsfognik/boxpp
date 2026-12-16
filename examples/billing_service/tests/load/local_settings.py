@@ -32,7 +32,10 @@ def database(user: str, password: str, name: str, pool: int) -> dict:
 
 
 def rabbitmq() -> dict:
-    return {"host": RABBITMQ, "port": 5672, "vhost": "/", "username": "guest", "password": "guest", "tls": False, "heartbeat": 60}
+    return {
+        "host": RABBITMQ, "port": 5672, "vhost": "/", "username": "guest", "password": "guest", "tls": False, "heartbeat": 60,
+        "loop_pause": 2, "publish_timeout": 5000, "reconnect_first_backoff": 1000, "reconnect_max_backoff": 30000,
+    }
 
 
 def quiet(http: dict, api_key: str) -> dict:
