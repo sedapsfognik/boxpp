@@ -47,12 +47,14 @@ variable "database_version" {
 }
 
 # Pods connect directly (PgBouncer on the database's own node slowed the ledger fourfold): every pod's
-# instance_pool_size connections count against the plan's ~97 (4 GiB): 3 pods x 28 + the chron pod's 4.
+# instance_pool_size connections count against the plan's ~97 (4 GiB), during a rollout too: 3 pods
+# (the HPA's max) + the one a rolling update adds, x 22, + the chron pod's 4 = 92. At 28 a rollout's new pod
+# was refused ("remaining connection slots are reserved") until an old one stopped.
 # A connection stays taken while the request delivers its at-least-once calls after the commit.
 variable "instance_pool_size" {
   description = "Each billing pod's database connections"
   type        = number
-  default     = 28
+  default     = 22
 }
 
 data "terraform_remote_state" "ledger" {

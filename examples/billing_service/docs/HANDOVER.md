@@ -109,7 +109,7 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
   −311 831 cents with a 316 130 fee; the webhook answers 200, the player sees "approved", and **no ledger posting is
   written**. Pix is credited 3 493 instead of 4 000. Whether today's FourBill sends a pending callback decides if
   production has it now.
-- **F2 (high) — RabbitMQ.** A boxpp service whose broker refuses the first connection (still starting) never connects
+- **F2 (high; fixed in PR #31, the owner's go-ahead 2026-12-16) — RabbitMQ.** A boxpp service whose broker refuses the first connection (still starting) never connects
   again (both the ledger's `payments` and billing's `events`), and billing's outbox then marks every event
   `Delivered` (`RmqClient::publish` answers true on a dead channel): 37 of 37 events lost in the first local run, silently.
   Publishing to an exchange nobody declared closes the channel the same way; billing declares none (the emulator's
@@ -170,7 +170,15 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
 - Q9 (L9) Keep billing's staging database after the load test, or destroy it?
 - Q10 (F5) Per-stage timing of a request in boxpp (the handler's calls to its database, clients and outbox), to find where
   billing's time goes under load: a log line per slow request, or metrics?
-- Q11 (F6, done: PR #28) The RabbitMQ publish race is fixed; reconnecting after a closed connection (F2) is still open.
+- Q11 (F6, F2: done, PRs #28 and #31) The publish race is fixed and a lost connection comes back by itself. Both
+  RabbitMQ pods killed during a 15 flows/s run on DigitalOcean: billing and the ledger reconnected in 32 s (the broker
+  took ~30 s), every k6 check passed (31 803), deposit p99 590 ms, the outbox redelivered the 4 094 events refused
+  meanwhile; 7 of 24 331 events were lost (published just before the broker died).
+- Q12 (F2) Publisher confirms, so "delivered" means the broker has the message and an event published just before a
+  broker restart is retried instead of lost (0.03 % on DigitalOcean, 1.1 % locally)?
+- Q13 (L9) billing's pods keep 22 connections each: 3 pods + a rollout's extra one + chron must fit the database's ~97
+  connections (at 28 a rollout's new pod was refused until an old one stopped). A bigger plan, or PgBouncer, before more
+  pods?
 
 ## Moving the data
 
