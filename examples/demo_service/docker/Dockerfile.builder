@@ -70,13 +70,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # the image: the COPY of the sources invalidates the build layer on any change, and a
 # rebuild then compiles only the files that changed. The sloppiness lets it cache
 # the files built with CMake's precompiled headers.
-# CCACHE_DEPEND: a cache key hashes every header's text, comments included, never the
-# preprocessed source. A precompiled header records each header's checksum, and a stale one
-# (served because only a comment changed) makes #pragma once miss a header reached by another
-# path: "redefinition of class BaseSettings".
 ENV CCACHE_DIR=/root/.cache/ccache \
     CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime \
-    CCACHE_DEPEND=true \
     CCACHE_MAXSIZE=5G
 
 # -----------------------------------------------------------------------------
