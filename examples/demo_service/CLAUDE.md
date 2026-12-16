@@ -59,8 +59,10 @@ and live-testing it.
 
 - Every read and write goes through `src/storage/DemoStorage.hpp`, the service's one storage class
   (`../../.claude/rules/service-runtime.md`, "Storage"), which `DemoService` holds and calls;
-  handlers never touch a database. Every member answers a `boxpp::StorageResult`; PostgreSQL runs
-  through `boxpp::SqlTransaction` and boxpp's generic row readers.
+  handlers never touch a database. Every member answers a `boxpp::StorageResult`; PostgreSQL runs on
+  a connection boxpp lends (`boxpp::onLentConnection`) and reads through boxpp's generic row readers,
+  MySQL inside `boxpp::guardedMysql`, Redis inside `boxpp::guardedRedis`: the storage catches nothing
+  itself.
 - The service owns its databases. Each `resources.postgres` / `resources.mysql`
   name has its migrations in `db/<resource>/migrations` (dbmate,
   `-- migrate:up` / `-- migrate:down`).

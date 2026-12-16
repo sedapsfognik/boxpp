@@ -11,7 +11,6 @@
 #include "db/notes.h"
 
 #include <cstdint>
-#include <exception>
 #include <functional>
 #include <optional>
 #include <string>
@@ -22,9 +21,12 @@
 #include <boxpp/service/databases/MysqlClient.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/databases/RedisClient.hpp>
+#include <boxpp/service/storage/StorageFailures.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/mysql/GuardedMysql.hpp>
 #include <boxpp/service/storage/postgres/LentConnection.hpp>
 #include <boxpp/service/storage/postgres/PostgresRows.hpp>
+#include <boxpp/service/storage/redis/GuardedRedis.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <spdlog/spdlog.h>
 #include <sqlpp11/sqlpp11.h>
@@ -99,36 +101,32 @@ boxpp::StorageResult<void> auditCreated(DemoServiceBase& service, const std::str
   std::optional<boxpp::MysqlConnectionGuard> connection = service.auditMysql().acquireConnection();
   if (!connection)
   {
-    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, auditDatabase + " is not connected");
+    return boxpp::StorageResult<void>::fail(boxpp::notConnected(auditDatabase));
   }
 
-  try // nothrow: sqlpp11
-  {
-    const db::audit::NoteAudit audit{};
-    (**connection)(sqlpp::insert_into(audit).set(audit.notePublicId = publicId, audit.action = "created"));
-    return boxpp::StorageResult<void>::of();
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, auditDatabase + ": " + error.what());
-  }
+  sqlpp::mysql::connection& audit = **connection;
+  return boxpp::guardedMysql<void>(auditDatabase,
+                                   audit,
+                                   [&audit, &publicId]
+                                   {
+                                     const db::audit::NoteAudit noteAudit{};
+                                     audit(sqlpp::insert_into(noteAudit).set(noteAudit.notePublicId = publicId, noteAudit.action = "created"));
+                                     return boxpp::StorageResult<void>::of();
+                                   });
 }
 
 /// Adds one to the counter `key` in the `cache` Redis (INCR) and reads its new value into a
 /// CounterData.
 boxpp::StorageResult<CounterData> increment(DemoServiceBase& service, const std::string& key) noexcept
 {
-  try // nothrow: redis++
-  {
-    const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
-    const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
-    return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
-                      : boxpp::StorageResult<CounterData>::fail(boxpp::corrupt(key, made.error.value_or("refused")));
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::StorageResult<CounterData>::fail(boxpp::StorageFault::Failed, countersDatabase + ": " + error.what());
-  }
+  return boxpp::guardedRedis<CounterData>(countersDatabase,
+                                          [&service, &key]
+                                          {
+                                            const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
+                                            const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
+                                            return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
+                                                              : boxpp::StorageResult<CounterData>::fail(boxpp::corrupt(key, made.error.value_or("refused")));
+                                          });
 }
 
 } // namespace

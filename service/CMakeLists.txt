@@ -233,6 +233,16 @@ file(GLOB BOXPP_STORAGE_POSTGRES_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOUR
 add_library(boxpp_storage_postgres STATIC ${BOXPP_STORAGE_POSTGRES_SOURCES})
 target_link_libraries(boxpp_storage_postgres PUBLIC boxpp_storage sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
 
+# The same over MySQL (storage/mysql/: guardedMysql, mysqlFailure) and Redis (storage/redis/:
+# guardedRedis, redisFailure), each on its own driver.
+file(GLOB BOXPP_STORAGE_MYSQL_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/mysql/*.cpp")
+add_library(boxpp_storage_mysql STATIC ${BOXPP_STORAGE_MYSQL_SOURCES})
+target_link_libraries(boxpp_storage_mysql PUBLIC boxpp_storage sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)
+
+file(GLOB BOXPP_STORAGE_REDIS_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/redis/*.cpp")
+add_library(boxpp_storage_redis STATIC ${BOXPP_STORAGE_REDIS_SOURCES})
+target_link_libraries(boxpp_storage_redis PUBLIC boxpp_storage ${BOXPP_REDIS_TARGET})
+
 # =============================================================================
 # Library Target
 # =============================================================================
@@ -259,6 +269,8 @@ target_link_libraries(boxpp_service PUBLIC
     boxpp_service_models
     boxpp_storage
     boxpp_storage_postgres
+    boxpp_storage_mysql
+    boxpp_storage_redis
     boxpp::core
     Pistache::Pistache
     spdlog::spdlog

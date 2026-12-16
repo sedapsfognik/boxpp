@@ -242,6 +242,11 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the
   database (`postgresFailure`): a broken connection or a lock timeout Failed, a deadlock or a
   serialization failure Retryable, a unique violation Duplicate, any other refused statement Rejected.
+- **MySQL and Redis likewise**: `guardedMysql<T>(database, connection, work)` (`storage/mysql/`, library
+  `boxpp_storage_mysql`; the fault from the connection's `mysql_errno`: a duplicate key Duplicate, a
+  deadlock Retryable, a client error or a lock wait timeout Failed, another server error Rejected) and
+  `guardedRedis<T>(store, work)` (`storage/redis/`, `boxpp_storage_redis`: a reply error Rejected, an
+  aborted WATCH Retryable, the rest Failed). A storage has no `try` of its own.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
