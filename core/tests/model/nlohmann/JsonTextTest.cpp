@@ -1,4 +1,4 @@
-// boxpp::writeNestedJson and boxpp::JsonArrayText: how generated validators write
+// boxpp::writeJsonText and boxpp::JsonArrayText: how generated validators write
 // nested models and array fields. The text must be what nlohmann::json writes for
 // the same values (the validators wrote through nlohmann::json directly before).
 
@@ -10,7 +10,7 @@
 
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/model/JsonArrayText.hpp>
-#include <boxpp/model/NestedJson.hpp>
+#include <boxpp/model/JsonText.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
@@ -36,7 +36,7 @@ std::shared_ptr<Address> address()
   return model;
 }
 
-TEST(NestedJsonTest, ArrayOfValuesIsWhatNlohmannWrites)
+TEST(JsonTextTest, ArrayOfValuesIsWhatNlohmannWrites)
 {
   boxpp::JsonArrayText arr;
   arr.add(std::int8_t{-8});
@@ -67,19 +67,19 @@ TEST(NestedJsonTest, ArrayOfValuesIsWhatNlohmannWrites)
   EXPECT_EQ(arr.str(), expected.dump());
 }
 
-TEST(NestedJsonTest, EmptyArray)
+TEST(JsonTextTest, EmptyArray)
 {
   const boxpp::JsonArrayText arr;
   EXPECT_EQ(arr.str(), "[]");
 }
 
-TEST(NestedJsonTest, NestedModelIsWhatTheJsonWriterWrites)
+TEST(JsonTextTest, NestedModelIsWhatTheJsonWriterWrites)
 {
   const auto model    = address();
   const auto expected = AddressValidator::write<nlohmann::json>(*model, "application/json");
   ASSERT_TRUE(expected.ok());
 
-  const auto nested = boxpp::writeNestedJson(
+  const auto nested = boxpp::writeJsonText(
     [&model](boxpp::DataWriter& writer)
     {
       return AddressValidator::write(*model, writer);
@@ -102,13 +102,13 @@ TEST(NestedJsonTest, NestedModelIsWhatTheJsonWriterWrites)
   EXPECT_EQ(arr.str(), nlohmann::json::array({*expected.data, *expected.data}).dump());
 }
 
-TEST(NestedJsonTest, AWriteErrorIsReturned)
+TEST(JsonTextTest, AWriteErrorIsReturned)
 {
   const auto failing = [](boxpp::DataWriter&)
   {
     return boxpp::WriteResult<>{std::string("[city] broken"), std::nullopt};
   };
-  const auto nested = boxpp::writeNestedJson(failing);
+  const auto nested = boxpp::writeJsonText(failing);
   EXPECT_FALSE(nested.ok());
   EXPECT_EQ(nested.error.value_or(""), "[city] broken");
   EXPECT_FALSE(nested.data.has_value());

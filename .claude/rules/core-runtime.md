@@ -70,7 +70,7 @@ not public.
 - `pattern` uses Boost.Regex, never `std::regex`: libstdc++'s regex recurses per
   character and crashed on a ~100 KB value.
 - Generated validators write a nested model or an array field, and every model its `toJson()`, as
-  JSON text through `boxpp::writeNestedJson` / `boxpp::JsonArrayText` (`model/NestedJson.hpp`,
+  JSON text through `boxpp::writeJsonText` / `boxpp::JsonArrayText` (`model/JsonText.hpp`,
   `model/JsonArrayText.hpp`, defined in their `.cpp` files), with the JSON adapter the build compiles:
   the JSON library is compiled in core, never in a generated file. In the RapidJSON
   configuration core doesn't use nlohmann at all.

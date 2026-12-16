@@ -440,9 +440,9 @@ class TestNestedModels(unittest.TestCase):
         self.assertIn("    std::string toJson() const noexcept;\n", model)
         self.assertNotIn("nlohmann", self.model_impl, "the JSON library stays in boxpp's core")
         self.assertIn("#include \"OrderValidator.hpp\"\n", self.model_impl)
-        self.assertIn("#include <boxpp/model/NestedJson.hpp>\n", self.model_impl)
+        self.assertIn("#include <boxpp/model/JsonText.hpp>\n", self.model_impl)
         self.assertIn("std::string Order::toJson() const noexcept\n{\n"
-                      "    const boxpp::WriteResult<std::string> written = boxpp::writeNestedJson([this](boxpp::DataWriter& writer) "
+                      "    const boxpp::WriteResult<std::string> written = boxpp::writeJsonText([this](boxpp::DataWriter& writer) "
                       "{ return OrderValidator::write(*this, writer); });\n"
                       "    if (written.data) {\n        return *written.data;\n    }\n"
                       "    boxpp::fatal(\"Order::toJson: a valid Order does not write: \" + written.error.value_or(\"no text\"));\n}\n",

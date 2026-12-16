@@ -27,7 +27,7 @@ public:
   template<typename T>
   void add(const T& value) noexcept;
 
-  /// A nested model, written as by writeNestedJson(); the write's error otherwise.
+  /// A nested model, written as by writeJsonText(); the write's error otherwise.
   std::optional<std::string> addModel(const std::function<WriteResult<>(DataWriter&)>& write) noexcept;
 
   /// The array as JSON text.
