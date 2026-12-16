@@ -71,6 +71,28 @@ later. Branch `feature/billing-load`, PR #26. Results are in PR #26's descriptio
 | L12 | **The ledger on staging moved to 4f7cd35** (develop's ledger, the same code as this branch) and its cloud stack's outputs were refreshed (the old `name` in DbSettings made the new image refuse its settings) | Keep 6bba100 | Billing's ledger client is generated from the ledger's spec at this commit. |
 | L13 | **Fixed in boxpp**: `service-environment` and `local-environment` didn't parse since #19 (`merge(list..., {...})`) | — | No service could be planned from develop. |
 
+Results on DigitalOcean (fra1, 2026-12-16; the ledger at 4f7cd35, billing and the emulator at 62e8660; 3 shared-CPU
+2-vCPU nodes; billing 2-3 pods of 300m, 48 threads per server, 28 connections; both databases db-s-2vcpu-4gb). A flow is
+one player: a deposit (six PSP variants), and for half of the approved ones on payout PSPs a payout; ~7 requests a flow, the k6
+polls of billing and the ledger included. Capacity is the highest rate where every operation's p99 stays under 1 s with no errors.
+
+| Flows/s | Requests/s | Checks | Deposit p50 / p99 | Withdrawal p99 | Approval p99 | Deposit settled p50 / p99 (webhooks included) | Ledger behind billing p50 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 (16 threads, 12 connections) | 14 | 100 % | 70 / 262 ms | 284 ms | 192 ms | 0.93 / 1.46 s | 5 ms |
+| **10** | **72** | **100 %** | **87 / 325 ms** | 294 ms | 212 ms | 0.88 / 1.49 s | 5 ms |
+| 15 | 108 | 99.98 % (F8) | 133 ms / 1.44 s | 1.18 s | 948 ms | 1.07 / 2.80 s | 6 ms |
+| 20 | 142 | 100 % | 134 ms / 1.51 s | 1.18 s | 1.06 s | 1.09 / 2.98 s | 6 ms |
+| 25 (16 threads) | 101 | 99.0 % | 4.6 / 14.2 s | 14.1 s | 1.48 s | collapse: /health timed out, pods taken out | 6 ms |
+
+- **Billing's capacity on this staging: ~10 flows/s (~70 requests/s) at p99 < 1 s**; it stays correct to 25 flows/s.
+- **The ledger is not the limit**: billing's postings reach it 5-6 ms after billing's commit at every rate, and its
+  balance reads stay at 4-9 ms median (it took ~640 requests/s of its own load test on the same database).
+- **Nor are the databases, billing's CPU or the emulator**: billing's statements run in under 2 ms each and no session
+  waits in PostgreSQL under load; billing's pods use 0.2-0.45 CPU; the emulator 0.15. A deposit is 60-86 ms at idle and
+  ~30-40 database round trips (F5) plus 3-4 HTTP calls, all on the request's thread; under concurrency the time goes to
+  waiting inside billing (its threads, its 28 connections held across deliveries, the shared CPU of one node that holds
+  all its pods). boxpp has no metrics or tracing to say which: per-stage timing of a request is the next step (Q10).
+
 Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime changes want the owner's design):
 
 - **F1 (high) — FourBill Mercado Pago credits a negative amount after a pending nudge** (`FourBillDepositWebhook.cpp`,
@@ -87,6 +109,28 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
   open in billing for ever.
 - **F4 — Payplace IBAN payouts go only to the deposit's sender IBAN** (`WithdrawalCardNotMatchingDeposit` otherwise):
   correct, noted because the load test had to learn it.
+- **F5 — every at-least-once call is delivered in a transaction of its own, on the request's thread.** A flow (a deposit,
+  half of them a payout) writes 5.7 status rows and 10.6 calls (9 events, 1.6 ledger postings), so billing commits ~28
+  times per flow and a deposit request makes ~30-40 database round trips (60-86 ms on DigitalOcean at idle, of which the
+  statements' own execution is under 2 ms). Delivering a commit's calls in one transaction, or publishing the events
+  before marking them, would cut a third of the commits and most of a deposit's latency.
+- **F6 (critical, boxpp) — `RmqClient::publish` is called from every request thread with no synchronisation**, while
+  AMQP-CPP's channel belongs to its libevent loop thread. Under load the frames interleave: RabbitMQ closes the connection
+  (`UNEXPECTED_FRAME - expected content header for class 60`, once per billing pod within minutes at 10-25 flows/s), and
+  with F2 the pod never reconnects and its outbox marks every later event `Delivered`: 71 997 events marked delivered,
+  ~2 600 received. A data race is undefined behaviour (the "No crash" rule). Fix: hand each publish to the loop thread
+  (a libevent user event or `event_base_once` with the message, the caller waiting for it), answer false when the channel
+  is closed, and reconnect with backoff. Every service publishing from handlers has it (the ledger publishes from its
+  consumers, on the loop thread, so it is safe there).
+- **F8 — a pod the HPA removes drops requests on kept-alive connections** (3 requests answered nothing at 15 flows/s, all
+  at the instant a billing pod stopped): the client's next request on a connection the stopping server closes fails. The
+  ledger has the same shape. A stopping server should answer `connection: close` on every connection before it stops
+  accepting (and the pre-stop pause cover the Service's catch-up), or clients retry idempotent requests.
+- **F7 — a repeated decline webhook makes the ledger refuse the return** (`idempotency key …:withdrawal_returned was used
+  for a different request`, 6 in the first DigitalOcean runs): billing writes a second decline row, whose posting has the
+  same key and another `state_row_id`. The money is right (the first return posted) and `onRefused` ignores returns, but
+  the outbox holds refusals that are really repeats: the posting of a repeated decline should be the first one's, or
+  none.
 
 ## Owner's review notes (2026-12-14, during the port)
 
@@ -115,6 +159,9 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
 - Q8 (F2) boxpp's RabbitMQ: reconnect with backoff, and a publish on a dead channel answered as not delivered (so the
   outbox retries)? And should a service declare the exchanges it publishes to?
 - Q9 (L9) Keep billing's staging database after the load test, or destroy it?
+- Q10 (F5) Per-stage timing of a request in boxpp (the handler's calls to its database, clients and outbox), to find where
+  billing's time goes under load: a log line per slow request, or metrics?
+- Q11 (F6) Fix the RabbitMQ publish race in boxpp now (it loses events and is undefined behaviour), with reconnects (F2)?
 
 ## Moving the data
 

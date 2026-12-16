@@ -67,6 +67,12 @@ variable "max_replicas" {
   default     = 3
 }
 
+variable "http_threads" {
+  description = "Threads of each of billing's HTTP servers in a pod. 16 collapsed at 25 flows/s (the public server's /health timed out behind blocked threads, so Kubernetes took the pods out); 48 kept it serving (PR #26)"
+  type        = number
+  default     = 48
+}
+
 variable "emulator_behaviour" {
   description = "The emulator's `behaviour` (tests/psp_emulator/README.md): delays, declines, repeats, pending statuses"
   type        = any
@@ -211,9 +217,9 @@ module "billing" {
     callbacks = 9282
   }
 
-  # A request waits on the database, the ledger and account_service for most of its time: as many
-  # threads as database connections and then some.
-  http_threads = 16
+  # A request waits on the database, the ledger, account_service and the PSPs for most of its time, and
+  # Pistache pins a connection to one thread: a thread blocked on a deposit's calls stalls the others on it.
+  http_threads = var.http_threads
 
   # Requests reserve scheduling room only (no CPU limit: a pod uses the node's idle CPU). The third node
   # has ~1.5 CPU free after DigitalOcean's daemons, for billing's two API pods, its chron pod and k6.

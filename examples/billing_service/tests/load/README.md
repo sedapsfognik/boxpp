@@ -65,3 +65,9 @@ emulator's), `PUBLIC_URL`, `ADMIN_URL`, `LEDGER_PUBLIC_URL`, `EMULATOR_URL`.
 
 `seed.sql` (applied by `local.sh` and the k8s stack): Payplace's hints in USD. Every provider's deposit is
 requested in the base currency, and the migrations seed Payplace's hints in UAH only.
+
+## Results
+
+The runs of 2026-12-16 on DigitalOcean, what limits billing and what the runs found:
+`docs/HANDOVER.md`, "End-to-end and load test". In short: billing stays correct to 25 flows/s and holds p99 < 1 s to
+~10 flows/s (~70 requests/s) on staging; the ledger, both databases and the emulator are never the limit.
