@@ -30,7 +30,7 @@ variable "name" {
 }
 
 variable "cluster_name" {
-  description = "The managed cluster's name, e.g. ledger-staging-ledger"
+  description = "The managed cluster's name, e.g. boxpp-staging-ledger"
   type        = string
 }
 

@@ -6,12 +6,16 @@
 #
 # The repository is mounted at its own path, so paths Terraform hands to Docker
 # (the migrations folders) are valid on the host, and Terraform drives the
-# host's Docker through its socket. TF_VAR_* variables and DIGITALOCEAN_TOKEN
-# (the DigitalOcean provider's token) are passed through by name, never on the command line.
+# host's Docker through its socket. TF_VAR_* variables, DIGITALOCEAN_TOKEN (the DigitalOcean
+# provider's token) and AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (the Spaces key of the bucket that
+# holds the DigitalOcean stacks' state) are passed through by name, never on the command line. Without
+# the Spaces key in the environment it is read from $BOXPP_SPACES_ENV (default
+# ~/.config/boxpp/spaces.env, two lines AWS_ACCESS_KEY_ID=… and AWS_SECRET_ACCESS_KEY=…), when it exists.
 # Set BOXPP_TERRAFORM=native to use a terraform installed on this machine.
 set -euo pipefail
 
-IMAGE="hashicorp/terraform:1.9.8"
+# 1.10 or later: the stacks lock their state in the bucket with a lock file (use_lockfile).
+IMAGE="hashicorp/terraform:1.17.3"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 if [ "${BOXPP_TERRAFORM:-}" = "native" ]; then
@@ -23,12 +27,20 @@ case "$PWD/" in
   *) echo "boxpp-terraform: run it from inside $ROOT" >&2; exit 2 ;;
 esac
 
+spaces_env="${BOXPP_SPACES_ENV:-$HOME/.config/boxpp/spaces.env}"
+if [ -z "${AWS_ACCESS_KEY_ID:-}" ] && [ -f "$spaces_env" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$spaces_env"
+  set +a
+fi
+
 args=(--rm -v /var/run/docker.sock:/var/run/docker.sock -v "$ROOT:$ROOT" -w "$PWD")
 if [ -t 0 ] && [ -t 1 ]; then
   args+=(-it)
 fi
 while IFS='=' read -r name _; do
   args+=(-e "$name")
-done < <(env | grep -E '^(TF_(VAR_[A-Za-z0-9_]+|LOG|IN_AUTOMATION|CLI_ARGS[A-Za-z_]*)|DIGITALOCEAN_(TOKEN|ACCESS_TOKEN))=' || true)
+done < <(env | grep -E '^(TF_(VAR_[A-Za-z0-9_]+|LOG|IN_AUTOMATION|CLI_ARGS[A-Za-z_]*)|DIGITALOCEAN_(TOKEN|ACCESS_TOKEN)|AWS_(ACCESS_KEY_ID|SECRET_ACCESS_KEY))=' || true)
 
 exec docker run "${args[@]}" "$IMAGE" "$@"

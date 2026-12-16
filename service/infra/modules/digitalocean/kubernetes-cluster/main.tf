@@ -12,7 +12,7 @@ terraform {
 }
 
 variable "name" {
-  description = "Cluster name, also used for its VPC and node pool, e.g. ledger-staging"
+  description = "Cluster name, also used for its VPC and node pool, e.g. boxpp-staging"
   type        = string
 }
 

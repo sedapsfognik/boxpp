@@ -6,7 +6,7 @@
 # Same triggers and secrets as the ledger's (ledger-image.yml): a pull request or a push to develop that
 # touches what the images are built from, or by hand.
 #   secret   DIGITALOCEAN_ACCESS_TOKEN  a DigitalOcean API token with registry write access
-#   variable DIGITALOCEAN_REGISTRY      the registry's name (the ledger cloud stack's registry_name)
+#   variable DIGITALOCEAN_REGISTRY      the registry's name (the environment stack's registry_name: boxpp)
 
 name: billing image
 
