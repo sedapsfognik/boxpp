@@ -1,21 +1,19 @@
 # ledger_service on DigitalOcean, stack 1 of 2: what lives outside Kubernetes.
 #
-#   a VPC and a DOKS cluster whose node pool autoscales (min_nodes..max_nodes)
-#   the account's container registry (create_registry)
-#   a managed PostgreSQL per spec postgres resource (`ledger`), with a PgBouncer
-#   pool and a firewall that only lets the cluster in
+#   a managed PostgreSQL per spec postgres resource (`ledger`), named <environment>-<resource>
+#   (boxpp-staging-ledger), with its read replica, a PgBouncer pool and a firewall that only
+#   lets the cluster in
 #
-# Stack 2 (../k8s) runs the service inside the cluster from this stack's outputs.
-# Two stacks because Terraform's Kubernetes provider needs a cluster that
-# already exists. README.md in the folder above walks through it.
+# The cluster, the VPC and the registry are the environment's (examples/environment/digitalocean),
+# read from its state in the bucket (var.environment). Stack 2 (../k8s) runs the service inside the cluster
+# from this stack's outputs. README.md in the folder above walks through it.
 #
 #   export DIGITALOCEAN_TOKEN=...        # a DigitalOcean API token (read + write)
-#   cp terraform.tfvars.example terraform.tfvars   # then edit registry_name
 #   tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/cloud init
 #   tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/cloud apply
 
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.10"
   required_providers {
     digitalocean = {
       source  = "digitalocean/digitalocean"
@@ -23,53 +21,28 @@ terraform {
     }
   }
 
-  # The state holds the database passwords: never commit it. Before production,
-  # keep it in a DigitalOcean Spaces bucket (an S3 backend) instead of this folder.
+  # The state is in the Spaces bucket boxpp-terraform (never in git: it holds secrets), locked while a
+  # run holds it. Another environment: init -backend-config="key=<environment>/ledger/cloud.tfstate".
+  backend "s3" {
+    bucket                      = "boxpp-terraform"
+    key                         = "boxpp-staging/ledger/cloud.tfstate"
+    region                      = "fra1"
+    endpoints                   = { s3 = "https://fra1.digitaloceanspaces.com" }
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_s3_checksum            = true
+  }
 }
 
 provider "digitalocean" {} # DIGITALOCEAN_TOKEN
 
-variable "name" {
-  description = "The environment's name: the cluster, VPC and database names start with it"
+variable "environment" {
+  description = "The environment this runs in (examples/environment/digitalocean): where the other stacks' state is"
   type        = string
-  default     = "ledger-staging"
-}
-
-variable "region" {
-  type    = string
-  default = "fra1"
-}
-
-variable "registry_name" {
-  description = "The account's container registry (globally unique name)"
-  type        = string
-}
-
-variable "create_registry" {
-  description = "false when the account's registry already exists"
-  type        = bool
-  default     = true
-}
-
-variable "node_size" {
-  description = "2 vCPU / 4 GiB shared-CPU droplets: two ledger pods (500m each) per node next to the system pods"
-  type        = string
-  default     = "s-2vcpu-4gb"
-}
-
-variable "min_nodes" {
-  type    = number
-  default = 2
-}
-
-variable "max_nodes" {
-  type    = number
-  default = 4
-}
-
-variable "ha_control_plane" {
-  type    = bool
-  default = false
+  default     = "boxpp-staging"
 }
 
 variable "database_size" {
@@ -135,26 +108,23 @@ module "spec" {
   service_dir = abspath("${path.module}/../../..")
 }
 
-module "cluster" {
-  source           = "../../../../../service/infra/modules/digitalocean/kubernetes-cluster"
-  name             = var.name
-  region           = var.region
-  node_size        = var.node_size
-  min_nodes        = var.min_nodes
-  max_nodes        = var.max_nodes
-  ha_control_plane = var.ha_control_plane
-  create_registry  = var.create_registry
-  registry_name    = var.registry_name
+module "environment_state" {
+  source = "../../../../../service/infra/modules/digitalocean/stack-state"
+  key    = "${var.environment}/environment/cloud.tfstate"
+}
+
+locals {
+  environment = module.environment_state.outputs
 }
 
 module "postgres" {
   source                = "../../../../../service/infra/modules/digitalocean/postgres"
   for_each              = toset(module.spec.owned_databases.postgres)
   name                  = each.key
-  cluster_name          = "${var.name}-${replace(each.key, "_", "-")}"
-  region                = var.region
-  vpc_id                = module.cluster.vpc_id
-  kubernetes_cluster_id = module.cluster.cluster_id
+  cluster_name          = "${local.environment.name}-${replace(each.key, "_", "-")}"
+  region                = local.environment.region
+  vpc_id                = local.environment.vpc_id
+  kubernetes_cluster_id = local.environment.cluster_id
   size                  = var.database_size
   node_count            = var.database_nodes
   pool_size             = var.database_pool_size
@@ -166,20 +136,15 @@ module "postgres" {
 }
 
 output "cluster_name" {
-  value = module.cluster.cluster_name
+  value = local.environment.cluster_name
 }
 
 output "registry_name" {
-  value = module.cluster.registry_name
+  value = local.environment.registry_name
 }
 
 output "registry_endpoint" {
-  value = module.cluster.registry_endpoint
-}
-
-output "kubeconfig" {
-  description = "Point kubectl at the cluster"
-  value       = "doctl kubernetes cluster kubeconfig save ${module.cluster.cluster_name}"
+  value = local.environment.registry_endpoint
 }
 
 output "postgres" {

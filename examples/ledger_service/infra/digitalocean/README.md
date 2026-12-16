@@ -2,7 +2,9 @@
 
 The ledger in a DigitalOcean Kubernetes (DOKS) cluster that adds pods as load rises and nodes as
 the pods need them, on a managed PostgreSQL. This page is the design, with the reasons, and the
-steps to bring it up for the first time.
+steps to bring it up for the first time. The cluster, its VPC, the registry and metrics-server are
+the environment's, shared with the other services (`examples/environment/digitalocean`: the names,
+where the state is, the order).
 
 ## What runs where
 
@@ -30,8 +32,8 @@ Two Terraform stacks, because Terraform's Kubernetes provider needs a cluster th
 
 | Stack | Creates | boxpp modules |
 | --- | --- | --- |
-| `cloud/` | VPC, DOKS cluster, registry, a managed PostgreSQL per spec `postgres:` resource | `digitalocean/kubernetes-cluster`, `digitalocean/postgres` |
-| `k8s/` | namespace, pull secret, metrics-server, RabbitMQ, migrations Job, the two Deployments, Service, HPA, PodDisruptionBudget | `kubernetes/service-environment` (+ `rabbitmq`, `migrations`, `metrics-server`) |
+| `cloud/` | a managed PostgreSQL per spec `postgres:` resource (`boxpp-staging-ledger`, its replica `boxpp-staging-ledger-replica`) | `digitalocean/postgres` |
+| `k8s/` | namespace, pull secret, RabbitMQ, migrations Job, the two Deployments, Service, HPA, PodDisruptionBudget | `kubernetes/service-environment` (+ `rabbitmq`, `migrations`) |
 
 Both read the spec's `resources:` (`service/infra/modules/spec`), as `infra/local` does: the spec
 stays the only list of what the service needs.
@@ -127,34 +129,35 @@ RabbitMQ like the others, but isn't behind the Service.
 You need: Docker (`tools/boxpp-terraform` runs Terraform from its image), `kubectl`, `doctl`
 (`brew install kubectl doctl`), and a DigitalOcean API token with read and write scope.
 
-1. **Token.** `export DIGITALOCEAN_TOKEN=<token>` and `doctl auth init` (it asks for the same token).
-2. **Cloud stack.** Copy `cloud/terraform.tfvars.example` to `cloud/terraform.tfvars` and give the
-   registry a unique name. Nodes count against the account's Droplet limit (`doctl account get`;
-   a new account has 3): keep `max_nodes` within it. Then:
+1. **Token and state.** `export DIGITALOCEAN_TOKEN=<token>` and `doctl auth init` (it asks for the
+   same token); the Spaces key of the state bucket in `~/.config/boxpp/spaces.env`
+   (`examples/environment/digitalocean/README.md`, "Terraform state").
+2. **The environment**, once for every service: `examples/environment/digitalocean/README.md`
+   ("Order"). `kubectl get nodes` then lists the nodes.
+3. **Cloud stack**, the ledger's database:
 
    ```sh
    tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/cloud init
    tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/cloud apply
    ```
 
-   About 10 minutes, mostly the cluster and the database. Then point `kubectl` at the cluster with
-   `doctl kubernetes cluster kubeconfig save ledger-staging`, and `kubectl get nodes` lists two nodes.
-3. **The image.** DigitalOcean's nodes are x86 (amd64); a Mac with Apple silicon builds arm64, and
+   About 10 minutes, mostly the database and its replica.
+4. **The image.** DigitalOcean's nodes are x86 (amd64); a Mac with Apple silicon builds arm64, and
    building amd64 there under emulation takes hours. The GitHub workflow `ledger image`
    (`.github/workflows/ledger-image.yml`) builds it on an amd64 runner, runs every test (the
    Dockerfile's tester stage) and pushes `ledger-service:<commit sha>`. Once: add the repository
-   secret `DIGITALOCEAN_ACCESS_TOKEN` and the variable `DIGITALOCEAN_REGISTRY`. It runs by itself
+   secret `DIGITALOCEAN_ACCESS_TOKEN` and the variable `DIGITALOCEAN_REGISTRY` (`boxpp`). It runs by itself
    on a pull request and a push to `develop` that change the service, and by hand (Actions →
    ledger image → Run workflow) once it is on `develop`: GitHub offers the button only for a
    workflow on the default branch. A pull request's image is tagged with its head commit.
-4. **Kubernetes stack**, with the commit the workflow built:
+5. **Kubernetes stack**, with the commit the workflow built:
 
    ```sh
    tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/k8s init
    tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/k8s apply -var image_tag=<sha>
    ```
 
-5. **Look around.**
+6. **Look around.**
 
    ```sh
    kubectl -n ledger get pods                 # 2 ledger-service, 1 -chron, 1 rabbitmq, the finished migrate Job
@@ -168,14 +171,14 @@ You need: Docker (`tools/boxpp-terraform` runs Terraform from its image), `kubec
    `KUBE_NAMESPACE=ledger SERVICE=deploy/ledger-service-chron RABBITMQ=ledger-service-rabbitmq-payments-0`
    and the two keys as `PUBLIC_KEY` / `ADMIN_KEY`. The API keys:
    `tools/boxpp-terraform -chdir=…/k8s output -json api_keys`.
-6. **Watch it scale.** Run load through the port-forward (or from a pod in the cluster) and watch
+7. **Watch it scale.** Run load through the port-forward (or from a pod in the cluster) and watch
    `kubectl -n ledger get hpa,pods -w` in a second terminal: pods appear as CPU passes 70%; when
    they no longer fit, `kubectl get nodes -w` shows a third node a few minutes later. Note the
    postings/s where the database's CPU (the control panel's Insights) reaches ~80%: that sets
    `max_replicas`.
 
-To remove everything: `destroy` the k8s stack, then the cloud stack. The database's data goes with
-it.
+To remove the ledger: `destroy` the k8s stack, then the cloud stack. The database's data goes with
+it. The cluster stays (it is the environment's).
 
 ## First apply (staging, 2026-12-14)
 
@@ -199,8 +202,6 @@ Still open: the database's throughput on DigitalOcean (step 6).
 - The database on **Advanced Edition** with a standby node: since 30 Nov 2026 new Standard Edition
   clusters are capped at 4 GiB and can't add standby (failover) nodes. How Terraform creates an
   Advanced Edition cluster is not settled here yet.
-- Terraform state in a Spaces bucket (an S3 backend), not on a laptop: it holds the database
-  passwords.
 - RabbitMQ on three nodes with quorum queues, if a node failure's delay matters.
 - The HPA on a better signal than CPU: the `payment_events` queue's depth (KEDA) and request
   latency; a ledger pod mostly waits on the database, so its CPU understates the load.

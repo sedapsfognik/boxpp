@@ -1,8 +1,8 @@
-# billing_service on DigitalOcean, stack 1 of 2: billing's own database, in the environment the ledger's
-# cloud stack made (examples/ledger_service/infra/digitalocean/cloud: the VPC, the DOKS cluster, the
-# registry). A database per service (boxpp's rule): billing's PostgreSQL is its own managed cluster, in the
-# cluster's VPC, firewalled to the cluster, made from billing's spec (`postgres: [billing]`) by the same
-# module the ledger's is.
+# billing_service on DigitalOcean, stack 1 of 2: billing's own database, in the shared environment
+# (examples/environment/digitalocean/cloud: the VPC, the DOKS cluster, the registry). A database per
+# service (boxpp's rule): billing's PostgreSQL is its own managed cluster, <environment>-<resource>
+# (boxpp-staging-billing), in the cluster's VPC, firewalled to the cluster, made from billing's spec
+# (`postgres: [billing]`) by the same module the ledger's is.
 #
 # Stack 2 (../k8s) runs billing and the PSP emulator in the cluster. README.md in the folder above walks
 # through it.
@@ -11,10 +11,10 @@
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud init
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/cloud apply
 #
-# The cluster and the registry are read from the ledger's cloud state (var.ledger_cloud_state).
+# The environment's name, the cluster and the registry are read from its state in the bucket (var.environment).
 
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.10"
   required_providers {
     digitalocean = {
       source  = "digitalocean/digitalocean"
@@ -22,15 +22,28 @@ terraform {
     }
   }
 
-  # The state holds the database passwords: never commit it.
+  # The state is in the Spaces bucket boxpp-terraform (never in git: it holds secrets), locked while a
+  # run holds it. Another environment: init -backend-config="key=<environment>/billing/cloud.tfstate".
+  backend "s3" {
+    bucket                      = "boxpp-terraform"
+    key                         = "boxpp-staging/billing/cloud.tfstate"
+    region                      = "fra1"
+    endpoints                   = { s3 = "https://fra1.digitaloceanspaces.com" }
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_s3_checksum            = true
+  }
 }
 
 provider "digitalocean" {} # DIGITALOCEAN_TOKEN
 
-variable "ledger_cloud_state" {
-  description = "The ledger's cloud stack's state: the cluster billing runs in and the registry"
+variable "environment" {
+  description = "The environment this runs in (examples/environment/digitalocean): where the other stacks' state is"
   type        = string
-  default     = "../../../../ledger_service/infra/digitalocean/cloud/terraform.tfstate"
+  default     = "boxpp-staging"
 }
 
 # A deposit is a dozen statements in a few transactions (the limit check reads the player's deposits, the
@@ -57,15 +70,13 @@ variable "instance_pool_size" {
   default     = 22
 }
 
-data "terraform_remote_state" "ledger" {
-  backend = "local"
-  config = {
-    path = var.ledger_cloud_state
-  }
+module "environment_state" {
+  source = "../../../../../service/infra/modules/digitalocean/stack-state"
+  key    = "${var.environment}/environment/cloud.tfstate"
 }
 
-data "digitalocean_kubernetes_cluster" "this" {
-  name = data.terraform_remote_state.ledger.outputs.cluster_name
+locals {
+  environment = module.environment_state.outputs
 }
 
 module "spec" {
@@ -77,10 +88,10 @@ module "postgres" {
   source                = "../../../../../service/infra/modules/digitalocean/postgres"
   for_each              = toset(module.spec.owned_databases.postgres)
   name                  = each.key
-  cluster_name          = "${data.digitalocean_kubernetes_cluster.this.name}-${replace(each.key, "_", "-")}"
-  region                = data.digitalocean_kubernetes_cluster.this.region
-  vpc_id                = data.digitalocean_kubernetes_cluster.this.vpc_uuid
-  kubernetes_cluster_id = data.digitalocean_kubernetes_cluster.this.id
+  cluster_name          = "${local.environment.name}-${replace(each.key, "_", "-")}"
+  region                = local.environment.region
+  vpc_id                = local.environment.vpc_id
+  kubernetes_cluster_id = local.environment.cluster_id
   size                  = var.database_size
   client_pool_size      = var.instance_pool_size
   connect_through_pool  = false
@@ -88,15 +99,15 @@ module "postgres" {
 }
 
 output "cluster_name" {
-  value = data.digitalocean_kubernetes_cluster.this.name
+  value = local.environment.cluster_name
 }
 
 output "registry_name" {
-  value = data.terraform_remote_state.ledger.outputs.registry_name
+  value = local.environment.registry_name
 }
 
 output "registry_endpoint" {
-  value = data.terraform_remote_state.ledger.outputs.registry_endpoint
+  value = local.environment.registry_endpoint
 }
 
 output "postgres" {

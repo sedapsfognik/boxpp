@@ -1,4 +1,4 @@
-# billing_service on DigitalOcean, stack 2 of 2: billing and the PSP emulator in the ledger's cluster.
+# billing_service on DigitalOcean, stack 2 of 2: billing and the PSP emulator in the environment's cluster.
 #
 #   namespace billing
 #     billing-service (+ -chron)    boxpp's service-environment module, from billing's spec, as the ledger
@@ -10,7 +10,7 @@
 #     secret billing-load           the keys the load test's Job reads (tests/load/run.sh)
 #
 # Billing calls the ledger at its in-cluster Service (ledger-service.ledger.svc.cluster.local), with the
-# keys the ledger's k8s stack made, read from that stack's state: the two services are deployed apart
+# keys the ledger's k8s stack made, read from that stack's state in the bucket: the two services are deployed apart
 # and connected by their outputs. The PSPs' settings (psps.json.tftpl) are rendered once for both billing
 # and the emulator, with secrets and P2Pay's key pair made here.
 #
@@ -18,7 +18,7 @@
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/k8s apply -var image_tag=<git sha>
 
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.10"
   required_providers {
     digitalocean = {
       source  = "digitalocean/digitalocean"
@@ -37,6 +37,21 @@ terraform {
       version = "~> 4.0"
     }
   }
+
+  # The state is in the Spaces bucket boxpp-terraform (never in git: it holds secrets), locked while a
+  # run holds it. Another environment: init -backend-config="key=<environment>/billing/k8s.tfstate".
+  backend "s3" {
+    bucket                      = "boxpp-terraform"
+    key                         = "boxpp-staging/billing/k8s.tfstate"
+    region                      = "fra1"
+    endpoints                   = { s3 = "https://fra1.digitaloceanspaces.com" }
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_s3_checksum            = true
+  }
 }
 
 variable "image_tag" {
@@ -44,16 +59,10 @@ variable "image_tag" {
   type        = string
 }
 
-variable "cloud_state" {
-  description = "../cloud's state file"
+variable "environment" {
+  description = "The environment this runs in (examples/environment/digitalocean): where the other stacks' state is"
   type        = string
-  default     = "../cloud/terraform.tfstate"
-}
-
-variable "ledger_state" {
-  description = "The ledger's k8s stack's state file: its endpoints and API keys"
-  type        = string
-  default     = "../../../../ledger_service/infra/digitalocean/k8s/terraform.tfstate"
+  default     = "boxpp-staging"
 }
 
 variable "min_replicas" {
@@ -86,23 +95,19 @@ variable "emulator_behaviour" {
   }
 }
 
-data "terraform_remote_state" "cloud" {
-  backend = "local"
-  config = {
-    path = var.cloud_state
-  }
+module "cloud_state" {
+  source = "../../../../../service/infra/modules/digitalocean/stack-state"
+  key    = "${var.environment}/billing/cloud.tfstate"
 }
 
-data "terraform_remote_state" "ledger" {
-  backend = "local"
-  config = {
-    path = var.ledger_state
-  }
+module "ledger_state" {
+  source = "../../../../../service/infra/modules/digitalocean/stack-state"
+  key    = "${var.environment}/ledger/k8s.tfstate"
 }
 
 locals {
-  cloud  = data.terraform_remote_state.cloud.outputs
-  ledger = data.terraform_remote_state.ledger.outputs
+  cloud  = module.cloud_state.outputs
+  ledger = module.ledger_state.outputs
   images = jsondecode(file("${path.module}/../../../../../service/infra/images.json"))
 }
 
@@ -202,11 +207,11 @@ module "billing" {
   # calls are. The ledger at its Service, with its keys; account_service and the exchange-rate API are the
   # emulator's; the global limits are per player, and a load-test player makes one flow.
   service_settings = merge(jsondecode(file("${path.module}/../../../config/settings.example.json")), {
-    ledger_admin    = { base_url = local.ledger.endpoints["http admin"], api_key = local.ledger.api_keys.admin, timeout = 10000 }
-    ledger_public   = { base_url = local.ledger.endpoints["http public"], api_key = local.ledger.api_keys.public, timeout = 10000 }
-    account_service = { base_url = "${local.emulator_url}/account", api_key = random_password.account_service.result, timeout = 5000 }
-    exchange_rates  = { base_url = "${local.emulator_url}/exchange", api_key = random_password.exchange_rates.result, timeout = 5000 }
-    psps            = local.psps
+    ledger_admin             = { base_url = local.ledger.endpoints["http admin"], api_key = local.ledger.api_keys.admin, timeout = 10000 }
+    ledger_public            = { base_url = local.ledger.endpoints["http public"], api_key = local.ledger.api_keys.public, timeout = 10000 }
+    account_service          = { base_url = "${local.emulator_url}/account", api_key = random_password.account_service.result, timeout = 5000 }
+    exchange_rates           = { base_url = "${local.emulator_url}/exchange", api_key = random_password.exchange_rates.result, timeout = 5000 }
+    psps                     = local.psps
     global_deposit_limits    = { daily = 100000000000, weekly = 100000000000, monthly = 100000000000 }
     global_withdrawal_limits = { daily = 100000000000, weekly = 100000000000, monthly = 100000000000 }
   })

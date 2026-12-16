@@ -1,12 +1,12 @@
 # ledger_service on DigitalOcean, stack 2 of 2: what runs inside the cluster.
 #
-#   namespace `ledger`, the registry's pull credentials, metrics-server
+#   namespace `ledger`, the registry's pull credentials
 #   the RabbitMQ `payments` (in the cluster), the `ledger` migrations (a Job)
 #   Deployment ledger-service        2..6 pods, HPA on CPU, rolling updates
 #   Deployment ledger-service-chron  1 pod: chron/reconcile runs there only
 #   Service ledger-service           ClusterIP: reachable inside the cluster only
 #
-# It reads ../cloud's outputs (its local state file) and the cluster's
+# It reads ../cloud's outputs (its state in the bucket) and the cluster's
 # credentials from DigitalOcean on every run.
 #
 #   export DIGITALOCEAN_TOKEN=...
@@ -14,7 +14,7 @@
 #   tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/k8s apply -var image_tag=<git sha>
 
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.10"
   required_providers {
     digitalocean = {
       source  = "digitalocean/digitalocean"
@@ -33,6 +33,20 @@ terraform {
       version = "~> 3.6"
     }
   }
+  # The state is in the Spaces bucket boxpp-terraform (never in git: it holds secrets), locked while a
+  # run holds it. Another environment: init -backend-config="key=<environment>/ledger/k8s.tfstate".
+  backend "s3" {
+    bucket                      = "boxpp-terraform"
+    key                         = "boxpp-staging/ledger/k8s.tfstate"
+    region                      = "fra1"
+    endpoints                   = { s3 = "https://fra1.digitaloceanspaces.com" }
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_s3_checksum            = true
+  }
 }
 
 variable "image_tag" {
@@ -40,10 +54,10 @@ variable "image_tag" {
   type        = string
 }
 
-variable "cloud_state" {
-  description = "../cloud's state file"
+variable "environment" {
+  description = "The environment this runs in (examples/environment/digitalocean): where the other stacks' state is"
   type        = string
-  default     = "../cloud/terraform.tfstate"
+  default     = "boxpp-staging"
 }
 
 variable "min_replicas" {
@@ -57,15 +71,13 @@ variable "max_replicas" {
   default     = 6
 }
 
-data "terraform_remote_state" "cloud" {
-  backend = "local"
-  config = {
-    path = var.cloud_state
-  }
+module "cloud_state" {
+  source = "../../../../../service/infra/modules/digitalocean/stack-state"
+  key    = "${var.environment}/ledger/cloud.tfstate"
 }
 
 locals {
-  cloud = data.terraform_remote_state.cloud.outputs
+  cloud = module.cloud_state.outputs
 }
 
 provider "digitalocean" {} # DIGITALOCEAN_TOKEN
@@ -116,10 +128,6 @@ resource "kubernetes_secret_v1" "registry" {
   }
 }
 
-module "metrics_server" {
-  source = "../../../../../service/infra/modules/kubernetes/metrics-server"
-}
-
 module "ledger" {
   source            = "../../../../../service/infra/modules/kubernetes/service-environment"
   service_dir       = abspath("${path.module}/../../..")
@@ -151,8 +159,6 @@ module "ledger" {
   cpu_target     = 70
   min_replicas   = var.min_replicas
   max_replicas   = var.max_replicas
-
-  depends_on = [module.metrics_server]
 }
 
 output "endpoints" {

@@ -1,9 +1,0 @@
-# Copy to terraform.tfvars (not committed) and edit.
-registry_name = "change-me-unique-registry-name"
-
-# Staging defaults; production example:
-#   name             = "ledger-production"
-#   ha_control_plane = true
-#   min_nodes        = 3
-#   max_nodes        = 6
-#   database_size    = <an Advanced Edition plan>, database_nodes = 2
