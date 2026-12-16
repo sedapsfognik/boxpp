@@ -18,46 +18,17 @@
 //
 // Every test starts from an empty boxpp_it_items table.
 
-#include "models/SqlItem.hpp"
-#include "models/SqlItemList.hpp"
-
-#include <chrono>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string>
-
 #include <gtest/gtest.h>
 
 template<typename Db>
 class SqlppIntegrationTest : public ::testing::Test
 {
 protected:
-  using Connection      = typename Db::Connection;
-  using RowReader       = typename Db::RowReader;
-  using ResultReader    = typename Db::ResultReader;
-  using RowWriter       = typename Db::RowWriter;
-  using Items           = typename Db::Items;
-  using ItemsExplicitId = typename Db::ItemsExplicitId;
-
+  /// Opens the test's connection (SqlppItems.hpp, testConnection) and empties boxpp_it_items.
   void SetUp() override;
 
-  Connection& conn();
-
-  /// A fixed creation time with millisecond precision.
-  static std::chrono::system_clock::time_point createdAt();
-
-  /// INSERTs a draft through RowWriter; returns the id commit() reported.
-  std::optional<int64_t> insertDraft(const std::string& title, int32_t quantity, double price, bool active, const std::optional<std::string>& notes);
-
-  /// SELECTs one row by id and reads it through RowReader into a SqlItem.
-  std::shared_ptr<SqlItem> readItem(int64_t id);
-
-  /// SELECTs every row (by id) and reads the result set through ResultReader.
-  std::shared_ptr<SqlItemList> readAll();
-
-private:
-  std::unique_ptr<Connection> conn_;
+  /// Closes it.
+  void TearDown() override;
 };
 
 #include "SqlppIntegrationTest.tpp"

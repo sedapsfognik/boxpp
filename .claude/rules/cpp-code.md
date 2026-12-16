@@ -70,6 +70,10 @@ Code is read far more than it is written; a construct the reader has to decode i
   ternary or a named function (in the `.cpp`'s unnamed namespace when only that file needs it).
 - Names say what a thing is: `templ`, `r`, `R`, `f`, `v` and other abbreviations are spelled out,
   unless the name is a loop index or the one-line lambda parameter it obviously is.
+- No `this->`: a member is called by its name (`settings()`, `storage_`). A local that would hide a
+  member gets its own name (`const LedgerSettings& ledgerSettings = settings();`), and a typed test's
+  helpers are free function templates over the test's type (`insertDraft<TypeParam>(…)`), not
+  fixture members a dependent base would hide.
 - A type alias exists only when it names a concept (`Planner`), never to shorten a type.
 - `auto` only where the type is written on the same line (`std::make_shared<Foo>()`, a cast) or is
   an iterator; elsewhere the type is spelled out.

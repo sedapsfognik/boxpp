@@ -13,7 +13,7 @@ boxpp::Outcome<ExchangeRateAnswer> BillingService::exchangeRate(const ExchangeRa
 
 boxpp::Outcome<GlobalLimits> BillingService::globalLimits() noexcept
 {
-  return boxpp::Outcome<GlobalLimits>::of(billing::catalog::globalLimits(this->settings()));
+  return boxpp::Outcome<GlobalLimits>::of(billing::catalog::globalLimits(settings()));
 }
 
 boxpp::Outcome<PspRef> BillingService::addPsp(const PspCreate& psp) noexcept

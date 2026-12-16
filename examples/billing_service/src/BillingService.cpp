@@ -92,8 +92,7 @@ boxpp::Outcome<BillingHealth> BillingService::health() noexcept
 
 bool BillingService::onInit() noexcept
 {
-  spdlog::info(
-    "[billing] started: ledger at {}, account_service at {}", this->settings().ledger_admin().base_url(), this->settings().account_service().base_url());
+  spdlog::info("[billing] started: ledger at {}, account_service at {}", settings().ledger_admin().base_url(), settings().account_service().base_url());
   return true;
 }
 
