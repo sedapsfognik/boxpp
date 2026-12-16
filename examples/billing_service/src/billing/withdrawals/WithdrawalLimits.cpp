@@ -40,7 +40,8 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> rowsOf(BillingTx& tx,
                                                            billing_api::Currency currency,
                                                            std::optional<std::chrono::system_clock::time_point> since) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, {type}, since);
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> rows =
+    boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.playerRows(player, {type}, since));
   if (!rows.ok())
   {
     return rows;
@@ -121,7 +122,7 @@ std::optional<bool> searches(const std::string& text, const std::string& pattern
 // a non-empty account, whatever its status).
 boxpp::Outcome<std::set<std::string>> depositAccounts(BillingTx& tx, const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
+  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = boxpp::Outcome<std::vector<PlayerPaymentMethodData>>::of(tx.paymentMethods(player));
   if (!methods.ok())
   {
     return boxpp::Outcome<std::set<std::string>>::fail(*methods.failure);
@@ -173,7 +174,7 @@ boxpp::Outcome<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
     return psp == billing_api::PspId::PayplaceCard ? noVerdict() : mismatch;
   }
 
-  const boxpp::Outcome<std::vector<KycCardData>> kycCards = tx.kycCards(player);
+  const boxpp::Outcome<std::vector<KycCardData>> kycCards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
   if (!kycCards.ok())
   {
     return boxpp::Outcome<std::optional<WithdrawalLimitVerdict>>::fail(*kycCards.failure);
@@ -362,7 +363,7 @@ boxpp::Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingServic
     return boxpp::Outcome<WithdrawalLimitVerdict>::of(**requisite.value);
   }
 
-  const boxpp::Outcome<std::optional<PspHintsData>> hints = tx.hints(psp, moneyConfig.currency_id());
+  const boxpp::Outcome<std::optional<PspHintsData>> hints = boxpp::Outcome<std::optional<PspHintsData>>::of(tx.hints(psp, moneyConfig.currency_id()));
   if (!hints.ok())
   {
     return boxpp::Outcome<WithdrawalLimitVerdict>::fail(*hints.failure);

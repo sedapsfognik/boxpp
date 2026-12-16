@@ -1702,8 +1702,8 @@ A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageR
 value, or a `boxpp::StorageFailure` (boxpp's model: a `StorageFault` — `Failed`, `Retryable`,
 `Duplicate`, `ConcurrencyViolation`, `Corrupt` — and a message); `StorageResult<void>` for a call with
 no value. `Outcome<T>::of(storageResult)` turns it into an operation's outcome, the failure as
-`boxpp::asFailure()` maps its fault (`Failed`/`Retryable` Unavailable, `Duplicate` Conflict,
-`ConcurrencyViolation`/`Corrupt` Internal):
+`boxpp::asFailure()` maps its fault (`Failed`/`Retryable`/`Duplicate` Unavailable,
+`ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
 
 ```cpp
 boxpp::Outcome<Note> DemoService::note(const boxpp::Uuid& publicId) noexcept

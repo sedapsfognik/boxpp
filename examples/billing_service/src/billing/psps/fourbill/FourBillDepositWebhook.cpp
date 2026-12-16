@@ -247,8 +247,8 @@ std::optional<boxpp::Failure> recordDepositStatus(BillingService& billing, const
 
   const bool mercadoPago = (*gateway.value)->method() == billing_api::PspId::FourBillMercadoPago;
 
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> link =
-    billing.storage().latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> link = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
+    billing.storage().latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
   if (!link.ok())
   {
     return link.failure;
@@ -284,14 +284,15 @@ std::optional<boxpp::Failure> recordDepositStatus(BillingService& billing, const
   const boxpp::Outcome<std::optional<boxpp::Failure>> written = billing.storage().write<std::optional<boxpp::Failure>>(
     [&](BillingTx& tx) -> boxpp::Outcome<std::optional<boxpp::Failure>>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> locked = tx.latestRowLocked(transactionUuid);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> locked =
+        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(transactionUuid));
       if (!locked.ok())
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*locked.failure);
       }
 
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> lockedLink =
-        tx.latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> lockedLink = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(
+        tx.latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
       if (!lockedLink.ok())
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*lockedLink.failure);

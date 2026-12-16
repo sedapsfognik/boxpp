@@ -53,7 +53,8 @@ std::optional<boxpp::Failure> expireLink(BillingService& billing, const PaymentT
   return billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(link.uuid());
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(link.uuid()));
       if (!latest.ok())
       {
         return latest.failure;
@@ -98,14 +99,14 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
   const nlohmann::json data{{"account", email}};
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
-  const boxpp::Outcome<PlayerPaymentMethodData> saved =
+  const boxpp::Outcome<PlayerPaymentMethodData> saved = boxpp::Outcome<PlayerPaymentMethodData>::of(
     tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
                                              .player_id       = previous.player_id(),
                                              .psp_id          = billing_api::PspId::GumBallPay,
                                              .data            = payments::payload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
                                              .payment_account = std::nullopt,
                                            }),
-                                           "NewPlayerPaymentMethodData"));
+                                           "NewPlayerPaymentMethodData")));
   if (!saved.ok())
   {
     return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
@@ -178,7 +179,8 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
                                            const boxpp::Outcome<std::int64_t>& converted,
                                            const std::string& response) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(transactionUuid));
   if (!latest.ok())
   {
     return latest.failure;
@@ -335,8 +337,8 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
   // no limit (bug #16: deposit_refresh_thread.transactions_count is never read); kept. Today's query took the
   // uuids whose highest type id is 3, so after the poller's own conversion-failure row (8) a deposit is never
   // polled again (bug #11); the latest row's type does the same.
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> pending =
-    billing.storage().latestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider});
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> pending = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
+    billing.storage().latestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider}));
   if (!pending.ok())
   {
     return pending.failure;

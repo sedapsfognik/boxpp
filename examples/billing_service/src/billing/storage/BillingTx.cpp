@@ -1,7 +1,6 @@
 #include "billing/storage/BillingTx.hpp"
 
 // Generated at build time from db/billing/schema.sql: db::billing::PaymentTransaction, db::billing::Psp, …
-#include "billing/core/Failures.hpp"
 #include "billing/storage/detail/BillingRows.hpp"
 #include "billing/storage/detail/Columns.hpp"
 #include "db/billing.h"
@@ -12,6 +11,8 @@
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <sqlpp11/custom_query.h>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
@@ -27,7 +28,7 @@ namespace
 
 // payment_transaction's rows of a result as models, in its order; the first broken row fails them all.
 template<typename Result>
-boxpp::Outcome<std::vector<PaymentTransactionData>> paymentsOf(Result& result)
+boxpp::StorageResult<std::vector<PaymentTransactionData>> paymentsOf(Result& result)
 {
   return storage::allOf<PaymentTransactionData>(result,
                                                 [](const auto& row)
@@ -38,7 +39,7 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> paymentsOf(Result& result)
 
 // The first payment_transaction row of a result as its model, std::nullopt when there is none.
 template<typename Result>
-boxpp::Outcome<std::optional<PaymentTransactionData>> firstPaymentOf(Result& result)
+boxpp::StorageResult<std::optional<PaymentTransactionData>> firstPaymentOf(Result& result)
 {
   return storage::firstOf<PaymentTransactionData>(result,
                                                   [](const auto& row)
@@ -49,21 +50,22 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> firstPaymentOf(Result& res
 
 // The method a select found, else the one an insert of `method` makes (today's select-then-insert).
 template<typename Found>
-boxpp::Outcome<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql::connection& connection, Found& found, const NewPlayerPaymentMethodData& method)
+boxpp::StorageResult<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql::connection& connection, Found& found, const NewPlayerPaymentMethodData& method)
 {
-  const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> existing = storage::firstOf<PlayerPaymentMethodData>(found,
-                                                                                                                    [](const auto& row)
-                                                                                                                    {
-                                                                                                                      return storage::paymentMethodOf(row);
-                                                                                                                    });
+  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> existing =
+    storage::firstOf<PlayerPaymentMethodData>(found,
+                                              [](const auto& row)
+                                              {
+                                                return storage::paymentMethodOf(row);
+                                              });
   if (!existing.ok())
   {
-    return boxpp::Outcome<PlayerPaymentMethodData>::fail(*existing.failure);
+    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::failureOf(existing));
   }
 
   if (*existing.value)
   {
-    return boxpp::Outcome<PlayerPaymentMethodData>::of(**existing.value);
+    return boxpp::StorageResult<PlayerPaymentMethodData>::of(**existing.value);
   }
 
   const db::billing::PlayerPaymentMethod table{};
@@ -74,22 +76,22 @@ boxpp::Outcome<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql::conne
                                     table.data           = std::string(method.data().value()),
                                     table.paymentAccount = account)
                                .returning(sqlpp::all_of(table)));
-  const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> stored = storage::firstOf<PlayerPaymentMethodData>(inserted,
-                                                                                                                  [](const auto& row)
-                                                                                                                  {
-                                                                                                                    return storage::paymentMethodOf(row);
-                                                                                                                  });
+  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> stored = storage::firstOf<PlayerPaymentMethodData>(inserted,
+                                                                                                                        [](const auto& row)
+                                                                                                                        {
+                                                                                                                          return storage::paymentMethodOf(row);
+                                                                                                                        });
   if (!stored.ok())
   {
-    return boxpp::Outcome<PlayerPaymentMethodData>::fail(*stored.failure);
+    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::failureOf(stored));
   }
 
   if (!*stored.value)
   {
-    return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method insert returned no row"));
+    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Failed, "player_payment_method insert returned no row");
   }
 
-  return boxpp::Outcome<PlayerPaymentMethodData>::of(**stored.value);
+  return boxpp::StorageResult<PlayerPaymentMethodData>::of(**stored.value);
 }
 
 } // namespace
@@ -104,7 +106,7 @@ BillingTx::BillingTx(boxpp::SqlTransaction& sql,
 {
 }
 
-boxpp::Outcome<PaymentTransactionData> BillingTx::appendRow(const NewPaymentTransactionData& row) noexcept
+boxpp::StorageResult<PaymentTransactionData> BillingTx::appendRow(const NewPaymentTransactionData& row) noexcept
 {
   return sql_.run<PaymentTransactionData>(
     [this, &row]()
@@ -131,22 +133,22 @@ boxpp::Outcome<PaymentTransactionData> BillingTx::appendRow(const NewPaymentTran
                table.pspResponse  = row.psp_response() ? sqlpp::value_or_null(row.psp_response()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
                table.commentary   = row.commentary() ? sqlpp::value_or_null(row.commentary()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null))
           .returning(sqlpp::all_of(table)));
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> stored = firstPaymentOf(inserted);
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> stored = firstPaymentOf(inserted);
       if (!stored.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*stored.failure);
+        return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::failureOf(stored));
       }
 
       if (!*stored.value)
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction insert returned no row"));
+        return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::StorageFault::Failed, "payment_transaction insert returned no row");
       }
 
-      return boxpp::Outcome<PaymentTransactionData>::of(**stored.value);
+      return boxpp::StorageResult<PaymentTransactionData>::of(**stored.value);
     });
 }
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRow(const boxpp::Uuid& uuid) noexcept
+boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRow(const boxpp::Uuid& uuid) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
     [this, &uuid]()
@@ -157,7 +159,7 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRow(const
     });
 }
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowLocked(const boxpp::Uuid& uuid) noexcept
+boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRowLocked(const boxpp::Uuid& uuid) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
     [this, &uuid]()
@@ -165,22 +167,22 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowLocked
       const db::billing::PaymentTransaction table{};
       // Every row of the uuid, locked; the latest is the last one.
       auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.uuid == uuid.value()).order_by(table.id.asc()).for_update());
-      boxpp::Outcome<std::vector<PaymentTransactionData>> rows = paymentsOf(result);
+      boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = paymentsOf(result);
       if (!rows.ok())
       {
-        return boxpp::Outcome<std::optional<PaymentTransactionData>>::fail(*rows.failure);
+        return boxpp::StorageResult<std::optional<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
       }
 
       if (rows.value->empty())
       {
-        return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(std::nullopt);
+        return boxpp::StorageResult<std::optional<PaymentTransactionData>>::of(std::nullopt);
       }
 
-      return boxpp::Outcome<std::optional<PaymentTransactionData>>::of(rows.value->back());
+      return boxpp::StorageResult<std::optional<PaymentTransactionData>>::of(rows.value->back());
     });
 }
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowByPspTxId(const billing_api::PspTxId& pspTxId) noexcept
+boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRowByPspTxId(const billing_api::PspTxId& pspTxId) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
     [this, &pspTxId]()
@@ -192,7 +194,7 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowByPspT
     });
 }
 
-boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::history(const boxpp::Uuid& uuid) noexcept
+boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::history(const boxpp::Uuid& uuid) noexcept
 {
   return sql_.run<std::vector<PaymentTransactionData>>(
     [this, &uuid]()
@@ -203,7 +205,7 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::history(const box
     });
 }
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::rowById(const billing_api::PaymentTransactionRowId& id) noexcept
+boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::rowById(const billing_api::PaymentTransactionRowId& id) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
     [this, &id]()
@@ -214,7 +216,7 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::rowById(const b
     });
 }
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::firstRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) noexcept
+boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::firstRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
     [this, &uuid, type]()
@@ -229,7 +231,7 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::firstRowOfType(
     });
 }
 
-boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) noexcept
+boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::latestRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
     [this, &uuid, type]()
@@ -244,9 +246,9 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> BillingTx::latestRowOfType
     });
 }
 
-boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::playerRows(const billing_api::PlayerId& player,
-                                                                          const std::vector<billing_api::TransactionType>& types,
-                                                                          std::optional<std::chrono::system_clock::time_point> since) noexcept
+boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::playerRows(const billing_api::PlayerId& player,
+                                                                                const std::vector<billing_api::TransactionType>& types,
+                                                                                std::optional<std::chrono::system_clock::time_point> since) noexcept
 {
   return sql_.run<std::vector<PaymentTransactionData>>(
     [this, &player, &types, since]()
@@ -263,7 +265,7 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::playerRows(const 
     });
 }
 
-boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::allPlayerRows(const billing_api::PlayerId& player) noexcept
+boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::allPlayerRows(const billing_api::PlayerId& player) noexcept
 {
   return sql_.run<std::vector<PaymentTransactionData>>(
     [this, &player]()
@@ -275,18 +277,18 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::allPlayerRows(con
     });
 }
 
-boxpp::Outcome<std::uint64_t> BillingTx::setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
+boxpp::StorageResult<std::uint64_t> BillingTx::setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
 {
   return sql_.run<std::uint64_t>(
     [this, &uuid, &receipt]()
     {
       const db::billing::PaymentTransaction table{};
       const std::uint64_t updated = connection_(sqlpp::update(table).set(table.fiscalReceiptId = receipt.value()).where(table.uuid == uuid.value()));
-      return boxpp::Outcome<std::uint64_t>::of(updated);
+      return boxpp::StorageResult<std::uint64_t>::of(updated);
     });
 }
 
-boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::latestRowsWithTypes(const std::vector<billing_api::TransactionType>& types) noexcept
+boxpp::StorageResult<std::vector<PaymentTransactionData>> BillingTx::latestRowsWithTypes(const std::vector<billing_api::TransactionType>& types) noexcept
 {
   return sql_.run<std::vector<PaymentTransactionData>>(
     [this, &types]()
@@ -305,7 +307,7 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> BillingTx::latestRowsWithTyp
     });
 }
 
-std::optional<boxpp::Failure> BillingTx::lockPlayerDeposits(const billing_api::PlayerId& player) noexcept
+boxpp::StorageResult<void> BillingTx::lockPlayerDeposits(const billing_api::PlayerId& player) noexcept
 {
   return execute("SELECT pg_advisory_xact_lock(hashtextextended('billing-deposit-" + std::to_string(player.value()) + "', 0))");
 }
@@ -320,7 +322,7 @@ boxpp::RmqAtLeastOnce BillingTx::eventsAtLeastOnce() noexcept
   return sql_.atLeastOnce(events_());
 }
 
-boxpp::Outcome<std::optional<PspData>> BillingTx::psp(billing_api::PspId id) noexcept
+boxpp::StorageResult<std::optional<PspData>> BillingTx::psp(billing_api::PspId id) noexcept
 {
   return sql_.run<std::optional<PspData>>(
     [this, id]()
@@ -335,7 +337,7 @@ boxpp::Outcome<std::optional<PspData>> BillingTx::psp(billing_api::PspId id) noe
     });
 }
 
-boxpp::Outcome<std::vector<PspData>> BillingTx::psps() noexcept
+boxpp::StorageResult<std::vector<PspData>> BillingTx::psps() noexcept
 {
   return sql_.run<std::vector<PspData>>(
     [this]()
@@ -350,7 +352,7 @@ boxpp::Outcome<std::vector<PspData>> BillingTx::psps() noexcept
     });
 }
 
-boxpp::Outcome<std::optional<PspHintsData>> BillingTx::hints(billing_api::PspId id, billing_api::Currency currency) noexcept
+boxpp::StorageResult<std::optional<PspHintsData>> BillingTx::hints(billing_api::PspId id, billing_api::Currency currency) noexcept
 {
   return sql_.run<std::optional<PspHintsData>>(
     [this, id, currency]()
@@ -366,7 +368,7 @@ boxpp::Outcome<std::optional<PspHintsData>> BillingTx::hints(billing_api::PspId 
     });
 }
 
-boxpp::Outcome<std::vector<PspHintsData>> BillingTx::hintsOf(billing_api::PspId id) noexcept
+boxpp::StorageResult<std::vector<PspHintsData>> BillingTx::hintsOf(billing_api::PspId id) noexcept
 {
   return sql_.run<std::vector<PspHintsData>>(
     [this, id]()
@@ -381,7 +383,7 @@ boxpp::Outcome<std::vector<PspHintsData>> BillingTx::hintsOf(billing_api::PspId 
     });
 }
 
-boxpp::Outcome<std::vector<PspHintsData>> BillingTx::visibleHints(const billing_api::CountryId& country, const billing_api::PlayerId& player) noexcept
+boxpp::StorageResult<std::vector<PspHintsData>> BillingTx::visibleHints(const billing_api::CountryId& country, const billing_api::PlayerId& player) noexcept
 {
   return sql_.run<std::vector<PspHintsData>>(
     [this, &country, &player]()
@@ -413,7 +415,7 @@ boxpp::Outcome<std::vector<PspHintsData>> BillingTx::visibleHints(const billing_
     });
 }
 
-boxpp::Outcome<std::vector<CountryTaxData>> BillingTx::countryTaxes(billing_api::PspId id, const billing_api::CountryId& country) noexcept
+boxpp::StorageResult<std::vector<CountryTaxData>> BillingTx::countryTaxes(billing_api::PspId id, const billing_api::CountryId& country) noexcept
 {
   return sql_.run<std::vector<CountryTaxData>>(
     [this, id, &country]()
@@ -438,10 +440,10 @@ boxpp::Outcome<std::vector<CountryTaxData>> BillingTx::countryTaxes(billing_api:
     });
 }
 
-std::optional<boxpp::Failure> BillingTx::addPsp(const PspCreate& psp) noexcept
+boxpp::StorageResult<void> BillingTx::addPsp(const PspCreate& psp) noexcept
 {
   return sql_.guarded(
-    [this, &psp]() -> std::optional<boxpp::Failure>
+    [this, &psp]() -> boxpp::StorageResult<void>
     {
       // The id is the PspId (today's AUTO_INCREMENT had to happen to equal it, GE:51-57). sqlpp11's
       // table takes `id` as generated by the database, so this insert is written out, its values escaped by sqlpp11.
@@ -467,28 +469,29 @@ std::optional<boxpp::Failure> BillingTx::addPsp(const PspCreate& psp) noexcept
                                                 hints.maxWithdrawal     = psp.max_withdrawal().value(),
                                                 hints.defaultWithdrawal = psp.default_withdrawal().value(),
                                                 hints.withdrawalHints   = storage::centsArrayText(psp.withdrawal_hints())));
-      return std::nullopt;
+      return boxpp::StorageResult<void>::of();
     });
 }
 
-std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noexcept
+boxpp::StorageResult<void> BillingTx::updatePsp(const PspUpdate& update) noexcept
 {
-  const boxpp::Outcome<std::optional<PspData>> current = psp(update.id());
+  const boxpp::StorageResult<std::optional<PspData>> current = psp(update.id());
   if (!current.ok())
   {
-    return current.failure;
+    return boxpp::StorageResult<void>::fail(boxpp::failureOf(current));
   }
 
-  const boxpp::Outcome<std::vector<PspHintsData>> rows = hintsOf(update.id());
+  const boxpp::StorageResult<std::vector<PspHintsData>> rows = hintsOf(update.id());
   if (!rows.ok())
   {
-    return rows.failure;
+    return boxpp::StorageResult<void>::fail(boxpp::failureOf(rows));
   }
 
   const PspHintsData* const first = boxpp::firstOf(*rows.value);
   if (!*current.value || !first)
   {
-    return internal("payment provider " + billing_api::toStringStd(update.id()) + " has no row or no hints row to update");
+    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed,
+                                            "payment provider " + billing_api::toStringStd(update.id()) + " has no row or no hints row to update");
   }
 
   const PspData& was = **current.value;
@@ -505,7 +508,7 @@ std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noex
 
   const bool hasTargetRow = base->currency_id() == hintsCurrency;
   return sql_.guarded(
-    [this, &update, &was, base, hintsCurrency, hasTargetRow]() -> std::optional<boxpp::Failure>
+    [this, &update, &was, base, hintsCurrency, hasTargetRow]() -> boxpp::StorageResult<void>
     {
       const db::billing::Psp table{};
       const std::optional<billing_api::Url> logo = update.logo_url() ? update.logo_url() : was.logo_url();
@@ -537,7 +540,7 @@ std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noex
                            hints.defaultWithdrawal = defaultWithdrawal,
                            hints.withdrawalHints   = withdrawalHints)
                       .where(hints.pspId == storage::enumColumn(update.id()) && hints.currencyId == storage::enumColumn(hintsCurrency)));
-        return std::nullopt;
+        return boxpp::StorageResult<void>::of();
       }
 
       connection_(sqlpp::insert_into(hints).set(hints.pspId             = storage::enumColumn(update.id()),
@@ -550,11 +553,11 @@ std::optional<boxpp::Failure> BillingTx::updatePsp(const PspUpdate& update) noex
                                                 hints.maxWithdrawal     = maxWithdrawal,
                                                 hints.defaultWithdrawal = defaultWithdrawal,
                                                 hints.withdrawalHints   = withdrawalHints));
-      return std::nullopt;
+      return boxpp::StorageResult<void>::of();
     });
 }
 
-boxpp::Outcome<std::optional<PlayerPaymentMethodData>> BillingTx::paymentMethod(const billing_api::PlayerPaymentMethodId& id) noexcept
+boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> BillingTx::paymentMethod(const billing_api::PlayerPaymentMethodId& id) noexcept
 {
   return sql_.run<std::optional<PlayerPaymentMethodData>>(
     [this, &id]()
@@ -569,7 +572,7 @@ boxpp::Outcome<std::optional<PlayerPaymentMethodData>> BillingTx::paymentMethod(
     });
 }
 
-boxpp::Outcome<std::vector<PlayerPaymentMethodData>> BillingTx::paymentMethods(const billing_api::PlayerId& player) noexcept
+boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> BillingTx::paymentMethods(const billing_api::PlayerId& player) noexcept
 {
   return sql_.run<std::vector<PlayerPaymentMethodData>>(
     [this, &player]()
@@ -587,7 +590,7 @@ boxpp::Outcome<std::vector<PlayerPaymentMethodData>> BillingTx::paymentMethods(c
     });
 }
 
-boxpp::Outcome<PlayerPaymentMethodData> BillingTx::savePaymentMethod(const NewPlayerPaymentMethodData& method) noexcept
+boxpp::StorageResult<PlayerPaymentMethodData> BillingTx::savePaymentMethod(const NewPlayerPaymentMethodData& method) noexcept
 {
   return sql_.run<PlayerPaymentMethodData>(
     [this, &method]()
@@ -595,7 +598,7 @@ boxpp::Outcome<PlayerPaymentMethodData> BillingTx::savePaymentMethod(const NewPl
       const db::billing::PlayerPaymentMethod table{};
       const std::string account = method.payment_account() ? std::string(method.payment_account()->value()) : std::string();
       // TODO(billing): two concurrent saves of one new account both miss the select and the second insert breaks
-      // the unique key (an Internal failure); today's code swallowed that error (PPM:171-204).
+      // the unique key (a Duplicate storage failure); today's code swallowed that error (PPM:171-204).
       auto found = connection_(sqlpp::select(sqlpp::all_of(table))
                                  .from(table)
                                  .where(table.playerId == static_cast<std::int64_t>(method.player_id().value()) &&
@@ -606,7 +609,7 @@ boxpp::Outcome<PlayerPaymentMethodData> BillingTx::savePaymentMethod(const NewPl
     });
 }
 
-boxpp::Outcome<PlayerPaymentMethodData> BillingTx::savePaymentMethodByData(const NewPlayerPaymentMethodData& method) noexcept
+boxpp::StorageResult<PlayerPaymentMethodData> BillingTx::savePaymentMethodByData(const NewPlayerPaymentMethodData& method) noexcept
 {
   return sql_.run<PlayerPaymentMethodData>(
     [this, &method]()
@@ -622,7 +625,7 @@ boxpp::Outcome<PlayerPaymentMethodData> BillingTx::savePaymentMethodByData(const
     });
 }
 
-boxpp::Outcome<std::vector<KycCardData>> BillingTx::kycCards(const billing_api::PlayerId& player) noexcept
+boxpp::StorageResult<std::vector<KycCardData>> BillingTx::kycCards(const billing_api::PlayerId& player) noexcept
 {
   return sql_.run<std::vector<KycCardData>>(
     [this, &player]()
@@ -640,10 +643,10 @@ boxpp::Outcome<std::vector<KycCardData>> BillingTx::kycCards(const billing_api::
     });
 }
 
-std::optional<boxpp::Failure> BillingTx::saveKycCard(const KycCardData& card) noexcept
+boxpp::StorageResult<void> BillingTx::saveKycCard(const KycCardData& card) noexcept
 {
   return sql_.guarded(
-    [this, &card]() -> std::optional<boxpp::Failure>
+    [this, &card]() -> boxpp::StorageResult<void>
     {
       const db::billing::KycAmlCard table{};
       connection_(sqlpp::insert_into(table).set(
@@ -652,11 +655,11 @@ std::optional<boxpp::Failure> BillingTx::saveKycCard(const KycCardData& card) no
         table.cardMask       = card.card_mask() ? sqlpp::value_or_null(std::string(card.card_mask()->value())) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
         table.ibanMask       = card.iban_mask() ? sqlpp::value_or_null(std::string(card.iban_mask()->value())) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
         table.createdAt      = std::chrono::time_point_cast<std::chrono::microseconds>(card.created_at())));
-      return std::nullopt;
+      return boxpp::StorageResult<void>::of();
     });
 }
 
-std::optional<boxpp::Failure> BillingTx::execute(const std::string& sql) noexcept
+boxpp::StorageResult<void> BillingTx::execute(const std::string& sql) noexcept
 {
   return sql_.execute(sql);
 }

@@ -77,20 +77,20 @@ boxpp::Outcome<CashierPsps> cashierPsps(BillingService& billing, const billing_a
   }
 
   const billing_api::CountryId country                    = *profile.value->traffic_country_id();
-  const boxpp::Outcome<std::vector<PspHintsData>> visible = billing.storage().visibleHints(country, player);
+  const boxpp::Outcome<std::vector<PspHintsData>> visible = boxpp::Outcome<std::vector<PspHintsData>>::of(billing.storage().visibleHints(country, player));
   if (!visible.ok())
   {
     return boxpp::Outcome<CashierPsps>::fail(*visible.failure);
   }
 
-  const boxpp::Outcome<std::vector<PspData>> catalog = billing.storage().psps();
+  const boxpp::Outcome<std::vector<PspData>> catalog = boxpp::Outcome<std::vector<PspData>>::of(billing.storage().psps());
   if (!catalog.ok())
   {
     return boxpp::Outcome<CashierPsps>::fail(*catalog.failure);
   }
 
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> withdrawals =
-    billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> withdrawals = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
+    billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt));
   if (!withdrawals.ok())
   {
     return boxpp::Outcome<CashierPsps>::fail(*withdrawals.failure);

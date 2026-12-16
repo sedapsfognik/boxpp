@@ -39,10 +39,11 @@ Failure badGateway(const std::string& message, const std::optional<std::string>&
 /// A bug, or stored data its model refuses (500: boxpp's own, the message only logged).
 Failure internal(const std::string& message, const std::optional<std::string>& code = std::nullopt) noexcept;
 
-/// A storage failure as the Failure a handler answers, its fault the code ("Retryable"): Failed and
-/// Retryable are Unavailable (the database is down or the transaction died: worth a retry), Duplicate
-/// a Conflict, ConcurrencyViolation, Corrupt and Rejected Internal (something wrote around the
-/// service, a stored row breaks its model, or the database refused a statement: a bug).
+/// A storage failure as the Failure a handler answers, its fault the code ("Retryable"): Failed,
+/// Retryable and Duplicate are Unavailable (the database is down, the transaction died, or another
+/// request inserted the same key first: a retry finds the row), ConcurrencyViolation, Corrupt and
+/// Rejected Internal (something wrote around the service, a stored row breaks its model, or the
+/// database refused a statement: a bug).
 Failure asFailure(const StorageFailure& failure) noexcept;
 
 /// The HTTP status a failure of this kind answers: 400, 404, 409, 503, 502, 500.

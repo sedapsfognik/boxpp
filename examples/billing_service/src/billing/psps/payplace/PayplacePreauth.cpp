@@ -101,7 +101,8 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
   const boxpp::Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(pending.uuid()));
       if (!latest.ok())
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -186,7 +187,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 
   if (status == billing_api::PayplaceTrxStatus::Authorized)
   {
-    const boxpp::Outcome<std::vector<KycCardData>> cards = billing.storage().kycCards(pending.player_id());
+    const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(billing.storage().kycCards(pending.player_id()));
     if (!cards.ok())
     {
       spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, cards.failure->message());
@@ -257,8 +258,8 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> latest =
-    billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> latest = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
+    billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending}));
   if (!latest.ok())
   {
     return latest.failure;

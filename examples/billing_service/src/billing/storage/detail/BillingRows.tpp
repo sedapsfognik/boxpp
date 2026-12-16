@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Failures.hpp"
 #include "billing/storage/detail/Columns.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/MoneyTypeConversions.hpp"
@@ -21,6 +20,7 @@
 #include <string>
 #include <utility>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 // `auto` in this file names only sqlpp11's types (a row).
@@ -48,7 +48,7 @@ std::optional<Strong> optionalText(const Field& field, bool& broken)
 }
 
 template<typename Row>
-boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
+boxpp::StorageResult<PaymentTransactionData> paymentTransactionOf(const Row& row)
 {
   bool broken = false;
   const std::optional<billing_api::PaymentTransactionRowId> id =
@@ -75,7 +75,8 @@ boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   if (broken || !id || !uuid.value || !player || !type || !moneyType || !currency || !amount || !fee || !countryTax || !psp ||
       (!row.resolutionId.is_null() && !resolution) || (!row.playerPaymentMethodId.is_null() && !paymentMethod))
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::StorageFault::Corrupt,
+                                                              "payment_transaction row " + std::to_string(row.id.value()) + " breaks its model");
   }
 
   const boxpp::CreateResult<PaymentTransactionData> made = PaymentTransactionDataValidator::create({
@@ -100,14 +101,15 @@ boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::StorageResult<PaymentTransactionData>::fail(boxpp::StorageFault::Corrupt,
+                                                              "payment_transaction row " + std::to_string(row.id.value()) + ": " + made.error.value_or(""));
   }
 
-  return boxpp::Outcome<PaymentTransactionData>::of(*made.model);
+  return boxpp::StorageResult<PaymentTransactionData>::of(*made.model);
 }
 
 template<typename Row>
-boxpp::Outcome<PspData> pspOf(const Row& row)
+boxpp::StorageResult<PspData> pspOf(const Row& row)
 {
   const std::optional<billing_api::PspId> id          = enumFromColumn<billing_api::PspId>(row.id.value());
   const std::optional<billing_api::PspName> name      = strongFromColumn<billing_api::PspName>(std::string(row.name.value()));
@@ -126,7 +128,7 @@ boxpp::Outcome<PspData> pspOf(const Row& row)
   if (!id || !name || !currency || (!row.depositFeeRatio.is_null() && !depositRatio) || !depositCents ||
       (!row.withdrawalFeeRatio.is_null() && !withdrawalRatio) || !withdrawalCents || (!row.logoUrl.is_null() && !logo))
   {
-    return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::StorageResult<PspData>::fail(boxpp::StorageFault::Corrupt, "psp row " + std::to_string(row.id.value()) + " breaks its model");
   }
 
   const boxpp::CreateResult<PspData> made = PspDataValidator::create({
@@ -146,14 +148,14 @@ boxpp::Outcome<PspData> pspOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::StorageResult<PspData>::fail(boxpp::StorageFault::Corrupt, "psp row " + std::to_string(row.id.value()) + ": " + made.error.value_or(""));
   }
 
-  return boxpp::Outcome<PspData>::of(*made.model);
+  return boxpp::StorageResult<PspData>::of(*made.model);
 }
 
 template<typename Row>
-boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
+boxpp::StorageResult<PspHintsData> pspHintsOf(const Row& row)
 {
   const std::optional<billing_api::PspId> psp              = enumFromColumn<billing_api::PspId>(row.pspId.value());
   const std::optional<billing_api::Currency> currency      = enumFromColumn<billing_api::Currency>(row.currencyId.value());
@@ -171,7 +173,7 @@ boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
   const std::string which = "hints row (" + std::to_string(row.pspId.value()) + ", " + std::to_string(row.currencyId.value()) + ")";
   if (!psp || !currency || !minDeposit || !maxDeposit || !defaultDeposit || !depositHints || !steps || !maxWithdrawal || !defaultWithdrawal || !withdrawHints)
   {
-    return boxpp::Outcome<PspHintsData>::fail(internal(which + " breaks its model"));
+    return boxpp::StorageResult<PspHintsData>::fail(boxpp::StorageFault::Corrupt, which + " breaks its model");
   }
 
   const boxpp::CreateResult<PspHintsData> made = PspHintsDataValidator::create({
@@ -188,14 +190,14 @@ boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::Outcome<PspHintsData>::fail(internal(which + ": " + made.error.value_or("")));
+    return boxpp::StorageResult<PspHintsData>::fail(boxpp::StorageFault::Corrupt, which + ": " + made.error.value_or(""));
   }
 
-  return boxpp::Outcome<PspHintsData>::of(*made.model);
+  return boxpp::StorageResult<PspHintsData>::of(*made.model);
 }
 
 template<typename Row>
-boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
+boxpp::StorageResult<CountryTaxData> countryTaxOf(const Row& row)
 {
   const std::optional<billing_api::CountryId> country = strongFromColumn<billing_api::CountryId>(static_cast<std::uint32_t>(row.countryId.value()));
   const std::optional<billing_api::Currency> currency = enumFromColumn<billing_api::Currency>(row.currencyId.value());
@@ -203,8 +205,9 @@ boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
   const std::optional<billing_api::TaxRatio> ratio    = strongFromColumn<billing_api::TaxRatio>(static_cast<double>(row.ratio.value()));
   if (row.countryId.value() < 0 || row.countryId.value() > static_cast<std::int64_t>(UINT32_MAX) || !country || !currency || !type || !ratio)
   {
-    return boxpp::Outcome<CountryTaxData>::fail(
-      internal("country_tax row (" + std::to_string(row.countryId.value()) + ", " + std::to_string(row.taxTypeId.value()) + ") breaks its model"));
+    return boxpp::StorageResult<CountryTaxData>::fail(boxpp::StorageFault::Corrupt,
+                                                      "country_tax row (" + std::to_string(row.countryId.value()) + ", " +
+                                                        std::to_string(row.taxTypeId.value()) + ") breaks its model");
   }
 
   const boxpp::CreateResult<CountryTaxData> made = CountryTaxDataValidator::create({
@@ -215,14 +218,14 @@ boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::Outcome<CountryTaxData>::fail(internal("country_tax row: " + made.error.value_or("")));
+    return boxpp::StorageResult<CountryTaxData>::fail(boxpp::StorageFault::Corrupt, "country_tax row: " + made.error.value_or(""));
   }
 
-  return boxpp::Outcome<CountryTaxData>::of(*made.model);
+  return boxpp::StorageResult<CountryTaxData>::of(*made.model);
 }
 
 template<typename Row>
-boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
+boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
 {
   const std::optional<billing_api::PlayerPaymentMethodId> id = strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.id.value()));
   const std::optional<billing_api::PlayerId> player =
@@ -235,7 +238,8 @@ boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   const std::optional<billing_api::PaymentMethodStatus> status = enumFromColumn<billing_api::PaymentMethodStatus>(row.paymentMethodStatusId.value());
   if (!id || !player || !psp || !data || (!accountText.empty() && !account) || !status)
   {
-    return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + " breaks its model"));
+    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Corrupt,
+                                                               "player_payment_method row " + std::to_string(row.id.value()) + " breaks its model");
   }
 
   const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create({
@@ -249,15 +253,15 @@ boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::Outcome<PlayerPaymentMethodData>::fail(
-      internal("player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
+    return boxpp::StorageResult<PlayerPaymentMethodData>::fail(boxpp::StorageFault::Corrupt,
+                                                               "player_payment_method row " + std::to_string(row.id.value()) + ": " + made.error.value_or(""));
   }
 
-  return boxpp::Outcome<PlayerPaymentMethodData>::of(*made.model);
+  return boxpp::StorageResult<PlayerPaymentMethodData>::of(*made.model);
 }
 
 template<typename Row>
-boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
+boxpp::StorageResult<KycCardData> kycCardOf(const Row& row)
 {
   const std::string verification                     = std::string(row.verificationId.value());
   const std::optional<billing_api::ExternalRefId> id = strongFromColumn<billing_api::ExternalRefId>(verification);
@@ -269,7 +273,7 @@ boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
     row.ibanMask.is_null() ? std::nullopt : strongFromColumn<billing_api::PaymentAccount>(std::string(row.ibanMask.value()));
   if (!id || !player || (!row.cardMask.is_null() && !cardMask) || (!row.ibanMask.is_null() && !iban))
   {
-    return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "' breaks its model"));
+    return boxpp::StorageResult<KycCardData>::fail(boxpp::StorageFault::Corrupt, "kyc_aml_card row '" + verification + "' breaks its model");
   }
 
   const boxpp::CreateResult<KycCardData> made = KycCardDataValidator::create({
@@ -281,45 +285,45 @@ boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
   });
   if (!made.model)
   {
-    return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "': " + made.error.value_or("")));
+    return boxpp::StorageResult<KycCardData>::fail(boxpp::StorageFault::Corrupt, "kyc_aml_card row '" + verification + "': " + made.error.value_or(""));
   }
 
-  return boxpp::Outcome<KycCardData>::of(*made.model);
+  return boxpp::StorageResult<KycCardData>::of(*made.model);
 }
 
 template<typename Data, typename Result, typename Read>
-boxpp::Outcome<std::vector<Data>> allOf(Result& result, const Read& read)
+boxpp::StorageResult<std::vector<Data>> allOf(Result& result, const Read& read)
 {
   std::vector<Data> rows;
   for (const auto& row : result)
   {
-    boxpp::Outcome<Data> data = read(row);
+    boxpp::StorageResult<Data> data = read(row);
     if (!data.ok())
     {
-      return boxpp::Outcome<std::vector<Data>>::fail(*data.failure);
+      return boxpp::StorageResult<std::vector<Data>>::fail(boxpp::failureOf(data));
     }
 
     rows.push_back(std::move(*data.value));
   }
 
-  return boxpp::Outcome<std::vector<Data>>::of(std::move(rows));
+  return boxpp::StorageResult<std::vector<Data>>::of(std::move(rows));
 }
 
 template<typename Data, typename Result, typename Read>
-boxpp::Outcome<std::optional<Data>> firstOf(Result& result, const Read& read)
+boxpp::StorageResult<std::optional<Data>> firstOf(Result& result, const Read& read)
 {
   for (const auto& row : result)
   {
-    boxpp::Outcome<Data> data = read(row);
+    boxpp::StorageResult<Data> data = read(row);
     if (!data.ok())
     {
-      return boxpp::Outcome<std::optional<Data>>::fail(*data.failure);
+      return boxpp::StorageResult<std::optional<Data>>::fail(boxpp::failureOf(data));
     }
 
-    return boxpp::Outcome<std::optional<Data>>::of(std::move(*data.value));
+    return boxpp::StorageResult<std::optional<Data>>::of(std::move(*data.value));
   }
 
-  return boxpp::Outcome<std::optional<Data>>::of(std::nullopt);
+  return boxpp::StorageResult<std::optional<Data>>::of(std::nullopt);
 }
 
 } // namespace billing::storage

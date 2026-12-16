@@ -66,9 +66,8 @@ Failure asFailure(const StorageFailure& storageFailure) noexcept
   {
     case StorageFault::Failed:
     case StorageFault::Retryable:
-      return unavailable(storageFailure.message(), code);
     case StorageFault::Duplicate:
-      return conflict(storageFailure.message(), code);
+      return unavailable(storageFailure.message(), code);
     case StorageFault::ConcurrencyViolation:
     case StorageFault::Corrupt:
     case StorageFault::Rejected:

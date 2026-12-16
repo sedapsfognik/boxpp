@@ -90,7 +90,7 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
   const boxpp::Outcome<PspAnswer> approved = billing.storage().write<PspAnswer>(
     [&billing, &uuid, &comment](BillingTx& tx) -> boxpp::Outcome<PspAnswer>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
       if (!latest.ok())
       {
         return boxpp::Outcome<PspAnswer>::fail(*latest.failure);
@@ -120,7 +120,7 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
         return answer;
       }
 
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> credited = tx.latestRow(uuid);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> credited = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRow(uuid));
       if (!credited.ok())
       {
         return boxpp::Outcome<PspAnswer>::fail(*credited.failure);

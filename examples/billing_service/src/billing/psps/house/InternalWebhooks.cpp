@@ -58,7 +58,7 @@ boxpp::Outcome<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& tx, con
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(billing::internal("an Internal payment method breaks its model: " + method.error.value_or("")));
   }
 
-  return tx.savePaymentMethodByData(*method.model);
+  return boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethodByData(*method.model));
 }
 
 /// The approved row's money as a notice's delta.
@@ -120,7 +120,8 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid.value);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid.value));
       if (!latest.ok())
       {
         return latest.failure;

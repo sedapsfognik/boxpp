@@ -121,7 +121,7 @@ std::map<std::string, std::string> formOf(const InterkassaWithdrawRequest& reque
 /// The provider's hints rows' currencies (today's ExchangeCalculator::getPspCurrencies).
 boxpp::Outcome<std::vector<billing_api::Currency>> pspCurrencies(BillingTx& tx) noexcept
 {
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::InterKassa);
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(billing_api::PspId::InterKassa));
   if (!hints.ok())
   {
     return boxpp::Outcome<std::vector<billing_api::Currency>>::fail(*hints.failure);
@@ -168,7 +168,7 @@ std::optional<boxpp::Failure> checkCurrencies(BillingService& billing) noexcept
 /// rounded up, plus the flat fee).
 boxpp::Outcome<std::int64_t> feeOf(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::Outcome<std::optional<PspData>> psp = billing.storage().psp(billing_api::PspId::InterKassa);
+  const boxpp::Outcome<std::optional<PspData>> psp = boxpp::Outcome<std::optional<PspData>>::of(billing.storage().psp(billing_api::PspId::InterKassa));
   if (!psp.ok())
   {
     return boxpp::Outcome<std::int64_t>::fail(*psp.failure);

@@ -156,7 +156,7 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
 
   if (service == billing_api::PayplaceService::PaymentCardUahHpp)
   {
-    const boxpp::Outcome<std::vector<KycCardData>> cards = tx.kycCards(profile.player_id());
+    const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(profile.player_id()));
     if (!cards.ok())
     {
       return boxpp::Outcome<PayplaceMatch>::fail(*cards.failure);
@@ -398,7 +398,7 @@ boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
   if (!latest.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);

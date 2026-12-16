@@ -53,7 +53,7 @@ TEST(StorageResultTest, EachFaultIsAnsweredAsItsFailureKind)
 {
   EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Failed, "x")).kind(), boxpp::FailureKind::Unavailable);
   EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Retryable, "x")).kind(), boxpp::FailureKind::Unavailable);
-  EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Duplicate, "x")).kind(), boxpp::FailureKind::Conflict);
+  EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Duplicate, "x")).kind(), boxpp::FailureKind::Unavailable);
   EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::ConcurrencyViolation, "x")).kind(), boxpp::FailureKind::Internal);
   EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Corrupt, "x")).kind(), boxpp::FailureKind::Internal);
   EXPECT_EQ(boxpp::asFailure(boxpp::storageFailure(boxpp::StorageFault::Rejected, "x")).kind(), boxpp::FailureKind::Internal);

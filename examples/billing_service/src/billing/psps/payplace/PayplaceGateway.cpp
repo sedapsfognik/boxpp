@@ -168,7 +168,8 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
   const boxpp::Outcome<PaymentTransactionData> requested = billing_.storage().read<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> row =
+        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(context.requested_row_id()));
       if (!row.ok())
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
@@ -190,7 +191,7 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
   const boxpp::Outcome<PspData> pspRow = billing_.storage().read<PspData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PspData>
     {
-      const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp_);
+      const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp_));
       if (!hints.ok())
       {
         return boxpp::Outcome<PspData>::fail(*hints.failure);
@@ -202,7 +203,7 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
       }
 
-      const boxpp::Outcome<std::optional<PspData>> row = tx.psp(psp_);
+      const boxpp::Outcome<std::optional<PspData>> row = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(psp_));
       if (!row.ok())
       {
         return boxpp::Outcome<PspData>::fail(*row.failure);
@@ -426,7 +427,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
   {
     // matchWithdrawalAndDepositCard (BasePp.cpp:113-127). TODO(billing): today's query doesn't skip archived KYC
     // cards (bug B30); BillingTx::kycCards reads what it reads; kept.
-    const boxpp::Outcome<std::vector<KycCardData>> cards = tx.kycCards(context.profile().player_id());
+    const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(context.profile().player_id()));
     if (!cards.ok())
     {
       return boxpp::Outcome<PspAnswer>::fail(*cards.failure);
@@ -445,7 +446,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
     }
   }
 
-  const boxpp::Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp_);
+  const boxpp::Outcome<std::vector<PspHintsData>> hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp_));
   if (!hints.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*hints.failure);
@@ -456,7 +457,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
   }
 
-  const boxpp::Outcome<std::optional<PspData>> pspRow = tx.psp(psp_);
+  const boxpp::Outcome<std::optional<PspData>> pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(psp_));
   if (!pspRow.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);
@@ -496,7 +497,8 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
     return conversionFailed("failed to get traffic country id for the player id " + std::to_string(playerId));
   }
 
-  const boxpp::Outcome<std::vector<CountryTaxData>> taxes = tx.countryTaxes(psp_, *context.profile().traffic_country_id());
+  const boxpp::Outcome<std::vector<CountryTaxData>> taxes =
+    boxpp::Outcome<std::vector<CountryTaxData>>::of(tx.countryTaxes(psp_, *context.profile().traffic_country_id()));
   if (!taxes.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*taxes.failure);
@@ -639,8 +641,9 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
 
 boxpp::Outcome<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
 {
-  const std::string uuidText                                         = std::string(transactionUuid.value());
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
+  const std::string uuidText = std::string(transactionUuid.value());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(transactionUuid));
   if (!latest.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*latest.failure);

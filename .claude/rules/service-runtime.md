@@ -211,8 +211,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
   `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
   COMMIT): `of()` or `fail(…)`, checked with `ok()`. The service turns it into its Outcome in one line,
-  `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed
-  and Retryable Unavailable, Duplicate Conflict, ConcurrencyViolation and Corrupt Internal, the fault
+  `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed,
+  Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and Rejected Internal, the fault
   the code.
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
   connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()`, `commit()` /

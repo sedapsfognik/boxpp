@@ -136,7 +136,7 @@ boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const BillingService& billing,
   const boxpp::Outcome<PspAnswer> paid = billing.storage().write<PspAnswer>(
     [&billing, &request, &uuid, &response](BillingTx& tx) -> boxpp::Outcome<PspAnswer>
     {
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
       if (!latest.ok())
       {
         return boxpp::Outcome<PspAnswer>::fail(*latest.failure);
@@ -153,7 +153,8 @@ boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const BillingService& billing,
         return boxpp::Outcome<PspAnswer>::fail(*refused);
       }
 
-      const boxpp::Outcome<std::optional<PaymentTransactionData>> original = tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> original =
+        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer));
       if (!original.ok())
       {
         return boxpp::Outcome<PspAnswer>::fail(*original.failure);

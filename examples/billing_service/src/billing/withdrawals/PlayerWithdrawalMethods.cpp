@@ -18,10 +18,10 @@ namespace billing::withdrawals
 
 boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> newestFirst = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.playerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
-    std::nullopt);
+    std::nullopt));
   if (!newestFirst.ok())
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*newestFirst.failure);
@@ -44,7 +44,8 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
       continue;
     }
 
-    const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
+    const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method =
+      boxpp::Outcome<std::optional<PlayerPaymentMethodData>>::of(tx.paymentMethod(*row.player_payment_method_id()));
     if (!method.ok())
     {
       return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*method.failure);
@@ -62,14 +63,14 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> loadMandatoryMethods(BillingTx& tx
 boxpp::Outcome<std::vector<WithdrawalMethod>>
 loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
-  const boxpp::Outcome<std::vector<PaymentTransactionData>> deposits =
-    tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> deposits = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
+    tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
   if (!deposits.ok())
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*deposits.failure);
   }
 
-  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
+  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = boxpp::Outcome<std::vector<PlayerPaymentMethodData>>::of(tx.paymentMethods(player));
   if (!methods.ok())
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*methods.failure);

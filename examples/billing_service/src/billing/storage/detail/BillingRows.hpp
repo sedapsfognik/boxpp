@@ -10,13 +10,13 @@
 #include <optional>
 #include <vector>
 
-#include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
 
 namespace billing::storage
 {
 
 // sqlpp11 rows of the `billing` tables as their generated models, through the models' validators. A
-// row its model refuses (a bug, or a write around billing) is an Internal failure. Called only from
+// row its model refuses (a bug, or a write around billing) is a Corrupt storage failure. Called only from
 // inside BillingTx's queries (boxpp::SqlTransaction::run), which catch what sqlpp11 throws.
 
 /// A text column that may be NULL, as an optional strong type (NULL or a value the type refuses).
@@ -28,30 +28,30 @@ template<typename Strong, typename Field>
 std::optional<Strong> optionalText(const Field& field, bool& broken);
 
 template<typename Row>
-boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row);
+boxpp::StorageResult<PaymentTransactionData> paymentTransactionOf(const Row& row);
 
 template<typename Row>
-boxpp::Outcome<PspData> pspOf(const Row& row);
+boxpp::StorageResult<PspData> pspOf(const Row& row);
 
 template<typename Row>
-boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row);
+boxpp::StorageResult<PspHintsData> pspHintsOf(const Row& row);
 
 template<typename Row>
-boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row);
+boxpp::StorageResult<CountryTaxData> countryTaxOf(const Row& row);
 
 template<typename Row>
-boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row);
+boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row);
 
 template<typename Row>
-boxpp::Outcome<KycCardData> kycCardOf(const Row& row);
+boxpp::StorageResult<KycCardData> kycCardOf(const Row& row);
 
 /// Every row of a result through `read`, in its order; the first broken row fails them all.
 template<typename Data, typename Result, typename Read>
-boxpp::Outcome<std::vector<Data>> allOf(Result& result, const Read& read);
+boxpp::StorageResult<std::vector<Data>> allOf(Result& result, const Read& read);
 
 /// The first row of a result through `read`, std::nullopt when there is none.
 template<typename Data, typename Result, typename Read>
-boxpp::Outcome<std::optional<Data>> firstOf(Result& result, const Read& read);
+boxpp::StorageResult<std::optional<Data>> firstOf(Result& result, const Read& read);
 
 } // namespace billing::storage
 

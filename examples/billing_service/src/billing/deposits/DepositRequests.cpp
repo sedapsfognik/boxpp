@@ -24,6 +24,9 @@
 #include <string>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -148,9 +151,9 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(BillingService& billing,
   return billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      if (const std::optional<boxpp::Failure> locked = tx.lockPlayerDeposits(player))
+      if (const boxpp::StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*locked);
+        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::asFailure(boxpp::failureOf(locked)));
       }
 
       // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400

@@ -18,7 +18,7 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
                                                         billing_api::UpdateBalanceReason reason,
                                                         const std::string& comment) noexcept
 {
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> original = tx.rowById(requestRowId);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> original = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.rowById(requestRowId));
   if (!original.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*original.failure);
@@ -34,7 +34,8 @@ boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
 
   // Lock the payment before checking the transition, so an approval can't race the cancel into
   // returning money already paid out (today's FOR UPDATE).
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(request.uuid());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest =
+    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(request.uuid()));
   if (!latest.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);

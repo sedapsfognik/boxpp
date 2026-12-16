@@ -53,7 +53,7 @@ std::optional<boxpp::Failure> saveAccount(BillingTx& tx, billing_api::PspId psp,
     return std::nullopt;
   }
 
-  const boxpp::Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
+  const boxpp::Outcome<PlayerPaymentMethodData> saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
   return saved.ok() ? std::nullopt : saved.failure;
 }
 
@@ -80,7 +80,7 @@ std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerI
   }
 
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const boxpp::Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
+  const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
   if (!cards.ok())
   {
     return cards.failure;
@@ -135,7 +135,7 @@ std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerI
 
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
   const std::string ibanMask                           = maskedIban(iban);
-  const boxpp::Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
+  const boxpp::Outcome<std::vector<KycCardData>> cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
   if (!cards.ok())
   {
     return cards.failure;
