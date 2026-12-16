@@ -35,7 +35,7 @@ PostingOutcome outcome(const PostingResult result, const std::string& why, const
 
 PostingOutcome storageOutcome(const boxpp::StorageFailure& failure) noexcept
 {
-  return outcome(failure.fault() == boxpp::StorageFault::Retryable ? PostingResult::RetryTransaction : PostingResult::Unavailable, failure.message().value());
+  return outcome(failure.fault() == boxpp::StorageFault::Retryable ? PostingResult::RetryTransaction : PostingResult::Unavailable, failure.message());
 }
 
 } // namespace ledger
