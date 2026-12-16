@@ -69,5 +69,6 @@ requested in the base currency, and the migrations seed Payplace's hints in UAH 
 ## Results
 
 The runs of 2026-12-16 on DigitalOcean, what limits billing and what the runs found:
-`docs/HANDOVER.md`, "End-to-end and load test". In short: billing stays correct to 25 flows/s and holds p99 < 1 s to
-~10 flows/s (~70 requests/s) on staging; the ledger, both databases and the emulator are never the limit.
+`docs/HANDOVER.md`, "End-to-end and load test". In short: with boxpp's RabbitMQ publish race fixed (PR #28), billing
+holds p99 < 1 s to ~20 flows/s (~140 requests/s) on staging and stays correct to 30; the ledger, both databases and the
+emulator are never the limit.

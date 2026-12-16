@@ -84,7 +84,16 @@ polls of billing and the ledger included. Capacity is the highest rate where eve
 | 20 | 142 | 100 % | 134 ms / 1.51 s | 1.18 s | 1.06 s | 1.09 / 2.98 s | 6 ms |
 | 25 (16 threads) | 101 | 99.0 % | 4.6 / 14.2 s | 14.1 s | 1.48 s | collapse: /health timed out, pods taken out | 6 ms |
 
-- **Billing's capacity on this staging: ~10 flows/s (~70 requests/s) at p99 < 1 s**; it stays correct to 25 flows/s.
+With F6 fixed (boxpp PR #28, billing image ff2ae8b; the same settings), the same runs:
+
+| Flows/s | Requests/s | Checks | Deposit p50 / p99 | Withdrawal p99 | Approval p99 | Deposit settled p50 / p99 | Events delivered / received |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **20** | **141** | **100 %** | **95 / 657 ms** | **598 ms** | **495 ms** | 0.92 / 1.93 s | 26 680 / 26 680 |
+| 30 | 211 | 99.99 % (one payment settled after 30 s) | 356 ms / 1.80 s | 1.48 s | 1.14 s | 1.31 / 3.05 s | — |
+| 40 | 130 (falling behind) | 99.77 % | 6.6 / 21.5 s | 19.8 s | 4.5 s | collapse | — |
+
+- **Billing's capacity on this staging: ~20 flows/s (~140 requests/s) at p99 < 1 s with F6 fixed** (~10 flows/s
+  before: the race cost latency as well as events); it stays correct to 30 flows/s and collapses at 40.
 - **The ledger is not the limit**: billing's postings reach it 5-6 ms after billing's commit at every rate, and its
   balance reads stay at 4-9 ms median (it took ~640 requests/s of its own load test on the same database).
 - **Nor are the databases, billing's CPU or the emulator**: billing's statements run in under 2 ms each and no session
@@ -114,7 +123,7 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
   times per flow and a deposit request makes ~30-40 database round trips (60-86 ms on DigitalOcean at idle, of which the
   statements' own execution is under 2 ms). Delivering a commit's calls in one transaction, or publishing the events
   before marking them, would cut a third of the commits and most of a deposit's latency.
-- **F6 (critical, boxpp) — `RmqClient::publish` is called from every request thread with no synchronisation**, while
+- **F6 (critical, boxpp; fixed in PR #28, the owner's go-ahead 2026-12-16) — `RmqClient::publish` is called from every request thread with no synchronisation**, while
   AMQP-CPP's channel belongs to its libevent loop thread. Under load the frames interleave: RabbitMQ closes the connection
   (`UNEXPECTED_FRAME - expected content header for class 60`, once per billing pod within minutes at 10-25 flows/s), and
   with F2 the pod never reconnects and its outbox marks every later event `Delivered`: 71 997 events marked delivered,
@@ -161,7 +170,7 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
 - Q9 (L9) Keep billing's staging database after the load test, or destroy it?
 - Q10 (F5) Per-stage timing of a request in boxpp (the handler's calls to its database, clients and outbox), to find where
   billing's time goes under load: a log line per slow request, or metrics?
-- Q11 (F6) Fix the RabbitMQ publish race in boxpp now (it loses events and is undefined behaviour), with reconnects (F2)?
+- Q11 (F6, done: PR #28) The RabbitMQ publish race is fixed; reconnecting after a closed connection (F2) is still open.
 
 ## Moving the data
 
