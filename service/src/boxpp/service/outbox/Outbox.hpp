@@ -8,9 +8,9 @@
 #include <vector>
 
 #include <boxpp/service/Outcome.hpp>
-#include <boxpp/service/databases/PostgresConnectionGuard.hpp>
 #include <boxpp/service/outbox/OutboxDelivery.hpp>
 #include <boxpp/service/outbox/OutboxSender.hpp>
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <settings/OutboxSettings.hpp>
 
 namespace boxpp
@@ -33,14 +33,15 @@ class SqlTransaction;
 class Outbox
 {
 public:
-  /// Lends a connection of the database whose boxpp_outbox holds the calls: empty when it isn't connected.
-  using Lender = std::function<std::optional<PostgresConnectionGuard>()>;
-
   /// The calls of `service` in the database `lend` borrows from (`database` names it in failures:
   /// "postgres 'billing'"), sent through `senders` (one per client the service calls at least once; each
   /// RabbitMQ connection's publishes have theirs already), which outlive the outbox. Registers the retry
   /// job on the service's chron scheduler: built in the written class's constructor, before start().
-  Outbox(BaseService& service, std::string database, Lender lend, const OutboxSettings& settings, const std::vector<const OutboxSender*>& senders) noexcept;
+  Outbox(BaseService& service,
+         std::string database,
+         PostgresConnectionGuard::Lender lend,
+         const OutboxSettings& settings,
+         const std::vector<const OutboxSender*>& senders) noexcept;
   Outbox(const Outbox&)            = delete;
   Outbox& operator=(const Outbox&) = delete;
   ~Outbox() noexcept               = default;
@@ -59,7 +60,7 @@ private:
 
   BaseService& service_;
   const std::string database_;
-  const Lender lend_;
+  const PostgresConnectionGuard::Lender lend_; // the database whose boxpp_outbox holds the calls
   std::vector<std::unique_ptr<OutboxSender>> rmqSenders_;
   OutboxDelivery delivery_;
 };

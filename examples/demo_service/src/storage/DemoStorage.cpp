@@ -11,7 +11,6 @@
 #include "db/notes.h"
 
 #include <cstdint>
-#include <exception>
 #include <functional>
 #include <optional>
 #include <string>
@@ -22,9 +21,12 @@
 #include <boxpp/service/databases/MysqlClient.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/databases/RedisClient.hpp>
-#include <boxpp/service/databases/SqlTransaction.hpp>
+#include <boxpp/service/storage/StorageFailures.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/mysql/GuardedMysql.hpp>
+#include <boxpp/service/storage/postgres/LentConnection.hpp>
 #include <boxpp/service/storage/postgres/PostgresRows.hpp>
+#include <boxpp/service/storage/redis/GuardedRedis.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <spdlog/spdlog.h>
 #include <sqlpp11/sqlpp11.h>
@@ -44,25 +46,6 @@ const std::string countersDatabase = "redis 'cache'";
 const std::string heartbeatsKey  = "demo:heartbeats";
 const std::string notesStoredKey = "demo:notes_stored";
 
-/// `query` on a connection borrowed from the `notes` database, through a SqlTransaction (boxpp's one
-/// catch of sqlpp11); Failed when the database isn't connected.
-template<typename T>
-boxpp::StorageResult<T> inNotes(DemoServiceBase& service, const std::function<boxpp::StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
-{
-  std::optional<boxpp::PostgresConnectionGuard> guard = service.notesPostgres().acquireConnection();
-  if (!guard)
-  {
-    return boxpp::StorageResult<T>::fail(boxpp::StorageFault::Failed, notesDatabase + " is not connected");
-  }
-
-  boxpp::SqlTransaction sql(std::move(*guard), notesDatabase);
-  return sql.run<T>(
-    [&sql, &query]
-    {
-      return query(sql.connection());
-    });
-}
-
 /// A note list read through its validator from a result.
 template<typename Rows>
 boxpp::StorageResult<NoteList> noteListFrom(Rows&& rows)
@@ -75,10 +58,11 @@ boxpp::StorageResult<NoteList> noteListFrom(Rows&& rows)
 
 /// INSERTs the note with a new public id into the `notes` database and reads it back: its id and
 /// created_at are the database's.
-boxpp::StorageResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRequest& request) noexcept
+boxpp::StorageResult<Note> storeNote(const boxpp::PostgresConnectionGuard::Lender& notesLender, const CreateNoteRequest& request) noexcept
 {
-  return inNotes<Note>(
-    service,
+  return boxpp::onLentConnection<Note>(
+    notesDatabase,
+    notesLender,
     [&request](sqlpp::postgresql::connection& connection)
     {
       const db::notes::Notes notes{};
@@ -117,47 +101,49 @@ boxpp::StorageResult<void> auditCreated(DemoServiceBase& service, const std::str
   std::optional<boxpp::MysqlConnectionGuard> connection = service.auditMysql().acquireConnection();
   if (!connection)
   {
-    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, auditDatabase + " is not connected");
+    return boxpp::StorageResult<void>::fail(boxpp::notConnected(auditDatabase));
   }
 
-  try // nothrow: sqlpp11
-  {
-    const db::audit::NoteAudit audit{};
-    (**connection)(sqlpp::insert_into(audit).set(audit.notePublicId = publicId, audit.action = "created"));
-    return boxpp::StorageResult<void>::of();
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::StorageResult<void>::fail(boxpp::StorageFault::Failed, auditDatabase + ": " + error.what());
-  }
+  sqlpp::mysql::connection& audit = **connection;
+  return boxpp::guardedMysql<void>(auditDatabase,
+                                   audit,
+                                   [&audit, &publicId]
+                                   {
+                                     const db::audit::NoteAudit noteAudit{};
+                                     audit(sqlpp::insert_into(noteAudit).set(noteAudit.notePublicId = publicId, noteAudit.action = "created"));
+                                     return boxpp::StorageResult<void>::of();
+                                   });
 }
 
 /// Adds one to the counter `key` in the `cache` Redis (INCR) and reads its new value into a
 /// CounterData.
 boxpp::StorageResult<CounterData> increment(DemoServiceBase& service, const std::string& key) noexcept
 {
-  try // nothrow: redis++
-  {
-    const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
-    const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
-    return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
-                      : boxpp::StorageResult<CounterData>::fail(boxpp::corrupt(key, made.error.value_or("refused")));
-  }
-  catch (const std::exception& error)
-  {
-    return boxpp::StorageResult<CounterData>::fail(boxpp::StorageFault::Failed, countersDatabase + ": " + error.what());
-  }
+  return boxpp::guardedRedis<CounterData>(countersDatabase,
+                                          [&service, &key]
+                                          {
+                                            const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
+                                            const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
+                                            return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
+                                                              : boxpp::StorageResult<CounterData>::fail(boxpp::corrupt(key, made.error.value_or("refused")));
+                                          });
 }
 
 } // namespace
 
-DemoStorage::DemoStorage(DemoServiceBase& service) noexcept : service_(service)
+DemoStorage::DemoStorage(DemoServiceBase& service) noexcept
+  : service_(service)
+  , notes_(
+      [&service]
+      {
+        return service.notesPostgres().acquireConnection();
+      })
 {
 }
 
 boxpp::StorageResult<Note> DemoStorage::createNote(const CreateNoteRequest& request) noexcept
 {
-  const boxpp::StorageResult<Note> stored = storeNote(service_, request);
+  const boxpp::StorageResult<Note> stored = storeNote(notes_, request);
   const Note* const note                  = boxpp::valueOf(stored);
   if (!note)
   {
@@ -178,34 +164,39 @@ boxpp::StorageResult<Note> DemoStorage::createNote(const CreateNoteRequest& requ
 
 boxpp::StorageResult<NoteList> DemoStorage::listNotes() noexcept
 {
-  return inNotes<NoteList>(service_,
-                           [](sqlpp::postgresql::connection& connection)
-                           {
-                             const db::notes::Notes notes{};
-                             return noteListFrom(connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
-                           });
+  return boxpp::onLentConnection<NoteList>(notesDatabase,
+                                           notes_,
+                                           [](sqlpp::postgresql::connection& connection)
+                                           {
+                                             const db::notes::Notes notes{};
+                                             return noteListFrom(
+                                               connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
+                                           });
 }
 
 boxpp::StorageResult<NoteList> DemoStorage::latestNotes(const std::uint32_t limit) noexcept
 {
-  return inNotes<NoteList>(service_,
-                           [limit](sqlpp::postgresql::connection& connection)
-                           {
-                             const db::notes::Notes notes{};
-                             return noteListFrom(
-                               connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
-                           });
+  return boxpp::onLentConnection<NoteList>(
+    notesDatabase,
+    notes_,
+    [limit](sqlpp::postgresql::connection& connection)
+    {
+      const db::notes::Notes notes{};
+      return noteListFrom(connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
+    });
 }
 
 boxpp::StorageResult<std::optional<Note>> DemoStorage::findNote(const boxpp::Uuid& publicId) noexcept
 {
-  return inNotes<std::optional<Note>>(service_,
-                                      [&publicId](sqlpp::postgresql::connection& connection)
-                                      {
-                                        const db::notes::Notes notes{};
-                                        return boxpp::firstModel<NoteValidator>(
-                                          connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value())), notesTable);
-                                      });
+  return boxpp::onLentConnection<std::optional<Note>>(notesDatabase,
+                                                      notes_,
+                                                      [&publicId](sqlpp::postgresql::connection& connection)
+                                                      {
+                                                        const db::notes::Notes notes{};
+                                                        return boxpp::firstModel<NoteValidator>(
+                                                          connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value())),
+                                                          notesTable);
+                                                      });
 }
 
 boxpp::StorageResult<CounterData> DemoStorage::countHeartbeat() noexcept

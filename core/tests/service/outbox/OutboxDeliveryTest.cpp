@@ -38,7 +38,7 @@ std::int64_t written(boxpp::test::MemoryOutboxStore& store, const std::string& c
   const boxpp::CreateResult<boxpp::NewOutboxCallData> call =
     boxpp::NewOutboxCallDataValidator::create(boxpp::NewOutboxCallData::Fields{client, "httpAdminPostDepositApprove", "{\"body\":[]}", key});
   EXPECT_TRUE(call.model);
-  const boxpp::Outcome<std::int64_t> id = store.add(*call.model);
+  const boxpp::StorageResult<std::int64_t> id = store.add(*call.model);
   EXPECT_TRUE(id.value);
   return id.value.value_or(0);
 }

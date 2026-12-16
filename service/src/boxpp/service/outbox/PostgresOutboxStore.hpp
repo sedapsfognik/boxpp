@@ -24,24 +24,27 @@ public:
   /// the transaction, SqlTransaction::commit).
   explicit PostgresOutboxStore(SqlTransaction& sql) noexcept;
 
-  std::optional<Failure> begin(std::chrono::milliseconds lockTimeout) noexcept override;
-  std::optional<Failure> commit() noexcept override;
+  StorageResult<void> begin(std::chrono::milliseconds lockTimeout) noexcept override;
+  StorageResult<void> commit() noexcept override;
   void rollback() noexcept override;
 
-  Outcome<std::int64_t> add(const NewOutboxCallData& call) noexcept override;
-  Outcome<std::vector<std::int64_t>> dueCalls(std::uint32_t limit) noexcept override;
-  Outcome<std::optional<OutboxCallData>> lockDeliverable(std::int64_t id) noexcept override;
-  std::optional<Failure> markDelivered(std::int64_t id) noexcept override;
-  std::optional<Failure> markRefused(std::int64_t id, const std::string& reason) noexcept override;
-  std::optional<Failure> markRetry(std::int64_t id, const std::string& error, std::chrono::milliseconds after) noexcept override;
+  StorageResult<std::int64_t> add(const NewOutboxCallData& call) noexcept override;
+  StorageResult<std::vector<std::int64_t>> dueCalls(std::uint32_t limit) noexcept override;
+  StorageResult<std::optional<OutboxCallData>> lockDeliverable(std::int64_t id) noexcept override;
+  StorageResult<void> markDelivered(std::int64_t id) noexcept override;
+  StorageResult<void> markRefused(std::int64_t id, const std::string& reason) noexcept override;
+  StorageResult<void> markRetry(std::int64_t id, const std::string& error, std::chrono::milliseconds after) noexcept override;
 
 private:
   /// One row of a result: each column's text, std::nullopt for SQL NULL.
   using Row = std::vector<std::optional<std::string>>;
 
   /// One statement, its `parameters` bound ($1, $2, …; std::nullopt is NULL): its rows, or its failure
-  /// named as SqlTransaction names one (Unavailable for a broken connection or a dead transaction).
-  Outcome<std::vector<Row>> query(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept;
+  /// as guardedPostgres names one, by its SQLSTATE: a broken connection or a lock timeout Failed, a
+  /// deadlock or a serialization failure Retryable, a unique violation Duplicate, any other Rejected.
+  StorageResult<std::vector<Row>> query(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept;
+  /// The same for a statement whose rows aren't read (an UPDATE).
+  StorageResult<void> execute(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept;
 
   SqlTransaction& sql_;
 };

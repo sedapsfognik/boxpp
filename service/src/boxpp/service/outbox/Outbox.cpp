@@ -8,6 +8,8 @@
 #include <boxpp/service/outbox/Outbox.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/outbox/RmqOutboxSender.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/LentConnection.hpp>
 #include <spdlog/spdlog.h>
 
 namespace boxpp
@@ -42,8 +44,11 @@ std::vector<const OutboxSender*> everySender(const std::vector<const OutboxSende
 
 } // namespace
 
-Outbox::Outbox(
-  BaseService& service, std::string database, Lender lend, const OutboxSettings& settings, const std::vector<const OutboxSender*>& senders) noexcept
+Outbox::Outbox(BaseService& service,
+               std::string database,
+               PostgresConnectionGuard::Lender lend,
+               const OutboxSettings& settings,
+               const std::vector<const OutboxSender*>& senders) noexcept
   : service_(service)
   , database_(std::move(database))
   , lend_(std::move(lend))
@@ -87,13 +92,13 @@ void Outbox::deliverAfterCommit(SqlTransaction& sql, const std::vector<std::int6
 
 Outcome<std::uint32_t> Outbox::deliverDue() const noexcept
 {
-  std::optional<PostgresConnectionGuard> guard = lend_ ? lend_() : std::nullopt;
-  if (!guard)
+  StorageResult<PostgresConnectionGuard> lent = lentConnection(database_, lend_);
+  if (!lent.value)
   {
-    return Outcome<std::uint32_t>::fail(unavailable(database_ + " is not connected"));
+    return Outcome<std::uint32_t>::fail(asFailure(failureOf(lent)));
   }
 
-  SqlTransaction sql(std::move(*guard), database_, *this);
+  SqlTransaction sql(std::move(*lent.value), database_, *this);
   PostgresOutboxStore store(sql);
   return delivery_.deliverDue(store, refusalHookIn(sql));
 }

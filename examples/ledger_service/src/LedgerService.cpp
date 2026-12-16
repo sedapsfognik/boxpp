@@ -58,25 +58,6 @@ LedgerOptions ledgerOptions(const std::uint32_t maxRetries) noexcept
                              "the ledger's options");
 }
 
-// A connection borrowed from a boxpp pool, for one storage transaction (or read): the guard it holds
-// returns the connection when the storage drops the lease. A pool that isn't connected lends
-// nothing: a Lease without a connection, which the storage answers as Failed.
-ledger::pg::Lease leaseConnection(boxpp::PostgresClient& database) noexcept
-{
-  std::optional<boxpp::PostgresConnectionGuard> guard = database.acquireConnection();
-  if (!guard)
-  {
-    return ledger::pg::Lease{};
-  }
-
-  const auto held                           = std::make_shared<boxpp::PostgresConnectionGuard>(std::move(*guard));
-  sqlpp::postgresql::connection& connection = **held;
-  return ledger::pg::Lease{
-    .connection = &connection,
-    .poolGuard  = held,
-  };
-}
-
 // The chart's errors, logged; true when there are none.
 bool chartIsValid(const ledger::Catalog* catalog) noexcept
 {
@@ -102,13 +83,13 @@ LedgerService::LedgerService(const LedgerSettings& settings) noexcept
   , storage_(std::make_shared<ledger::pg::PostgresStorage>(
       [this]() noexcept
       {
-        return leaseConnection(ledgerPostgres());
+        return ledgerPostgres().acquireConnection();
       },
       settings.db_lock_timeout()))
   , replica_(std::make_shared<ledger::pg::PostgresStorage>(
       [this]() noexcept
       {
-        return leaseConnection(ledgerReplicaPostgres());
+        return ledgerReplicaPostgres().acquireConnection();
       },
       settings.db_lock_timeout()))
   , ledger_(catalog_, storage_, ledgerOptions(settings.max_retries()))

@@ -14,7 +14,7 @@ namespace boxpp
 {
 
 /// What sqlpp11 threw, as the storage failure it is, the message naming the database
-/// ("postgres 'billing': …"): a broken connection Failed; a unique violation Duplicate; a deadlock or a
+/// ("postgres 'billing': …"): a broken or terminated connection Failed; a unique violation Duplicate; a deadlock or a
 /// serialization failure Retryable (the transaction is dead: retried whole, it may pass); a lock timeout
 /// Failed (the row stayed busy: answered at once, never queued again); any other statement error
 /// Rejected; anything else (the pool) Failed.
@@ -26,5 +26,16 @@ bool deadTransaction(const std::string& message) noexcept;
 
 /// A lock timeout (55P03): "canceling statement due to lock timeout".
 bool lockTimedOut(const std::string& message) noexcept;
+
+/// A connection the server ended (57P01 and its kin: "terminating connection due to administrator
+/// command") or that libpq lost ("server closed the connection unexpectedly", over SSL "SSL connection has
+/// been closed unexpectedly", "could not receive data from server"). sqlpp11 throws these as a plain
+/// sql_error, not a broken_connection.
+bool lostConnection(const std::string& message) noexcept;
+
+/// The fault of a statement that failed with PostgreSQL's error code `sqlState`, for code that reads it
+/// (libpq's PG_DIAG_SQLSTATE: the outbox store): 23505 Duplicate; 40P01, 40001 Retryable; 55P03 (a lock
+/// timeout) and the connection classes 08 and 57 Failed; anything else Rejected.
+StorageFault postgresFault(std::string_view sqlState) noexcept;
 
 } // namespace boxpp

@@ -21,16 +21,16 @@ namespace boxpp::test
 class MemoryOutboxStore final : public OutboxStore
 {
 public:
-  std::optional<Failure> begin(std::chrono::milliseconds lockTimeout) noexcept override;
-  std::optional<Failure> commit() noexcept override;
+  StorageResult<void> begin(std::chrono::milliseconds lockTimeout) noexcept override;
+  StorageResult<void> commit() noexcept override;
   void rollback() noexcept override;
 
-  Outcome<std::int64_t> add(const NewOutboxCallData& call) noexcept override;
-  Outcome<std::vector<std::int64_t>> dueCalls(std::uint32_t limit) noexcept override;
-  Outcome<std::optional<OutboxCallData>> lockDeliverable(std::int64_t id) noexcept override;
-  std::optional<Failure> markDelivered(std::int64_t id) noexcept override;
-  std::optional<Failure> markRefused(std::int64_t id, const std::string& reason) noexcept override;
-  std::optional<Failure> markRetry(std::int64_t id, const std::string& error, std::chrono::milliseconds after) noexcept override;
+  StorageResult<std::int64_t> add(const NewOutboxCallData& call) noexcept override;
+  StorageResult<std::vector<std::int64_t>> dueCalls(std::uint32_t limit) noexcept override;
+  StorageResult<std::optional<OutboxCallData>> lockDeliverable(std::int64_t id) noexcept override;
+  StorageResult<void> markDelivered(std::int64_t id) noexcept override;
+  StorageResult<void> markRefused(std::int64_t id, const std::string& reason) noexcept override;
+  StorageResult<void> markRetry(std::int64_t id, const std::string& error, std::chrono::milliseconds after) noexcept override;
 
   /// Moves the clock forward.
   void advance(std::chrono::milliseconds by) noexcept;

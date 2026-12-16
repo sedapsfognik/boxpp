@@ -2,11 +2,11 @@
 #include "generated/cpp/boxpp/OutboxCallDataValidator.hpp"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/detail/NumberText.hpp>
-#include <boxpp/service/Failures.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -38,16 +38,14 @@ PostgresOutboxStore::PostgresOutboxStore(SqlTransaction& sql) noexcept : sql_(sq
 {
 }
 
-std::optional<Failure> PostgresOutboxStore::begin(const std::chrono::milliseconds lockTimeout) noexcept
+StorageResult<void> PostgresOutboxStore::begin(const std::chrono::milliseconds lockTimeout) noexcept
 {
-  const StorageResult<void> begun = sql_.begin(lockTimeout);
-  return begun.ok() ? std::nullopt : std::optional<Failure>(asFailure(failureOf(begun)));
+  return sql_.begin(lockTimeout);
 }
 
-std::optional<Failure> PostgresOutboxStore::commit() noexcept
+StorageResult<void> PostgresOutboxStore::commit() noexcept
 {
-  const StorageResult<void> committed = sql_.commit();
-  return committed.ok() ? std::nullopt : std::optional<Failure>(asFailure(failureOf(committed)));
+  return sql_.commit();
 }
 
 void PostgresOutboxStore::rollback() noexcept
@@ -55,38 +53,41 @@ void PostgresOutboxStore::rollback() noexcept
   sql_.rollback();
 }
 
-Outcome<std::int64_t> PostgresOutboxStore::add(const NewOutboxCallData& call) noexcept
+StorageResult<std::int64_t> PostgresOutboxStore::add(const NewOutboxCallData& call) noexcept
 {
-  const Outcome<std::vector<Row>> inserted = query("INSERT INTO boxpp_outbox (client, endpoint, request, ordering_key) VALUES ($1, $2, $3, $4) RETURNING id",
-                                                   {call.client(), call.endpoint(), call.request(), call.ordering_key()});
-  if (!inserted.ok() || !inserted.value)
+  const StorageResult<std::vector<Row>> inserted =
+    query("INSERT INTO boxpp_outbox (client, endpoint, request, ordering_key) VALUES ($1, $2, $3, $4) RETURNING id",
+          {call.client(), call.endpoint(), call.request(), call.ordering_key()});
+  const std::vector<Row>* const rows = valueOf(inserted);
+  if (!rows)
   {
-    return Outcome<std::int64_t>::fail(inserted.failure.value_or(internal(sql_.database() + ": boxpp_outbox insert didn't run")));
+    return StorageResult<std::int64_t>::fail(failureOf(inserted));
   }
 
-  const Row* const row                     = firstOf(*inserted.value);
+  const Row* const row                     = firstOf(*rows);
   const std::optional<std::string> id      = row ? columnAt(*row, 0) : std::nullopt;
   const std::optional<std::int64_t> number = id ? detail::numberFromText<std::int64_t>(*id) : std::nullopt;
   if (!number)
   {
-    return Outcome<std::int64_t>::fail(internal(sql_.database() + ": boxpp_outbox insert returned no id"));
+    return StorageResult<std::int64_t>::fail(StorageFault::Corrupt, sql_.database() + ": boxpp_outbox insert returned no id");
   }
 
-  return Outcome<std::int64_t>::of(*number);
+  return StorageResult<std::int64_t>::of(*number);
 }
 
-Outcome<std::vector<std::int64_t>> PostgresOutboxStore::dueCalls(const std::uint32_t limit) noexcept
+StorageResult<std::vector<std::int64_t>> PostgresOutboxStore::dueCalls(const std::uint32_t limit) noexcept
 {
-  const Outcome<std::vector<Row>> due = query(std::string("SELECT o.id FROM boxpp_outbox o WHERE o.status = 'Pending' AND o.next_attempt_at <= now() AND ") +
-                                                kFirstOfItsKey + " ORDER BY o.id LIMIT $1",
-                                              {std::to_string(limit)});
-  if (!due.ok() || !due.value)
+  const StorageResult<std::vector<Row>> due = query(
+    std::string("SELECT o.id FROM boxpp_outbox o WHERE o.status = 'Pending' AND o.next_attempt_at <= now() AND ") + kFirstOfItsKey + " ORDER BY o.id LIMIT $1",
+    {std::to_string(limit)});
+  const std::vector<Row>* const rows = valueOf(due);
+  if (!rows)
   {
-    return Outcome<std::vector<std::int64_t>>::fail(due.failure.value_or(internal(sql_.database() + ": boxpp_outbox wasn't read")));
+    return StorageResult<std::vector<std::int64_t>>::fail(failureOf(due));
   }
 
   std::vector<std::int64_t> ids;
-  for (const Row& row : *due.value)
+  for (const Row& row : *rows)
   {
     const std::optional<std::string> id      = columnAt(row, 0);
     const std::optional<std::int64_t> number = id ? detail::numberFromText<std::int64_t>(*id) : std::nullopt;
@@ -96,25 +97,26 @@ Outcome<std::vector<std::int64_t>> PostgresOutboxStore::dueCalls(const std::uint
     }
   }
 
-  return Outcome<std::vector<std::int64_t>>::of(std::move(ids));
+  return StorageResult<std::vector<std::int64_t>>::of(std::move(ids));
 }
 
-Outcome<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(const std::int64_t id) noexcept
+StorageResult<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(const std::int64_t id) noexcept
 {
-  const Outcome<std::vector<Row>> locked =
+  const StorageResult<std::vector<Row>> locked =
     query(std::string("SELECT o.id, o.client, o.endpoint, o.request, o.ordering_key, o.attempts, o.last_error FROM boxpp_outbox o "
                       "WHERE o.id = $1 AND o.status = 'Pending' AND ") +
             kFirstOfItsKey + " FOR UPDATE SKIP LOCKED",
           {std::to_string(id)});
-  if (!locked.ok() || !locked.value)
+  const std::vector<Row>* const rows = valueOf(locked);
+  if (!rows)
   {
-    return Outcome<std::optional<OutboxCallData>>::fail(locked.failure.value_or(internal(sql_.database() + ": boxpp_outbox wasn't read")));
+    return StorageResult<std::optional<OutboxCallData>>::fail(failureOf(locked));
   }
 
-  const Row* const row = firstOf(*locked.value);
+  const Row* const row = firstOf(*rows);
   if (!row)
   {
-    return Outcome<std::optional<OutboxCallData>>::of(std::nullopt);
+    return StorageResult<std::optional<OutboxCallData>>::of(std::nullopt);
   }
 
   const std::optional<std::string> rowId            = columnAt(*row, 0);
@@ -126,7 +128,8 @@ Outcome<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(cons
   const std::optional<std::string> request          = columnAt(*row, 3);
   if (!idNumber || !attemptsNumber || !client || !endpoint || !request)
   {
-    return Outcome<std::optional<OutboxCallData>>::fail(internal(sql_.database() + ": boxpp_outbox row " + std::to_string(id) + " breaks its columns"));
+    return StorageResult<std::optional<OutboxCallData>>::fail(StorageFault::Corrupt,
+                                                              sql_.database() + ": boxpp_outbox row " + std::to_string(id) + " breaks its columns");
   }
 
   const CreateResult<OutboxCallData> call = OutboxCallDataValidator::create(OutboxCallData::Fields{
@@ -140,42 +143,45 @@ Outcome<std::optional<OutboxCallData>> PostgresOutboxStore::lockDeliverable(cons
   });
   if (!call.model)
   {
-    return Outcome<std::optional<OutboxCallData>>::fail(
-      internal(sql_.database() + ": boxpp_outbox row " + std::to_string(id) + ": " + call.error.value_or("refused")));
+    return StorageResult<std::optional<OutboxCallData>>::fail(
+      StorageFault::Corrupt, sql_.database() + ": boxpp_outbox row " + std::to_string(id) + ": " + call.error.value_or("refused"));
   }
 
-  return Outcome<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(*call.model));
+  return StorageResult<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(*call.model));
 }
 
-std::optional<Failure> PostgresOutboxStore::markDelivered(const std::int64_t id) noexcept
+StorageResult<void> PostgresOutboxStore::markDelivered(const std::int64_t id) noexcept
 {
-  return query("UPDATE boxpp_outbox SET status = $2, attempts = attempts + 1, last_error = NULL, delivered_at = now() WHERE id = $1",
-               {std::to_string(id), toStringStd(OutboxStatus::Delivered)})
-    .failure;
+  return execute("UPDATE boxpp_outbox SET status = $2, attempts = attempts + 1, last_error = NULL, delivered_at = now() WHERE id = $1",
+                 {std::to_string(id), toStringStd(OutboxStatus::Delivered)});
 }
 
-std::optional<Failure> PostgresOutboxStore::markRefused(const std::int64_t id, const std::string& reason) noexcept
+StorageResult<void> PostgresOutboxStore::markRefused(const std::int64_t id, const std::string& reason) noexcept
 {
-  return query("UPDATE boxpp_outbox SET status = $2, attempts = attempts + 1, last_error = $3 WHERE id = $1",
-               {std::to_string(id), toStringStd(OutboxStatus::Refused), reason})
-    .failure;
+  return execute("UPDATE boxpp_outbox SET status = $2, attempts = attempts + 1, last_error = $3 WHERE id = $1",
+                 {std::to_string(id), toStringStd(OutboxStatus::Refused), reason});
 }
 
-std::optional<Failure> PostgresOutboxStore::markRetry(const std::int64_t id, const std::string& error, const std::chrono::milliseconds after) noexcept
+StorageResult<void> PostgresOutboxStore::markRetry(const std::int64_t id, const std::string& error, const std::chrono::milliseconds after) noexcept
 {
-  return query(
-           "UPDATE boxpp_outbox SET attempts = attempts + 1, last_error = $2, next_attempt_at = now() + $3::bigint * interval '1 millisecond' WHERE id = $1",
-           {std::to_string(id), error, std::to_string(after.count())})
-    .failure;
+  return execute(
+    "UPDATE boxpp_outbox SET attempts = attempts + 1, last_error = $2, next_attempt_at = now() + $3::bigint * interval '1 millisecond' WHERE id = $1",
+    {std::to_string(id), error, std::to_string(after.count())});
 }
 
-Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const std::string& statement,
-                                                                          const std::vector<std::optional<std::string>>& parameters) noexcept
+StorageResult<void> PostgresOutboxStore::execute(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept
+{
+  const StorageResult<std::vector<Row>> done = query(statement, parameters);
+  return done.ok() ? StorageResult<void>::of() : StorageResult<void>::fail(failureOf(done));
+}
+
+StorageResult<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const std::string& statement,
+                                                                                const std::vector<std::optional<std::string>>& parameters) noexcept
 {
   PGconn* const connection = sql_.connection().native_handle();
   if (!connection)
   {
-    return Outcome<std::vector<Row>>::fail(unavailable(sql_.database() + " connection: none"));
+    return StorageResult<std::vector<Row>>::fail(StorageFault::Failed, sql_.database() + " connection: none");
   }
 
   std::vector<const char*> values;
@@ -194,11 +200,13 @@ Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const 
     const std::string message = result ? PQresultErrorMessage(result.get()) : PQerrorMessage(connection);
     if (PQstatus(connection) != CONNECTION_OK)
     {
-      return Outcome<std::vector<Row>>::fail(unavailable(sql_.database() + " connection: " + message));
+      return StorageResult<std::vector<Row>>::fail(StorageFault::Failed, sql_.database() + " connection: " + message);
     }
 
-    const bool busy = deadTransaction(message) || lockTimedOut(message);
-    return Outcome<std::vector<Row>>::fail(busy ? unavailable(sql_.database() + " busy: " + message) : internal(sql_.database() + ": " + message));
+    const char* const state  = result ? PQresultErrorField(result.get(), PG_DIAG_SQLSTATE) : nullptr;
+    const StorageFault fault = postgresFault(state ? std::string_view(state) : std::string_view());
+    const bool busy          = fault == StorageFault::Retryable || fault == StorageFault::Failed;
+    return StorageResult<std::vector<Row>>::fail(fault, sql_.database() + (busy ? " busy: " : ": ") + message);
   }
 
   std::vector<Row> rows;
@@ -215,7 +223,7 @@ Outcome<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(const 
     rows.push_back(std::move(columns));
   }
 
-  return Outcome<std::vector<Row>>::of(std::move(rows));
+  return StorageResult<std::vector<Row>>::of(std::move(rows));
 }
 
 } // namespace boxpp

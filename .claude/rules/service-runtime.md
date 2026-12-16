@@ -207,13 +207,20 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **A storage call answers a `boxpp::StorageResult<T>`** (`storage/StorageResult.hpp`, the library
   `boxpp_storage`, so a service's storage library links it without the runtime): the value, or a
   `boxpp::StorageFailure` — boxpp's own model (`service/spec/models/StorageFailure.yaml`), a
-  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt) and a message —
+  `StorageFault` (Failed, Retryable, Duplicate, ConcurrencyViolation, Corrupt, Rejected) and a message —
   built with `storageFailure(fault, message)` or `fail(fault, message)`, read with `valueOf` /
   `failureOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
   COMMIT): `of()` or `fail(…)`, checked with `ok()`. The service turns it into its Outcome in one line,
   `Outcome<T>::of(storageResult)`, the failure as `asFailure()` maps its fault (`Failures.hpp`): Failed,
   Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt and Rejected Internal, the fault
   the code.
+- **A storage borrows its connections through boxpp** (`storage/postgres/LentConnection.hpp`): its pool's
+  lender is a `PostgresConnectionGuard::Lender` (`[&] { return notesPostgres().acquireConnection(); }`, a
+  test's own pool), `lentConnection(database, lend)` takes a connection (Failed, `notConnected`, when there
+  is none; what lending throws is caught), `onLentConnection<T>(database, lend, query)` runs one read or
+  statement on it outside a transaction, and `SqlTransaction::outside<T>(lend, database, work)` gives the
+  work a SqlTransaction that never begins (billing's reads through `BillingTx`). A storage writes no lending
+  helper or "not connected" check of its own.
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
   connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()`, `commit()` /
   `rollback()`, rolled back if dropped open, every call a `StorageResult`; begun
@@ -233,8 +240,13 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **sqlpp11 is caught in one place: `boxpp::guardedPostgres<T>(database, work)`**
   (`storage/postgres/GuardedPostgres.hpp`, library `boxpp_storage_postgres`), which `SqlTransaction`
   and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the
-  database (`postgresFailure`): a broken connection or a lock timeout Failed, a deadlock or a
+  database (`postgresFailure`): a broken or terminated connection or a lock timeout Failed, a deadlock or a
   serialization failure Retryable, a unique violation Duplicate, any other refused statement Rejected.
+- **MySQL and Redis likewise**: `guardedMysql<T>(database, connection, work)` (`storage/mysql/`, library
+  `boxpp_storage_mysql`; the fault from the connection's `mysql_errno`: a duplicate key Duplicate, a
+  deadlock Retryable, a client error or a lock wait timeout Failed, another server error Rejected) and
+  `guardedRedis<T>(store, work)` (`storage/redis/`, `boxpp_storage_redis`: a reply error Rejected, an
+  aborted WATCH Retryable, the rest Failed). A storage has no `try` of its own.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
@@ -259,7 +271,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   registered by the Outbox's constructor; so `base.chron_enabled` governs it too): due calls, oldest
   first, `FOR UPDATE SKIP LOCKED`, one ordering key's calls in order, the backoff doubling up to
   `max_backoff`. A call never gives up on its own; past `loud_after` attempts each retry logs an error.
-  `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory).
+  `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory), a storage like any other:
+  every call answers a `StorageResult` (a failed statement by its SQLSTATE, `postgresFault`, the faults `guardedPostgres` gives).
 - **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
   none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
   `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,

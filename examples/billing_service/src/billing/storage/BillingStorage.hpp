@@ -22,8 +22,8 @@
 #include <vector>
 
 #include <boxpp/service/Outcome.hpp>
-#include <boxpp/service/databases/PostgresConnectionGuard.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/postgres/PostgresConnectionGuard.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace boxpp
@@ -46,15 +46,16 @@ namespace billing
 class BillingStorage
 {
 public:
-  /// Lends a connection from the pool: empty when the pool isn't connected.
-  using Lender = std::function<std::optional<boxpp::PostgresConnectionGuard>()>;
   /// The `events` RabbitMQ connection, which exists once the service started.
   using EventsConnection = std::function<boxpp::RmqClient&()>;
 
   /// Its transactions begin with the service's `outbox`, so a commit delivers the at-least-once calls they
   /// wrote (docs/proposals/OUTBOX.md): to `ledgerAdmin` and on `events`. `outbox` and `ledgerAdmin` are the
   /// service's and outlive the storage.
-  BillingStorage(Lender lender, const boxpp::Outbox& outbox, const billing_api::LedgerServiceAdminClient& ledgerAdmin, EventsConnection events) noexcept;
+  BillingStorage(boxpp::PostgresConnectionGuard::Lender lender,
+                 const boxpp::Outbox& outbox,
+                 const billing_api::LedgerServiceAdminClient& ledgerAdmin,
+                 EventsConnection events) noexcept;
 
   /// `work` in one transaction: committed when it returns a value, rolled back when it fails. Every
   /// statement waits at most 2 s for a lock (today's code waits forever; a request that can't get its
@@ -134,13 +135,11 @@ public:
   boxpp::StorageResult<std::vector<KycCardData>> kycCards(const billing_api::PlayerId& player) const noexcept;
 
 private:
-  std::optional<boxpp::PostgresConnectionGuard> lend() const noexcept;
-
   /// `work` on a connection of its own, outside a transaction: the reads above.
   template<class T>
   boxpp::StorageResult<T> readStored(const std::function<boxpp::StorageResult<T>(BillingTx&)>& work) const noexcept;
 
-  Lender lender_;
+  boxpp::PostgresConnectionGuard::Lender lender_;
   const boxpp::Outbox& outbox_;
   const billing_api::LedgerServiceAdminClient& ledgerAdmin_;
   EventsConnection events_;

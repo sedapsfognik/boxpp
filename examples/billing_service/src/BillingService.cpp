@@ -1,6 +1,7 @@
 #include "BillingService.hpp"
 
 #include "billing/psps/Registry.hpp"
+#include "billing/storage/BillingDatabase.hpp"
 #include "generated/cpp/models/BillingHealthValidator.hpp"
 
 #include <map>
@@ -31,7 +32,7 @@ BillingService::BillingService(const BillingSettings& settings) noexcept
   , ledgerVerdicts_()
   , ledgerAdminSender_(ledgerAdmin_, ledgerVerdicts_)
   , outbox_(*this,
-            "postgres 'billing'",
+            std::string(billing::billingDatabase),
             [this]() noexcept
             {
               return billingPostgres().acquireConnection();
