@@ -1,4 +1,4 @@
-#include "enums/DeliveryKindConversions.hpp"
+#include "enums/DeliveryTypeConversions.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -75,7 +75,7 @@ bool OutboxDelivery::deliver(OutboxStore& store, const std::int64_t id, const Re
     return false;
   }
 
-  return delivery.kind() == DeliveryKind::Delivered;
+  return delivery.type() == DeliveryType::Delivered;
 }
 
 ServiceResult<std::uint32_t> OutboxDelivery::deliverDue(OutboxStore& store, const RefusalHook& onRefused) const noexcept
@@ -131,13 +131,13 @@ std::optional<std::string>
 OutboxDelivery::record(OutboxStore& store, const OutboxCallData& call, const Delivery& delivery, const RefusalHook& onRefused) const noexcept
 {
   const std::uint32_t attempts = call.attempts() + 1;
-  const std::string reason     = delivery.reason().value_or(toStringStd(delivery.kind()));
-  if (delivery.kind() == DeliveryKind::Delivered)
+  const std::string reason     = delivery.reason().value_or(toStringStd(delivery.type()));
+  if (delivery.type() == DeliveryType::Delivered)
   {
     return whyNot(store.markDelivered(call.id()));
   }
 
-  if (delivery.kind() == DeliveryKind::Refused)
+  if (delivery.type() == DeliveryType::Refused)
   {
     spdlog::error("[outbox] {} refused after {} attempt(s): {}", callText(call), attempts, reason);
     if (const std::optional<std::string> notMarked = whyNot(store.markRefused(call.id(), reason)))

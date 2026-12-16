@@ -259,20 +259,20 @@ TEST(OutboxDeliveryTest, TheRetryJobTakesAtMostItsBatch)
 
 TEST(DeliveriesTest, TheDefaultVerdictComesFromTheStatus)
 {
-  EXPECT_EQ(boxpp::deliveryOf(200, std::nullopt).kind(), boxpp::DeliveryKind::Delivered);
-  EXPECT_EQ(boxpp::deliveryOf(204, std::nullopt).kind(), boxpp::DeliveryKind::Delivered);
-  EXPECT_EQ(boxpp::deliveryOf(207, std::nullopt).kind(), boxpp::DeliveryKind::Delivered);
-  EXPECT_EQ(boxpp::deliveryOf(0, "connection refused").kind(), boxpp::DeliveryKind::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(200, std::nullopt).type(), boxpp::DeliveryType::Delivered);
+  EXPECT_EQ(boxpp::deliveryOf(204, std::nullopt).type(), boxpp::DeliveryType::Delivered);
+  EXPECT_EQ(boxpp::deliveryOf(207, std::nullopt).type(), boxpp::DeliveryType::Delivered);
+  EXPECT_EQ(boxpp::deliveryOf(0, "connection refused").type(), boxpp::DeliveryType::Retry);
   EXPECT_EQ(boxpp::deliveryOf(0, "connection refused").reason(), std::optional<std::string>("connection refused"));
-  EXPECT_EQ(boxpp::deliveryOf(500, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(503, "HTTP 503").kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(408, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(429, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(500, std::nullopt).type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(503, "HTTP 503").type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(408, std::nullopt).type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(429, std::nullopt).type(), boxpp::DeliveryType::Retry);
   // The credential is applied at send time: a wrong or rotating key is retried, not refused.
-  EXPECT_EQ(boxpp::deliveryOf(401, "HTTP 401: no key").kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(403, std::nullopt).kind(), boxpp::DeliveryKind::Retry);
-  EXPECT_EQ(boxpp::deliveryOf(400, "HTTP 400: bad").kind(), boxpp::DeliveryKind::Refused);
-  EXPECT_EQ(boxpp::deliveryOf(404, std::nullopt).kind(), boxpp::DeliveryKind::Refused);
+  EXPECT_EQ(boxpp::deliveryOf(401, "HTTP 401: no key").type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(403, std::nullopt).type(), boxpp::DeliveryType::Retry);
+  EXPECT_EQ(boxpp::deliveryOf(400, "HTTP 400: bad").type(), boxpp::DeliveryType::Refused);
+  EXPECT_EQ(boxpp::deliveryOf(404, std::nullopt).type(), boxpp::DeliveryType::Refused);
   EXPECT_EQ(boxpp::deliveryOf(404, std::nullopt).reason(), std::optional<std::string>("HTTP 404"));
   EXPECT_EQ(boxpp::deliveryText(boxpp::retry("HTTP 503")), "Retry: HTTP 503");
   EXPECT_EQ(boxpp::deliveryText(boxpp::delivered()), "Delivered");

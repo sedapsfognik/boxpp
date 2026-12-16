@@ -213,15 +213,15 @@ int main()
 
   transport->reply                = {200, "application/json", R"({"text": "again"})", {}};
   const boxpp::Delivery delivered = sender.send(*storedCall.model);
-  expect(delivered.kind() == boxpp::DeliveryKind::Delivered, "at least once: a 200 is delivered (" + boxpp::deliveryText(delivered) + ")");
+  expect(delivered.type() == boxpp::DeliveryType::Delivered, "at least once: a 200 is delivered (" + boxpp::deliveryText(delivered) + ")");
   expect(transport->last.method == "POST" && transport->last.url == "http://localhost:9081/echo" && transport->last.body.find("again") != std::string::npos,
          "at least once: sent as the client sends it (" + transport->last.url + ")");
   expect(headerOf(transport->last, "x-api-key") == "the-key" && headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000002",
          "at least once: the key from the client's settings, the stored header");
   transport->reply = {503, "application/json", R"({"error": "down"})", {}};
-  expect(sender.send(*storedCall.model).kind() == boxpp::DeliveryKind::Retry, "at least once: a 503 is retried");
+  expect(sender.send(*storedCall.model).type() == boxpp::DeliveryType::Retry, "at least once: a 503 is retried");
   transport->reply = {400, "application/json", R"({"error": "bad"})", {}};
-  expect(sender.send(*storedCall.model).kind() == boxpp::DeliveryKind::Refused, "at least once: a 400 is refused");
+  expect(sender.send(*storedCall.model).type() == boxpp::DeliveryType::Refused, "at least once: a 400 is refused");
 
   std::cout << (failures == 0 ? "client: all checks passed" : "client: checks failed") << std::endl;
   return failures == 0 ? 0 : 1;
