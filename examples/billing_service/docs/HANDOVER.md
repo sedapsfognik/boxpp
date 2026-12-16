@@ -140,6 +140,15 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
   (a libevent user event or `event_base_once` with the message, the caller waiting for it), answer false when the channel
   is closed, and reconnect with backoff. Every service publishing from handlers has it (the ledger publishes from its
   consumers, on the loop thread, so it is safe there).
+- **F9 — a deposit's link row can land after the provider's webhook** (found 2026-12-16 at 70 flows/s with 4
+  connections a pod; 3 of ~9 500 flows, all FourBill). The deposit request records `DepositLinkGeneratedByPaymentProvider`
+  after the provider's answer, in a transaction of its own that neither locks the payment nor checks its latest row
+  (`FourBillDeposits.cpp` `recordAfterRequest`, kept from today's TransactionGuard per updateBalance). When the
+  provider's webhook is faster than the request's second transaction, the rows go REQUESTED → APPROVED (or DECLINED) →
+  LINK: the payment, approved and booked in the ledger, reads as pending for ever. Payplay, InsideEx, MonoFop and Kvitum
+  write their link row the same way. The fix is billing's own rule: lock the payment (`tx.latestRowLocked`) and append
+  the link row only while the latest row is still the request. Not fixed here: it changes today's behaviour (a
+  TODO(billing) with the old code's file:line) and wants the owner's go-ahead.
 - **F8 — a pod the HPA removes drops requests on kept-alive connections** (3 requests answered nothing at 15 flows/s, all
   at the instant a billing pod stopped): the client's next request on a connection the stopping server closes fails. The
   ledger has the same shape. A stopping server should answer `connection: close` on every connection before it stops
@@ -188,9 +197,12 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
   events lost, 3 received twice (an ack lost with the connection: at least once), every check passed (32 019). The
   cost: a deposit waits for its events' confirms, median 95 → 202 ms and p99 657 → 855 ms at 20 flows/s, still under 1 s
   (locally the same restart lost 0 of 8 273).
-- Q13 (L9) billing's pods keep 22 connections each: 3 pods + a rollout's extra one + chron must fit the database's ~97
-  connections (at 28 a rollout's new pod was refused until an old one stopped). A bigger plan, or PgBouncer, before more
-  pods?
+- Q13 (L9) billing's pods kept 22 connections each: 3 pods + a rollout's extra one + chron had to fit the database's ~97
+  connections (at 28 a rollout's new pod was refused until an old one stopped). **Answered 2026-12-16 (PR #40):** 4 per
+  pod, sized for the 2 vCPU database (about 2 x its cores of active connections), now that a request holds its connection
+  only for its statements. At 70 flows/s the database's statement time fell from 972 s to 54 s per run (statements
+  15-30x faster: at 22 a pod, up to 44 of 66 sessions queued on LWLock:BufferContent), and a rollout no longer runs out
+  of slots. The limit moved to the nodes' CPU (billing, its RabbitMQ, the PSP emulator).
 
 ## Moving the data
 
