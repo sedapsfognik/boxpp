@@ -61,8 +61,7 @@ set(LEDGER_POSTGRES_SOURCES
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresColumns.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresQueries.cpp
     ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresRows.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresTx.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/SqlppBoundary.cpp)
+    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresTx.cpp)
 
 # One .cpp per operation, named like its LedgerOperation, in a folder per module
 # (src/ledger/operations/<module>/<LedgerOperation>.cpp, beside the module's helpers).
@@ -80,7 +79,7 @@ target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/protoc
 add_dependencies(ledger_core service_protocol_enums_codegen)
 
 add_library(ledger_postgres STATIC ${LEDGER_POSTGRES_SOURCES})
-target_link_libraries(ledger_postgres PUBLIC ledger_core sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
+target_link_libraries(ledger_postgres PUBLIC ledger_core boxpp_storage_postgres sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
 # sqlpp11 table classes from the committed snapshot of the migrations: #include "db/ledger.h"
 boxpp_generate_sql_tables(
     TARGET       ledger_postgres

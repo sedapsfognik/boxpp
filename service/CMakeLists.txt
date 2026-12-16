@@ -226,6 +226,13 @@ target_include_directories(boxpp_storage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(boxpp_storage PUBLIC boxpp_service_models boxpp::core)
 target_compile_features(boxpp_storage PUBLIC cxx_std_20)
 
+# The same over PostgreSQL (src/boxpp/service/storage/postgres/): the one catch of sqlpp11
+# (guardedPostgres) and what each failure is (postgresFailure). Its own library, so a storage's pure
+# code (the ledger's core) links boxpp_storage without libpq.
+file(GLOB BOXPP_STORAGE_POSTGRES_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/service/storage/postgres/*.cpp")
+add_library(boxpp_storage_postgres STATIC ${BOXPP_STORAGE_POSTGRES_SOURCES})
+target_link_libraries(boxpp_storage_postgres PUBLIC boxpp_storage sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
+
 # =============================================================================
 # Library Target
 # =============================================================================
@@ -251,6 +258,7 @@ target_link_libraries(boxpp_service PUBLIC
     boxpp_service_settings
     boxpp_service_models
     boxpp_storage
+    boxpp_storage_postgres
     boxpp::core
     Pistache::Pistache
     spdlog::spdlog

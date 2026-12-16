@@ -8,12 +8,12 @@
 #include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
+#include "ledger/storage/LedgerDatabase.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 #include "ledger/storage/detail/PostgresTx.hpp"
-#include "ledger/storage/detail/SqlppBoundary.hpp"
 
 #include <chrono>
 #include <map>
@@ -22,6 +22,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -41,16 +42,16 @@ SQLPP_ALIAS_PROVIDER(latest)
 // A connection from the source; a source that throws or lends nothing is a Failed result.
 boxpp::StorageResult<Lease> borrow(const PostgresStorage::ConnectionSource& source) noexcept
 {
-  return guarded<Lease>(
-    [&]
-    {
-      Lease lease = source ? source() : Lease{};
-      return lease.connection ? boxpp::StorageResult<Lease>::of(std::move(lease))
-                              : boxpp::StorageResult<Lease>::fail(boxpp::StorageFault::Failed, "no postgres connection");
-    });
+  return boxpp::guardedPostgres<Lease>(ledgerDatabase,
+                                       [&]
+                                       {
+                                         Lease lease = source ? source() : Lease{};
+                                         return lease.connection ? boxpp::StorageResult<Lease>::of(std::move(lease))
+                                                                 : boxpp::StorageResult<Lease>::fail(boxpp::StorageFault::Failed, "no postgres connection");
+                                       });
 }
 
-// `query` on a borrowed connection, guarded.
+// `query` on a borrowed connection, guarded. T may be void (a statement with no value).
 template<class T>
 boxpp::StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
                                        const std::function<boxpp::StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
@@ -62,29 +63,11 @@ boxpp::StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& 
     return boxpp::StorageResult<T>::fail(failureOf(lease));
   }
 
-  return guarded<T>(
-    [&]
-    {
-      return query(*connection);
-    });
-}
-
-// The same for a query that returns no value.
-boxpp::StorageResult<void> withConnectionStatus(const PostgresStorage::ConnectionSource& source,
-                                                const std::function<boxpp::StorageResult<void>(sqlpp::postgresql::connection&)>& query) noexcept
-{
-  const boxpp::StorageResult<Lease> lease         = borrow(source);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
-  if (!connection)
-  {
-    return boxpp::StorageResult<void>::fail(failureOf(lease));
-  }
-
-  return guardedStatus(
-    [&]
-    {
-      return query(*connection);
-    });
+  return boxpp::guardedPostgres<T>(ledgerDatabase,
+                                   [&]
+                                   {
+                                     return query(*connection);
+                                   });
 }
 
 // --- verifyCatalog: a catalog table as id → its columns, joined by '|' ---------------------------
@@ -485,7 +468,7 @@ boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<Ch
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +
                           " ON CONFLICT (account_id) DO UPDATE SET verified_seq = EXCLUDED.verified_seq,"
                           " verified_balance = EXCLUDED.verified_balance, verified_at = now()";
-  return withConnectionStatus(source_,
+  return withConnection<void>(source_,
                               [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<void>
                               {
                                 return execute(connection, sql);

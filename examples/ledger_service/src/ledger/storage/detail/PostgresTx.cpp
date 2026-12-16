@@ -11,11 +11,11 @@
 #include "generated/cpp/types/RequestHash.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/ExpectValid.hpp"
+#include "ledger/storage/LedgerDatabase.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
-#include "ledger/storage/detail/SqlppBoundary.hpp"
 
 #include <charconv>
 #include <chrono>
@@ -32,6 +32,7 @@
 #include <boxpp/Fnv1a.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -597,11 +598,11 @@ boxpp::StorageResult<AccountId> PostgresTx::resolveAccount(const Account& accoun
     return boxpp::StorageResult<AccountId>::fail(failureOf(failure));
   }
 
-  return guarded<AccountId>(
-    [&]
-    {
-      return accountIdCreatingIt(connection_, account);
-    });
+  return boxpp::guardedPostgres<AccountId>(ledgerDatabase,
+                                           [&]
+                                           {
+                                             return accountIdCreatingIt(connection_, account);
+                                           });
 }
 
 boxpp::StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
@@ -715,17 +716,18 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const st
     return boxpp::StorageResult<std::vector<AccountData>>::of({});
   }
 
-  return guarded<std::vector<AccountData>>(
-    [&]
-    {
-      const db::ledger::LedgerAccount accounts{};
-      return modelsFrom<AccountDataValidator>(connection_(sqlpp::select(sqlpp::all_of(accounts))
-                                                            .from(accounts)
-                                                            .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
-                                                            .order_by(accounts.id.asc())
-                                                            .for_update()),
-                                              "ledger_account");
-    });
+  return boxpp::guardedPostgres<std::vector<AccountData>>(ledgerDatabase,
+                                                          [&]
+                                                          {
+                                                            const db::ledger::LedgerAccount accounts{};
+                                                            return modelsFrom<AccountDataValidator>(
+                                                              connection_(sqlpp::select(sqlpp::all_of(accounts))
+                                                                            .from(accounts)
+                                                                            .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
+                                                                            .order_by(accounts.id.asc())
+                                                                            .for_update()),
+                                                              "ledger_account");
+                                                          });
 }
 
 boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
@@ -735,7 +737,8 @@ boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findById
     return boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<JournalEntryHeaderData>>(
+  return boxpp::guardedPostgres<std::optional<JournalEntryHeaderData>>(
+    ledgerDatabase,
     [&]
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
@@ -752,7 +755,8 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(c
     return boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<JournalEntryId>>(
+  return boxpp::guardedPostgres<std::optional<JournalEntryId>>(
+    ledgerDatabase,
     [&]() -> boxpp::StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
@@ -776,7 +780,8 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWith
     return boxpp::StorageResult<std::vector<JournalEntryId>>::fail(failureOf(failure));
   }
 
-  return guarded<std::vector<JournalEntryId>>(
+  return boxpp::guardedPostgres<std::vector<JournalEntryId>>(
+    ledgerDatabase,
     [&]
     {
       const db::ledger::LedgerJournalEntryLink links{};
@@ -850,15 +855,16 @@ boxpp::StorageResult<void> PostgresTx::closeAccount(const AccountId& id) noexcep
     return failure;
   }
 
-  return guardedStatus(
-    [&]() -> boxpp::StorageResult<void>
-    {
-      const db::ledger::LedgerAccount accounts{};
-      connection_(sqlpp::update(accounts)
-                    .set(accounts.statusId = enumAsBigint(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
-                    .where(accounts.id == asBigint(id) && accounts.statusId == enumAsBigint(AccountStatus::Open)));
-      return boxpp::StorageResult<void>::of();
-    });
+  return boxpp::guardedPostgres<void>(ledgerDatabase,
+                                      [&]() -> boxpp::StorageResult<void>
+                                      {
+                                        const db::ledger::LedgerAccount accounts{};
+                                        connection_(
+                                          sqlpp::update(accounts)
+                                            .set(accounts.statusId = enumAsBigint(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
+                                            .where(accounts.id == asBigint(id) && accounts.statusId == enumAsBigint(AccountStatus::Open)));
+                                        return boxpp::StorageResult<void>::of();
+                                      });
 }
 
 boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(const JournalEntryId& id) noexcept
@@ -868,11 +874,11 @@ boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEnt
     return boxpp::StorageResult<std::optional<JournalEntryData>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<JournalEntryData>>(
-    [&]
-    {
-      return journalEntryWhereId(connection_, id);
-    });
+  return boxpp::guardedPostgres<std::optional<JournalEntryData>>(ledgerDatabase,
+                                                                 [&]
+                                                                 {
+                                                                   return journalEntryWhereId(connection_, id);
+                                                                 });
 }
 
 boxpp::StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const AccountId& id) noexcept
@@ -882,11 +888,11 @@ boxpp::StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const A
     return boxpp::StorageResult<std::optional<AccountData>>::fail(failureOf(failure));
   }
 
-  return guarded<std::optional<AccountData>>(
-    [&]
-    {
-      return accountWhereId(connection_, id);
-    });
+  return boxpp::guardedPostgres<std::optional<AccountData>>(ledgerDatabase,
+                                                            [&]
+                                                            {
+                                                              return accountWhereId(connection_, id);
+                                                            });
 }
 
 boxpp::StorageResult<void> PostgresTx::commit() noexcept

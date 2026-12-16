@@ -61,8 +61,8 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   value first, then the chart's description of it (`src/ledger/operations/chart/StandardCatalog.cpp`).
 - **Nothing in the ledger throws.** Operations that can refuse return `Result<JournalEntrySpec>`,
   postings a `PostingOutcome`, reads and the storage a `boxpp::StorageResult` (boxpp's, with its `StorageFault`); sqlpp11's
-  exceptions are caught at one boundary, `ledger/storage/detail/SqlppBoundary.hpp` (`guarded()`,
-  `try // nothrow: sqlpp11`) and,
+  exceptions are caught at one boundary, boxpp's `boxpp::guardedPostgres` (every query of
+  `ledger/storage/` runs inside it) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
   behaviour: checked access (`<boxpp/CheckedAccess.hpp>`), overflow-checked sums. The repository's C++
   rules (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement

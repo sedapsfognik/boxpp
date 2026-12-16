@@ -215,14 +215,17 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   and Retryable Unavailable, Duplicate Conflict, ConcurrencyViolation and Corrupt Internal, the fault
   the code.
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
-  connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()` (the one catch
-  of sqlpp11, its exceptions a `Failure` naming the database: Unavailable for a broken connection or a
-  dead transaction, Internal otherwise), `commit()` / `rollback()`, rolled back if dropped open; begun
+  connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()`, `commit()` /
+  `rollback()`, rolled back if dropped open, every call a `StorageResult`; begun
   with the service's `Outbox`, it writes at-least-once calls and delivers them after its commit (below). A
   storage never writes its own BEGIN/COMMIT runner or sqlpp11 catch around it (billing's
   `BillingStorage` uses it). The ledger's `PostgresTx` is the exception, on purpose: it sends BEGIN
-  with its first statement and COMMIT with its last (libpq pipeline, one round trip each), and its
-  failures are `boxpp::StorageFault`s (Duplicate, Retryable), which the engine's retry loop needs.
+  with its first statement and COMMIT with its last (libpq pipeline, one round trip each).
+- **sqlpp11 is caught in one place: `boxpp::guardedPostgres<T>(database, work)`**
+  (`storage/postgres/GuardedPostgres.hpp`, library `boxpp_storage_postgres`), which `SqlTransaction`
+  and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the
+  database (`postgresFailure`): a broken connection or a lock timeout Failed, a deadlock or a
+  serialization failure Retryable, a unique violation Duplicate, any other refused statement Rejected.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the

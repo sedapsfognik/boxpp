@@ -1,6 +1,6 @@
 #include "ledger/storage/RawSql.hpp"
 
-#include "ledger/storage/detail/SqlppBoundary.hpp"
+#include "ledger/storage/LedgerDatabase.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -8,6 +8,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
+#include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
 
 namespace ledger::pg
 {
@@ -28,12 +29,12 @@ std::string fileText(const std::string& path) noexcept
 
 boxpp::StorageResult<void> execute(sqlpp::postgresql::connection& connection, const std::string& sql) noexcept
 {
-  return guardedStatus(
-    [&]() -> boxpp::StorageResult<void>
-    {
-      connection.execute(sql);
-      return boxpp::StorageResult<void>::of();
-    });
+  return boxpp::guardedPostgres<void>(ledgerDatabase,
+                                      [&]() -> boxpp::StorageResult<void>
+                                      {
+                                        connection.execute(sql);
+                                        return boxpp::StorageResult<void>::of();
+                                      });
 }
 
 boxpp::StorageResult<void> applyMigrationFile(sqlpp::postgresql::connection& connection, const std::string& path) noexcept

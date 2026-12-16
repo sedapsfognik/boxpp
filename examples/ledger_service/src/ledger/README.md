@@ -72,7 +72,7 @@ narrowed back to an ancestor only with `XValidator::toAncestor()` (`AccountDataV
 
 Nothing in the library throws (boxpp's error model): an operation that can refuse returns
 `Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read and the storage a
-`boxpp::StorageResult` with a `boxpp::StorageFault` (boxpp's, `<boxpp/service/storage/StorageResult.hpp>`). sqlpp11's exceptions are caught at one boundary, `storage/detail/SqlppBoundary.hpp`.
+`boxpp::StorageResult` with a `boxpp::StorageFault` (boxpp's, `<boxpp/service/storage/StorageResult.hpp>`). sqlpp11's exceptions are caught at one boundary, boxpp's `guardedPostgres` (`<boxpp/service/storage/postgres/GuardedPostgres.hpp>`).
 
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
 account → `SELECT … FOR UPDATE` in id order → idempotency check (locking read; same key with a

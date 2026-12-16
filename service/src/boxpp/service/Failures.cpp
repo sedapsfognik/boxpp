@@ -71,6 +71,7 @@ Failure asFailure(const StorageFailure& storageFailure) noexcept
       return conflict(storageFailure.message(), code);
     case StorageFault::ConcurrencyViolation:
     case StorageFault::Corrupt:
+    case StorageFault::Rejected:
       return internal(storageFailure.message(), code);
   }
 
