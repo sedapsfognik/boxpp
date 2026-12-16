@@ -17,6 +17,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::withdrawals
 {
 
@@ -43,10 +45,10 @@ ReviewComment noComment() noexcept
 // The locked latest row of the uuid, or 400 "transaction not found".
 boxpp::Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)
@@ -123,11 +125,11 @@ boxpp::Outcome<PspAnswer> cancel(const BillingService& billing, const boxpp::Uui
         return latest;
       }
 
-      const auto original =
-        boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
+        tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*original.failure);
+        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(original));
       }
 
       if (!*original.value)

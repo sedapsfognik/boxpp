@@ -49,10 +49,10 @@ boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing
       // TODO(billing): review — changed from today: the decline checked the transition before its
       // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
       // first. Today: WithdrawalAPI.cpp:2258-2270.
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
+        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
       }
 
       if (!*latest.value)

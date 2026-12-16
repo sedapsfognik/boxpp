@@ -11,6 +11,8 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::deposits
 {
 
@@ -22,18 +24,18 @@ boxpp::Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
                                                        const LimitCheckAnswer& account,
                                                        std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& requested = request.funds();
-  const auto hints       = boxpp::Outcome<std::optional<PspHintsData>>::of(tx.hints(request.psp_id(), requested.currency_id()));
+  const Funds& requested                                        = request.funds();
+  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
   if (!hints.ok())
   {
-    return boxpp::Outcome<DepositLimitVerdict>::fail(*hints.failure);
+    return boxpp::Outcome<DepositLimitVerdict>::fail(boxpp::failureOf(hints));
   }
 
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.playerRows(player, transactions::depositTypes(), std::nullopt));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, transactions::depositTypes(), std::nullopt);
   if (!rows.ok())
   {
-    return boxpp::Outcome<DepositLimitVerdict>::fail(*rows.failure);
+    return boxpp::Outcome<DepositLimitVerdict>::fail(boxpp::failureOf(rows));
   }
 
   const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create({

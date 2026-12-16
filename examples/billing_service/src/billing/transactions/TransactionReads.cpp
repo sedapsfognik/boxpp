@@ -7,15 +7,17 @@
 
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::transactions
 {
 
 boxpp::Outcome<TransactionView> transaction(BillingService& billing, const boxpp::Uuid& uuid) noexcept
 {
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().history(uuid));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<TransactionView>::fail(*rows.failure);
+    return boxpp::Outcome<TransactionView>::fail(boxpp::failureOf(rows));
   }
 
   // The history is oldest first: the last row that isn't a bonus (GE:543-558).

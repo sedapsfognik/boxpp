@@ -27,6 +27,7 @@
 #include <vector>
 
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -92,10 +93,10 @@ std::optional<std::uint64_t> interkassaIdOf(const PaymentTransactionData& row) n
 boxpp::Outcome<std::vector<PaymentTransactionData>>
 pendingWithdrawals(BillingService& billing, const InterkassaSettings& settings, const std::vector<billing_api::TransactionType>& types) noexcept
 {
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().latestRowsWithTypes(types));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().latestRowsWithTypes(types);
   if (!rows.ok())
   {
-    return rows;
+    return boxpp::Outcome<std::vector<PaymentTransactionData>>::fail(boxpp::failureOf(rows));
   }
 
   // TODO(billing): today's LIMIT applied to every provider's rows before the provider was looked at.
@@ -185,10 +186,10 @@ boxpp::Outcome<NewPaymentTransactionData> polledRow(const PaymentTransactionData
 /// it). TODO(billing): review — changed from today: today's poller wrote without a lock or a check.
 boxpp::Outcome<bool> stillPending(BillingTx& tx, const PaymentTransactionData& pending) noexcept
 {
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(pending.uuid()));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
   if (!latest.ok())
   {
-    return boxpp::Outcome<bool>::fail(*latest.failure);
+    return boxpp::Outcome<bool>::fail(boxpp::failureOf(latest));
   }
 
   return boxpp::Outcome<bool>::of(latest.value->has_value() && (*latest.value)->id() == pending.id());

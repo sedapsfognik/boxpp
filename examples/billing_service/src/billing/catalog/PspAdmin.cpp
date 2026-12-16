@@ -53,10 +53,10 @@ boxpp::Outcome<PspRef> addPsp(BillingService& billing, const PspCreate& psp) noe
   return billing.storage().write<PspRef>(
     [&psp](BillingTx& tx) -> boxpp::Outcome<PspRef>
     {
-      const auto existing = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(psp.id()));
+      const boxpp::StorageResult<std::optional<PspData>> existing = tx.psp(psp.id());
       if (!existing.ok())
       {
-        return boxpp::Outcome<PspRef>::fail(*existing.failure);
+        return boxpp::Outcome<PspRef>::fail(boxpp::failureOf(existing));
       }
 
       if (*existing.value)
@@ -78,16 +78,16 @@ boxpp::Outcome<PspRef> updatePsp(BillingService& billing, const PspUpdate& updat
   return billing.storage().write<PspRef>(
     [&update](BillingTx& tx) -> boxpp::Outcome<PspRef>
     {
-      const auto existing = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(update.id()));
+      const boxpp::StorageResult<std::optional<PspData>> existing = tx.psp(update.id());
       if (!existing.ok())
       {
-        return boxpp::Outcome<PspRef>::fail(*existing.failure);
+        return boxpp::Outcome<PspRef>::fail(boxpp::failureOf(existing));
       }
 
-      const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(update.id()));
+      const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(update.id());
       if (!hints.ok())
       {
-        return boxpp::Outcome<PspRef>::fail(*hints.failure);
+        return boxpp::Outcome<PspRef>::fail(boxpp::failureOf(hints));
       }
 
       // Today's read joins the provider with its hints rows: no row, or no hints row, is "no such payment provider"
@@ -119,10 +119,10 @@ boxpp::Outcome<PspsInfo> pspsInfo(BillingService& billing) noexcept
   return billing.storage().read<PspsInfo>(
     [](BillingTx& tx) -> boxpp::Outcome<PspsInfo>
     {
-      const auto catalog = boxpp::Outcome<std::vector<PspData>>::of(tx.psps());
+      const boxpp::StorageResult<std::vector<PspData>> catalog = tx.psps();
       if (!catalog.ok())
       {
-        return boxpp::Outcome<PspsInfo>::fail(*catalog.failure);
+        return boxpp::Outcome<PspsInfo>::fail(boxpp::failureOf(catalog));
       }
 
       std::vector<PspInfo> items;
@@ -133,10 +133,10 @@ boxpp::Outcome<PspsInfo> pspsInfo(BillingService& billing) noexcept
           continue;
         }
 
-        const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp.id()));
+        const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp.id());
         if (!hints.ok())
         {
-          return boxpp::Outcome<PspsInfo>::fail(*hints.failure);
+          return boxpp::Outcome<PspsInfo>::fail(boxpp::failureOf(hints));
         }
 
         for (const PspHintsData& row : *hints.value)

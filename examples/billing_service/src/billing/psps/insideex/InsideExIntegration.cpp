@@ -40,6 +40,7 @@
 #include <vector>
 
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -343,10 +344,10 @@ boxpp::Outcome<DepositStarted> InsideExIntegration::requestDeposit(const Deposit
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
 
-  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(billing_.storage().hintsOf(insideEx));
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = billing_.storage().hintsOf(insideEx);
   if (!hints.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*hints.failure);
+    return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(hints));
   }
 
   if (const std::optional<std::string> refused = currencyRefusal(*hints.value, "deposit"))
@@ -357,10 +358,10 @@ boxpp::Outcome<DepositStarted> InsideExIntegration::requestDeposit(const Deposit
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, *refused));
   }
 
-  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(billing_.storage().psp(insideEx));
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.storage().psp(insideEx);
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<DepositStarted>::fail(*pspRow.failure);
+    return boxpp::Outcome<DepositStarted>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)
@@ -455,12 +456,12 @@ boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, 
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
 
-  const PaymentTransactionData& original = context.original_row();
-  const std::int64_t funds               = original.amount().value();
-  const auto hints                       = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(insideEx));
+  const PaymentTransactionData& original                      = context.original_row();
+  const std::int64_t funds                                    = original.amount().value();
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(insideEx);
   if (!hints.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*hints.failure);
+    return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(hints));
   }
 
   if (const std::optional<std::string> refused = currencyRefusal(*hints.value, "withdraw"))
@@ -482,10 +483,10 @@ boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, 
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
 
-  const auto pspRow = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(insideEx));
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.psp(insideEx);
   if (!pspRow.ok())
   {
-    return boxpp::Outcome<PspAnswer>::fail(*pspRow.failure);
+    return boxpp::Outcome<PspAnswer>::fail(boxpp::failureOf(pspRow));
   }
 
   if (!*pspRow.value)

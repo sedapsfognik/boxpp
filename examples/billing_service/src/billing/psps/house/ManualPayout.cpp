@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <vector>
 
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::house
@@ -19,10 +21,10 @@ namespace billing::psps::house
 
 std::optional<boxpp::Failure> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
-  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(psp));
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp);
   if (!hints.ok())
   {
-    return hints.failure;
+    return boxpp::asFailure(boxpp::failureOf(hints));
   }
 
   // TODO(billing): today's code throws InternalErrorException(FundsInvalidCurrency) and its own catch-all

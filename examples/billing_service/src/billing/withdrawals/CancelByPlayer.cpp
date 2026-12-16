@@ -24,10 +24,10 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
   const boxpp::Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
     [&billing, &player, &uuid](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(tx.history(uuid));
+      const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
       if (!rows.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*rows.failure);
+        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(rows));
       }
 
       const PaymentTransactionData* latest = nullptr;

@@ -53,6 +53,12 @@ Outcome<T> Outcome<T>::fail(Failure failure) noexcept
 }
 
 template<typename T>
+Outcome<T> Outcome<T>::fail(const StorageFailure& failure) noexcept
+{
+  return fail(asFailure(failure));
+}
+
+template<typename T>
 bool Outcome<T>::ok() const noexcept
 {
   return value.has_value();

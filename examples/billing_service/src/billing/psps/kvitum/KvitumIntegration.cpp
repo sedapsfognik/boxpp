@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace billing::psps::kvitum
@@ -46,10 +47,10 @@ boxpp::Outcome<DepositStarted> thrown(const std::string& text) noexcept
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
 boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
 {
-  const auto hints = boxpp::Outcome<std::vector<PspHintsData>>::of(tx.hintsOf(billing_api::PspId::Kvitum));
+  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::Kvitum);
   if (!hints.ok())
   {
-    return boxpp::Outcome<PspData>::fail(*hints.failure);
+    return boxpp::Outcome<PspData>::fail(boxpp::failureOf(hints));
   }
 
   if (hints.value->empty())
@@ -71,10 +72,10 @@ boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
 
-  const auto row = boxpp::Outcome<std::optional<PspData>>::of(tx.psp(billing_api::PspId::Kvitum));
+  const boxpp::StorageResult<std::optional<PspData>> row = tx.psp(billing_api::PspId::Kvitum);
   if (!row.ok())
   {
-    return boxpp::Outcome<PspData>::fail(*row.failure);
+    return boxpp::Outcome<PspData>::fail(boxpp::failureOf(row));
   }
 
   if (!*row.value)
@@ -88,10 +89,10 @@ boxpp::Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
 /// The deposit's latest row, locked (the DepositRequestedByPlayer row the core committed).
 boxpp::Outcome<PaymentTransactionData> depositRow(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)

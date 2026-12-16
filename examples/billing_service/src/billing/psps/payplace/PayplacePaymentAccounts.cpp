@@ -10,6 +10,8 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 namespace billing::psps::payplace
@@ -53,8 +55,8 @@ std::optional<boxpp::Failure> saveAccount(BillingTx& tx, billing_api::PspId psp,
     return std::nullopt;
   }
 
-  const auto saved = boxpp::Outcome<PlayerPaymentMethodData>::of(tx.savePaymentMethod(*method.model));
-  return saved.ok() ? std::nullopt : saved.failure;
+  const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
+  return saved.ok() ? std::nullopt : std::optional<boxpp::Failure>(boxpp::asFailure(boxpp::failureOf(saved)));
 }
 
 std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
@@ -80,10 +82,10 @@ std::optional<boxpp::Failure> saveCard(BillingTx& tx, const billing_api::PlayerI
   }
 
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
+  const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return cards.failure;
+    return boxpp::asFailure(boxpp::failureOf(cards));
   }
 
   for (const KycCardData& card : *cards.value)
@@ -134,11 +136,11 @@ std::optional<boxpp::Failure> saveIban(BillingTx& tx, const billing_api::PlayerI
   }
 
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
-  const std::string ibanMask = maskedIban(iban);
-  const auto cards           = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(player));
+  const std::string ibanMask                                 = maskedIban(iban);
+  const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
-    return cards.failure;
+    return boxpp::asFailure(boxpp::failureOf(cards));
   }
 
   for (const KycCardData& card : *cards.value)

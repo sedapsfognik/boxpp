@@ -27,6 +27,11 @@ Outcome<void> Outcome<void>::fail(Failure failure) noexcept
   };
 }
 
+Outcome<void> Outcome<void>::fail(const StorageFailure& failure) noexcept
+{
+  return fail(asFailure(failure));
+}
+
 bool Outcome<void>::ok() const noexcept
 {
   return !failure.has_value();

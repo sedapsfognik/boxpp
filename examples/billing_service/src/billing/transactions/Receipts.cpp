@@ -10,16 +10,17 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace billing::transactions
 {
 
 boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid& uuid) noexcept
 {
-  const auto rows = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(billing.storage().history(uuid));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().history(uuid);
   if (!rows.ok())
   {
-    return boxpp::Outcome<ReceiptRef>::fail(*rows.failure);
+    return boxpp::Outcome<ReceiptRef>::fail(boxpp::failureOf(rows));
   }
 
   // Today's query takes the first row the database returns (GE:776-777); every row of a payment has the same

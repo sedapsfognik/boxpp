@@ -81,3 +81,19 @@ TEST(StorageResultTest, AnOutcomeIsMadeFromWhatTheStorageAnswered)
   ASSERT_TRUE(busy.failure.has_value());
   EXPECT_EQ(busy.failure->kind(), boxpp::FailureKind::Unavailable);
 }
+
+TEST(StorageResultTest, AnOutcomeFailsWithWhatTheStorageFailedWith)
+{
+  const boxpp::StorageResult<std::string> rows = boxpp::StorageResult<std::string>::fail(boxpp::StorageFault::Retryable, "deadlock detected");
+  ASSERT_TRUE(rows.failure.has_value());
+
+  const boxpp::Outcome<bool> answered = boxpp::Outcome<bool>::fail(*rows.failure);
+  ASSERT_FALSE(answered.ok());
+  ASSERT_TRUE(answered.failure.has_value());
+  EXPECT_EQ(answered.failure->kind(), boxpp::FailureKind::Unavailable);
+  EXPECT_EQ(answered.failure->code(), std::optional<std::string>("Retryable"));
+
+  const boxpp::Outcome<void> notDone = boxpp::Outcome<void>::fail(*rows.failure);
+  ASSERT_TRUE(notDone.failure.has_value());
+  EXPECT_EQ(notDone.failure->kind(), boxpp::FailureKind::Unavailable);
+}

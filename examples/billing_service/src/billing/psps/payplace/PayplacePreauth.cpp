@@ -23,6 +23,8 @@
 
 #include <boxpp/EnumConversions.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 namespace billing::psps::payplace
@@ -101,10 +103,10 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
   const boxpp::Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(pending.uuid()));
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
       if (!latest.ok())
       {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
+        return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
       }
 
       if (!*latest.value || (*latest.value)->type_id() != billing_api::TransactionType::DepositWebhookAuthPending)
@@ -186,10 +188,10 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 
   if (status == billing_api::PayplaceTrxStatus::Authorized)
   {
-    const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(billing.storage().kycCards(pending.player_id()));
+    const boxpp::StorageResult<std::vector<KycCardData>> cards = billing.storage().kycCards(pending.player_id());
     if (!cards.ok())
     {
-      spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, cards.failure->message());
+      spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, boxpp::failureOf(cards).message());
       return std::nullopt;
     }
 
@@ -257,11 +259,11 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
-  const auto latest = boxpp::Outcome<std::vector<PaymentTransactionData>>::of(
-    billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending}));
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> latest =
+    billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
   if (!latest.ok())
   {
-    return latest.failure;
+    return boxpp::asFailure(boxpp::failureOf(latest));
   }
 
   std::vector<PaymentTransactionData> pending;

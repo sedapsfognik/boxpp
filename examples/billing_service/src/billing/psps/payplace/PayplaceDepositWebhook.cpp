@@ -31,6 +31,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -156,10 +157,10 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
 
   if (service == billing_api::PayplaceService::PaymentCardUahHpp)
   {
-    const auto cards = boxpp::Outcome<std::vector<KycCardData>>::of(tx.kycCards(profile.player_id()));
+    const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(profile.player_id());
     if (!cards.ok())
     {
-      return boxpp::Outcome<PayplaceMatch>::fail(*cards.failure);
+      return boxpp::Outcome<PayplaceMatch>::fail(boxpp::failureOf(cards));
     }
 
     return boxpp::Outcome<PayplaceMatch>::of(cardMatch(attributes, *cards.value));
@@ -398,10 +399,10 @@ boxpp::Outcome<PaymentTransactionData> recordDeposit(BillingService& billing,
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const auto latest = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(*uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
-    return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(boxpp::failureOf(latest));
   }
 
   if (!*latest.value)

@@ -142,7 +142,7 @@ std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const
   // The hold was delivered right after the request's row committed (an at-least-once posting, written with
   // the row by recordRequest); a hold the ledger refused then has closed the request already, in the
   // refusal's transaction (BillingService::onRefused: withdrawals/RefusedHold).
-  const auto latest  = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(billing.storage().latestRow(requested.uuid()));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = billing.storage().latestRow(requested.uuid());
   const bool refused = latest.ok() && *latest.value && (*latest.value)->type_id() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
   if (!refused)
   {

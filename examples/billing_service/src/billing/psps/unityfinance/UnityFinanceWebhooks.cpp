@@ -21,6 +21,7 @@
 #include <string>
 
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -139,10 +140,10 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: UnityFinancePp.cpp:235-256.
-  const auto latestRead = boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowLocked(uuid));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRead = tx.latestRowLocked(uuid);
   if (!latestRead.ok())
   {
-    return Settled::fail(*latestRead.failure);
+    return Settled::fail(boxpp::failureOf(latestRead));
   }
 
   if (!*latestRead.value)
@@ -161,11 +162,11 @@ Settled settle(BillingTx& tx,
 
   // The amount and fee recorded at link generation (today's two sub-selects `a` and `b`). TODO(billing):
   // without a link row (its generation failed) both read as 0 today, and a success then credits 0; kept.
-  const auto linkRead =
-    boxpp::Outcome<std::optional<PaymentTransactionData>>::of(tx.latestRowOfType(uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> linkRead =
+    tx.latestRowOfType(uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
   if (!linkRead.ok())
   {
-    return Settled::fail(*linkRead.failure);
+    return Settled::fail(boxpp::failureOf(linkRead));
   }
 
   const std::optional<PaymentTransactionData>& link = *linkRead.value;

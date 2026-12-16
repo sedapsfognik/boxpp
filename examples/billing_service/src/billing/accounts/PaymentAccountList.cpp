@@ -9,6 +9,8 @@
 
 #include <string>
 
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
 namespace billing::accounts
 {
 
@@ -43,10 +45,10 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
 
 boxpp::Outcome<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept
 {
-  const auto methods = boxpp::Outcome<std::vector<PlayerPaymentMethodData>>::of(billing.storage().paymentMethods(player));
+  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = billing.storage().paymentMethods(player);
   if (!methods.ok())
   {
-    return boxpp::Outcome<PaymentAccounts>::fail(*methods.failure);
+    return boxpp::Outcome<PaymentAccounts>::fail(boxpp::failureOf(methods));
   }
 
   return boxpp::Outcome<PaymentAccounts>::of(paymentAccountsOf(*methods.value));
