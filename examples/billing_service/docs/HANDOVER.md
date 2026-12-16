@@ -174,8 +174,11 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
   RabbitMQ pods killed during a 15 flows/s run on DigitalOcean: billing and the ledger reconnected in 32 s (the broker
   took ~30 s), every k6 check passed (31 803), deposit p99 590 ms, the outbox redelivered the 4 094 events refused
   meanwhile; 7 of 24 331 events were lost (published just before the broker died).
-- Q12 (F2) Publisher confirms, so "delivered" means the broker has the message and an event published just before a
-  broker restart is retried instead of lost (0.03 % on DigitalOcean, 1.1 % locally)?
+- Q12 (F2, done: PR #31, with the owner's review there: the client's timings are `RmqSettings` fields) Publishes are
+  confirmed: "delivered" means the broker acked it. Both RabbitMQ pods killed at 15 flows/s on DigitalOcean: 0 of 24 334
+  events lost, 3 received twice (an ack lost with the connection: at least once), every check passed (32 019). The
+  cost: a deposit waits for its events' confirms, median 95 → 202 ms and p99 657 → 855 ms at 20 flows/s, still under 1 s
+  (locally the same restart lost 0 of 8 273).
 - Q13 (L9) billing's pods keep 22 connections each: 3 pods + a rollout's extra one + chron must fit the database's ~97
   connections (at 28 a rollout's new pod was refused until an old one stopped). A bigger plan, or PgBouncer, before more
   pods?
