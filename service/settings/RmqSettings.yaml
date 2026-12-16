@@ -28,9 +28,9 @@ properties:
     type: ms
     minimum: 1
     description: >
-      How long the connection's loop waits for a publish before it reads the socket again, in milliseconds.
-      A publish wakes it at once; a broker's confirm or a consumed message waits for the next turn, so this
-      bounds their latency (1-10)
+      The longest the connection's loop sleeps when nothing happens, in milliseconds: how soon it notices a
+      channel lost without an error, or a reconnect that is due. A publish, a confirm, a consumed message and
+      stop() wake it at once, so it doesn't bound their latency (100)
   publish_timeout:
     type: ms
     minimum: 1

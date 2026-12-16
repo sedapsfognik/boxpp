@@ -365,6 +365,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   refuses it at start), its loop thread opens a new one after a backoff (`reconnect_first_backoff`,
   doubling to `reconnect_max_backoff`) and declares all of it again. The loop's timings are the
   connection's settings (`RmqSettings`), never constants.
+- **The loop sleeps until there is work** (`RmqClient::eventLoop`): it blocks in libevent until the
+  socket has something (a confirm, a delivery), a publish or `stop()` writes to its wake socket, or
+  `loop_pause` passes (to notice a silently lost channel or a due reconnect). It never polls: an idle
+  connection wakes once per `loop_pause`.
 - The Telegram client sends and reads the Bot API only as models
   (`service/telegram/*.yaml`, `boxpp_service_telegram`), through their generated
   validators: no hand-read JSON, no try/catch. A field boxpp needs is required; the

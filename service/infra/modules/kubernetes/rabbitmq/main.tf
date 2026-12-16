@@ -15,9 +15,9 @@ terraform {
 }
 
 variable "loop_pause" {
-  description = "RmqSettings.loop_pause, ms: how long the client's loop waits for a publish before it reads the socket again (bounds a confirm's latency)"
+  description = "RmqSettings.loop_pause, ms: the longest the client's loop sleeps when nothing happens (how soon it notices a silently lost channel or a due reconnect); publishes, confirms and deliveries wake it at once"
   type        = number
-  default     = 2
+  default     = 100
 }
 
 variable "publish_timeout" {
