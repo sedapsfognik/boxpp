@@ -5,7 +5,6 @@
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -231,7 +230,6 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
   {
     return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, **written.value);
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), transactionUuid);
   return std::nullopt;
 }
 

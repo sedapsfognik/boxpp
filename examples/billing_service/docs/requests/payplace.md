@@ -49,8 +49,8 @@ again (the same refusal) so it stands alone.
 Written to the core's contract: `approveDepositByPrm` (18 and 19) writes, in the core's transaction, the
 approval row with its `DepositApproved` posting, and answers today's JSON (`transaction_type`, `player_id`,
 `transaction_uuid`, `delta`, `fiscal_request`); it emits neither the BalanceUpdated event nor the fiscal
-receipt (the core does, from `fiscal_request`, not for IBAN). The core should call
-`ledger::deliverFor(storage, ledger, uuid)` after its commit. AppleGooglePay keeps PspIntegration's
+receipt (the core does, from `fiscal_request`, not for IBAN). The posting is an at-least-once call:
+the core's commit delivers it. AppleGooglePay keeps PspIntegration's
 refusal.
 
 ## 4. The withdrawal approval (`finalizeWithdrawalApproval`)

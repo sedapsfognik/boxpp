@@ -1,0 +1,18 @@
+name: OutboxCallData
+type: object
+description: >
+  One at-least-once call as boxpp_outbox holds it (docs/proposals/OUTBOX.md): the client that sends it
+  ("<Service>/<server>", or "rmq/<connection>"), the endpoint (the client's method, or "publish"), the
+  request as written (JSON: its body, query, path and headers; never a credential: auth is the client's,
+  applied when it is sent), the ordering key whose calls go in order, how many attempts it had and the
+  last one's error. Read by the delivery; the service's onRefused gets the refused one.
+properties:
+  id:
+    type: i64
+    minimum: 1
+  client: string
+  endpoint: string
+  request: string
+  ordering_key: optional<string>
+  attempts: u32
+  last_error: optional<string>

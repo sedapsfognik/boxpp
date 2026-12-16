@@ -3,13 +3,19 @@
 // the request the service's spec describes, its credential where the endpoint's `auth:` says (a header,
 // a query parameter, authorization: Bearer with the key or a JWT). A method takes the request models'
 // Fields and builds the models itself, so a value their validator refuses is the call's error and nothing
-// is sent.
+// is sent. At least once (docs/proposals/OUTBOX.md), the same call is written instead of sent
+// (DemoServiceAdminAtLeastOnce, through an outbox writer that keeps it), without the key, and the sender
+// (DemoServiceAdminSender) sends it through the client later, its verdict from the answer.
 // Run by the Docker build's tester stage.
 
+#include "generated/cpp/boxpp/OutboxCallDataValidator.hpp"
+#include "generated/cpp/client/DemoServiceAdminAtLeastOnce.hpp"
 #include "generated/cpp/client/DemoServiceAdminClient.hpp"
+#include "generated/cpp/client/DemoServiceAdminSender.hpp"
 #include "generated/cpp/client/DemoServicePublicClient.hpp"
 #include "generated/cpp/models/requests/CreateNoteRequestValidator.hpp"
 #include "generated/cpp/models/requests/NoteRefValidator.hpp"
+#include "tests/CapturingOutboxWriter.hpp"
 #include "tests/RecordedRequest.hpp"
 #include "tests/RecordingTransport.hpp"
 
@@ -21,6 +27,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <boxpp/service/outbox/Deliveries.hpp>
 #include <settings/ClientSettingsValidator.hpp>
 
 namespace
@@ -158,6 +165,57 @@ int main()
   admin.httpDemoListNotes();
   expect(headerOf(transport->last, "x-api-key") == "the-key" && headerOf(transport->last, "authorization").empty(),
          "key(header x-api-key): the key in x-api-key");
+
+  // At least once: the call is written, not sent, with its body and headers and without the key.
+  CapturingOutboxWriter outbox;
+  transport->last = {};
+  const demo::DemoServiceAdminAtLeastOnce atLeastOnce(outbox, std::string("note-7"));
+  const std::optional<boxpp::Failure> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
+  const std::optional<boxpp::Failure> noteWritten = atLeastOnce.httpDemoGetNote(ref.model->fields());
+  const boxpp::NewOutboxCallData* const echoCall  = boxpp::elementAt(outbox.calls, 0);
+  const boxpp::NewOutboxCallData* const noteCall  = boxpp::elementAt(outbox.calls, 1);
+  expect(!echoWritten && !noteWritten && echoCall && noteCall, "at least once: two calls written");
+  expect(transport->last.method.empty(), "at least once: nothing sent");
+  if (!echoCall || !noteCall)
+  {
+    return 1;
+  }
+  expect(echoCall->client() == "DemoService/admin" && echoCall->endpoint() == "httpDemoEcho" &&
+           echoCall->ordering_key() == std::optional<std::string>("note-7"),
+         "at least once: the call names its client, endpoint and ordering key");
+  expect(echoCall->request().find("\"again\"") != std::string::npos && echoCall->request().find("x-request-id") != std::string::npos,
+         "at least once: the body and the header are stored (" + echoCall->request() + ")");
+  expect(echoCall->request().find("the-key") == std::string::npos, "at least once: no credential is stored");
+  const std::optional<boxpp::Failure> refusedWrite = atLeastOnce.httpDemoEcho({.text = ""}, std::nullopt);
+  expect(refusedWrite.has_value() && outbox.calls.size() == 2, "at least once: a refused request writes nothing");
+
+  // The sender reads a stored call back and sends it through the client, the key where `auth:` says.
+  const demo::DemoServiceAdminSender sender(admin);
+  const boxpp::CreateResult<boxpp::OutboxCallData> storedCall = boxpp::OutboxCallDataValidator::create({
+    .id           = 1,
+    .client       = echoCall->client(),
+    .endpoint     = echoCall->endpoint(),
+    .request      = echoCall->request(),
+    .ordering_key = echoCall->ordering_key(),
+    .attempts     = 0,
+    .last_error   = std::nullopt,
+  });
+  expect(storedCall.ok() && storedCall.model && sender.client() == "DemoService/admin", "at least once: a stored call");
+  if (!storedCall.model)
+  {
+    return 1;
+  }
+  transport->reply                = {200, "application/json", R"({"text": "again"})", {}};
+  const boxpp::Delivery delivered = sender.send(*storedCall.model);
+  expect(delivered.kind() == boxpp::DeliveryKind::Delivered, "at least once: a 200 is delivered (" + boxpp::deliveryText(delivered) + ")");
+  expect(transport->last.method == "POST" && transport->last.url == "http://localhost:9081/echo" && transport->last.body.find("again") != std::string::npos,
+         "at least once: sent as the client sends it (" + transport->last.url + ")");
+  expect(headerOf(transport->last, "x-api-key") == "the-key" && headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000002",
+         "at least once: the key from the client's settings, the stored header");
+  transport->reply = {503, "application/json", R"({"error": "down"})", {}};
+  expect(sender.send(*storedCall.model).kind() == boxpp::DeliveryKind::Retry, "at least once: a 503 is retried");
+  transport->reply = {400, "application/json", R"({"error": "bad"})", {}};
+  expect(sender.send(*storedCall.model).kind() == boxpp::DeliveryKind::Refused, "at least once: a 400 is refused");
 
   std::cout << (failures == 0 ? "client: all checks passed" : "client: checks failed") << std::endl;
   return failures == 0 ? 0 : 1;

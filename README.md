@@ -1502,6 +1502,9 @@ if (res.ok()) {
   the validator refuses is the call's error, with status 0 and nothing sent (`"query: …"`,
   `"request[2]: …"`). A model the caller already has goes in as `model.fields()`
 - Request models are serialized and responses deserialized with boxpp validators
+- At least once: `tx.atLeastOnce(client).<endpoint>(…)` writes the same call in the storage transaction
+  instead of sending it (`<Service><Server>AtLeastOnce`), and `<Service><Server>Sender` sends it later
+  through the client ("At-least-once calls" below)
 
 ### TypeScript client
 
@@ -1765,6 +1768,9 @@ http/internal/post/balance:
   - `body: <encoding>::<Model>` — the body and its wire format: `json::`, `protobuf::`, or
     `multipart::` (file uploads and form fields); `json::array<Model>` is a list of models
 - **Auth:** `auth: <credential>(<place>)` on the endpoint; none for a public one (next section)
+- **`idempotent: false`** — a call sent twice would do it twice: the endpoint can't be called at least
+  once (its client's at-least-once method is deleted; "At-least-once calls" below). Without it an
+  endpoint is idempotent, as the ledger's are (idempotency keys)
 
 ### Auth
 
@@ -2190,6 +2196,43 @@ The service's constructor, its members, handlers and `onInit()` read it as `sett
 `const OrdersSettings&`, so what the service holds is built in its constructor, never "later, in
 onInit()". The Terraform environments write the resources' keys and take the service's own fields as
 `service_settings`.
+
+### At-least-once calls
+
+A call to another service is made either now — its answer, or why there is none — or **at least
+once**: written in the storage transaction with the rows that cause it, delivered right after the
+commit, retried until it is done (docs/proposals/OUTBOX.md). It reads like the call:
+
+```cpp
+// now
+const boxpp::ClientResult<std::vector<Receipt>> receipts = ledgerAdmin_.httpAdminPostDepositApprove({…});
+
+// at least once: inside storage().write(…), committed or rolled back with the business rows
+if (const std::optional<boxpp::Failure> written = tx.atLeastOnce(ledgerAdmin_, payment.value()).httpAdminPostDepositApprove({…})) { … }
+
+// a RabbitMQ publish, the same way
+tx.atLeastOnce(eventsRmq()).publish(exchange, routingKey, message);
+```
+
+- **The form is generated with the client**: `<Service><Server>AtLeastOnce` has every endpoint with
+  the client's parameters and writes the call (the request models as JSON, never a credential: auth is
+  the client's settings', applied when it is sent) in `boxpp_outbox` through `boxpp::SqlTransaction`.
+  The optional ordering key (billing: the payment's uuid) keeps one key's calls in order.
+- **The table is boxpp's**: `tools/boxpp db new <service> <resource> <name> --outbox` writes the
+  migration (PostgreSQL); the snapshot and the sqlpp11 table stay the service's like any other.
+- **Delivery**: the service builds one `boxpp::Outbox` in its constructor (where its calls are, its
+  `OutboxSettings`, a `<Service><Server>Sender` per client it calls at least once; RabbitMQ needs none),
+  and its storage begins every transaction with it. A commit delivers what the transaction wrote, on the
+  request's thread; boxpp's own retry job (no `chron/` key; every `interval`, `batch` at a time, oldest
+  first, `FOR UPDATE SKIP LOCKED`, a backoff doubling up to `max_backoff`) sends again what that didn't.
+  A call never gives up on its own; past `loud_after` attempts each retry is logged as an error.
+- **Verdicts**: a 2xx is delivered; no answer, a 5xx, a 401/403 (a key being rotated), a 408 or a 429
+  is retried; another 4xx is refused. A server whose 2xx carries refusals (a 207) gets the service's
+  `boxpp::Delivery verdictOf(const <Answer>&)`: its client's `<Service><Server>Verdicts`, implemented
+  by the service and given to the sender. A refusal runs the service's
+  `onRefused(tx, call, refusal)` in the transaction that records it.
+- **Idempotency**: at least once means duplicates. An endpoint that mustn't get a call twice says
+  `idempotent: false` in its spec, and its at-least-once method is deleted: calling it doesn't compile.
 
 ### Databases, migrations and infrastructure
 

@@ -156,7 +156,7 @@ Each of these is written today in two services, differently:
 No `glue/` folder: what is in it today is either the service class (lifetime, app object) or boxpp
 (answers, batches).
 
-### 7. The outbox, in boxpp (decided: now; design accepted)
+### 7. The outbox, in boxpp (superseded by OUTBOX.md: at-least-once delivery as a way to call)
 
 Billing has two (`ledger_posting`: postings it owes the ledger; `event_outbox`: RabbitMQ events). Both
 are the same pattern: a row written in the transaction that causes it, delivered right after the

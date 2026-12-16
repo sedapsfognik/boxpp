@@ -4,7 +4,6 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
@@ -296,7 +295,6 @@ std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::ma
   {
     return failed;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), transactionUuid);
   return std::nullopt;
 }
 

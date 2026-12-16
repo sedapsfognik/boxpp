@@ -1,4 +1,0 @@
-name: ErrorText
-type: string
-description: 'Why something failed, in words, for logs and support.'
-maxLength: 8192

@@ -207,7 +207,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
   connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()` (the one catch
   of sqlpp11, its exceptions a `Failure` naming the database: Unavailable for a broken connection or a
-  dead transaction, Internal otherwise), `commit()` / `rollback()`, rolled back if dropped open. A
+  dead transaction, Internal otherwise), `commit()` / `rollback()`, rolled back if dropped open; begun
+  with the service's `Outbox`, it writes at-least-once calls and delivers them after its commit (below). A
   storage never writes its own BEGIN/COMMIT runner or sqlpp11 catch around it (billing's
   `BillingStorage` uses it). The ledger's `PostgresTx` is the exception, on purpose: it sends BEGIN
   with its first statement and COMMIT with its last (libpq pipeline, one round trip each), and its
@@ -216,6 +217,31 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
   oracle of its differential tests.
+
+## At-least-once calls (`outbox/`, docs/proposals/OUTBOX.md)
+
+- **A call made at least once is written, not sent**: `tx.atLeastOnce(client[, orderingKey]).<endpoint>(…)`
+  on a `boxpp::SqlTransaction` (an `OutboxWriter`) returns the client's generated `<C>AtLeastOnce`, which
+  writes the call in `boxpp_outbox` (`PostgresOutboxStore`, libpq with bound parameters: the table is
+  boxpp's, never a service's sqlpp11 table) so it commits or rolls back with the business rows;
+  `tx.atLeastOnce(rmqClient).publish(…)` the same for RabbitMQ. A stored call names its client and
+  carries no credential: auth is applied when it is sent.
+- **The service holds one `boxpp::Outbox`**, built in its constructor (`Outbox.hpp`: the lender of the
+  database holding the calls, the `OutboxSettings` field of its settings, a generated `<C>Sender` per
+  client it calls at least once; every RabbitMQ connection has its `RmqOutboxSender` already), and its
+  storage begins every transaction with it (`SqlTransaction(guard, database, outbox)`). Writing a call on a
+  transaction without it is `boxpp::fatal`.
+- **Delivery is a commit hook**: `SqlTransaction::commit()` delivers the calls the transaction wrote,
+  right after COMMIT, on the request's thread and connection, one transaction per call
+  (`Outbox::deliverAfterCommit`). The retry job is boxpp's own (`boxpp_outbox` on the chron scheduler,
+  registered by the Outbox's constructor; so `base.chron_enabled` governs it too): due calls, oldest
+  first, `FOR UPDATE SKIP LOCKED`, one ordering key's calls in order, the backoff doubling up to
+  `max_backoff`. A call never gives up on its own; past `loud_after` attempts each retry logs an error.
+  `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory).
+- **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
+  none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
+  `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,
+  refusal)` in the transaction that records it; its failure rolls both back and the call is sent again.
 
 ## HTTP invariants (`http/`: `HttpRouteBinding.cpp`, `HttpHandlerCall.hpp`, `HttpResponse.hpp`)
 
@@ -263,7 +289,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 ## Settings contract (`service/settings/*.yaml`)
 
 - `service/settings/` holds the models a service's settings model is made of: `BaseSettings`, one per
-  resource kind (`HttpSettings`, …, no `name`) and `ClientSettings` (a service it calls). They are
+  resource kind (`HttpSettings`, …, no `name`) `ClientSettings` (a service it calls) and `OutboxSettings` (how its at-least-once calls are retried: an `outbox` field of the service's settings model, given to its `boxpp::Outbox`). They are
   generated `--strict` (an unknown key is an error). There is no generic `Settings` aggregate: each
   service's model is generated from its spec. The generated headers exist only in the build tree
   (`boxpp_service_settings_codegen`).
@@ -293,5 +319,5 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   other logging framework, and no ad-hoc loggers.
 - **Never log secrets or full bodies.** Bodies in log lines go through
   `boxpp::bodyPreview` (`LogPreview.hpp`).
-- There are no metrics, tracing, retries, DLQ or circuit breakers in the runtime.
-  Don't claim them.
+- There are no metrics, tracing, DLQ or circuit breakers in the runtime, and no retries but the
+  at-least-once calls' (above). Don't claim them.

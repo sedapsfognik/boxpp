@@ -1,9 +1,7 @@
 #pragma once
 
 #include "generated/cpp/models/storage/CountryTaxData.hpp"
-#include "generated/cpp/models/storage/EventOutboxData.hpp"
 #include "generated/cpp/models/storage/KycCardData.hpp"
-#include "generated/cpp/models/storage/LedgerPostingData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PlayerPaymentMethodData.hpp"
 #include "generated/cpp/models/storage/PspData.hpp"
@@ -31,12 +29,6 @@ std::optional<Strong> optionalText(const Field& field, bool& broken);
 
 template<typename Row>
 boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row);
-
-template<typename Row>
-boxpp::Outcome<LedgerPostingData> ledgerPostingOf(const Row& row);
-
-template<typename Row>
-boxpp::Outcome<EventOutboxData> eventOutboxOf(const Row& row);
 
 template<typename Row>
 boxpp::Outcome<PspData> pspOf(const Row& row);

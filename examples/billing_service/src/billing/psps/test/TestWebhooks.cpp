@@ -5,7 +5,6 @@
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -222,7 +221,6 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
   {
     return written.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), *written.value);
   return std::nullopt;
 }
 
@@ -282,7 +280,6 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
   {
     return failed;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), body.withdrawal_request_uuid());
   // TODO(billing): the payment method (the whole body as its data) is saved after the commit, on its own, its
   // failure only logged, as today; with no account it is the player's one Test method, found again each time.
   // Today: TestsPspAPI.cpp:505-506, 544-545, 583-584.

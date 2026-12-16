@@ -5,9 +5,7 @@
 #include "billing/core/Failures.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/storage/BillingTx.hpp"
-#include "generated/cpp/enums/PostingVerdictConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
@@ -132,13 +130,8 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
   {
     return approved.failure;
   }
-  // The credit's posting, now that it is committed; what the ledger doesn't take now, chron/ledger_outbox retries.
-  const PostingAnswer delivered = ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
-  if (delivered.verdict() != billing_api::PostingVerdict::Posted)
-  {
-    spdlog::warn(
-      "[billing] deposit {}: the ledger didn't take the approval now ({}); the outbox retries it", uuid.value(), billing_api::toStringStd(delivered.verdict()));
-  }
+  // The credit's posting was delivered when the approval committed; what the ledger didn't take then, boxpp's
+  // outbox retries (and logs).
   return std::nullopt;
 }
 

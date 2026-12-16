@@ -241,6 +241,24 @@ class TestGeneratedService(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "`paths:` is no longer read"):
             svc.http_operations(_spec(main, paths={}))
 
+    def test_idempotent(self):
+        # `idempotent: false` keeps an endpoint from being called at least once; the default is true.
+        main = {"http": ["main"], "rabbitmq": ["bus"]}
+        ops = {op["key"]: op for op in svc.http_operations(_spec(main, **{
+            "http/main/get/health": _HEALTH,
+            "http/main/post/charge": dict(_HEALTH, operationId="handleCharge", idempotent=False),
+            "http/main/post/approve": dict(_HEALTH, operationId="handleApprove", idempotent=True)}))}
+        self.assertTrue(ops["http/main/get/health"]["idempotent"])
+        self.assertFalse(ops["http/main/post/charge"]["idempotent"])
+        self.assertTrue(ops["http/main/post/approve"]["idempotent"])
+        for value in ("no", 0, "false", None):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(svc.ServiceSpecError, r"http/main/post/charge: `idempotent:` is true or false"):
+                    svc.http_operations(_spec(main, **{"http/main/post/charge": dict(_HEALTH, idempotent=value)}))
+        with self.assertRaisesRegex(svc.ServiceSpecError, r"rmq/bus/orders: `idempotent:` is for HTTP endpoints"):
+            svc.http_operations(_spec(main, **{"http/main/get/health": _HEALTH,
+                                               "rmq/bus/orders": {"bindings": [], "idempotent": False}}))
+
     def test_http_models_only_in_media_type_keys(self):
         main = {"http": ["main"]}
         legacy_response = [

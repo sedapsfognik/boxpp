@@ -3,18 +3,14 @@
 #include "billing/core/Failures.hpp"
 #include "billing/storage/detail/Columns.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
-#include "generated/cpp/enums/LedgerCallConversions.hpp"
 #include "generated/cpp/enums/MoneyTypeConversions.hpp"
-#include "generated/cpp/enums/OutboxStatusConversions.hpp"
 #include "generated/cpp/enums/PaymentMethodStatusConversions.hpp"
 #include "generated/cpp/enums/PaymentResolutionConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/enums/TaxTypeConversions.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "generated/cpp/models/storage/CountryTaxDataValidator.hpp"
-#include "generated/cpp/models/storage/EventOutboxDataValidator.hpp"
 #include "generated/cpp/models/storage/KycCardDataValidator.hpp"
-#include "generated/cpp/models/storage/LedgerPostingDataValidator.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
 #include "generated/cpp/models/storage/PlayerPaymentMethodDataValidator.hpp"
 #include "generated/cpp/models/storage/PspDataValidator.hpp"
@@ -105,68 +101,6 @@ boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
   }
   return boxpp::Outcome<PaymentTransactionData>::of(*made.model);
-}
-
-template<typename Row>
-boxpp::Outcome<LedgerPostingData> ledgerPostingOf(const Row& row)
-{
-  const std::optional<billing_api::OutboxRowId> id      = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-  const boxpp::ValueResult<boxpp::Uuid> uuid            = boxpp::Uuid::create(std::string(row.transactionUuid.value()));
-  const std::optional<billing_api::LedgerCall> call     = boxpp::fromString<billing_api::LedgerCall>(std::string(row.call.value()));
-  const std::optional<billing_api::PspPayload> body     = strongFromColumn<billing_api::PspPayload>(std::string(row.body.value()));
-  const std::optional<billing_api::OutboxStatus> status = boxpp::fromString<billing_api::OutboxStatus>(std::string(row.status.value()));
-  const std::optional<billing_api::Attempts> attempts   = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
-  const std::optional<billing_api::ErrorText> lastError = optionalText<billing_api::ErrorText>(row.lastError);
-  const std::optional<std::chrono::system_clock::time_point> postedAt =
-    row.postedAt.is_null() ? std::nullopt : std::optional<std::chrono::system_clock::time_point>(row.postedAt.value());
-  if (!id || !uuid.value || !call || !body || !status || !attempts)
-  {
-    return boxpp::Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + " breaks its model"));
-  }
-  const boxpp::CreateResult<LedgerPostingData> made = LedgerPostingDataValidator::create({
-    .id               = *id,
-    .transaction_uuid = *uuid.value,
-    .call             = *call,
-    .body             = *body,
-    .status           = *status,
-    .attempts         = *attempts,
-    .last_error       = lastError,
-    .created_at       = row.createdAt.value(),
-    .posted_at        = postedAt,
-  });
-  if (!made.model)
-  {
-    return boxpp::Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
-  }
-  return boxpp::Outcome<LedgerPostingData>::of(*made.model);
-}
-
-template<typename Row>
-boxpp::Outcome<EventOutboxData> eventOutboxOf(const Row& row)
-{
-  const std::optional<billing_api::OutboxRowId> id      = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-  const std::optional<billing_api::ExternalRefId> key   = strongFromColumn<billing_api::ExternalRefId>(std::string(row.routingKey.value()));
-  const std::optional<billing_api::PspPayload> body     = strongFromColumn<billing_api::PspPayload>(std::string(row.payload.value()));
-  const std::optional<billing_api::OutboxStatus> status = boxpp::fromString<billing_api::OutboxStatus>(std::string(row.status.value()));
-  const std::optional<billing_api::Attempts> attempts   = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
-  if (!id || !key || !body || !status || !attempts)
-  {
-    return boxpp::Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + " breaks its model"));
-  }
-  const boxpp::CreateResult<EventOutboxData> made = EventOutboxDataValidator::create({
-    .id          = *id,
-    .routing_key = *key,
-    .payload     = *body,
-    .status      = *status,
-    .attempts    = *attempts,
-    .last_error  = optionalText<billing_api::ErrorText>(row.lastError),
-    .created_at  = row.createdAt.value(),
-  });
-  if (!made.model)
-  {
-    return boxpp::Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + ": " + made.error.value_or("")));
-  }
-  return boxpp::Outcome<EventOutboxData>::of(*made.model);
 }
 
 template<typename Row>

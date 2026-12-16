@@ -3,7 +3,6 @@
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/ApproveWithdrawal.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
@@ -77,10 +76,6 @@ boxpp::Outcome<PspAnswer> approve(const BillingService& billing, const Withdrawa
       }
       return approveLocked(tx, billing, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
-  if (paid.ok())
-  {
-    ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
-  }
   return paid;
 }
 
@@ -104,7 +99,6 @@ boxpp::Outcome<PspAnswer> reject(const BillingService& billing, const boxpp::Uui
   {
     return boxpp::Outcome<PspAnswer>::fail(*declined.failure);
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   // TODO(account_service): today the reject e-mails the player (template WithdrawalDecline, the comment's
   // text as `comment`); account_service must send it on the WithdrawalDeclinedByPrm row's event. Today:
   // WithdrawalAPI.cpp:1233, 3017-3043.
@@ -142,7 +136,6 @@ boxpp::Outcome<PspAnswer> cancel(const BillingService& billing, const boxpp::Uui
   {
     return boxpp::Outcome<PspAnswer>::fail(*cancelled.failure);
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return boxpp::Outcome<PspAnswer>::of(terminalAnswer());
 }
 

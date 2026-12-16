@@ -23,15 +23,15 @@ written as if 1 and 2 were merged; it doesn't compile without them.
   the method crosses (WithdrawalAPI.cpp:2762-2765, 2827-2830), not a result code. `WithdrawalHintsFlow.cpp` fills it
   with the verdict's `crossed_limit()` (a `Cents`; it may be 0, e.g. a Ludoman refusal).
 
-## 3. A late refusal of a withdrawal's hold (needed at run time; for chron/ledger_outbox's owner)
+## 3. A late refusal of a withdrawal's hold (done: `BillingService::onRefused`, `withdrawals/RefusedHold`)
 
-- **What**: when `chron/ledger_outbox` (or `ledger::deliver`) gets `Refused` for a `WithdrawalRequest` posting
-  whose payment's latest row is still `WithdrawalRequestedByPlayer`, append `WithdrawalRequestedByPlayerFailed`
-  to that uuid (the same row `withdrawals::settleRequest` writes when the refusal comes at once; its response the
-  ledger's error).
+- **What**: when the ledger refuses a `WithdrawalRequest` posting (right after the commit or on a retry of boxpp's
+  outbox) whose payment's latest row is still `WithdrawalRequestedByPlayer`, append
+  `WithdrawalRequestedByPlayerFailed` to that uuid (its response the ledger's reason), in the refusal's
+  transaction. `withdrawals::settleRequest` answers the request's refusal from that row.
 - **Why**: the request answers "accepted" when the ledger is unavailable and its hold waits in the outbox. If the
   ledger later refuses it (the player spent the money meanwhile), nothing is held but the withdrawal still waits
-  for approval and a PRM could pay it out. `settleRequest` covers the immediate case only.
+  for approval and a PRM could pay it out.
 
 ## 4. A code for "X-Real-Ip is empty" (optional)
 

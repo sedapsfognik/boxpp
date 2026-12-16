@@ -90,9 +90,11 @@ http/admin/post/notes:
     Demonstrates SQL storage on two databases. Validates the CreateNoteRequest
     body, INSERTs it into the notes table of the `notes` PostgreSQL database,
     records the creation in the `audit` MySQL database and returns the stored
-    Note (with its generated id) read back from PostgreSQL.
+    Note (with its generated id) read back from PostgreSQL. Each call stores a new note, so it is
+    `idempotent: false`: its client's at-least-once form refuses it at compile time.
   operationId: handleHttpDemoCreateNote
   body: json::CreateNoteRequest
+  idempotent: false
   responses:
     200: json::Note
   auth: key(header x-api-key)

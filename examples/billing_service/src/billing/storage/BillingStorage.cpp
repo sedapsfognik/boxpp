@@ -5,8 +5,20 @@
 namespace billing
 {
 
-BillingStorage::BillingStorage(Lender lender) noexcept : lender_(std::move(lender))
+BillingStorage::BillingStorage(Lender lender,
+                               const boxpp::Outbox& outbox,
+                               const billing_api::LedgerServiceAdminClient& ledgerAdmin,
+                               EventsConnection events) noexcept
+  : lender_(std::move(lender))
+  , outbox_(outbox)
+  , ledgerAdmin_(ledgerAdmin)
+  , events_(std::move(events))
 {
+}
+
+BillingTx BillingStorage::inside(boxpp::SqlTransaction& sql) const noexcept
+{
+  return BillingTx(sql, ledgerAdmin_, events_);
 }
 
 std::optional<boxpp::Failure> BillingStorage::writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept
@@ -103,15 +115,6 @@ boxpp::Outcome<std::vector<PaymentTransactionData>> BillingStorage::latestRowsWi
     [&types](BillingTx& tx)
     {
       return tx.latestRowsWithTypes(types);
-    });
-}
-
-boxpp::Outcome<std::vector<billing_api::OutboxRowId>> BillingStorage::pendingLedgerPostingIds(const boxpp::Uuid& transactionUuid) const noexcept
-{
-  return read<std::vector<billing_api::OutboxRowId>>(
-    [&transactionUuid](BillingTx& tx)
-    {
-      return tx.pendingLedgerPostingIds(transactionUuid);
     });
 }
 

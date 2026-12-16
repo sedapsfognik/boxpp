@@ -15,8 +15,9 @@
 //
 // The base (BillingServiceBase, over boxpp::BaseService) creates, wires and runs every resource the spec
 // declares — the three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ connection —
-// the HTTP transport every client shares and the chron scheduler. The members are built here (the clients
-// of the services billing calls first, from their ClientSettings in BillingSettings), from
+// the HTTP transport every client shares and the chron scheduler (which runs boxpp's outbox retry job
+// too). The members are built here (the clients of the services billing calls first, from their
+// ClientSettings in BillingSettings; then the outbox that delivers billing's at-least-once calls), from
 // the settings main() validated, before start(): nothing in them touches a resource until a request or a
 // job runs (the storage takes a connection of the `billing` pool per call). onInit() runs once every
 // resource is connected, before anything is served.
@@ -27,12 +28,28 @@ BillingService::BillingService(const BillingSettings& settings) noexcept
   , ledgerPublic_(clientTransport(), settings.ledger_public())
   , accountService_(clientTransport(), settings.account_service())
   , exchangeRates_(clientTransport(), settings.exchange_rates())
+  , ledgerVerdicts_()
+  , ledgerAdminSender_(ledgerAdmin_, ledgerVerdicts_)
+  , outbox_(*this,
+            "postgres 'billing'",
+            [this]() noexcept
+            {
+              return billingPostgres().acquireConnection();
+            },
+            settings.outbox(),
+            {&ledgerAdminSender_})
   , storage_(
       [this]() noexcept
       {
         return billingPostgres().acquireConnection();
+      },
+      outbox_,
+      ledgerAdmin_,
+      [this]() noexcept -> boxpp::RmqClient&
+      {
+        return eventsRmq();
       })
-  , ledger_(ledgerAdmin_, ledgerPublic_)
+  , ledger_(ledgerPublic_)
   , players_(accountService_)
   , exchange_(settings, exchangeRates_, settings.exchange_rates())
   , integrations_()

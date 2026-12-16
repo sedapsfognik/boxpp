@@ -18,15 +18,12 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*evented);
   }
-  if (effect)
+  const ledger::LedgerPosting posting = effect ? effect(*stored.value) : ledger::LedgerPosting{};
+  if (posting)
   {
-    if (const std::optional<NewLedgerPostingData> posting = effect(*stored.value))
+    if (const std::optional<boxpp::Failure> owed = posting(tx))
     {
-      const boxpp::Outcome<billing_api::OutboxRowId> owed = tx.addLedgerPosting(*posting);
-      if (!owed.ok())
-      {
-        return boxpp::Outcome<PaymentTransactionData>::fail(*owed.failure);
-      }
+      return boxpp::Outcome<PaymentTransactionData>::fail(*owed);
     }
   }
   return stored;

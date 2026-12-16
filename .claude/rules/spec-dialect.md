@@ -66,6 +66,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   in `header <name>`, `query <name>` or `bearer`. No short forms (`api_key`, `jwt`), no
   `authorization:` key, no `basic` (not now). Each endpoint states its own `auth:`; without one it is
   public. No service-wide default (a root `auth:` is refused) and no `auth: none`.
+- **At least once is a way to call, not a service feature** (decided 2026-12-15, docs/proposals/OUTBOX.md):
+  no outbox keys in a spec; every generated client has its at-least-once form, and an endpoint that
+  mustn't get a call twice says `idempotent: false`. The retry job's settings are an
+  `outbox: OutboxSettings` field of the service's settings model; a call never gives up on its own (only
+  a refusal stops it); the first delivery runs on the request's thread, right after the commit.
 - **Header names are lowercase, everywhere** (decided 2026-12-15): the spec's `headers:` and
   `auth:`, `models/http_headers/<name>.yaml`, the generated clients, every lookup in code. An
   uppercase letter in a spec header is refused with the lowercase form.
@@ -295,6 +300,10 @@ properties:
   (letters, digits, `_ . -`) or `bearer`. An endpoint without `auth:` is public; there is no
   service-wide default. The server reads the credential where it says (`HttpCredentials.hpp`) and
   answers 401 without it; the generated clients send the key or a token there.
+- `idempotent: false` (`spec/service.py` `parse_idempotent`; default true): a call sent twice does twice
+  what it does once, so the client's at-least-once method for it is `= delete`
+  (`tx.atLeastOnce(client).<endpoint>(…)` doesn't compile). Only `true` or `false`, and only on an
+  HTTP endpoint (a `ws/`, `rmq/`, `tgbot/` or `chron/` key with it is refused).
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response
   - `parameters:` (any endpoint kind): the inputs are `headers:` / `query:` / `body:`
@@ -311,6 +320,7 @@ properties:
   - `paths:` and `operations:` blocks
   - the old `http/<method>/<path>` key
   - a body on a GET or DELETE
+  - `idempotent:` that isn't true or false, or on a key that isn't `http/…`
 
 ### WebSocket: `ws/<server>/<Model>`
 

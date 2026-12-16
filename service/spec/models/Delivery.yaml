@@ -1,0 +1,10 @@
+name: Delivery
+type: object
+description: >
+  The verdict on one attempt at an at-least-once call: its kind, and why (a retry's error, a refusal's
+  reason). boxpp makes the default one from the HTTP status (boxpp::deliveryOf); an endpoint whose 2xx
+  carries refusals (a 207) gets the service's verdictOf(answer). The builders are boxpp::delivered(),
+  boxpp::retry(…) and boxpp::refused(…) (<boxpp/service/outbox/Deliveries.hpp>).
+properties:
+  kind: DeliveryKind
+  reason: optional<string> # why it is retried or refused; none when delivered

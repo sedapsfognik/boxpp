@@ -3,7 +3,6 @@
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
@@ -69,7 +68,6 @@ boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing
   {
     return boxpp::Outcome<TerminalDecision>::fail(*declined.failure);
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   // TODO(account_service): today the decline e-mails the player (template WithdrawalDecline, data {uuid,
   // amount: the latest row's funds as text, comment}) from a detached thread after the answer; e-mails
   // are account_service's, which must send it on billing's PaymentTransactionRecorded event of the

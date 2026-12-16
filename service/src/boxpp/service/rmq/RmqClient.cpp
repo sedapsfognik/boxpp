@@ -432,6 +432,11 @@ bool RmqClient::isRunning() const noexcept
   return running_;
 }
 
+const std::string& RmqClient::name() const noexcept
+{
+  return name_;
+}
+
 void RmqClient::eventLoop() noexcept
 {
   spdlog::info("[rmq] '{}' event loop started", name_);

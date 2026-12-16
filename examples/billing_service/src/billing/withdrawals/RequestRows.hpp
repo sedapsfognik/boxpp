@@ -46,10 +46,11 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
                                                      const std::string& storedRequest,
                                                      const std::optional<BalanceUpdated::Fields>& notice) noexcept;
 
-/// Delivers a committed request's posting. When the ledger refuses it (not enough money) the request is
-/// closed with WithdrawalRequestedByPlayerFailed on its uuid and the answer is today's for "not enough
-/// money" (Internal; today a 500 from BalanceController::withdrawalRequestByPlayer, thrown before any row
-/// was written). Nothing when the ledger took it or is unavailable.
+/// After a committed request, whose hold boxpp delivered with the commit: when the ledger refused it (not
+/// enough money) the request is closed already (WithdrawalRequestedByPlayerFailed on its uuid, written by
+/// BillingService::onRefused) and the answer is today's for "not enough money" (Internal; today a 500 from
+/// BalanceController::withdrawalRequestByPlayer, thrown before any row was written). Nothing when the
+/// ledger took it or is unavailable.
 std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
 
 } // namespace billing::withdrawals

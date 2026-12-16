@@ -396,6 +396,11 @@ std::vector<std::string> BaseService::httpServerNames() const noexcept
   return http_.names();
 }
 
+std::vector<std::string> BaseService::rmqConnectionNames() const noexcept
+{
+  return rabbitmq_.names();
+}
+
 Logger& BaseService::getLogger() noexcept
 {
   return logger_;
@@ -489,6 +494,11 @@ ChronScheduler& BaseService::getChronScheduler() noexcept
 const ChronScheduler& BaseService::getChronScheduler() const noexcept
 {
   return chronScheduler_;
+}
+
+std::optional<Failure> BaseService::onRefused(SqlTransaction& /*tx*/, const OutboxCallData& /*call*/, const Delivery& /*refusal*/) noexcept
+{
+  return std::nullopt;
 }
 
 // A service without endpoints of a kind binds nothing: the generated service overrides the hooks of

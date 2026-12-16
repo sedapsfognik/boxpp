@@ -5,7 +5,6 @@
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
@@ -445,8 +444,6 @@ recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const In
   {
     return failed;
   }
-  // A posting the ledger doesn't take now stays in the outbox for chron/ledger_outbox.
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return std::nullopt;
 }
 
@@ -463,7 +460,6 @@ recordPayoutCallback(BillingService& billing, const boxpp::Uuid& uuid, const Ins
   {
     return failed;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return std::nullopt;
 }
 

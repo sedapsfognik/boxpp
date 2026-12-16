@@ -2,7 +2,6 @@
 
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/FinalizeApproval.hpp"
@@ -89,7 +88,6 @@ boxpp::Outcome<PspAnswer> approveWithdrawal(const BillingService& billing, const
   {
     return paid;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return paid;
 }
 

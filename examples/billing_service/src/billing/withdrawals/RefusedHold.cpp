@@ -3,18 +3,27 @@
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/storage/BillingTx.hpp"
+#include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
+
+#include <boxpp/types/Uuid.hpp>
 
 namespace billing::withdrawals
 {
 
 std::optional<boxpp::Failure>
-closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept
+closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept
 {
-  if (posting.call() != billing_api::LedgerCall::WithdrawalRequest)
+  // The hold: the ledger's withdrawal request, ordered by the payment's uuid (billing/ledger/LedgerRequests).
+  if (call.client() != billing_api::LedgerServiceAdminClient::kName || call.endpoint() != "httpAdminPostWithdrawalRequest" || !call.ordering_key())
   {
     return std::nullopt;
   }
-  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(posting.transaction_uuid());
+  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(*call.ordering_key()).value;
+  if (!uuid)
+  {
+    return std::nullopt;
+  }
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
     return latest.failure;
@@ -26,7 +35,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPos
     return std::nullopt;
   }
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.psp_response                      = payments::payload("the ledger refused the hold: " + answer.error().value_or("no reason"));
+  fields.psp_response                      = payments::payload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
   const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {

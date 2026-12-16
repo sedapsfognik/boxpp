@@ -12,6 +12,9 @@ database the service uses but doesn't own (a read replica of one of its own, ano
 nothing migrates it, snapshots it or generates tables for it, and the environment says where it is. Commands (only Docker is needed):
 
     boxpp db new <service_dir> <resource> <migration_name>   a new, empty migration
+    boxpp db new … --outbox                                  a migration creating boxpp_outbox, where the
+                                                             service's at-least-once calls are written
+                                                             (PostgreSQL; docs/proposals/OUTBOX.md)
     boxpp db snapshot <service_dir> [--resource notes]       apply the migrations to a throwaway
                                                              database and write schema.sql
     boxpp db check <service_dir>                             fail when a schema.sql is not what the
@@ -49,6 +52,34 @@ _MIGRATION_TEMPLATE = """-- migrate:up
 
 -- migrate:down
 
+"""
+
+
+# boxpp_outbox: boxpp's table, the same columns in every service (boxpp::PostgresOutboxStore reads and
+# writes it; the service never does). A call is pending until delivered or refused; the retry job takes
+# the due ones oldest first, and one ordering key's calls in order (the two partial indexes).
+_OUTBOX_MIGRATION = """-- migrate:up
+-- boxpp's at-least-once calls (docs/proposals/OUTBOX.md), written by `tools/boxpp db new … --outbox`:
+-- boxpp writes them with the transaction that causes them and delivers them; the service never reads
+-- or writes this table itself.
+CREATE TABLE boxpp_outbox (
+    id              BIGSERIAL PRIMARY KEY,
+    client          TEXT NOT NULL,                       -- "<Service>/<server>", or "rmq/<connection>"
+    endpoint        TEXT NOT NULL,                       -- the client's method, or "publish"
+    request         TEXT NOT NULL,                       -- the request as JSON; never a credential
+    ordering_key    TEXT,                                -- one key's calls go in order
+    status          TEXT NOT NULL DEFAULT 'Pending',     -- Pending, Delivered, Refused (boxpp::OutboxStatus)
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_error      TEXT,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    delivered_at    TIMESTAMPTZ
+);
+CREATE INDEX boxpp_outbox_due ON boxpp_outbox (next_attempt_at, id) WHERE status = 'Pending';
+CREATE INDEX boxpp_outbox_ordering ON boxpp_outbox (ordering_key, id) WHERE status = 'Pending';
+
+-- migrate:down
+DROP TABLE boxpp_outbox;
 """
 
 
@@ -197,15 +228,21 @@ def _selected(service_dir: Path, only: Optional[str], owned_only: bool = True) -
     return dbs
 
 
-def cmd_new(service_dir: Path, resource: str, migration: str) -> int:
-    _selected(service_dir, resource, owned_only=False)
+def cmd_new(service_dir: Path, resource: str, migration: str, outbox: bool = False) -> int:
+    """A new migration of `resource`: empty, or with `outbox` the one that creates boxpp_outbox."""
+    kind, _ = _selected(service_dir, resource, owned_only=False)[0]
     if not re.fullmatch(r"[a-z0-9_]+", migration):
         raise DbError("the migration name must be lower_snake_case, e.g. add_notes_color")
+    if outbox and kind != "postgres":
+        raise DbError(f"--outbox: '{resource}' is a {kind} database — boxpp_outbox is written through "
+                      f"boxpp::SqlTransaction, PostgreSQL only")
     mdir = migrations_dir(service_dir, resource)
+    if outbox and any("CREATE TABLE boxpp_outbox" in p.read_text(encoding="utf-8") for p in mdir.glob("*.sql")):
+        raise DbError(f"--outbox: db/{resource}/migrations already creates boxpp_outbox")
     mdir.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S")
     path = mdir / f"{stamp}_{migration}.sql"
-    path.write_text(_MIGRATION_TEMPLATE, encoding="utf-8")
+    path.write_text(_OUTBOX_MIGRATION if outbox else _MIGRATION_TEMPLATE, encoding="utf-8")
     print(path)
     return 0
 
