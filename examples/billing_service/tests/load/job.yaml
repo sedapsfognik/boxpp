@@ -1,0 +1,33 @@
+# k6 running tests/load/billing.js inside the cluster, next to billing, the ledger and the emulator. run.sh
+# creates the ConfigMap billing-load from billing.js and fills in the __…__ values. The keys come from the
+# secret billing-load, which the k8s stack makes (keys public, admin, ledger_public).
+apiVersion: batch/v1
+kind: Job
+metadata: {name: billing-load, namespace: billing}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata: {labels: {app: billing-load}}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:0.57.0
+          args: [run, --quiet, /scripts/billing.js]
+          env:
+            - {name: RATE, value: "__RATE__"}
+            - {name: DURATION, value: "__DURATION__"}
+            - {name: PSPS, value: "__PSPS__"}
+            - {name: WITHDRAW_PERCENT, value: "__WITHDRAW_PERCENT__"}
+            - name: PUBLIC_KEY
+              valueFrom: {secretKeyRef: {name: billing-load, key: public}}
+            - name: ADMIN_KEY
+              valueFrom: {secretKeyRef: {name: billing-load, key: admin}}
+            - name: LEDGER_PUBLIC_KEY
+              valueFrom: {secretKeyRef: {name: billing-load, key: ledger_public}}
+          resources: {requests: {cpu: 500m, memory: 256Mi}, limits: {memory: 1Gi}}
+          volumeMounts: [{name: scripts, mountPath: /scripts}]
+      volumes:
+        - name: scripts
+          configMap: {name: billing-load}

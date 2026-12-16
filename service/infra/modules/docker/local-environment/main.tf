@@ -233,13 +233,15 @@ locals {
       log_messages    = true
     } if contains(keys(var.tgbot_tokens), n) },
   )
-  settings = merge([for own in [var.service_settings] : own if own != null]..., {
+  # Terraform expands a list (`...`) only as a call's last argument: the service's own fields (none when
+  # null) come first in the list, so the generated keys after them win.
+  settings = merge(concat([for own in [var.service_settings] : own if own != null], [{
     base = {
       service_name       = local.snake
       crash_dumps_folder = "/app/crashes"
       logs_folder        = "/app/logs"
     }
-  }, local.resource_settings)
+  }, local.resource_settings])...)
 
   first_http   = length(local.resources.http) > 0 ? local.http_ports[local.resources.http[0]] : null
   default_ping = local.first_http == null ? null : ["CMD-SHELL", "curl -s -o /dev/null http://localhost:${local.first_http}/"]
