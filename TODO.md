@@ -24,9 +24,6 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 
 - `trim`: an opt-in per-field transform, the same across every reader (space-separated
   text, form data, JSON)
-- Models in a C++ namespace (generated model classes are global; only enums take
-  `--namespace`)
-- Fields a model doesn't declare: decide (today they're silently ignored)
 - Field names in mixed naming conventions
 - A reader for command-line arguments (settings come only from a JSON file)
 - The DB connection id in `debug_data` (the thread id is there)
