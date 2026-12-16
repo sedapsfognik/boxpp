@@ -1,6 +1,6 @@
 # The environment the example services run in on DigitalOcean, stack 1 of 2: what they share.
 #
-#   a VPC and a DOKS cluster whose node pool autoscales (min_nodes..max_nodes)
+#   a DOKS cluster in the region's default VPC, whose node pool autoscales (min_nodes..max_nodes)
 #   the account's container registry (one per account)
 #
 # Every service then adds its own stacks (examples/<service>/infra/digitalocean/{cloud,k8s}): its
@@ -40,7 +40,7 @@ terraform {
 provider "digitalocean" {} # DIGITALOCEAN_TOKEN
 
 variable "environment" {
-  description = "The environment's name, boxpp-<stage>: the cluster and the VPC are named so, every service's database starts with it, and the stacks keep their state under it in the bucket"
+  description = "The environment's name, boxpp-<stage>: the cluster is named so, every service's database starts with it, and the stacks keep their state under it in the bucket"
   type        = string
   default     = "boxpp-staging"
 }

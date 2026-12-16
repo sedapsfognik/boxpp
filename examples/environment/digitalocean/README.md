@@ -1,6 +1,6 @@
 # The example services' environment on DigitalOcean
 
-What every example service on DigitalOcean shares: one VPC, one DOKS cluster, the account's container
+What every example service on DigitalOcean shares: one DOKS cluster (in the region's default VPC), the account's container
 registry and metrics-server. A service brings only what is its own (its databases, its namespace, its
 RabbitMQ) in its own two stacks, `examples/<service>/infra/digitalocean/{cloud,k8s}`. No service
 creates, names or reads another service's infrastructure; a service that calls another reads only that
@@ -13,7 +13,7 @@ One rule, so a name says whose a thing is and where it runs:
 | What | Name | Staging |
 | --- | --- | --- |
 | The environment | `boxpp-<stage>` (`var.environment`) | `boxpp-staging` |
-| Its VPC and DOKS cluster | the environment's name | `boxpp-staging` |
+| Its DOKS cluster (in the region's default VPC) | the environment's name | `boxpp-staging` |
 | The cluster's node pool | `<environment>-pool` | `boxpp-staging-pool` |
 | The container registry (one per account) | `boxpp` | `registry.digitalocean.com/boxpp` |
 | A service's image | `<service>-service:<git sha>` (a test tool: its own name) | `ledger-service`, `billing-service`, `psp-emulator` |
@@ -64,3 +64,11 @@ Nodes count against the account's Droplet limit (`doctl account get`: 3 here), s
 
 To remove everything: each service's k8s stack, then its cloud stack, then this folder's k8s and cloud
 stacks. Destroying the registry deletes its images.
+
+**No VPC of its own.** The cluster runs in the region's default VPC, and each service's database joins it,
+behind a firewall that admits only the cluster. DigitalOcean keeps a region's default VPC and refuses to
+delete it, so an environment that owned one couldn't be destroyed cleanly: staging's first VPC (made as
+`ledger-staging`) had become fra1's default that way. That VPC, renamed `boxpp-staging`, is fra1's default
+now; Terraform no longer manages it (2026-12-16). Every environment in a region shares its default VPC; an
+environment that must be isolated at the network level (production) goes to another region or gets a VPC
+of its own.

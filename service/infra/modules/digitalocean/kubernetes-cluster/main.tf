@@ -1,4 +1,4 @@
-# A DigitalOcean Kubernetes (DOKS) cluster in its own VPC, with one node pool
+# A DigitalOcean Kubernetes (DOKS) cluster in its region's default VPC, with one node pool
 # that the cluster autoscaler grows when pods don't fit and shrinks when nodes
 # sit idle, and (optionally) the account's container registry.
 #
@@ -12,7 +12,7 @@ terraform {
 }
 
 variable "name" {
-  description = "Cluster name, also used for its VPC and node pool, e.g. boxpp-staging"
+  description = "Cluster name, also its node pool's prefix, e.g. boxpp-staging"
   type        = string
 }
 
@@ -20,12 +20,6 @@ variable "region" {
   description = "DigitalOcean region slug"
   type        = string
   default     = "fra1"
-}
-
-variable "vpc_ip_range" {
-  description = "The VPC's private range; must not overlap another VPC of the account"
-  type        = string
-  default     = "10.110.0.0/20"
 }
 
 variable "kubernetes_version_prefix" {
@@ -79,12 +73,6 @@ data "digitalocean_kubernetes_versions" "this" {
   version_prefix = var.kubernetes_version_prefix
 }
 
-resource "digitalocean_vpc" "this" {
-  name     = var.name
-  region   = var.region
-  ip_range = var.vpc_ip_range
-}
-
 resource "digitalocean_container_registry" "this" {
   count                  = var.create_registry ? 1 : 0
   name                   = var.registry_name
@@ -93,11 +81,12 @@ resource "digitalocean_container_registry" "this" {
 }
 
 resource "digitalocean_kubernetes_cluster" "this" {
-  name     = var.name
-  region   = var.region
-  version  = data.digitalocean_kubernetes_versions.this.latest_version
-  vpc_uuid = digitalocean_vpc.this.id
-  ha       = var.ha_control_plane
+  name    = var.name
+  region  = var.region
+  version = data.digitalocean_kubernetes_versions.this.latest_version
+  # No vpc_uuid: the cluster goes in the region's default VPC, which DigitalOcean keeps (it refuses to
+  # delete a default VPC), so the environment owns no VPC and nothing outlives a destroy.
+  ha = var.ha_control_plane
 
   # Patch releases arrive in the maintenance window; surge upgrades add a node
   # before draining one, so the pods move without losing capacity.
@@ -133,7 +122,8 @@ output "cluster_id" {
 }
 
 output "vpc_id" {
-  value = digitalocean_vpc.this.id
+  description = "The region's default VPC, which the cluster is in: a service's database goes there too"
+  value       = digitalocean_kubernetes_cluster.this.vpc_uuid
 }
 
 output "region" {
