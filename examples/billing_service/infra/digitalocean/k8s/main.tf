@@ -292,7 +292,9 @@ resource "kubernetes_deployment_v1" "emulator" {
             container_port = 9300
           }
           resources {
-            requests = { cpu = "500m", memory = "128Mi" }
+            # ~0.15 CPU at 25 flows/s; the cluster is at its three nodes, so what a pod requests is room a
+            # rollout's extra pod can't have (no CPU limit: it uses what's idle).
+            requests = { cpu = "200m", memory = "128Mi" }
             limits   = { memory = "512Mi" }
           }
           readiness_probe {
