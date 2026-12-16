@@ -16,6 +16,7 @@ billing_api::Cents anyCents(std::int64_t value) noexcept
   {
     boxpp::fatal("Cents refused " + std::to_string(value));
   }
+
   return *made;
 }
 
@@ -26,6 +27,7 @@ billing_api::CentsOrZero nonNegativeCents(std::int64_t value) noexcept
   {
     boxpp::fatal("CentsOrZero refused " + std::to_string(value));
   }
+
   return *made;
 }
 

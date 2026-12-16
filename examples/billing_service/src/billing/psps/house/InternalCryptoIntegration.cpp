@@ -37,6 +37,7 @@ boxpp::Outcome<PspAnswer> InternalCryptoIntegration::approveWithdrawalByPrm(Bill
   {
     return boxpp::Outcome<PspAnswer>::fail(*refused);
   }
+
   // TODO(billing): no conversion and no check that the request is in the base currency (only the provider's
   // currencies are checked): the payout is the original request's amount as it is, as today.
   // Today: InternalCryptoPp.cpp:36-86.

@@ -34,6 +34,7 @@ Strong typed(const Raw& value)
   {
     boxpp::fatal("a test value breaks its type");
   }
+
   return *made;
 }
 
@@ -44,6 +45,7 @@ std::vector<std::string> texts(const std::vector<billing_api::CardMask>& masks)
   {
     values.push_back(mask.value());
   }
+
   return values;
 }
 

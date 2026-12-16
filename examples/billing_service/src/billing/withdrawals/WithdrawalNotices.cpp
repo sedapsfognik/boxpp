@@ -15,6 +15,7 @@ std::optional<boxpp::Failure> notifyBalanceUpdated(BillingTx& tx, const BillingS
   {
     return internal("a BalanceUpdated event breaks its model: " + event.error.value_or(""));
   }
+
   return events::balanceUpdated(tx, settings, *event.model);
 }
 
@@ -25,6 +26,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
   {
     return std::nullopt;
   }
+
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = row.money_type_id(),
     .currency_id   = row.currency_id(),

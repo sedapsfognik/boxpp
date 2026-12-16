@@ -56,12 +56,14 @@ StorageResult<LockedAccountsData> lockAccounts(StorageTx& tx, const std::vector<
   {
     return tx.lockAccountsAndFindPosted(accounts, *key);
   }
+
   const StorageResult<std::vector<AccountData>> locked = tx.resolveAndLockAccounts(accounts);
   const std::vector<AccountData>* const lockedRows     = valueOf(locked);
   if (!lockedRows)
   {
     return StorageResult<LockedAccountsData>::fail(failureOf(locked));
   }
+
   return StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
                                                              .accounts      = *lockedRows,
                                                              .posted_before = std::nullopt,
@@ -78,10 +80,12 @@ StorageResult<std::optional<PostingOutcome>> checkIdempotency(StorageTx& tx, con
   {
     return StorageResult<std::optional<PostingOutcome>>::fail(failureOf(found));
   }
+
   if (!*header)
   {
     return StorageResult<std::optional<PostingOutcome>>::of(std::nullopt);
   }
+
   return StorageResult<std::optional<PostingOutcome>>::of(answerToKeyUsedBefore(key, (*header)->id(), (*header)->request_hash(), requestHash));
 }
 
@@ -93,6 +97,7 @@ Result<JournalEntryLink> actedOnLink(const JournalEntryId& id) noexcept
   {
     return Result<JournalEntryLink>::fail("journal entry link: " + ref.error);
   }
+
   return asResult(JournalEntryLinkValidator::create({
     .type_id = LinkType::JournalEntry,
     .ref     = *ref.value,
@@ -107,6 +112,7 @@ StorageResult<std::vector<JournalEntryId>> actorsOf(StorageTx& tx, const Journal
   {
     return StorageResult<std::vector<JournalEntryId>>::fail(StorageFault::Failed, link.error);
   }
+
   return tx.journalEntriesWithLink(*link.value);
 }
 
@@ -118,11 +124,13 @@ Result<AccountData> moved(const AccountData& account, const Cents& delta) noexce
   {
     return Result<AccountData>::fail("balance overflow");
   }
+
   const Result<Seq> version = asResult(Seq::create(account.seq().value() + 1));
   if (!version.value)
   {
     return Result<AccountData>::fail("ledger account " + account.id().toString() + ": " + version.error);
   }
+
   AccountData::Fields changed = account.fields();
   changed.balance             = *balance;
   changed.seq                 = *version.value;
@@ -137,6 +145,7 @@ Result<PostingLegData> legOf(const AccountData& after, const Cents& amount) noex
   {
     return Result<PostingLegData>::fail("posting on ledger account " + after.id().toString() + ": " + signedAmount.error);
   }
+
   return asResult(PostingLegDataValidator::create({
     .account_id    = after.id(),
     .seq           = after.seq(),
@@ -153,6 +162,7 @@ AccountBalance balanceOfAccount(const AccountData& account, const bool closed) n
   {
     return balance;
   }
+
   AccountBalance::Fields changed = balance.fields();
   changed.status_id              = AccountStatus::Closed;
   return expectValid(AccountBalanceValidator::create(changed), "a closed account's balance");
@@ -184,34 +194,42 @@ PostingOutcome PostingRun::run() noexcept
   {
     return *answer;
   }
+
   if (const std::optional<PostingOutcome> answer = answerIfPostedBefore())
   {
     return *answer;
   }
+
   if (const std::optional<PostingOutcome> answer = checkActedOn())
   {
     return *answer;
   }
+
   if (const std::optional<PostingOutcome> answer = runPlanner())
   {
     return *answer;
   }
+
   if (transfers_.empty())
   {
     return spec_.planner ? closeEmptyAccounts() : outcome(PostingResult::Invalid, "nothing to post");
   }
+
   if (const std::optional<PostingOutcome> answer = collectMovedAccounts())
   {
     return *answer;
   }
+
   if (const std::optional<PostingOutcome> answer = computeLegs())
   {
     return *answer;
   }
+
   if (const std::optional<PostingOutcome> answer = checkFinalBalances())
   {
     return *answer;
   }
+
   return write();
 }
 
@@ -223,6 +241,7 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
     declared.insert(transferLine.from());
     declared.insert(transferLine.to());
   }
+
   declared.insert(spec_.close_after().begin(), spec_.close_after().end());
 
   // One call: every account resolved (created where new) and locked in ascending id order, and with
@@ -235,18 +254,21 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
   {
     return storageOutcome(failureOf(locked));
   }
+
   postedUnderKey_                                  = lockedData->posted_before();
   const std::vector<AccountData>* const lockedRows = &lockedData->accounts();
   if (lockedRows->size() != accounts.size())
   {
     return outcome(PostingResult::Unavailable, "resolveAndLockAccounts returned the wrong number of rows");
   }
+
   for (std::uint64_t index = 0; index < accounts.size(); ++index)
   {
     const AccountData& state = lockedRows->at(index);
     ids_.emplace(accounts.at(index), state.id());
     lockedStates_.emplace(accounts.at(index), state);
   }
+
   return std::nullopt;
 }
 
@@ -261,6 +283,7 @@ StorageResult<std::optional<PostingOutcome>> PostingRun::postedBefore() noexcept
       return idempotent;
     }
   }
+
   return reversedBefore();
 }
 
@@ -274,11 +297,13 @@ StorageResult<std::optional<PostingOutcome>> PostingRun::reversedBefore() noexce
     {
       return StorageResult<std::optional<PostingOutcome>>::fail(failureOf(reversal));
     }
+
     if (*reversed)
     {
       return StorageResult<std::optional<PostingOutcome>>::of(outcome(PostingResult::AlreadyPosted, {}, **reversed));
     }
   }
+
   return StorageResult<std::optional<PostingOutcome>>::of(std::nullopt);
 }
 
@@ -290,12 +315,14 @@ std::optional<PostingOutcome> PostingRun::answerIfPostedBefore() noexcept
   {
     return answerToKeyUsedBefore(*key, postedUnderKey_->id(), postedUnderKey_->request_hash(), requestHash_);
   }
+
   const StorageResult<std::optional<PostingOutcome>> before = reversedBefore();
   const std::optional<PostingOutcome>* const answer         = valueOf(before);
   if (!answer)
   {
     return storageOutcome(failureOf(before));
   }
+
   return *answer;
 }
 
@@ -309,12 +336,14 @@ std::optional<PostingOutcome> PostingRun::checkActedOn() noexcept
     {
       return storageOutcome(failureOf(actors));
     }
+
     if (const JournalEntryId* const actor = boxpp::firstOf(*found))
     {
       return outcome(PostingResult::PreconditionFailed,
                      "journal entry " + reverses_->toString() + " was acted on by journal entry " + actor->toString() + " (a rollback): it can't be reversed");
     }
   }
+
   for (const JournalEntryId& target : spec_.acts_on())
   {
     if (const std::optional<PostingOutcome> answer = checkActedOnTarget(target))
@@ -322,6 +351,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOn() noexcept
       return answer;
     }
   }
+
   return std::nullopt;
 }
 
@@ -333,30 +363,36 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   {
     return storageOutcome(failureOf(read));
   }
+
   if (!*loaded)
   {
     return outcome(PostingResult::Invalid, "no journal entry " + target.toString() + " to act on");
   }
+
   const StorageResult<std::optional<JournalEntryId>> reversal = tx_.findReversalOf(target);
   const std::optional<JournalEntryId>* const reversed         = valueOf(reversal);
   if (!reversed)
   {
     return storageOutcome(failureOf(reversal));
   }
+
   if (*reversed)
   {
     return outcome(PostingResult::PreconditionFailed, "journal entry " + target.toString() + " was reversed by journal entry " + (**reversed).toString());
   }
+
   const StorageResult<std::vector<JournalEntryId>> actors = actorsOf(tx_, target);
   const std::vector<JournalEntryId>* const found          = valueOf(actors);
   if (!found)
   {
     return storageOutcome(failureOf(actors));
   }
+
   if (const JournalEntryId* const actor = boxpp::firstOf(*found))
   {
     return outcome(PostingResult::PreconditionFailed, "journal entry " + target.toString() + " was already acted on by journal entry " + actor->toString());
   }
+
   return std::nullopt;
 }
 
@@ -366,36 +402,44 @@ std::optional<PostingOutcome> PostingRun::runPlanner() noexcept
   {
     return std::nullopt;
   }
+
   const LockedView view(lockedStates_);
   const Plan plan = spec_.planner(view);
   if (view.misuse())
   {
     return outcome(PostingResult::Invalid, *view.misuse());
   }
+
   if (plan.reject())
   {
     return outcome(PostingResult::PreconditionFailed, plan.reject()->value());
   }
+
   for (const TransferLine& transferLine : plan.transfers())
   {
     if (const std::optional<std::string> error = validateTransfer(catalog_, operationDef_, transferLine, reverses_.has_value()))
     {
       return outcome(PostingResult::Invalid, "planner: " + *error);
     }
+
     if (lockedStates_.find(transferLine.from()) == lockedStates_.end() || lockedStates_.find(transferLine.to()) == lockedStates_.end())
     {
       return outcome(PostingResult::Invalid, "planner used an undeclared account");
     }
+
     transfers_.push_back(transferLine);
   }
+
   for (const Account& account : plan.close_after())
   {
     if (lockedStates_.find(account) == lockedStates_.end())
     {
       return outcome(PostingResult::Invalid, "planner closes an undeclared account");
     }
+
     closeAfter_.push_back(account);
   }
+
   return std::nullopt;
 }
 
@@ -410,19 +454,23 @@ PostingOutcome PostingRun::closeEmptyAccounts() noexcept
     {
       return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
     }
+
     if (state->balance().value() != 0)
     {
       return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + jsonText(account));
     }
+
     if (state->status_id() == AccountStatus::Open && std::find(closed.begin(), closed.end(), account) == closed.end())
     {
       if (const StorageStatus failure = tx_.closeAccount(*id))
       {
         return storageOutcome(*failure);
       }
+
       closed.push_back(account);
     }
   }
+
   return outcomeOf({
     .result = PostingResult::NothingToPost,
     .closed = std::move(closed),
@@ -440,13 +488,16 @@ std::optional<PostingOutcome> PostingRun::collectMovedAccounts() noexcept
       {
         return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + jsonText(*account));
       }
+
       if (state->status_id() != AccountStatus::Open)
       {
         return outcome(PostingResult::AccountClosed, "ledger account closed: " + jsonText(*account));
       }
+
       accountsAfter_.emplace(*account, *state);
     }
   }
+
   return std::nullopt;
 }
 
@@ -462,6 +513,7 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     {
       return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
     }
+
     const Cents amount                 = asCents(transferLine.amount());
     const Result<AccountData> debited  = moved(movedFrom->second, asCents(-amount));
     const Result<AccountData> credited = moved(movedTo->second, amount);
@@ -469,6 +521,7 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     {
       return outcome(PostingResult::Invalid, debited.value ? credited.error : debited.error);
     }
+
     // Every posting, not just the final balance: the reconciler checks each balance_after (I4), so
     // an operation that dips an account below zero inside the journal entry is refused here.
     const AccountTypeDef* const fromType = catalog_.accountType(transferLine.from().type_id());
@@ -476,10 +529,12 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     {
       return outcome(PostingResult::Invalid, "unknown account type: " + jsonText(transferLine.from()));
     }
+
     if (debited.value->balance().value() < 0 && !fromType->allow_negative())
     {
       return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + jsonText(transferLine.from()) + ")");
     }
+
     movedFrom->second                   = *debited.value;
     movedTo->second                     = *credited.value;
     const Result<PostingLegData> debit  = legOf(movedFrom->second, asCents(-amount));
@@ -488,9 +543,11 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     {
       return outcome(PostingResult::Invalid, debit.value ? credit.error : debit.error);
     }
+
     legs_.push_back(*debit.value);
     legs_.push_back(*credit.value);
   }
+
   return std::nullopt;
 }
 
@@ -503,11 +560,13 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
     {
       return outcome(PostingResult::Invalid, "unknown account type: " + jsonText(account));
     }
+
     if (after.balance().value() < 0 && !type->allow_negative())
     {
       return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + jsonText(account) + ")");
     }
   }
+
   for (const Account& account : closeAfter_)
   {
     const AccountData* const after = boxpp::valueAt(accountsAfter_, account);
@@ -517,11 +576,13 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
     {
       return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
     }
+
     if (last->balance().value() != 0)
     {
       return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + jsonText(account));
     }
   }
+
   return std::nullopt;
 }
 
@@ -532,16 +593,19 @@ PostingOutcome PostingRun::write() noexcept
   {
     return outcome(PostingResult::Invalid, write.error);
   }
+
   const StorageResult<WrittenJournalEntryData> written = tx_.writeJournalEntry(*write.value);
   const WrittenJournalEntryData* const ids             = valueOf(written);
   if (!ids)
   {
     return answerToFailedInsert(failureOf(written));
   }
+
   if (const std::optional<PostingOutcome> answer = recordPostedTransfers(ids->transfer_ids()))
   {
     return *answer;
   }
+
   for (const Account& account : closeAfter_)
   {
     if (const AccountId* const id = boxpp::valueAt(ids_, account))
@@ -549,6 +613,7 @@ PostingOutcome PostingRun::write() noexcept
       closed_.insert(*id);
     }
   }
+
   return posted(ids->journal_entry_id());
 }
 
@@ -559,6 +624,7 @@ Result<JournalEntryWriteData> PostingRun::journalEntryWrite() const noexcept
   {
     return Result<JournalEntryWriteData>::fail("journal entry: " + journalEntry.error);
   }
+
   std::vector<JournalEntryLink> links = spec_.links();
   for (const JournalEntryId& target : spec_.acts_on())
   {
@@ -567,8 +633,10 @@ Result<JournalEntryWriteData> PostingRun::journalEntryWrite() const noexcept
     {
       return Result<JournalEntryWriteData>::fail(link.error);
     }
+
     links.push_back(*link.value);
   }
+
   std::vector<TransferWriteData> transfers;
   std::uint64_t transferIndex = 0;
   for (const TransferLine& transferLine : transfers_)
@@ -581,6 +649,7 @@ Result<JournalEntryWriteData> PostingRun::journalEntryWrite() const noexcept
     {
       return Result<JournalEntryWriteData>::fail("a transfer on an undeclared account, or postings out of step with the transfers");
     }
+
     const Result<TransferWriteData> transfer = asResult(TransferWriteDataValidator::create({
       .from_account_id = *fromId,
       .to_account_id   = *toId,
@@ -593,14 +662,17 @@ Result<JournalEntryWriteData> PostingRun::journalEntryWrite() const noexcept
     {
       return Result<JournalEntryWriteData>::fail("transfer: " + transfer.error);
     }
+
     transfers.push_back(*transfer.value);
     ++transferIndex;
   }
+
   const Result<std::vector<AccountWriteData>> accounts = accountWrites();
   if (!accounts.value)
   {
     return Result<JournalEntryWriteData>::fail(accounts.error);
   }
+
   return asResult(JournalEntryWriteDataValidator::create({
     .journal_entry = *journalEntry.value,
     .links         = std::move(links),
@@ -622,6 +694,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
     {
       return Result<std::vector<AccountWriteData>>::fail("a transfer on an undeclared account: " + jsonText(account));
     }
+
     accounts.push_back(expectValid(AccountWriteDataValidator::create({
                                      .account_id   = after.id(),
                                      .balance      = after.balance(),
@@ -632,6 +705,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
                                    "an account's write"));
     written.insert(account);
   }
+
   for (const Account& account : closeAfter_)
   {
     const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
@@ -639,6 +713,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
     {
       return Result<std::vector<AccountWriteData>>::fail("closes an undeclared account: " + jsonText(account));
     }
+
     if (written.insert(account).second)
     {
       accounts.push_back(expectValid(AccountWriteDataValidator::create({
@@ -651,6 +726,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
                                      "an account's close"));
     }
   }
+
   return Result<std::vector<AccountWriteData>>::of(std::move(accounts));
 }
 
@@ -660,6 +736,7 @@ std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vecto
   {
     return storageOutcome(storageFailure(StorageFault::Failed, "the storage answered a transfer id per transfer it wasn't given"));
   }
+
   postedTransfers_.reserve(transfers_.size());
   for (std::uint64_t index = 0; index < transfers_.size(); ++index)
   {
@@ -670,6 +747,7 @@ std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vecto
     {
       return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
     }
+
     const Result<PostedTransfer> postedTransfer = asResult(PostedTransferValidator::create({
       .from            = transferLine.from(),
       .to              = transferLine.to(),
@@ -683,8 +761,10 @@ std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vecto
     {
       return outcome(PostingResult::Invalid, "transfer: " + postedTransfer.error);
     }
+
     postedTransfers_.push_back(*postedTransfer.value);
   }
+
   return std::nullopt;
 }
 
@@ -695,6 +775,7 @@ Result<NewJournalEntryData> PostingRun::newJournalEntry() const noexcept
   {
     return Result<NewJournalEntryData>::fail(storedHash.error);
   }
+
   return asResult(NewJournalEntryDataValidator::create({
     .operation_id              = spec_.operation_id(),
     .operation_version         = spec_.operation_version(),
@@ -720,11 +801,13 @@ PostingOutcome PostingRun::answerToFailedInsert(const StorageFailure& failure) n
     {
       return storageOutcome(failureOf(twin));
     }
+
     if (*twinAnswer)
     {
       return **twinAnswer;
     }
   }
+
   return storageOutcome(failure);
 }
 
@@ -736,6 +819,7 @@ PostingOutcome PostingRun::posted(const JournalEntryId& journalEntryId) const no
   {
     balances.push_back(balanceOfAccount(after, closed_.find(after.id()) != closed_.end()));
   }
+
   return outcomeOf({
     .result           = PostingResult::Posted,
     .journal_entry_id = journalEntryId,

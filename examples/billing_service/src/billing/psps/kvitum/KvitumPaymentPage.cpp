@@ -19,6 +19,7 @@ billing_api::LanguageCode ukrainian() noexcept
   {
     boxpp::fatal("\"uk\" is not a LanguageCode");
   }
+
   return *code;
 }
 
@@ -31,6 +32,7 @@ billing_api::LanguageCode pageLanguage(const std::vector<billing_api::LanguageCo
   {
     return ukrainian();
   }
+
   const bool listed = std::find(pageLanguages.begin(), pageLanguages.end(), *appLanguage) != pageLanguages.end();
   return listed ? *appLanguage : ukrainian();
 }

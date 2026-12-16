@@ -16,6 +16,7 @@ std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view s
   {
     return std::nullopt;
   }
+
   switch (*known)
   {
     case billing_api::GumBallPayOrderStatus::Approved:
@@ -28,6 +29,7 @@ std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view s
     case billing_api::GumBallPayOrderStatus::Unknown:
       return std::nullopt;
   }
+
   return std::nullopt;
 }
 

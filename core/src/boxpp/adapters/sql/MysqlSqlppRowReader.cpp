@@ -23,10 +23,12 @@ std::optional<bool> MysqlSqlppRowReader::booleanOf(const ScalarValue& value) noe
         {
           return false;
         }
+
         if (stored == 1)
         {
           return true;
         }
+
         return std::nullopt;
       }
       else
@@ -49,10 +51,12 @@ std::optional<std::string> MysqlSqlppRowReader::isBoolField(const std::string_vi
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   if (!booleanOf(*scalar))
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean (expected a boolean or a TINYINT(1) holding 0 or 1)";
   }
+
   return std::nullopt;
 }
 
@@ -64,11 +68,13 @@ std::optional<std::string> MysqlSqlppRowReader::getBoolField(const std::string_v
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (const std::optional<bool> flag = booleanOf(*scalar))
   {
     value = *flag;
     return std::nullopt;
   }
+
   return "Field '" + std::string(fieldName) + "' is not a boolean (expected a boolean or a TINYINT(1) holding 0 or 1)";
 }
 

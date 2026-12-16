@@ -28,15 +28,18 @@ std::string cutToBytes(const std::string& words, const std::uint64_t maxBytes) n
   {
     return "-";
   }
+
   if (words.size() <= maxBytes)
   {
     return words;
   }
+
   std::uint64_t end = maxBytes;
   while (end > 0 && continuesCharacter(boxpp::charAt(words, end)))
   {
     --end;
   }
+
   return end == 0 ? std::string(boxpp::slice(words, 0, maxBytes)) : std::string(boxpp::slice(words, 0, end));
 }
 

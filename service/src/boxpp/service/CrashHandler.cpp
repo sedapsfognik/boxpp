@@ -111,6 +111,7 @@ void CrashHandler::writeCrashReport(const std::int32_t signum, void* frames[], c
         dumpFile << "#" << i << " " << static_cast<char*>(frames[i]) << "\n";       // safe: i < traceSize, backtrace(3)'s count
         std::cerr << "#" << i << " " << static_cast<char*>(frames[i]) << std::endl; // safe: i < traceSize, backtrace(3)'s count
       }
+
       dumpFile << "----------------------------------------\n\n";
     }
     else

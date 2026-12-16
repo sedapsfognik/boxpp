@@ -26,6 +26,7 @@ std::vector<std::string_view> fieldsOf(const std::string_view text) noexcept
       fields.push_back(part);
     }
   }
+
   return fields;
 }
 
@@ -38,6 +39,7 @@ CronExpression CronExpression::parse(const std::string_view text) noexcept
   {
     return CronExpression{.error = std::string("expected 5 fields")};
   }
+
   const CronField minutes                = CronField::parse(fields.at(0), 0, 59, false);
   const CronField hours                  = CronField::parse(fields.at(1), 0, 23, false);
   const CronField daysOfMonth            = CronField::parse(fields.at(2), 1, 31, false);
@@ -64,20 +66,24 @@ bool CronExpression::matches(const std::tm& time) const noexcept
   {
     return false;
   }
+
   const bool dayOfMonthMatches = daysOfMonth.allows(time.tm_mday);
   const bool dayOfWeekMatches  = daysOfWeek.allows(time.tm_wday); // 0 = Sunday
   if (daysOfMonth.restricted && daysOfWeek.restricted)
   {
     return dayOfMonthMatches || dayOfWeekMatches;
   }
+
   if (daysOfMonth.restricted)
   {
     return dayOfMonthMatches;
   }
+
   if (daysOfWeek.restricted)
   {
     return dayOfWeekMatches;
   }
+
   return true;
 }
 

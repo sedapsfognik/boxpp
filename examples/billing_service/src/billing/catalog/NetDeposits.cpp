@@ -27,10 +27,12 @@ NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const N
     {
       continue;
     }
+
     sum += row.amount().value();
     from = !from || row.created_at() < *from ? row.created_at() : *from;
     to   = !to || row.created_at() > *to ? row.created_at() : *to;
   }
+
   return expectValid(NetDepositValidator::create({
                        .value = deposits::anyCents(sum),
                        .from  = from,
@@ -54,6 +56,7 @@ boxpp::Outcome<NetDeposit> netDeposit(BillingService& billing, const NetDepositQ
   {
     return boxpp::Outcome<NetDeposit>::fail(*rows.failure);
   }
+
   return boxpp::Outcome<NetDeposit>::of(netDepositOf(*rows.value, query));
 }
 

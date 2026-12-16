@@ -16,11 +16,13 @@ std::uint32_t shardOfText(const std::string& text, const std::uint32_t shards) n
   {
     return 0;
   }
+
   boxpp::Fnv1a hash;
   for (const std::uint8_t byte : text)
   {
     hash.addByte(byte);
   }
+
   return static_cast<std::uint32_t>(hash.value() % shards); // below `shards`, a std::uint32_t
 }
 
@@ -35,6 +37,7 @@ std::string lowerCaseUuid(const std::string& text) noexcept
       character = static_cast<char>(character - 'A' + 'a');
     }
   }
+
   return lower;
 }
 

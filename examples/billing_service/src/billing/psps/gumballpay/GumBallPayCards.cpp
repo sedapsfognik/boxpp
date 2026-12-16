@@ -22,6 +22,7 @@ std::optional<KycCardData> cardWithMask(const std::vector<KycCardData>& cards, c
       return card;
     }
   }
+
   return std::nullopt;
 }
 
@@ -33,6 +34,7 @@ std::optional<std::string> cardMaskOf(std::string_view cardNumber) noexcept
   {
     return std::nullopt;
   }
+
   return std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12));
 }
 
@@ -43,6 +45,7 @@ boxpp::Outcome<std::optional<std::string>> cardRefId(BillingTx& tx, const billin
   {
     return boxpp::Outcome<std::optional<std::string>>::fail(*cards.failure);
   }
+
   const std::optional<KycCardData> card = cardWithMask(*cards.value, mask);
   return boxpp::Outcome<std::optional<std::string>>::of(card ? std::optional<std::string>(card->verification_id().value()) : std::nullopt);
 }
@@ -54,6 +57,7 @@ boxpp::Outcome<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& play
   {
     return boxpp::Outcome<bool>::fail(*cards.failure);
   }
+
   return boxpp::Outcome<bool>::of(cardWithMask(*cards.value, mask).has_value());
 }
 

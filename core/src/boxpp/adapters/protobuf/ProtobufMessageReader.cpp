@@ -37,6 +37,7 @@ bool fieldIsInteger(const google::protobuf::FieldDescriptor* field) noexcept
   {
     return false;
   }
+
   switch (field->cpp_type())
   {
     case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
@@ -56,6 +57,7 @@ bool fieldIsFloating(const google::protobuf::FieldDescriptor* field) noexcept
   {
     return false;
   }
+
   switch (field->cpp_type())
   {
     case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
@@ -73,6 +75,7 @@ std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out
   {
     return "Value out of range for target type";
   }
+
   out = static_cast<T>(raw);
   return std::nullopt;
 }
@@ -84,6 +87,7 @@ std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& 
   {
     return "Value out of range for target type";
   }
+
   out = static_cast<T>(raw);
   return std::nullopt;
 }
@@ -170,26 +174,32 @@ std::optional<std::string> ProtobufMessageReader::hasField(const std::string_vie
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   if (field->is_repeated())
   {
     if (resolved.reflection->FieldSize(*resolved.message, field) == 0)
     {
       return "Field '" + std::string(fieldName) + "' is empty";
     }
+
     return std::nullopt;
   }
+
   if (field->containing_oneof())
   {
     if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
     {
       return "Field '" + std::string(fieldName) + "' not set in oneof";
     }
+
     return std::nullopt;
   }
+
   if (!resolved.reflection->HasField(*resolved.message, field))
   {
     return "Field '" + std::string(fieldName) + "' not set";
   }
+
   return std::nullopt;
 }
 
@@ -208,11 +218,13 @@ std::optional<std::string> ProtobufMessageReader::getInt8Field(const std::string
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -223,11 +235,13 @@ std::optional<std::string> ProtobufMessageReader::getInt16Field(const std::strin
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -238,11 +252,13 @@ std::optional<std::string> ProtobufMessageReader::getInt32Field(const std::strin
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowSigned(*raw, value);
 }
 
@@ -256,6 +272,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
     value = std::nullopt;
     return std::nullopt;
   }
+
   // Check if field is set (for proto3 this matters for optionals)
   if (!field->is_repeated() && field->containing_oneof())
   {
@@ -265,6 +282,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
       return std::nullopt;
     }
   }
+
   // Check field presence for proto2 optional / proto3 optional non-oneof fields
   if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
@@ -274,6 +292,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
       return std::nullopt;
     }
   }
+
   if (field->is_repeated() || !fieldIsInteger(field))
   {
     return "Field '" + std::string(fieldName) + "' is not an integer";
@@ -297,6 +316,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
       {
         return "Field '" + std::string(fieldName) + "' value too large for int64";
       }
+
       value = static_cast<int64_t>(raw);
       return std::nullopt;
     }
@@ -307,6 +327,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
       {
         return "Field '" + std::string(fieldName) + "' enum value is null";
       }
+
       value = static_cast<int64_t>(enumValue->number());
       return std::nullopt;
     }
@@ -325,6 +346,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
     value = std::nullopt;
     return std::nullopt;
   }
+
   // Check if field is set (for proto3 this matters for optionals)
   if (!field->is_repeated() && field->containing_oneof())
   {
@@ -334,6 +356,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
       return std::nullopt;
     }
   }
+
   // Check field presence for proto2 optional / proto3 optional non-oneof fields
   if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
@@ -343,6 +366,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
       return std::nullopt;
     }
   }
+
   if (field->is_repeated() || !fieldIsInteger(field))
   {
     return "Field '" + std::string(fieldName) + "' is not an integer";
@@ -363,6 +387,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
       {
         return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
       }
+
       value = static_cast<uint64_t>(raw);
       return std::nullopt;
     }
@@ -373,6 +398,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
       {
         return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
       }
+
       value = static_cast<uint64_t>(raw);
       return std::nullopt;
     }
@@ -383,11 +409,13 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
       {
         return "Field '" + std::string(fieldName) + "' enum value is null";
       }
+
       const std::int32_t raw = enumValue->number();
       if (raw < 0)
       {
         return "Field '" + std::string(fieldName) + "' enum value is negative, cannot convert to unsigned";
       }
+
       value = static_cast<uint64_t>(raw);
       return std::nullopt;
     }
@@ -403,11 +431,13 @@ std::optional<std::string> ProtobufMessageReader::getUInt8Field(const std::strin
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -418,11 +448,13 @@ std::optional<std::string> ProtobufMessageReader::getUInt16Field(const std::stri
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -433,11 +465,13 @@ std::optional<std::string> ProtobufMessageReader::getUInt32Field(const std::stri
   {
     return error;
   }
+
   if (!raw.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   return narrowUnsigned(*raw, value);
 }
 
@@ -448,10 +482,12 @@ std::optional<std::string> ProtobufMessageReader::isStringField(const std::strin
   {
     return "Field '" + std::string(fieldName) + "' not found or is repeated";
   }
+
   if (field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
   }
+
   return std::nullopt;
 }
 
@@ -465,6 +501,7 @@ std::optional<std::string> ProtobufMessageReader::getStringField(const std::stri
     value = std::nullopt;
     return std::nullopt;
   }
+
   // Check if field is set (for proto3 this matters for optionals)
   if (!field->is_repeated() && field->containing_oneof())
   {
@@ -474,6 +511,7 @@ std::optional<std::string> ProtobufMessageReader::getStringField(const std::stri
       return std::nullopt;
     }
   }
+
   // Check field presence for proto2 optional / proto3 optional non-oneof fields
   if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
@@ -483,10 +521,12 @@ std::optional<std::string> ProtobufMessageReader::getStringField(const std::stri
       return std::nullopt;
     }
   }
+
   if (field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
   }
+
   value = resolved.reflection->GetString(*resolved.message, field);
   return std::nullopt;
 }
@@ -498,10 +538,12 @@ std::optional<std::string> ProtobufMessageReader::isBoolField(const std::string_
   {
     return "Field '" + std::string(fieldName) + "' not found or is repeated";
   }
+
   if (field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
   }
+
   return std::nullopt;
 }
 
@@ -515,6 +557,7 @@ std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string
     value = std::nullopt;
     return std::nullopt;
   }
+
   // Check if field is set (for proto3 this matters for optionals)
   if (!field->is_repeated() && field->containing_oneof())
   {
@@ -524,6 +567,7 @@ std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string
       return std::nullopt;
     }
   }
+
   // Check field presence for proto2 optional / proto3 optional non-oneof fields
   if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
@@ -533,10 +577,12 @@ std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string
       return std::nullopt;
     }
   }
+
   if (field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
   }
+
   value = resolved.reflection->GetBool(*resolved.message, field);
   return std::nullopt;
 }
@@ -551,6 +597,7 @@ std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_
     value = std::nullopt;
     return std::nullopt;
   }
+
   // Check if field is set (for proto3 this matters for optionals)
   if (!field->is_repeated() && field->containing_oneof())
   {
@@ -560,6 +607,7 @@ std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_
       return std::nullopt;
     }
   }
+
   // Check field presence for proto2 optional / proto3 optional non-oneof fields
   if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
@@ -569,10 +617,12 @@ std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_
       return std::nullopt;
     }
   }
+
   if (field->is_repeated() || !fieldIsFloating(field))
   {
     return "Field '" + std::string(fieldName) + "' is not a floating-point type";
   }
+
   switch (field->cpp_type())
   {
     case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
@@ -593,15 +643,18 @@ std::optional<std::string> ProtobufMessageReader::getF32Field(const std::string_
   {
     return error;
   }
+
   if (!asDouble.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   if (*asDouble < -static_cast<double>(std::numeric_limits<float>::max()) || *asDouble > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
+
   value = static_cast<float>(*asDouble);
   return std::nullopt;
 }
@@ -614,16 +667,19 @@ std::optional<std::string> ProtobufMessageReader::isArrayField(const std::string
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
+
   if (!field->is_repeated())
   {
     return "Field '" + std::string(fieldName) + "' is not an array";
   }
+
   // For now, we only report that a repeated field exists; element-level
   // access is not supported yet.
   if (resolved.reflection->FieldSize(*resolved.message, field) == 0)
   {
     return "Field '" + std::string(fieldName) + "' is an empty array";
   }
+
   return std::nullopt;
 }
 
@@ -635,6 +691,7 @@ std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(const std::s
   {
     return "Field '" + std::string(fieldName) + "' not found or not an array";
   }
+
   size = static_cast<std::uint64_t>(resolved.reflection->FieldSize(*resolved.message, field));
   return std::nullopt;
 }
@@ -653,10 +710,12 @@ std::optional<std::string> ProtobufMessageReader::isNestedObjectField(const std:
   {
     return "Field '" + std::string(fieldName) + "' is repeated, not a nested object";
   }
+
   if (field->cpp_type() != FD::CPPTYPE_MESSAGE)
   {
     return "Field '" + std::string(fieldName) + "' is not a message type";
   }
+
   return std::nullopt;
 }
 
@@ -668,6 +727,7 @@ std::unique_ptr<DataReader> ProtobufMessageReader::getArrayFieldElement(const st
   {
     return nullptr;
   }
+
   const std::int32_t sz = resolved.reflection->FieldSize(*resolved.message, field); // protobuf: int
   if (index >= static_cast<std::uint64_t>(sz))
   {

@@ -71,6 +71,7 @@ std::optional<FourBillFindResponse> FourBillGateway::findTransaction(const boxpp
     spdlog::error("[billing] FourBill transaction finding error - no auth hash (OpenSSL), uuid: {}", transactionUuid.value());
     return std::nullopt;
   }
+
   const boxpp::ClientResult<FourBillFindResponse> answer = client_->findTransaction({
     .auth                    = *authObject,
     .external_transaction_id = transactionUuid,
@@ -83,12 +84,14 @@ std::optional<FourBillFindResponse> FourBillGateway::findTransaction(const boxpp
                   billing_api::toStringStd(method_));
     return std::nullopt;
   }
+
   if (isRefusal(answer.data->error()))
   {
     spdlog::error("[billing] FourBill transaction finding error - 4bill refused (code {}), uuid: {}; the answer is read all the same",
                   answer.data->error() && answer.data->error()->code() ? std::to_string(*answer.data->error()->code()) : std::string("none"),
                   transactionUuid.value());
   }
+
   return *answer.data;
 }
 

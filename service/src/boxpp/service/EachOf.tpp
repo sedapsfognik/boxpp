@@ -15,6 +15,7 @@ eachOf(Service& service, const std::vector<std::shared_ptr<Model>>& items, Answe
   {
     answers.push_back(item ? (service.*answerItem)(*item) : service.emptyItemAnswer());
   }
+
   return answers;
 }
 

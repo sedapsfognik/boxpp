@@ -47,6 +47,7 @@ FourBillTransport::get(const std::string& url, const std::map<std::string, std::
   {
     return noTransport();
   }
+
   return renamed(shared_->get(url, headers, timeoutMs));
 }
 
@@ -57,6 +58,7 @@ FourBillTransport::remove(const std::string& url, const std::map<std::string, st
   {
     return noTransport();
   }
+
   return renamed(shared_->remove(url, headers, timeoutMs));
 }
 
@@ -70,6 +72,7 @@ boxpp::HttpClientResponse FourBillTransport::post(const std::string& url,
   {
     return noTransport();
   }
+
   return renamed(shared_->post(url, requestToWire(body), contentType, headers, timeoutMs));
 }
 
@@ -83,6 +86,7 @@ boxpp::HttpClientResponse FourBillTransport::put(const std::string& url,
   {
     return noTransport();
   }
+
   return renamed(shared_->put(url, requestToWire(body), contentType, headers, timeoutMs));
 }
 
@@ -96,6 +100,7 @@ boxpp::HttpClientResponse FourBillTransport::patch(const std::string& url,
   {
     return noTransport();
   }
+
   return renamed(shared_->patch(url, requestToWire(body), contentType, headers, timeoutMs));
 }
 

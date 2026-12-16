@@ -20,6 +20,7 @@ void PostgresLedgerTest::SetUp()
   {
     GTEST_SKIP() << "LEDGER_TEST_POSTGRES=0";
   }
+
   CreatedTestDb created = PostgresTestDb::create();
   if (!created.db)
   {
@@ -28,8 +29,10 @@ void PostgresLedgerTest::SetUp()
     {
       FAIL() << "PostgreSQL required (LEDGER_TEST_POSTGRES_REQUIRED=1) but not available: " << created.unavailable;
     }
+
     GTEST_SKIP() << "PostgreSQL not available: " << created.unavailable;
   }
+
   db_ = std::move(created.db);
   ASSERT_FALSE(db_->failure()) << db_->failure()->message().value();
   catalog_ = chart::standardCatalog();

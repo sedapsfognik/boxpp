@@ -19,11 +19,13 @@ billing_api::LanguageCode widgetLanguage(const std::vector<billing_api::Language
   {
     return *appLanguage;
   }
+
   const std::optional<billing_api::LanguageCode> english = billing_api::LanguageCode::create("en").value;
   if (!english)
   {
     boxpp::fatal("\"en\" is not a LanguageCode");
   }
+
   return *english;
 }
 

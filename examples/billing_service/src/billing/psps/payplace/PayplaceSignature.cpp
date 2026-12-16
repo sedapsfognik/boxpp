@@ -20,6 +20,7 @@ std::optional<std::string> bytesOfHex(std::string_view hex) noexcept
   {
     return std::nullopt;
   }
+
   std::string bytes;
   bytes.reserve(hex.size() / 2);
   for (std::uint64_t index = 0; index < hex.size(); index += 2)
@@ -31,8 +32,10 @@ std::optional<std::string> bytesOfHex(std::string_view hex) noexcept
     {
       return std::nullopt;
     }
+
     bytes.push_back(static_cast<char>(byte));
   }
+
   return bytes;
 }
 
@@ -52,11 +55,13 @@ std::optional<std::string> signatureOf(std::string_view privateKey, std::string_
   {
     return std::nullopt;
   }
+
   const std::optional<std::string> digest = bytesOfHex(*hex);
   if (!digest)
   {
     return std::nullopt;
   }
+
   return crypto::base64Encode(*digest);
 }
 

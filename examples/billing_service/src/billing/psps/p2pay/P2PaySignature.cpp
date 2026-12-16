@@ -27,12 +27,14 @@ std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> publicKeyOf(std::string_view
   {
     return none;
   }
+
   // BIO_new_mem_buf only reads the buffer, which outlives the BIO; the size is checked above.
   const std::unique_ptr<BIO, decltype(&BIO_free)> bio(BIO_new_mem_buf(pem.data(), static_cast<int>(pem.size())), &BIO_free);
   if (!bio)
   {
     return none;
   }
+
   return std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>(PEM_read_bio_PUBKEY(bio.get(), nullptr, nullptr, nullptr), &EVP_PKEY_free);
 }
 
@@ -43,6 +45,7 @@ bool verifies(EVP_PKEY* key, const std::string& signature, std::string_view data
   {
     return false;
   }
+
   // OpenSSL's C API takes the bytes as unsigned char; both buffers outlive the call.
   const unsigned char* const signatureBytes = reinterpret_cast<const unsigned char*>(signature.data()); // safe: C boundary, see above
   const unsigned char* const dataBytes      = reinterpret_cast<const unsigned char*>(data.data());      // safe: C boundary, see above
@@ -57,11 +60,13 @@ bool signedByP2Pay(std::string_view data, std::string_view signatureBase64, std:
   {
     return false;
   }
+
   const std::optional<std::string> signature = crypto::base64Decode(signatureBase64);
   if (!signature || signature->empty())
   {
     return false;
   }
+
   const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key = publicKeyOf(publicKeyPem);
   const bool valid                                              = key && verifies(key.get(), *signature, data);
   if (!valid)
@@ -69,6 +74,7 @@ bool signedByP2Pay(std::string_view data, std::string_view signatureBase64, std:
     // A refused signature leaves OpenSSL's reasons on this thread's error queue; they are not ours to keep.
     ERR_clear_error();
   }
+
   return valid;
 }
 

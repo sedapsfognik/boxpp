@@ -40,6 +40,7 @@ std::optional<std::string> PistacheHeaderReader::hasField(const std::string_view
       return std::nullopt;
     }
   }
+
   return "Header not found";
 }
 
@@ -60,10 +61,12 @@ std::optional<std::string> PistacheHeaderReader::getInt32Field(const std::string
       {
         return "Failed to parse header as int32";
       }
+
       value = *parsed;
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;
@@ -77,11 +80,13 @@ std::optional<std::string> PistacheHeaderReader::getInt8Field(const std::string_
   {
     return error;
   }
+
   if (!asInt32.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = static_cast<int8_t>(*asInt32);
   return std::nullopt;
 }
@@ -94,11 +99,13 @@ std::optional<std::string> PistacheHeaderReader::getInt16Field(const std::string
   {
     return error;
   }
+
   if (!asInt32.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = static_cast<int16_t>(*asInt32);
   return std::nullopt;
 }
@@ -115,10 +122,12 @@ std::optional<std::string> PistacheHeaderReader::getInt64Field(const std::string
       {
         return "Failed to parse header as int64";
       }
+
       value = *parsed;
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;
@@ -132,11 +141,13 @@ std::optional<std::string> PistacheHeaderReader::getUInt8Field(const std::string
   {
     return error;
   }
+
   if (!asUInt32.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = static_cast<uint8_t>(*asUInt32);
   return std::nullopt;
 }
@@ -149,11 +160,13 @@ std::optional<std::string> PistacheHeaderReader::getUInt16Field(const std::strin
   {
     return error;
   }
+
   if (!asUInt32.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
+
   value = static_cast<uint16_t>(*asUInt32);
   return std::nullopt;
 }
@@ -170,10 +183,12 @@ std::optional<std::string> PistacheHeaderReader::getUInt32Field(const std::strin
       {
         return "Failed to parse header as uint32";
       }
+
       value = *parsed;
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;
@@ -191,10 +206,12 @@ std::optional<std::string> PistacheHeaderReader::getUInt64Field(const std::strin
       {
         return "Failed to parse header as uint64";
       }
+
       value = *parsed;
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;
@@ -216,6 +233,7 @@ std::optional<std::string> PistacheHeaderReader::getStringField(const std::strin
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;
@@ -240,9 +258,11 @@ std::optional<std::string> PistacheHeaderReader::isBoolField(const std::string_v
       {
         return std::nullopt;
       }
+
       return "Field '" + std::string(fieldName) + "' is not a boolean";
     }
   }
+
   return "Header '" + std::string(fieldName) + "' not found";
 }
 
@@ -254,6 +274,7 @@ std::optional<std::string> PistacheHeaderReader::getBoolField(const std::string_
   {
     return error;
   }
+
   if (!text.has_value())
   {
     value = std::nullopt;
@@ -279,6 +300,7 @@ std::optional<std::string> PistacheHeaderReader::getBoolField(const std::string_
     value = false;
     return std::nullopt;
   }
+
   return "Invalid boolean value";
 }
 
@@ -294,10 +316,12 @@ std::optional<std::string> PistacheHeaderReader::getF32Field(const std::string_v
       {
         return "Failed to parse header as float";
       }
+
       value = *parsed;
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;
@@ -315,10 +339,12 @@ std::optional<std::string> PistacheHeaderReader::getF64Field(const std::string_v
       {
         return "Failed to parse header as double";
       }
+
       value = *parsed;
       return std::nullopt;
     }
   }
+
   // Field missing: set nullopt, return no error
   value = std::nullopt;
   return std::nullopt;

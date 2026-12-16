@@ -41,6 +41,7 @@ billing_api::LanguageCode language(const std::string& code)
   {
     boxpp::fatal("not a LanguageCode: " + code);
   }
+
   return *made;
 }
 

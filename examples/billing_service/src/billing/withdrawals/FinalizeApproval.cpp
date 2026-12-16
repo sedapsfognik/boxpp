@@ -31,16 +31,19 @@ boxpp::Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request
       return boxpp::Outcome<WithdrawalRequest>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData,
                                                                 "missing KYC personal data for playerId: " + std::to_string(profile.player_id().value())));
     }
+
     // TODO(billing): today a KYC answer without full_name or document_id threw converting null to a
     // string (a 500); here the field goes out empty and the provider decides. Today: WithdrawalAPI.cpp:1484, 1488.
     fields.card_holder_name = profile.kyc()->full_name();
     fields.document_id      = profile.kyc()->document_id();
   }
+
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(fields);
   if (!made.model)
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("the payout request breaks its model: " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<WithdrawalRequest>::of(*made.model);
 }
 
@@ -98,11 +101,13 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   {
     return boxpp::Outcome<PspAnswer>::fail(*profile.failure);
   }
+
   const boxpp::Outcome<WithdrawalRequest> payout = payoutRequest(request, *profile.value, psp);
   if (!payout.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*payout.failure);
   }
+
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
   // requestToPp["X-Real-Ip"]), not the approver's.
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
@@ -129,6 +134,7 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   {
     return answer;
   }
+
   // TODO(billing): review — changed from today: the notice is an event in the approval's transaction; today
   // it was pushed after the commit and its failure (a player without balances) answered 500 after the
   // payout had been committed (bug B9). Today: WithdrawalAPI.cpp:1276-1289 and each provider's branch.
@@ -139,10 +145,12 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   {
     return answer;
   }
+
   if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
   {
     return boxpp::Outcome<PspAnswer>::fail(*noticed);
   }
+
   return answer;
 }
 

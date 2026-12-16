@@ -77,6 +77,7 @@ CommitResult PostgresSqlppRowWriter::insert(const SqlppRowWriterBase& writer, Co
   {
     conn(statement);
   }
+
   return CommitResult{insertedId, std::nullopt};
 }
 

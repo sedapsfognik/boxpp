@@ -31,14 +31,17 @@ std::optional<std::uint64_t> tgManagerIdOf(const nlohmann::json& value) noexcept
   {
     return *number;
   }
+
   if (const std::int64_t* number = value.get_ptr<const std::int64_t*>())
   {
     return *number >= 0 ? std::optional<std::uint64_t>(static_cast<std::uint64_t>(*number)) : std::nullopt;
   }
+
   if (const std::string* text = value.get_ptr<const std::string*>())
   {
     return actorTgIdOfText(*text);
   }
+
   return std::nullopt;
 }
 
@@ -50,10 +53,12 @@ std::optional<std::string> textField(const nlohmann::json& node) noexcept
   {
     return std::string();
   }
+
   if (const std::string* value = text->get_ptr<const std::string*>())
   {
     return *value;
   }
+
   return std::nullopt;
 }
 
@@ -89,25 +94,30 @@ boxpp::Outcome<std::optional<ReviewComment>> commentOfEntries(const nlohmann::js
       break;
     }
   }
+
   if (kept.empty())
   {
     return commentOf(std::nullopt, std::string(), nlohmann::json::object({{"entries", kept}}));
   }
+
   if (!latest)
   {
     return boxpp::Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   }
+
   const std::optional<std::string> text = textField(*latest);
   if (!text)
   {
     return notAString();
   }
+
   (*latest)["op"]                            = operation; // safe: `latest` is an object
   const std::optional<std::uint64_t> manager = latest->contains("tg_manager_id") ? tgManagerIdOf(latest->at("tg_manager_id")) : std::nullopt;
   if (manager)
   {
     (*latest)["tg_manager_id"] = *manager; // safe: `latest` is an object
   }
+
   return commentOf(manager, *text, nlohmann::json::object({{"entries", kept}}));
 }
 
@@ -124,6 +134,7 @@ std::string reviewOperation(billing_api::RiskManagerReviewAction action) noexcep
     case billing_api::RiskManagerReviewAction::Cancelled:
       return "WithdrawalCancelledByRiskManager";
   }
+
   return "WithdrawalCancelledByRiskManager";
 }
 
@@ -139,10 +150,12 @@ std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept
   {
     ++start;
   }
+
   if (boxpp::charAt(text, start) == '+')
   {
     ++start;
   }
+
   // TODO(billing): review — changed from today: std::stoull accepts a '-' and wraps the number around
   // (a huge id); here a negative id is no id. Today: WithdrawalAPI.cpp:105-120.
   std::uint64_t end = start;
@@ -150,10 +163,12 @@ std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept
   {
     ++end;
   }
+
   if (end == start)
   {
     return std::nullopt;
   }
+
   const std::string_view digits       = boxpp::slice(text, start, end - start);
   std::uint64_t value                 = 0;
   const std::from_chars_result parsed = std::from_chars(digits.data(), digits.data() + digits.size(), value);
@@ -161,6 +176,7 @@ std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept
   {
     return std::nullopt;
   }
+
   return value;
 }
 
@@ -171,6 +187,7 @@ std::optional<std::uint64_t> tgManagerIdOfJson(const std::string& json) noexcept
   {
     return std::nullopt;
   }
+
   return tgManagerIdOf(value);
 }
 
@@ -181,36 +198,43 @@ boxpp::Outcome<std::optional<ReviewComment>> parseManagerComment(const std::stri
   {
     return boxpp::Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   }
+
   if (const std::string* text = node.get_ptr<const std::string*>())
   {
     const nlohmann::json entries =
       text->empty() ? nlohmann::json::array() : nlohmann::json::array({nlohmann::json::object({{"op", operation}, {"text", *text}})});
     return commentOf(std::nullopt, *text, nlohmann::json::object({{"entries", entries}}));
   }
+
   if (!node.is_object())
   {
     return boxpp::Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   }
+
   const nlohmann::json::const_iterator entries = node.find("entries");
   if (entries != node.end() && entries->is_array())
   {
     return commentOfEntries(*entries, operation);
   }
+
   const std::optional<std::string> text = textField(node);
   if (!text)
   {
     return notAString();
   }
+
   const std::optional<std::uint64_t> manager = node.contains("tg_manager_id") ? tgManagerIdOf(node.at("tg_manager_id")) : std::nullopt;
   if (text->empty() && !manager)
   {
     return commentOf(std::nullopt, std::string(), nlohmann::json::object({{"entries", nlohmann::json::array()}}));
   }
+
   nlohmann::json entry = nlohmann::json::object({{"op", operation}, {"text", *text}});
   if (manager)
   {
     entry["tg_manager_id"] = *manager; // safe: `entry` is an object
   }
+
   return commentOf(manager, *text, nlohmann::json::object({{"entries", nlohmann::json::array({entry})}}));
 }
 
@@ -226,6 +250,7 @@ std::string reviewEnvelope(billing_api::RiskManagerReviewAction action, const Re
   {
     payload["actor_tg_id"] = *actorTgId; // safe: `payload` is an object
   }
+
   const nlohmann::json::iterator entries = payload.find("entries");
   if (actorTgId && entries != payload.end() && entries->is_array())
   {
@@ -237,6 +262,7 @@ std::string reviewEnvelope(billing_api::RiskManagerReviewAction action, const Re
       }
     }
   }
+
   return textOf(payload);
 }
 

@@ -28,8 +28,10 @@ std::map<std::string, std::string> decodedBodyForm(std::string_view body) noexce
     {
       continue;
     }
+
     fields.insert_or_assign(std::string(boxpp::slice(pair, 0, equals)), std::string(boxpp::slice(pair, equals + 1, pair.size() - equals - 1)));
   }
+
   return fields;
 }
 

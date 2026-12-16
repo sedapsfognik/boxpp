@@ -20,6 +20,7 @@ ClientSettings pspClientSettings(const billing_api::Url& baseUrl, const std::chr
   {
     boxpp::fatal("a PSP's client settings: " + settings.error.value_or("refused"));
   }
+
   return *settings.model;
 }
 

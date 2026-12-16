@@ -22,6 +22,7 @@ CommitResult RedisHashWriter::commit() noexcept
   {
     return {};
   }
+
   try // nothrow: redis++
   {
     redis_.hset(key_, fields_.begin(), fields_.end());
@@ -30,6 +31,7 @@ CommitResult RedisHashWriter::commit() noexcept
   {
     return CommitResult{std::nullopt, "Redis HSET of '" + key_ + "' failed: " + exception.what()};
   }
+
   return {};
 }
 

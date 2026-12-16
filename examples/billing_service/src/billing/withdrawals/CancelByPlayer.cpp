@@ -29,6 +29,7 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*rows.failure);
       }
+
       const PaymentTransactionData* latest = nullptr;
       for (const PaymentTransactionData& row : *rows.value)
       {
@@ -37,17 +38,20 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
           latest = &row;
         }
       }
+
       if (!latest)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
+
       if (latest->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
                      "inappropriate previous transaction type state id: " + std::to_string(billing_api::toInt(latest->type_id()))));
       }
+
       return cancelWithdrawal(tx,
                               billing.settings(),
                               latest->id(),
@@ -59,6 +63,7 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
   {
     return cancelled.failure;
   }
+
   return std::nullopt;
 }
 

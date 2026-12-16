@@ -29,10 +29,12 @@ std::string_view trimmedCronText(const std::string_view text) noexcept
   {
     ++begin;
   }
+
   while (end > begin && isSpace(charAt(text, end - 1)))
   {
     --end;
   }
+
   return slice(text, begin, end - begin);
 }
 
@@ -48,6 +50,7 @@ std::vector<std::string_view> splitCronText(const std::string_view text, const c
     {
       return parts;
     }
+
     start = end + 1;
   }
 }

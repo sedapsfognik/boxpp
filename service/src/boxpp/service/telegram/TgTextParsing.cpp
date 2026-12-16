@@ -27,10 +27,12 @@ std::string trimmed(const std::string_view text) noexcept
   {
     ++begin;
   }
+
   while (end > begin && isSpace(charAt(text, end - 1)))
   {
     --end;
   }
+
   return std::string(slice(text, begin, end - begin));
 }
 
@@ -54,11 +56,13 @@ TgText parseTgText(const std::string_view text) noexcept
   {
     return TgText{{}, {}, trimmed(text)};
   }
+
   std::uint64_t end = 1;
   while (end < text.size() && !isSpace(charAt(text, end)))
   {
     ++end;
   }
+
   const std::string_view named = slice(text, 1, end - 1); // "echo" or "echo@DemoBot"
   const std::uint64_t at       = named.find('@');
   const bool hasAddressee      = at != std::string_view::npos;
@@ -67,6 +71,7 @@ TgText parseTgText(const std::string_view text) noexcept
   {
     return TgText{{}, {}, trimmed(text)};
   }
+
   return TgText{
     .command   = lowerCase(std::string(word)),
     .addressee = hasAddressee ? std::string(slice(named, at + 1)) : std::string(),

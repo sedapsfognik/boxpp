@@ -29,6 +29,7 @@ RmqResult<void> RmqResult<void>::of(const Outcome<void>& outcome) noexcept
   {
     return failed(*outcome.failure);
   }
+
   return ok();
 }
 

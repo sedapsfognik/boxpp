@@ -31,6 +31,7 @@ std::optional<boxpp::Failure> fiscalReceiptRequested(BillingTx& tx, const Billin
   {
     return internal("a fiscal receipt request isn't JSON: " + event.error.value_or(""));
   }
+
   return tx.eventsAtLeastOnce().publish(
     settings.events_exchange(), settings.fiscal_receipts_routing_key(), jsonOf<FiscalReceiptRequested, FiscalReceiptRequestedValidator>(*event.model));
 }

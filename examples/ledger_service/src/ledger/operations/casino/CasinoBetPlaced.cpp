@@ -32,6 +32,7 @@ Planner stakeFromBonusWallet(
     {
       return rejected("the bonus is not active");
     }
+
     const Cents principal = balances.balance(wallet.restricted());
     const Cents free      = std::max(asCents(0), balances.balance(availableAccount));
     const Cents held      = balances.balance(wallet.winnings());
@@ -42,6 +43,7 @@ Planner stakeFromBonusWallet(
     {
       return rejected("no money for the stake");
     }
+
     const Cents fromPrincipal = std::min(wanted, principal);
     const Cents fromFree      = std::min(asCents(wanted - fromPrincipal), free);
     const Cents fromHeld      = std::min(asCents(wanted - fromPrincipal - fromFree), held);
@@ -70,6 +72,7 @@ Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, 
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig moneyConfig  = moneyConfigOf(stake);
   const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
@@ -95,6 +98,7 @@ Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, 
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const MoneyConfig moneyConfig  = moneyConfigOf(stake);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
@@ -111,6 +115,7 @@ Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, 
       .planner_input     = plannerInput,
     });
   }
+
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoBetPlaced,
@@ -134,6 +139,7 @@ Result<JournalEntrySpec> betPlaced(const CasinoBetPlaced& request) noexcept
   {
     return bonusBet(round, request.stake(), partial, *bonusId);
   }
+
   return plainBet(round, request.stake(), partial);
 }
 

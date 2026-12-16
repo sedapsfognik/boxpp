@@ -21,6 +21,7 @@ Result<JournalEntrySpec> requested(const WithdrawalRequested& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("the bonus forfeiture must be in the withdrawal's money type and currency");
   }
+
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "withdrawal_requested");
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const TransferLine withdrawn   = transfer(availableAccount, playerPendingWithdrawalAccount(request.player_id(), moneyConfig), request.funds().amount());

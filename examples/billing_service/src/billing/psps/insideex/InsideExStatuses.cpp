@@ -27,6 +27,7 @@ std::optional<billing_api::TransactionType> depositRowType(billing_api::InsideEx
     case billing_api::InsideExStatus::Confirmed:
       return std::nullopt;
   }
+
   return std::nullopt;
 }
 
@@ -49,6 +50,7 @@ std::optional<billing_api::TransactionType> withdrawalRowType(billing_api::Insid
     case billing_api::InsideExStatus::Dispute:
       return std::nullopt;
   }
+
   return std::nullopt;
 }
 

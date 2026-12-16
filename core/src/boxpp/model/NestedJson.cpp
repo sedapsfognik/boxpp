@@ -26,6 +26,7 @@ WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataW
   {
     return {written.error, std::nullopt, std::nullopt};
   }
+
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> textWriter(buffer);
   document.Accept(textWriter);
@@ -43,6 +44,7 @@ WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataW
   {
     return {written.error, std::nullopt, std::nullopt};
   }
+
   return {std::nullopt, written.id, json.dump()};
 }
 

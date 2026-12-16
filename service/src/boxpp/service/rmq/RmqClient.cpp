@@ -56,8 +56,10 @@ bool RmqClient::connect() noexcept
       {
         address << ":" << settings_->password();
       }
+
       address << "@";
     }
+
     address << settings_->host() << ":" << settings_->port();
     if (!settings_->vhost().empty() && settings_->vhost() != "/")
     {
@@ -400,10 +402,12 @@ bool RmqClient::start() noexcept
     spdlog::error("[rmq] '{}': start() before connect()", name_);
     return false;
   }
+
   if (loopThread_.joinable())
   {
     return true;
   }
+
   running_    = true;
   loopThread_ = std::thread(
     [this]()
@@ -419,11 +423,13 @@ void RmqClient::stop() noexcept
   {
     return;
   }
+
   running_ = false;
   if (eventBase_)
   {
     event_base_loopbreak(eventBase_);
   }
+
   loopThread_.join();
 }
 
@@ -445,6 +451,7 @@ void RmqClient::eventLoop() noexcept
     event_base_loop(eventBase_, EVLOOP_NONBLOCK);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
+
   spdlog::info("[rmq] '{}' event loop stopped", name_);
 }
 

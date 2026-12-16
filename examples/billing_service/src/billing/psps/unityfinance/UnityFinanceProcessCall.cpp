@@ -39,6 +39,7 @@ std::string processBody(const std::map<std::string, std::string>& fields, const 
   {
     body += "--" + boundary + "\r\n" + "Content-Disposition: form-data; name=\"" + key + "\"\r\n\r\n" + value + "\r\n";
   }
+
   return body;
 }
 
@@ -52,6 +53,7 @@ boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<bo
   {
     return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("no HTTP transport"));
   }
+
   const std::string& boundary = settings.request_boundary();
   // TODO(billing): today certificates are not verified and redirects not followed (UnityFinancePp.cpp:462-465,
   // bug 5); boxpp's CurlTransport verifies and doesn't follow redirects either.
@@ -69,12 +71,14 @@ boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<bo
   {
     return boxpp::Outcome<UnityFinanceRedirect>::fail(preparationFailed("no answer: " + response.body));
   }
+
   if (response.statusCode != found)
   {
     // TODO(billing): today's text names the reason phrase too, which the transport doesn't give.
     return boxpp::Outcome<UnityFinanceRedirect>::fail(
       preparationFailed("response code: '" + std::to_string(response.statusCode) + "', reason: '', response body: '" + response.body + "'"));
   }
+
   const std::string* const location = boxpp::valueAt(headers, std::string("location"));
   if (location == nullptr)
   {
@@ -82,6 +86,7 @@ boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<bo
                                                                         std::to_string(response.statusCode) + "', reason: '', response body: '" +
                                                                         response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
   }
+
   return boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
                                                                 .location = *location,
                                                                 .answer   = dumped(answer),

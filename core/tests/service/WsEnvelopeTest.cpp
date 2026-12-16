@@ -56,6 +56,7 @@ TEST(WsEnvelopeTest, RejectsWhatIsNotAnEnvelope)
   {
     EXPECT_NE(rejected(bad).message.find("positive integer"), std::string::npos) << bad;
   }
+
   for (const char* bad : {R"({"type_id": 1, "id": "17"})",
                           R"({"type_id": 1, "id": -1})",
                           R"({"type_id": 1, "id": 1.5})",
@@ -64,6 +65,7 @@ TEST(WsEnvelopeTest, RejectsWhatIsNotAnEnvelope)
   {
     EXPECT_NE(rejected(bad).message.find("'id' must be a non-negative integer"), std::string::npos) << bad;
   }
+
   EXPECT_NE(rejected(R"({"type_id": 1, "data": [1]})").message.find("'data'"), std::string::npos);
 }
 

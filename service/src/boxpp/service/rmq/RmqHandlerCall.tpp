@@ -51,6 +51,7 @@ void finishRmqMessage(
     detail::nackRmqMessage(service, route, deliveryTag, result.getError().value_or(""), result.shouldRequeue());
     return;
   }
+
   const bool ownTarget                  = result.getStrategy() == RmqResult<Response>::Strategy::Publish;
   const std::shared_ptr<Response> model = result.getModel();
   // The response is JSON.

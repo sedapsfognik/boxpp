@@ -19,11 +19,13 @@ std::string maskIban(const std::string& iban) noexcept
       clean.push_back(character);
     }
   }
+
   const std::uint64_t size = clean.size();
   if (size < 12)
   {
     return clean;
   }
+
   return std::string(boxpp::slice(clean, 0, 8)) + "+" + std::string(boxpp::slice(clean, size - 4));
 }
 
@@ -38,17 +40,20 @@ bool cardMaskMatchesPrefixSuffix(const std::string& storedMask, const std::strin
   {
     return false;
   }
+
   const std::uint64_t plusAt = storedMask.find('+');
   if (plusAt == std::string::npos)
   {
     return false;
   }
+
   const std::string_view storedPrefix = boxpp::slice(storedMask, 0, plusAt);
   const std::string_view storedSuffix = boxpp::slice(storedMask, plusAt + 1);
   if (storedPrefix.empty() && storedSuffix.empty())
   {
     return false;
   }
+
   const std::uint64_t prefixSize       = prefix.size();
   const std::uint64_t suffixSize       = suffix.size();
   const std::uint64_t storedPrefixSize = storedPrefix.size();

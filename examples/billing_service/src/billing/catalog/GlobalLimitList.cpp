@@ -25,6 +25,7 @@ std::vector<GlobalLimit> limitsOf(const GlobalLimitSettings& limits) noexcept
       listed.push_back(expectValid(GlobalLimitValidator::create({.limit = *limit}), "GlobalLimit"));
     }
   }
+
   return listed;
 }
 

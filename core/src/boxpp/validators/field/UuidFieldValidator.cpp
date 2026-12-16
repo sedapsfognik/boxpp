@@ -25,6 +25,7 @@ bool isUuidText(const std::string& s) noexcept
   {
     return false;
   }
+
   std::uint64_t i = 0;
   for (const char c : s)
   {
@@ -33,8 +34,10 @@ bool isUuidText(const std::string& s) noexcept
     {
       return false;
     }
+
     ++i;
   }
+
   return true;
 }
 
@@ -50,6 +53,7 @@ std::optional<std::string> UuidFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName_ + "' is required but missing";
   }
 
@@ -61,6 +65,7 @@ std::optional<std::string> UuidFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName_ + "' cannot be null";
   }
 
@@ -84,6 +89,7 @@ std::optional<std::string> UuidFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName_ + "' cannot be empty";
   }
 

@@ -57,6 +57,7 @@ std::size_t CurlTransport::writeCallback(char* data, std::size_t size, std::size
   {
     return length;
   }
+
   std::string& body = *static_cast<std::string*>(userdata); // safe: CURLOPT_WRITEDATA is the response's body
   body.append(data, length);                                // safe: curl hands `length` bytes
   return length;
@@ -92,10 +93,12 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   {
     slist = curl_slist_append(slist, (k + ": " + v).c_str());
   }
+
   if (!contentType.empty())
   {
     slist = curl_slist_append(slist, ("content-type: " + contentType).c_str());
   }
+
   if (slist)
   {
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist);
@@ -133,6 +136,7 @@ std::size_t CurlTransport::headerCallback(char* data, std::size_t size, std::siz
   {
     return length;
   }
+
   // safe: CURLOPT_HEADERDATA is the response's header map; curl hands `length` bytes
   addHeaderLine(std::string_view(data, length), *static_cast<std::map<std::string, std::string>*>(userdata));
   return length;
@@ -145,11 +149,13 @@ void CurlTransport::addHeaderLine(const std::string_view line, std::map<std::str
   {
     return; // the status line, or the blank line that ends the headers
   }
+
   std::string name(boxpp::slice(line, 0, colon));
   for (char& character : name)
   {
     character = static_cast<char>(std::tolower(static_cast<std::uint8_t>(character)));
   }
+
   const std::string_view rest = boxpp::slice(line, colon + 1);
   const std::size_t first     = rest.find_first_not_of(" \t");
   const std::size_t last      = rest.find_last_not_of(" \t\r\n");
@@ -168,6 +174,7 @@ CurlTransport::CurlHandle CurlTransport::takeHandle() noexcept
       return handle;
     }
   }
+
   return CurlHandle(curl_easy_init(), &curl_easy_cleanup);
 }
 
@@ -177,6 +184,7 @@ void CurlTransport::giveBack(CurlHandle handle) noexcept
   {
     return;
   }
+
   curl_easy_reset(handle.get()); // keeps live connections and the DNS cache
   const std::lock_guard<std::mutex> lock(mutex_);
   idle_.push_back(std::move(handle));

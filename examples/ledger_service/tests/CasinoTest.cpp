@@ -53,6 +53,7 @@ std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
   {
     sum += memoryLedger.balance(shardAccount).value();
   }
+
   return sum;
 }
 
@@ -189,10 +190,12 @@ TEST(Casino, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   // 80 bets of 5 against 300: 60 post, the deposit first, and the money is conserved.
   EXPECT_EQ(clearingBalance(memoryLedger), 300);
   EXPECT_EQ(memoryLedger.balance(bonusDepositAccount()), 0);

@@ -64,6 +64,7 @@ bool PostgresClient::connect() noexcept
       availableConnections_.clear();
       return false;
     }
+
     pool_.push_back(connection);
     availableConnections_.push_back(connection);
   }
@@ -108,6 +109,7 @@ std::optional<PostgresConnectionGuard> PostgresClient::acquireConnection() noexc
   {
     return std::nullopt;
   }
+
   const std::shared_ptr<sqlpp::postgresql::connection> connection = std::move(*last);
   availableConnections_.pop_back();
 
@@ -125,6 +127,7 @@ void PostgresClient::releaseConnection(std::shared_ptr<sqlpp::postgresql::connec
   {
     return; // pool was closed while the connection was lent out
   }
+
   availableConnections_.push_back(std::move(connection));
   poolCondition_.notify_one();
 }
@@ -137,6 +140,7 @@ bool PostgresClient::execute(const std::string& query) noexcept
     spdlog::error("Cannot execute query: not connected to PostgreSQL");
     return false;
   }
+
   try // nothrow: sqlpp11
   {
     (*connection)->execute(query);
@@ -146,6 +150,7 @@ bool PostgresClient::execute(const std::string& query) noexcept
     spdlog::error("PostgreSQL query failed: {}", e.what());
     return false;
   }
+
   return true;
 }
 

@@ -94,14 +94,17 @@ Planner settleOnLockedBalances(const bool completed,
     {
       return rejected("the bonus is not active");
     }
+
     if (state == CasinoBonusState::Cancelled || (state == CasinoBonusState::Completed && !completed))
     {
       return planned({}); // a late settle of a cancelled bonus pays nothing
     }
+
     if (state == CasinoBonusState::Completed)
     {
       return payWithinAllowance(balances, wallet, bonusBalance, availableAccount, expenseAccount);
     }
+
     // Live: this settle ends it.
     return completed ? completeLiveBonus(balances, wallet, bonusBalance, frozenCap, availableAccount, forfeitAccount, expenseAccount)
                      : cancelLiveBonus(balances, wallet, availableAccount, forfeitAccount);
@@ -118,11 +121,13 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
   {
     return Result<JournalEntrySpec>::fail(notInBonusMoneyConfig());
   }
+
   const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":settle:" + request.settlement_id().value()));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const bool completed           = request.completed();
   const Cents bonusBalance       = asCents(request.bonus_balance().amount());
   const CasinoWallet wallet      = walletOf(request.player_id(), moneyConfig, request.bonus_id());

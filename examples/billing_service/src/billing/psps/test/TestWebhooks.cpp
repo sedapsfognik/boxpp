@@ -47,6 +47,7 @@ boxpp::Outcome<PlayerPaymentMethodData> testPaymentMethod(BillingTx& tx, const b
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(billing::internal("a Test payment method breaks its model: " + method.error.value_or("")));
   }
+
   return tx.savePaymentMethod(*method.model);
 }
 
@@ -58,6 +59,7 @@ std::optional<FundsOrZero> deltaOf(const Funds& funds) noexcept
   {
     return std::nullopt;
   }
+
   return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = funds.money_type_id(),
                        .currency_id   = funds.currency_id(),
@@ -74,6 +76,7 @@ std::optional<BalanceUpdated> depositNotice(billing_api::TestDepositWebhookStatu
   {
     return std::nullopt;
   }
+
   const bool approved                    = status == billing_api::TestDepositWebhookStatus::DepositWebhookApprove;
   const std::optional<FundsOrZero> delta = approved ? deltaOf(funds) : std::nullopt;
   return expectValid(BalanceUpdatedValidator::create({
@@ -99,6 +102,7 @@ payments::LedgerEffect depositEffect(billing_api::TestDepositWebhookStatus statu
   {
     return payments::LedgerEffect{};
   }
+
   return [](const PaymentTransactionData& stored)
   {
     return ledger::depositApproved(stored, stored.amount().value());
@@ -124,6 +128,7 @@ payments::LedgerEffect withdrawalEffect(billing_api::TestWithdrawalWebhookStatus
     case billing_api::TestWithdrawalWebhookStatus::WithdrawalWebhookQueue:
       return payments::LedgerEffect{};
   }
+
   return payments::LedgerEffect{};
 }
 
@@ -145,17 +150,20 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*found.failure);
       }
+
       if (!found.value->has_value())
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(
           badRequest(billing_api::DepositErrorCode::NoRequestedTransactionsToApproveDepositWebhook, "no requested transactions to process deposit webhook"));
       }
+
       const PaymentTransactionData requested                            = **found.value;
       const std::optional<billing_api::TestDepositWebhookStatus> status = boxpp::fromInt<billing_api::TestDepositWebhookStatus>(body.status());
       if (!status)
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "incorrect deposit webhook status"));
       }
+
       // TODO(billing): review — changed from today: the payment is locked before its status is checked, so two
       // concurrent callbacks can't both pass (bug B9; today an unlocked read, TestsPspAPI.cpp:300).
       const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(requested.uuid());
@@ -163,6 +171,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*latest.failure);
       }
+
       const billing_api::TransactionType type                    = depositRowType(*status);
       const std::optional<billing_api::TransactionType> previous = typeOf(*latest.value);
       if (!transitionAllowed(type, previous))
@@ -170,6 +179,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
         return boxpp::Outcome<boxpp::Uuid>::fail(
           badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId, refusedTransitionText(previous)));
       }
+
       // TODO(billing): review — changed from today: the payment method is saved in the row's transaction; today
       // before it, on its own, its errors swallowed (the row then had no method). An approval keeps
       // {"account": …}, a decline or a queue the whole body, as today. Today: TestsPspAPI.cpp:311-315, 362-363.
@@ -183,6 +193,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*method.failure);
       }
+
       // TODO(billing): the money credited (and its money type and currency) comes from the callback's body, never
       // checked against the deposit (bug B1); kept, now that only the admin API key reaches it.
       // Today: TestsPspAPI.cpp:284-288, 321-340.
@@ -201,11 +212,13 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*row.failure);
       }
+
       const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, depositEffect(*status));
       if (!recorded.ok())
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*recorded.failure);
       }
+
       // TODO(billing): the notice names the found row's provider and the body's funds, as today (an approval
       // notifies no bonus change here, unlike the providers' webhooks). Today: TestsPspAPI.cpp:343-353, 390-400.
       if (const std::optional<BalanceUpdated> notice = depositNotice(*status, requested, funds))
@@ -215,12 +228,14 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
           return boxpp::Outcome<boxpp::Uuid>::fail(*notified);
         }
       }
+
       return boxpp::Outcome<boxpp::Uuid>::of(requested.uuid());
     });
   if (!written.ok())
   {
     return written.failure;
   }
+
   return std::nullopt;
 }
 
@@ -231,6 +246,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
   {
     return badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, "incorrect withdrawal webhook status");
   }
+
   // TODO(billing): review — changed from today: the stored response is the validated body written again, not
   // today's body.dump(). `internal_transaction_id` is read and not used, as today. Today: TestsPspAPI.cpp:461-466, 497.
   const std::string bodyText                 = jsonOf<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(body);
@@ -244,6 +260,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
       {
         return latest.failure;
       }
+
       const billing_api::TransactionType type                    = withdrawalRowType(*status);
       const std::optional<billing_api::TransactionType> previous = typeOf(*latest.value);
       if (!transitionAllowed(type, previous))
@@ -251,6 +268,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
         // TODO(billing): a DepositErrorCode in a withdrawal callback, as today. Today: TestsPspAPI.cpp:476.
         return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId, refusedTransitionText(previous));
       }
+
       // TODO(billing): player_payment_method_id = 1, hard-coded: another player's method (bug H8), and with
       // payment_transaction's foreign key the row is refused when method 1 doesn't exist; kept.
       // Today: TestsPspAPI.cpp:489, 528, 567.
@@ -273,6 +291,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
       {
         return row.failure;
       }
+
       // Today's withdrawal callback notifies no one (TestsPspAPI.cpp:454-611): no BalanceUpdated.
       return payments::record(tx, billing.settings(), *row.value, withdrawalEffect(*status)).failure;
     });
@@ -280,6 +299,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
   {
     return failed;
   }
+
   // TODO(billing): the payment method (the whole body as its data) is saved after the commit, on its own, its
   // failure only logged, as today; with no account it is the player's one Test method, found again each time.
   // Today: TestsPspAPI.cpp:505-506, 544-545, 583-584.
@@ -292,6 +312,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
   {
     spdlog::error("[billing] test withdrawal webhook: the payment method wasn't saved: {}", saved->message());
   }
+
   return std::nullopt;
 }
 

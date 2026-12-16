@@ -24,22 +24,26 @@ boxpp::Outcome<PspAnswer> approveLocked(BillingTx& tx,
   {
     return boxpp::Outcome<PspAnswer>::fail(*refused);
   }
+
   const boxpp::Outcome<std::optional<PaymentTransactionData>> original =
     tx.firstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
   if (!original.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*original.failure);
   }
+
   if (!*original.value)
   {
     return boxpp::Outcome<PspAnswer>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "original withdrawal request not found"));
   }
+
   const boxpp::Outcome<WithdrawalRequest> request = requestOfRow(**original.value);
   if (!request.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*request.failure);
   }
+
   // The approval row copies the latest row's fee (V2 and the Risk Manager; the legacy approval doesn't).
   const boxpp::Outcome<NewPaymentTransactionData> row =
     decisionRow(latest, billing_api::TransactionType::WithdrawalApprovedByPrm, latest.fee().value(), 0, response);
@@ -47,12 +51,14 @@ boxpp::Outcome<PspAnswer> approveLocked(BillingTx& tx,
   {
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
+
   // WithdrawalApproveByPrm (reason 7) moves no money: no posting.
   const boxpp::Outcome<PaymentTransactionData> approval = payments::record(tx, billing.settings(), *row.value);
   if (!approval.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*approval.failure);
   }
+
   return finalizeWithdrawalApproval(tx, billing, *approval.value, **original.value, *request.value, failFundsConversion, failWithdrawalPreparation);
 }
 
@@ -62,6 +68,7 @@ boxpp::Outcome<PspAnswer> approveWithdrawal(const BillingService& billing, const
   {
     return boxpp::Outcome<PspAnswer>::fail(*noIp);
   }
+
   // TODO(billing): today a body without withdrawal_request_uuid answered 400 WithdrawalPreparationFailed
   // "has not identifier for transaction" and an empty one 400 NoRequestedTransactionsToApproveWithdrawalByPrm;
   // here boxpp refuses the body (400, no code). Today: WithdrawalAPI.cpp:1703-1712.
@@ -77,17 +84,20 @@ boxpp::Outcome<PspAnswer> approveWithdrawal(const BillingService& billing, const
       {
         return boxpp::Outcome<PspAnswer>::fail(*latest.failure);
       }
+
       if (!*latest.value)
       {
         return boxpp::Outcome<PspAnswer>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
+
       return approveLocked(tx, billing, **latest.value, response, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
   if (!paid.ok())
   {
     return paid;
   }
+
   return paid;
 }
 

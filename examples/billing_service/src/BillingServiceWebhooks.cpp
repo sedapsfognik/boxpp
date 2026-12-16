@@ -13,6 +13,7 @@ boxpp::Outcome<void> BillingService::depositWebhook(const billing_api::PspId psp
   {
     return boxpp::Outcome<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
+
   return answered(found->receiveDepositWebhook(request), as400Or503);
 }
 
@@ -23,5 +24,6 @@ boxpp::Outcome<void> BillingService::withdrawalWebhook(const billing_api::PspId 
   {
     return boxpp::Outcome<void>::fail(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
+
   return answered(found->receiveWithdrawalWebhook(request), as400Or503);
 }

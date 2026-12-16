@@ -78,6 +78,7 @@ KeepAliveServer::~KeepAliveServer() noexcept
   {
     acceptor_.join();
   }
+
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     for (const std::int32_t connection : open_)
@@ -85,6 +86,7 @@ KeepAliveServer::~KeepAliveServer() noexcept
       shutdown(connection, SHUT_RDWR); // wakes recv()
     }
   }
+
   for (std::thread& server : servers_)
   {
     server.join();
@@ -110,6 +112,7 @@ void KeepAliveServer::acceptConnections() noexcept
     {
       return; // the listener was shut down
     }
+
     ++connections_;
     const std::lock_guard<std::mutex> lock(mutex_);
     open_.push_back(connection);
@@ -139,6 +142,7 @@ void KeepAliveServer::answerRequests(const std::int32_t connection) noexcept
         const std::string_view digits = boxpp::slice(received, lengthAt + 16, headersEnd - lengthAt - 16);
         std::from_chars(digits.data(), digits.data() + digits.size(), bodyLength);
       }
+
       if (received.size() >= headersEnd + 4 + bodyLength)
       {
         received.erase(0, headersEnd + 4 + bodyLength);
@@ -146,16 +150,20 @@ void KeepAliveServer::answerRequests(const std::int32_t connection) noexcept
         {
           break;
         }
+
         continue;
       }
     }
+
     const ssize_t got = recv(connection, chunk.data(), chunk.size(), 0);
     if (got <= 0)
     {
       break; // the client closed the connection, or the server is stopping
     }
+
     received.append(chunk.data(), static_cast<std::uint64_t>(got));
   }
+
   close(connection);
 }
 
@@ -184,6 +192,7 @@ TEST_F(CurlTransportTest, CallsInARowShareOneConnection)
   {
     EXPECT_EQ(postOnce(transport, server.url()), 200);
   }
+
   EXPECT_EQ(server.connections(), 1u) << "every call opened its own connection";
 }
 
@@ -205,10 +214,12 @@ TEST_F(CurlTransportTest, ConcurrentCallsAllSucceedAndReuseConnections)
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   EXPECT_EQ(answered.load(), 200u);
   EXPECT_LE(server.connections(), 8u) << "at most one connection per call running at once";
 }

@@ -14,6 +14,7 @@ bool ElementValidatorInvoker<ElementValidator>::validate(const DataReader& reade
   {
     return false;
   }
+
   const ElementValidator validator{};
   const std::optional<std::string> error = validator.validate(*elementReader);
   return !error.has_value();

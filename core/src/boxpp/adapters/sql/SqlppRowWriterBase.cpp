@@ -53,6 +53,7 @@ SqlppRowWriterBase& SqlppRowWriterBase::skip(std::initializer_list<std::string_v
   {
     skipFields_.emplace(f);
   }
+
   return *this;
 }
 
@@ -82,6 +83,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt8Field(const std::string_vi
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<int64_t>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -91,6 +93,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt16Field(const std::string_v
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<int64_t>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -100,6 +103,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt32Field(const std::string_v
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<int64_t>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -109,6 +113,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt64Field(const std::string_v
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
   }
+
   return std::nullopt;
 }
 
@@ -118,6 +123,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt8Field(const std::string_v
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<uint64_t>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -127,6 +133,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt16Field(const std::string_
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<uint64_t>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -136,6 +143,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt32Field(const std::string_
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<uint64_t>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -145,6 +153,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt64Field(const std::string_
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
   }
+
   return std::nullopt;
 }
 
@@ -154,6 +163,7 @@ std::optional<std::string> SqlppRowWriterBase::setStringField(const std::string_
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
   }
+
   return std::nullopt;
 }
 
@@ -163,6 +173,7 @@ std::optional<std::string> SqlppRowWriterBase::setBoolField(const std::string_vi
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
   }
+
   return std::nullopt;
 }
 
@@ -172,6 +183,7 @@ std::optional<std::string> SqlppRowWriterBase::setF32Field(const std::string_vie
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<double>(value)});
   }
+
   return std::nullopt;
 }
 
@@ -181,6 +193,7 @@ std::optional<std::string> SqlppRowWriterBase::setF64Field(const std::string_vie
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
   }
+
   return std::nullopt;
 }
 
@@ -190,6 +203,7 @@ std::optional<std::string> SqlppRowWriterBase::setRawJsonField(const std::string
   {
     fields_.insert_or_assign(std::string(fieldName), FieldValue{jsonStr});
   }
+
   return std::nullopt;
 }
 

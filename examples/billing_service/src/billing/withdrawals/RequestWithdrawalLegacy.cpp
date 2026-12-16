@@ -43,22 +43,26 @@ boxpp::Outcome<WithdrawalMethod> chosenMethod(const BillingService& billing,
     return boxpp::Outcome<WithdrawalMethod>::fail(
       badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "missed field \"withdrawal_method_id\""));
   }
+
   const billing_api::PlayerPaymentMethodId& id                        = *request.withdrawal_method_id();
   const boxpp::Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().paymentMethod(id);
   if (!method.ok())
   {
     return boxpp::Outcome<WithdrawalMethod>::fail(*method.failure);
   }
+
   if (!*method.value || (*method.value)->player_id() != player)
   {
     return boxpp::Outcome<WithdrawalMethod>::fail(
       badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "requested payment method and offered by the system differ"));
   }
+
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)
   {
     return boxpp::Outcome<WithdrawalMethod>::fail(internal("the remaining amount is negative"));
   }
+
   const FundsOrZero funds                          = expectValid(FundsOrZeroValidator::create({
                                                                    .money_type_id = moneyConfig.money_type_id(),
                                                                    .currency_id   = moneyConfig.currency_id(),
@@ -76,6 +80,7 @@ boxpp::Outcome<WithdrawalMethod> chosenMethod(const BillingService& billing,
   {
     return boxpp::Outcome<WithdrawalMethod>::fail(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<WithdrawalMethod>::of(*made.model);
 }
 
@@ -95,16 +100,19 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> methodsFor(const BillingService& b
   {
     return mandatory;
   }
+
   const std::int64_t remaining = remainingAmount(*mandatory.value, amount);
   if (remaining <= 0)
   {
     return compressByAccount(coverAmount(*mandatory.value, amount));
   }
+
   const boxpp::Outcome<WithdrawalMethod> chosen = chosenMethod(billing, player, request, moneyConfig, remaining);
   if (!chosen.ok())
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*chosen.failure);
   }
+
   std::vector<WithdrawalMethod> methods = *mandatory.value;
   methods.push_back(*chosen.value);
   return compressByAccount(methods);
@@ -131,16 +139,19 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
   {
     return boxpp::Outcome<WithdrawalsStarted>::fail(*available.failure);
   }
+
   const boxpp::Outcome<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
     return boxpp::Outcome<WithdrawalsStarted>::fail(*profile.failure);
   }
+
   const boxpp::Outcome<std::vector<WithdrawalMethod>> methods = methodsFor(billing, player, request, moneyConfig, amount);
   if (!methods.ok())
   {
     return boxpp::Outcome<WithdrawalsStarted>::fail(*methods.failure);
   }
+
   // TODO(billing): the full request body is kept on each row, as today (V1 keeps no requisite).
   const std::string storedRequest   = jsonOf<WithdrawalRequestV1, WithdrawalRequestV1Validator>(request);
   const std::int64_t availableCents = available.value->value();
@@ -159,10 +170,12 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
     {
       return boxpp::Outcome<WithdrawalsStarted>::fail(*verdict.failure);
     }
+
     if (verdict.value->corrected().value() >= methodAmount)
     {
       continue;
     }
+
     const std::string description = "request failed due to a payment provider withdrawal limit -> requested: " + std::to_string(methodAmount) +
                                     ", allowed: " + std::to_string(verdict.value->corrected().value());
     // TODO(billing): the failure row's amount is the whole request's, not the refused method's; kept.
@@ -173,6 +186,7 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
     {
       return boxpp::Outcome<WithdrawalsStarted>::fail(*failed.failure);
     }
+
     // TODO(boxpp): today's 400 also carries "withdrawals_info": [{id, uuid}] of the failure row; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:562-567.
     const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->error_code();
@@ -200,10 +214,12 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
     {
       return boxpp::Outcome<WithdrawalsStarted>::fail(*requested.failure);
     }
+
     if (const std::optional<boxpp::Failure> refused = settleRequest(billing, *requested.value, availableCents))
     {
       return boxpp::Outcome<WithdrawalsStarted>::fail(*refused);
     }
+
     if (!started.empty())
     {
       // TODO(billing): today the transaction is committed inside the loop: the second withdrawal is written
@@ -211,12 +227,14 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
       // and the rest never written (bug B5); kept. Today: WithdrawalAPI.cpp:573-606.
       return boxpp::Outcome<WithdrawalsStarted>::fail(internal("MySQL: Cannot commit a finished or failed transaction"));
     }
+
     started.push_back(expectValid(WithdrawalStartedValidator::create({
                                     .id   = requested.value->id(),
                                     .uuid = uuid,
                                   }),
                                   "WithdrawalStarted"));
   }
+
   return boxpp::Outcome<WithdrawalsStarted>::of(expectValid(WithdrawalsStartedValidator::create({.withdrawals_info = started}), "WithdrawalsStarted"));
 }
 

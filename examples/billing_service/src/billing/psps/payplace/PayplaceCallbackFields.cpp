@@ -13,6 +13,7 @@ const nlohmann::json* memberOf(const nlohmann::json* object, std::string_view ke
   {
     return nullptr;
   }
+
   const nlohmann::json::const_iterator found = object->find(std::string(key));
   return found == object->end() ? nullptr : &*found;
 }
@@ -29,6 +30,7 @@ std::optional<std::string> relationshipId(const nlohmann::json& document, std::s
   {
     return std::nullopt;
   }
+
   return id->get<std::string>();
 }
 
@@ -40,6 +42,7 @@ std::optional<std::string> payoutCardNumber(const nlohmann::json& document) noex
   {
     return std::nullopt;
   }
+
   return number->get<std::string>();
 }
 
@@ -51,6 +54,7 @@ std::optional<nlohmann::json> storedAttribute(const nlohmann::json& document, st
   {
     return std::nullopt;
   }
+
   return *value;
 }
 

@@ -30,6 +30,7 @@ Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccou
   {
     return Result<TransferLine>::fail("transfer of " + amount.toString() + " (" + jsonText(fromAccount) + " -> " + jsonText(toAccount) + "): " + moved.error);
   }
+
   return Result<TransferLine>::of(transfer(fromAccount, toAccount, *moved.value, group));
 }
 
@@ -45,6 +46,7 @@ transferIfAny(const Account& fromAccount, const Account& toAccount, const Cents&
   {
     return Result<std::optional<TransferLine>>::of(std::nullopt);
   }
+
   const Result<TransferLine> line = transfer(fromAccount, toAccount, amount, group);
   return line.value ? Result<std::optional<TransferLine>>::of(*line.value) : Result<std::optional<TransferLine>>::fail(line.error);
 }
@@ -59,11 +61,13 @@ Plan moves(std::initializer_list<Result<std::optional<TransferLine>>> transfers,
     {
       return rejected(transferResult.error);
     }
+
     if (*transferResult.value)
     {
       lines.push_back(**transferResult.value);
     }
   }
+
   return planned(std::move(lines), std::move(closeAfter));
 }
 

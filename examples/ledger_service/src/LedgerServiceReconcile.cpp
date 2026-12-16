@@ -35,9 +35,11 @@ void logFindings(const ReconcileReport& report) noexcept
     {
       break;
     }
+
     ++shown;
     spdlog::error("[ledger] {} violated on #{}: {}", violation.invariant().value(), violation.subject(), violation.message().value());
   }
+
   if (report.error())
   {
     spdlog::error("[ledger] reconciliation stopped: {}", report.error()->value());
@@ -70,10 +72,12 @@ boxpp::Outcome<void> LedgerService::reconcile() noexcept
                  report.journal_entries_checked());
     return boxpp::Outcome<void>::of();
   }
+
   logFindings(report);
   if (report.error())
   {
     return boxpp::Outcome<void>::fail(boxpp::unavailable("reconciliation stopped: " + report.error()->value()));
   }
+
   return boxpp::Outcome<void>::fail(boxpp::internal(std::to_string(report.violations().size()) + " invariant violation(s)"));
 }

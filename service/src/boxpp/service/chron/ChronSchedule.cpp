@@ -16,6 +16,7 @@ ChronSchedule ChronSchedule::fromEndpoint(const std::uint64_t everyMs, const cha
       .runOnStart = runOnStart,
     };
   }
+
   return ChronSchedule{
     .kind       = Kind::Interval,
     .interval   = std::chrono::milliseconds(static_cast<std::int64_t>(everyMs)),

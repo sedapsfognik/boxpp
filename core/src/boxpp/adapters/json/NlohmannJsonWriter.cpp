@@ -16,6 +16,7 @@ std::optional<std::string> putField(nlohmann::json& target, const std::string_vi
   {
     return "Field '" + std::string(fieldName) + "' can't be written into a JSON " + target.type_name();
   }
+
   target[std::string(fieldName)] = std::move(value); // safe: an object or null, checked above
   return std::nullopt;
 }
@@ -121,6 +122,7 @@ std::optional<std::string> NlohmannJsonWriter::setRawJsonField(const std::string
   {
     return std::string{"setRawJsonField: '"} + std::string{fieldName} + "' is not JSON";
   }
+
   return putField(json_, fieldName, std::move(parsed));
 }
 

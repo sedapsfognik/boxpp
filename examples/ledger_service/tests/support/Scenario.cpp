@@ -93,6 +93,7 @@ ScenarioStats Scenario::run(const std::uint64_t steps) noexcept
     stats.results.try_emplace(result, 0).first->second++;
     stats.steps++;
   }
+
   return stats;
 }
 
@@ -128,6 +129,7 @@ PostingResult Scenario::post(const Result<JournalEntrySpec>& spec) noexcept
   {
     return PostingResult::Invalid;
   }
+
   const PostingOutcome outcome = ledger_.post(*spec.value);
   if (outcome.result() == PostingResult::Posted && outcome.journal_entry_id())
   {
@@ -137,6 +139,7 @@ PostingResult Scenario::post(const Result<JournalEntrySpec>& spec) noexcept
       postedSpecs_.push_back(*spec.value);
     }
   }
+
   return outcome.result();
 }
 
@@ -252,6 +255,7 @@ PostingResult Scenario::finishWithdrawal() noexcept
   {
     return PostingResult::Invalid;
   }
+
   const std::string withdrawal = *picked;
   switch (random_() % 3)
   {
@@ -308,6 +312,7 @@ PostingResult Scenario::buyIntoPoker(const std::uint64_t stepNumber) noexcept
   {
     tables_.insert({player, table});
   }
+
   return result;
 }
 
@@ -322,16 +327,19 @@ PostingResult Scenario::playHandAtATable(const std::uint64_t stepNumber) noexcep
       seated.push_back(player);
     }
   }
+
   if (seated.size() < 2)
   {
     return PostingResult::Invalid;
   }
+
   const std::uint64_t* const playerA = pickRandom(seated);
   const std::uint64_t* const playerB = pickRandom(seated);
   if (!playerA || !playerB || *playerA == *playerB)
   {
     return PostingResult::Invalid;
   }
+
   return playHand(table, stepId("hand", stepNumber), *playerA, *playerB);
 }
 
@@ -345,6 +353,7 @@ PostingResult Scenario::playHand(const std::string& table, const std::string& ha
   {
     return PostingResult::Invalid;
   }
+
   return post(operations::poker::handSettled(handSettlement(table, handId, playerA, playerB, stakeA, stakeB, rake, allocation.value->nets())));
 }
 
@@ -354,6 +363,7 @@ PostingResult Scenario::cashOutOfPoker(const std::uint64_t stepNumber) noexcept
   {
     return PostingResult::Invalid;
   }
+
   const auto seat             = std::next(tables_.begin(), static_cast<std::int64_t>(random_() % tables_.size()));
   const auto& [player, table] = *seat;
   const PostingResult result  = post(
@@ -375,6 +385,7 @@ PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
   {
     return reserved;
   }
+
   const std::int64_t cap        = randomAmount(100);
   const PostingResult activated = post(operations::casino::bonusActivated(request<CasinoBonusActivatedValidator>(
     jsonObject(jsonNumber("player_id", player) + "," + jsonText("bonus_id", bonusId) + "," + jsonText("deposit_id", depositId) +
@@ -383,6 +394,7 @@ PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
   {
     bonuses_.push_back({player, bonusId});
   }
+
   return activated;
 }
 
@@ -398,6 +410,7 @@ PostingResult Scenario::placeBet(const std::uint64_t stepNumber) noexcept
   {
     postedEntries_.push_back(*outcome.journal_entry_id());
   }
+
   return outcome.result();
 }
 
@@ -417,6 +430,7 @@ PostingResult Scenario::reversePosted() noexcept
   {
     return PostingResult::Invalid;
   }
+
   return ledger_.reverse(*target, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result();
 }
 
@@ -427,6 +441,7 @@ PostingResult Scenario::replayPosted() noexcept
   {
     return PostingResult::Invalid;
   }
+
   const PostingResult result = ledger_.post(*replayed).result();
   EXPECT_EQ(result, PostingResult::AlreadyPosted) << "replay was not idempotent";
   return result;
@@ -441,6 +456,7 @@ std::optional<std::string> Scenario::bonusOf(const std::uint64_t player) const n
       return bonusId;
     }
   }
+
   return std::nullopt;
 }
 

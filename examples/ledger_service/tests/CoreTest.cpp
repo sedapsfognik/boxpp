@@ -122,6 +122,7 @@ LedgerOperationDef operationDef(const LedgerOperation id, const std::string& cod
       .to_type_id   = to,
     }));
   }
+
   return test::make<LedgerOperationDefValidator>({
     .operation_id      = id,
     .operation_version = version1(),
@@ -319,6 +320,7 @@ TEST(Chart, ShardCountsFitTheirAccounts)
     EXPECT_GE(shardCount(id), 1u) << definition.code().value();
     EXPECT_TRUE(shardCount(id) == 1 || definition.ref_type_id().has_value()) << definition.code().value() << " is sharded but takes no ref";
   }
+
   const std::string longestAggregator(61, 'a');
   EXPECT_TRUE(AggregatorId::create(longestAggregator).value.has_value());
   EXPECT_FALSE(AggregatorId::create(longestAggregator + "a").value.has_value()) << "AggregatorId grew: check the clearing ref still fits";

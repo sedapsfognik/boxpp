@@ -34,12 +34,14 @@ T getField(const detail::SqlppRowWriterBase& w, const std::string& name)
     ADD_FAILURE() << "field not found: " << name;
     return T{};
   }
+
   const T* const value = std::get_if<T>(&it->second);
   if (value == nullptr)
   {
     ADD_FAILURE() << "field " << name << " holds another type";
     return T{};
   }
+
   return *value;
 }
 

@@ -12,6 +12,7 @@ bool columnValue(const SqlppRowWriterBase::FieldValue& field, std::optional<std:
   {
     value = std::chrono::time_point<Clock, Duration>(std::chrono::floor<Duration>(std::chrono::milliseconds(*milliseconds)));
   }
+
   return true;
 }
 

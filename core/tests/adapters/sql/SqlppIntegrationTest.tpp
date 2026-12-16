@@ -14,6 +14,7 @@ void SqlppIntegrationTest<Db>::SetUp()
   {
     GTEST_SKIP() << *reason;
   }
+
   testConnection<Db>() = Db::connect();
   ASSERT_NE(testConnection<Db>(), nullptr);
   Db::recreateTable(*testConnection<Db>());

@@ -49,6 +49,7 @@ void callWsHandler(BaseService& service, const WsRoute& route, const WsServer::C
     detail::replyWsError(service, route, connection, message, result.getCode(), result.getError().value_or(""));
     return;
   }
+
   const std::shared_ptr<Response> model = result.getModel();
   // A reply is JSON, like the envelope it goes in.
   const WriteResult<std::string> written = model ? serializeModel<Response, ResponseValidator>(*model, "application/json")

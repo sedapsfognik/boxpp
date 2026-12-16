@@ -53,6 +53,7 @@ Strong strong(Value value)
   {
     boxpp::fatal("a test constant is refused");
   }
+
   return *made;
 }
 
@@ -148,6 +149,7 @@ TEST(FourBillTest, UnhandledDepositStatusesAreIncorrectWebhookStatus)
     EXPECT_EQ(refused.failure->kind(), boxpp::FailureKind::BadRequest);
     EXPECT_EQ(refused.failure->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
   }
+
   const boxpp::Outcome<TransactionType> invalid = depositRowType(-1);
   ASSERT_TRUE(invalid.failure.has_value());
   EXPECT_EQ(invalid.failure->message(), "Failed to determine payment status - payment status is invalid or empty.");

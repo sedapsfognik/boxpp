@@ -60,6 +60,7 @@ StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
   {
     return StorageResult<T>::fail(failureOf(lease));
   }
+
   return guarded<T>(
     [&]
     {
@@ -77,6 +78,7 @@ StorageStatus withConnectionStatus(const PostgresStorage::ConnectionSource& sour
   {
     return failureOf(lease);
   }
+
   return guardedStatus(
     [&]
     {
@@ -93,6 +95,7 @@ std::map<std::int64_t, std::string> ownerTypeRows(const Catalog& catalog) noexce
   {
     rows.insert_or_assign(enumAsBigint(id), definition.code().value() + "|" + (definition.has_owner_id() ? "1" : "0"));
   }
+
   return rows;
 }
 
@@ -104,6 +107,7 @@ std::map<std::int64_t, std::string> storedOwnerTypeRows(sqlpp::postgresql::conne
   {
     rows.insert_or_assign(row.id.value(), row.code.value() + "|" + (row.hasOwnerId.value() ? "1" : "0"));
   }
+
   return rows;
 }
 
@@ -114,6 +118,7 @@ std::map<std::int64_t, std::string> accountRefTypeRows(const Catalog& catalog) n
   {
     rows.insert_or_assign(enumAsBigint(id), definition.code().value());
   }
+
   return rows;
 }
 
@@ -125,6 +130,7 @@ std::map<std::int64_t, std::string> storedAccountRefTypeRows(sqlpp::postgresql::
   {
     rows.insert_or_assign(row.id.value(), row.code.value());
   }
+
   return rows;
 }
 
@@ -135,6 +141,7 @@ std::map<std::int64_t, std::string> linkTypeRows(const Catalog& catalog) noexcep
   {
     rows.insert_or_assign(enumAsBigint(id), definition.code().value());
   }
+
   return rows;
 }
 
@@ -146,6 +153,7 @@ std::map<std::int64_t, std::string> storedLinkTypeRows(sqlpp::postgresql::connec
   {
     rows.insert_or_assign(row.id.value(), row.code.value());
   }
+
   return rows;
 }
 
@@ -160,6 +168,7 @@ std::map<std::int64_t, std::string> accountTypeRows(const Catalog& catalog) noex
                             (accountRefType ? std::to_string(enumAsBigint(*accountRefType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") + "|" +
                             definition.notes().value());
   }
+
   return rows;
 }
 
@@ -177,6 +186,7 @@ std::map<std::int64_t, std::string> storedAccountTypeRows(sqlpp::postgresql::con
                             (row.refTypeId.is_null() ? std::string("NULL") : std::to_string(row.refTypeId.value())) + "|" +
                             (row.allowNegative.value() ? "1" : "0") + "|" + row.notes.value());
   }
+
   return rows;
 }
 
@@ -198,6 +208,7 @@ void addDifferences(std::vector<std::string>& differences,
       differences.push_back(what + " " + std::to_string(id) + ": DB has '" + *stored + "', code has '" + columns + "'");
     }
   }
+
   for (const auto& [id, columns] : actual)
   {
     if (!expected.contains(id))
@@ -223,6 +234,7 @@ StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
   {
     return StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
   }
+
   // BEGIN goes with the transaction's first statement (PostgresTx).
   return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lease.value), *connection, dbLockTimeout_));
 }
@@ -256,6 +268,7 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const O
   {
     return StorageResult<std::vector<AccountData>>::of({});
   }
+
   return withConnection<std::vector<AccountData>>(source_,
                                                   [&](sqlpp::postgresql::connection& connection)
                                                   {
@@ -265,6 +278,7 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const O
                                                     {
                                                       typeIds.push_back(enumAsBigint(type));
                                                     }
+
                                                     return modelsFrom<AccountDataValidator>(
                                                       connection(sqlpp::select(sqlpp::all_of(accounts))
                                                                    .from(accounts)
@@ -304,6 +318,7 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntry
   {
     return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
   }
+
   return withConnection<std::optional<JournalEntryId>>(
     source_,
     [&](sqlpp::postgresql::connection& connection) -> StorageResult<std::optional<JournalEntryId>>
@@ -319,6 +334,7 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntry
       {
         return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
+
       const StorageResult<JournalEntryId> id = idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
       return id.ok() ? StorageResult<std::optional<JournalEntryId>>::of(*id.value) : StorageResult<std::optional<JournalEntryId>>::fail(failureOf(id));
     });
@@ -414,6 +430,7 @@ StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf(const 
   {
     return StorageResult<std::vector<CheckpointData>>::of({});
   }
+
   return withConnection<std::vector<CheckpointData>>(
     source_,
     [&](sqlpp::postgresql::connection& connection)
@@ -431,6 +448,7 @@ StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceCheckpoint
   {
     return StorageResult<std::vector<PostingData>>::of({});
   }
+
   return withConnection<std::vector<PostingData>>(source_,
                                                   [&](sqlpp::postgresql::connection& connection)
                                                   {
@@ -452,6 +470,7 @@ StorageStatus PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>
   {
     return std::nullopt;
   }
+
   // One statement for the batch. sqlpp11 has no multi-row upsert, so it is text: only integers
   // from validated models go in it.
   std::string rows;
@@ -460,6 +479,7 @@ StorageStatus PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>
     rows += (rows.empty() ? "(" : ", (") + std::to_string(asBigint(checkpoint.account_id())) + ", " + std::to_string(asBigint(checkpoint.verified_seq())) +
             ", " + std::to_string(checkpoint.verified_balance().value()) + ")";
   }
+
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +
                           " ON CONFLICT (account_id) DO UPDATE SET verified_seq = EXCLUDED.verified_seq,"
                           " verified_balance = EXCLUDED.verified_balance, verified_at = now()";

@@ -55,6 +55,7 @@ boxpp::Outcome<PayplaceMatch> personMatch(const std::optional<KycPersonalData>& 
     spdlog::error("[payplace] player personal data is empty");
     return boxpp::Outcome<PayplaceMatch>::fail(internal(billing_api::DepositErrorCode::DepositInsufficientData, "internal error"));
   }
+
   const std::string storedName = storedFullName(*kyc);
   const std::string storedTax  = storedTaxId(*kyc);
   const bool namesMatch        = callbackName.empty() || crypto::toLower(callbackName) == crypto::toLower(storedName);
@@ -67,16 +68,19 @@ boxpp::Outcome<PayplaceMatch> personMatch(const std::optional<KycPersonalData>& 
                                                   "Full name and tax ID mismatch: full name received '" + name + "', stored '" + storedName +
                                                     "'; tax ID received '" + taxId + "', stored '" + storedTax + "'"));
   }
+
   if (!namesMatch)
   {
     return boxpp::Outcome<PayplaceMatch>::of(
       held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch, "Full name mismatch: received '" + name + "', stored '" + storedName + "'"));
   }
+
   if (!taxIdsMatch)
   {
     return boxpp::Outcome<PayplaceMatch>::of(
       held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch, "Tax ID mismatch: received '" + taxId + "', stored '" + storedTax + "'"));
   }
+
   return boxpp::Outcome<PayplaceMatch>::of(matched(std::nullopt));
 }
 
@@ -86,11 +90,13 @@ PayplaceMatch cardMatch(const PayplaceInvoiceAttributes& attributes, const std::
   {
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard, "No payment card data in payload from payment provider");
   }
+
   const std::optional<std::string>& rawMask = attributes.payload()->payment_card()->mask();
   if (!rawMask)
   {
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard, "No card mask in payload from payment provider");
   }
+
   const std::string mask = normalizedCardMask(*rawMask);
   std::string verifiedMasks;
   for (const KycCardData& card : verifiedCards)
@@ -100,13 +106,16 @@ PayplaceMatch cardMatch(const PayplaceInvoiceAttributes& attributes, const std::
       // TODO(billing): today's query reads every row, a NULL mask as its empty value; it never matches.
       continue;
     }
+
     const std::string stored = std::string(card.card_mask()->value());
     if (cardMaskMatches(stored, maskPrefix(mask), maskSuffix(mask)))
     {
       return matched(std::nullopt);
     }
+
     verifiedMasks += (verifiedMasks.empty() ? "" : ", ") + stored;
   }
+
   return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard,
               "Card mask '" + mask + "' not found among verified cards of the player [" + verifiedMasks + "]");
 }
@@ -122,12 +131,14 @@ PayplaceMatch accountMatch(const std::optional<KycPersonalData>& kyc, const Payp
   {
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedAccount, "No personal data found for player");
   }
+
   const std::string playerTaxId = storedTaxId(*kyc);
   const std::string senderTaxId = attributes.payload() ? attributes.payload()->sender_identifycode().value_or("") : std::string();
   if (!senderTaxId.empty() && !playerTaxId.empty() && senderTaxId == playerTaxId)
   {
     return matched("Tax ID matched via sender_identifycode");
   }
+
   const std::string purpose = attributes.payload() ? attributes.payload()->platpurpose().value_or("") : std::string();
   if (!purpose.empty() && !playerTaxId.empty())
   {
@@ -140,18 +151,22 @@ PayplaceMatch accountMatch(const std::optional<KycPersonalData>& kyc, const Payp
       {
         return matched("Tax ID '" + playerTaxId + "' matched in platpurpose; full name not found");
       }
+
       if (!storedName.empty() && crypto::toLower(payerName) != crypto::toLower(storedName))
       {
         return matched("Tax ID '" + playerTaxId + "' matched in platpurpose; full name mismatch: received '" + payerName + "', stored '" + storedName + "'");
       }
+
       return matched("Tax ID '" + playerTaxId + "' and full name matched in platpurpose");
     }
+
     if (!purposeTaxId.empty())
     {
       return held(billing_api::TransactionType::DepositRefundedByPrmPersonMismatch,
                   "Tax ID mismatch: received '" + purposeTaxId + "', stored '" + playerTaxId + "'");
     }
   }
+
   return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedAccount, "Tax ID not found in sender_identifycode or platpurpose");
 }
 

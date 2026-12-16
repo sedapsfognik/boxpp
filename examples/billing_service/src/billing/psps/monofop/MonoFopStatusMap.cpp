@@ -21,6 +21,7 @@ std::optional<billing_api::MonoFopInvoiceStatus> statusOf(std::string_view text)
   {
     return std::nullopt;
   }
+
   return status;
 }
 
@@ -33,6 +34,7 @@ std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view s
   {
     return std::nullopt;
   }
+
   switch (*known)
   {
     case billing_api::MonoFopInvoiceStatus::Created:
@@ -51,6 +53,7 @@ std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view s
     case billing_api::MonoFopInvoiceStatus::Expired:
       return billing_api::TransactionType::DepositLinkExpired;
   }
+
   return std::nullopt;
 }
 
@@ -60,6 +63,7 @@ bool isTrueDepositStatusOrder(billing_api::TransactionType previous, const std::
   {
     return true;
   }
+
   switch (*next)
   {
     case billing_api::TransactionType::DepositRequestedByPlayer:

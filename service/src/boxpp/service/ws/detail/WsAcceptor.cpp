@@ -24,19 +24,23 @@ std::optional<std::string> WsAcceptor::listen(const std::uint16_t port) noexcept
   {
     acceptor.set_option(boost::asio::ip::tcp::acceptor::reuse_address(true), error);
   }
+
   if (!error)
   {
     acceptor.bind(endpoint, error);
   }
+
   if (!error)
   {
     acceptor.listen(boost::asio::socket_base::max_listen_connections, error);
   }
+
   if (error)
   {
     acceptor_.reset();
     return error.message();
   }
+
   return std::nullopt;
 }
 
@@ -46,6 +50,7 @@ void WsAcceptor::acceptConnections(WsServer& server) noexcept
   {
     return;
   }
+
   acceptor_->async_accept(ioContext_,
                           [this, &server](const boost::beast::error_code error, boost::asio::ip::tcp::socket socket)
                           {
@@ -59,6 +64,7 @@ void WsAcceptor::acceptConnections(WsServer& server) noexcept
                                 })
                                 .detach();
                             }
+
                             if (server.running_)
                             {
                               acceptConnections(server);

@@ -98,6 +98,7 @@ TEST(NestedJsonTest, NestedModelIsWhatTheJsonWriterWrites)
       });
     EXPECT_FALSE(error.has_value());
   }
+
   EXPECT_EQ(arr.str(), nlohmann::json::array({*expected.data, *expected.data}).dump());
 }
 

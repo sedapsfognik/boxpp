@@ -43,6 +43,7 @@ StorageStatus applyMigrationFile(sqlpp::postgresql::connection& connection, cons
   {
     return storageFailure(StorageFault::Failed, "can't read migration " + path);
   }
+
   // From the `up` marker (or the start) to the `down` marker (or the end).
   const std::uint64_t upMarker   = migration.find("-- migrate:up");
   const std::uint64_t downMarker = migration.find("-- migrate:down");

@@ -16,6 +16,7 @@ std::optional<std::int64_t> sum(std::int64_t left, std::int64_t right) noexcept
   {
     return std::nullopt;
   }
+
   return left + right;
 }
 
@@ -25,6 +26,7 @@ std::optional<std::int64_t> difference(std::int64_t left, std::int64_t right) no
   {
     return std::nullopt;
   }
+
   return left - right;
 }
 

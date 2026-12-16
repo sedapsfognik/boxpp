@@ -39,6 +39,7 @@ std::vector<Row> rowsAfter(const std::map<Id, Row>& table, const std::optional<I
   {
     rows.push_back(it->second);
   }
+
   return rows;
 }
 

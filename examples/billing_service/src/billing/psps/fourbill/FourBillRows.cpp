@@ -36,6 +36,7 @@ boxpp::Outcome<NewPaymentTransactionData> nextRow(const PaymentTransactionData& 
     return boxpp::Outcome<NewPaymentTransactionData>::fail(
       internal("a 4bill row's amount or fee is out of range: amount " + std::to_string(amountCents) + ", fee " + std::to_string(feeCents)));
   }
+
   const std::optional<billing_api::PspTxId> pspTxId = pspTransactionId ? payments::pspTxId(*pspTransactionId) : std::nullopt;
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = next.uuid,

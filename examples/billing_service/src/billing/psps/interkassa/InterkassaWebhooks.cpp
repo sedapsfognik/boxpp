@@ -78,6 +78,7 @@ std::optional<boxpp::Failure> notify(BillingTx& tx, const BillingSettings& setti
   {
     return internal("BalanceUpdated: " + event.error.value_or(""));
   }
+
   return events::balanceUpdated(tx, settings, *event.model);
 }
 
@@ -97,6 +98,7 @@ Settled conversionFailed(BillingTx& tx,
   {
     return Settled::fail(internal("an Interkassa amount is out of range"));
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
@@ -118,11 +120,13 @@ Settled conversionFailed(BillingTx& tx,
   {
     return Settled::fail(*row.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::fail(*recorded.failure);
   }
+
   return Settled::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
 }
 
@@ -140,12 +144,14 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*latestRead.failure);
   }
+
   // Today's codes here are Interkassa's own (FailedToFindTransactionId = 2, 0, FailedCheckoutCheck = 3,
   // InterkassaP2PPp.cpp:34-39), which the handler dropped: the texts are the answer.
   if (!*latestRead.value)
   {
     return Settled::fail(badRequest("failed to find transaction by uuid: " + notification.ik_pm_no()));
   }
+
   const PaymentTransactionData& latest = **latestRead.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after a decline
   // credits, and a repeated success answers 400 (bug B10); kept (the lock above is the one change: two
@@ -154,11 +160,13 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(badRequest("transaction is already finished"));
   }
+
   const std::optional<InterkassaCheckout> checkout = checkoutFor(settings, "ua");
   if (!checkout)
   {
     return Settled::fail(internal("no such 'ua' geo found in Interkassa settings"));
   }
+
   if (notification.ik_co_id() != checkout->id())
   {
     return Settled::fail(badRequest("checkoutId is different: " + notification.ik_co_id()));
@@ -171,6 +179,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("bad lexical cast: ik_am " + notification.ik_am()));
   }
+
   const std::optional<billing_api::Currency> currency = currencyOf(notification.ik_cur());
   if (!currency)
   {
@@ -179,6 +188,7 @@ Settled settle(BillingTx& tx,
     return conversionFailed(
       tx, billing, latest, latest.currency_id(), *paid, notification.ik_trn_id(), "to base currency funds: unknown currency " + notification.ik_cur());
   }
+
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate needs
   // no call).
   const boxpp::Outcome<std::int64_t> paidBase = billing.exchange().toBase(*paid, *currency);
@@ -186,6 +196,7 @@ Settled settle(BillingTx& tx,
   {
     return conversionFailed(tx, billing, latest, *currency, *paid, notification.ik_trn_id(), "to base currency funds: " + paidBase.failure->message());
   }
+
   // What was paid, at today's rate, less the latest row's fee (the link row's, or a later decline's copy of
   // it): the ceil overshoot of the form's amount is credited too (nuance 7).
   const std::int64_t delta = *paidBase.value - latest.fee().value();
@@ -198,12 +209,14 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("negative deposit delta: " + std::to_string(delta)));
   }
+
   const std::optional<billing_api::Cents> amount     = payments::cents(delta);
   const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
   if (!amount || !zero)
   {
     return Settled::fail(internal("an Interkassa amount is out of range"));
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
     .uuid      = latest.uuid(),
     .player_id = latest.player_id(),
@@ -226,6 +239,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*row.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
                                                                                       billing.settings(),
                                                                                       *row.value,
@@ -238,10 +252,12 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*recorded.failure);
   }
+
   if (const std::optional<boxpp::Failure> notified = notify(tx, billing.settings(), *recorded.value))
   {
     return Settled::fail(*notified);
   }
+
   return Settled::of(std::nullopt);
 }
 
@@ -262,6 +278,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
   {
     return *settled.failure;
   }
+
   return *settled.value;
 }
 

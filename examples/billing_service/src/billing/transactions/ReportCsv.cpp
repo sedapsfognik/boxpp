@@ -52,8 +52,10 @@ std::string transactionsCsv(const std::vector<TransactionView>& views) noexcept
       groups.emplace(view.uuid().value(), std::vector<const TransactionView*>{&view});
       continue;
     }
+
     found->second.push_back(&view);
   }
+
   std::string csv = "UUID,TYPE,PAYMENT PROVIDER,CURRENCY,AMOUNT,TIMESTAMP(UTC)\n";
   for (const auto& [uuid, group] : groups)
   {
@@ -62,8 +64,10 @@ std::string transactionsCsv(const std::vector<TransactionView>& views) noexcept
       csv += view->uuid().value() + "," + reportTypeName(view->type_id()) + "," + view->psp() + "," + billing_api::toStringStd(view->currency_id()) + "," +
              money::decimalText(view->amount().value()) + "," + utcTimestampText(view->date()) + "\n";
     }
+
     csv += "\n";
   }
+
   return csv;
 }
 

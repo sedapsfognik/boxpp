@@ -65,12 +65,14 @@ void WsServer::stop() noexcept
   {
     return;
   }
+
   running_ = false;
   acceptor_->stop();
   if (serverThread_.joinable())
   {
     serverThread_.join();
   }
+
   spdlog::info("WebSocket server stopped");
 }
 
@@ -98,6 +100,7 @@ std::string WsServer::getRemoteIp(const Connection& connection) noexcept
   {
     return "unknown";
   }
+
   return connection->remoteIp();
 }
 
@@ -110,6 +113,7 @@ void WsServer::dispatch(const Connection& connection, const std::string& path, c
     send(connection, wsError(invalid->typeId, invalid->id, 400, invalid->message));
     return;
   }
+
   const WsMessage* const message = std::get_if<WsMessage>(&parsed);
   if (message == nullptr)
   {
@@ -123,6 +127,7 @@ void WsServer::dispatch(const Connection& connection, const std::string& path, c
     replyError(connection, *message, 404, "no message type " + std::to_string(message->typeId) + " on " + path);
     return;
   }
+
   handler(connection, *message);
 }
 
@@ -134,11 +139,13 @@ WsServer::MessageCallback WsServer::handlerOf(const std::string& path, const std
   {
     return nullptr;
   }
+
   const auto handler = server->second.find(typeId);
   if (handler == server->second.end())
   {
     return nullptr;
   }
+
   return handler->second;
 }
 

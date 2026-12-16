@@ -24,6 +24,7 @@ ChronResult ChronResult::of(const Outcome<void>& outcome) noexcept
   {
     return error(failureText(*outcome.failure));
   }
+
   return ok();
 }
 

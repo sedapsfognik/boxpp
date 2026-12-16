@@ -36,10 +36,12 @@ std::optional<boxpp::Failure> refusedLatestRow(const std::optional<PaymentTransa
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + transactionUuid.value());
   }
+
   if (latest->type_id() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider)
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished");
   }
+
   return std::nullopt;
 }
 
@@ -53,16 +55,19 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, 
   {
     return byPrm;
   }
+
   const boxpp::Outcome<std::optional<PaymentTransactionData>> byRiskManager =
     tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
   if (!byRiskManager.ok() || !*byRiskManager.value)
   {
     return byRiskManager.ok() ? byPrm : byRiskManager;
   }
+
   if (!*byPrm.value)
   {
     return byRiskManager;
   }
+
   return (*byRiskManager.value)->id().value() > (*byPrm.value)->id().value() ? byRiskManager : byPrm;
 }
 
@@ -78,6 +83,7 @@ std::optional<boxpp::Failure> missingPayeeData(const FourBillFoundTransaction& f
   {
     return std::nullopt;
   }
+
   const FourBillFoundFields& payee = *found.payer();
   if (mercadoPago)
   {
@@ -88,20 +94,25 @@ std::optional<boxpp::Failure> missingPayeeData(const FourBillFoundTransaction& f
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'first_name' value acquired in find response");
     }
+
     if (!payee.last_name())
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'last_name' value acquired in find response");
     }
+
     return std::nullopt;
   }
+
   if (!payee.pix_key())
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'pix_key' value acquired in find response");
   }
+
   if (!payee.tax_id())
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDocumentIdExtractionFailed, "No 'tax_id' value acquired in find response");
   }
+
   return std::nullopt;
 }
 
@@ -116,6 +127,7 @@ payments::LedgerEffect effectOf(billing_api::TransactionType type, std::int64_t 
       return ledger::withdrawalPaid(stored, amountCents + feeCents, feeCents, 0);
     };
   }
+
   if (type == billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider)
   {
     // WithdrawalWebhookDeclineByPp → withdrawalCancel: the amount back to available. Its fee and tax come
@@ -125,6 +137,7 @@ payments::LedgerEffect effectOf(billing_api::TransactionType type, std::int64_t 
       return ledger::withdrawalReturned(stored, amountCents, billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp);
     };
   }
+
   // WithdrawalWebhookQueueByPp and (sic) ExpireDepositLink: the row alone.
   return payments::LedgerEffect{};
 }
@@ -154,6 +167,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> conversionFailed(BillingTx& tx,
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
+
   // TODO(billing): WithdrawalCurrencyToPpCurrencyConversionFail returns 4bill's amount in 4bill's currency
   // (BRL, ARS) to the player's available balance, not the pending base-currency amount; kept (the ledger
   // will refuse it: nothing is pending in that currency). Today: Pix.cpp:740-748.
@@ -169,6 +183,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> conversionFailed(BillingTx& tx,
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);
   }
+
   return boxpp::Outcome<std::optional<boxpp::Failure>>::of(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
 }
 
@@ -211,15 +226,18 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
       internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed,
                "to base currency funds: unknown currency '" + found.amount_currency().value_or("") + "'"));
   }
+
   const boxpp::Outcome<std::int64_t> paidBase = billing.exchange().toBase(paidCents, *paid);
   if (!paidBase.ok())
   {
     return conversionFailed(tx, billing, latest, *paid, paidCents, approvedFee, pspTransactionId, "to base currency funds: " + paidBase.failure->message());
   }
+
   if (approvedFee > 0 && approvedCents > std::numeric_limits<std::int64_t>::max() - approvedFee)
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(internal("the approved amount with its fee overflows"));
   }
+
   const boxpp::Outcome<NewPaymentTransactionData> row = nextRow(latest,
                                                                 type,
                                                                 billing_api::MoneyType::RealMoney,
@@ -234,11 +252,13 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
+
   const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value, effectOf(type, approvedCents, approvedFee));
   if (!stored.ok())
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);
   }
+
   // TODO(billing): today's handler reads the notification's documentId from the result's "transaction_type"
   // key (bug 3), and passes pix; notifyBalanceUpdated drops both (BalanceController.cpp:3487-3488) and
   // BalanceUpdated has no field for them, so neither is sent. Today: WithdrawalAPI.cpp:1846-1847.
@@ -249,6 +269,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
       return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*notified);
     }
   }
+
   return boxpp::Outcome<std::optional<boxpp::Failure>>::of(std::optional<boxpp::Failure>());
 }
 
@@ -262,20 +283,24 @@ std::optional<boxpp::Failure> recordPayoutStatus(BillingService& billing, const 
   {
     return latest.failure;
   }
+
   if (!*latest.value)
   {
     return badRequest("no transaction with uuid found: " + transactionUuid.value());
   }
+
   const boxpp::Outcome<std::shared_ptr<FourBillGateway>> gateway = gatewayForPayment(billing, (*latest.value)->psp_id());
   if (!gateway.ok())
   {
     return gateway.failure;
   }
+
   const bool mercadoPago = (*gateway.value)->method() == billing_api::PspId::FourBillMercadoPago;
   if (const std::optional<boxpp::Failure> refused = refusedLatestRow(*latest.value, transactionUuid))
   {
     return refused;
   }
+
   const boxpp::Outcome<std::optional<PaymentTransactionData>> approval = billing.storage().read<std::optional<PaymentTransactionData>>(
     [&](BillingTx& tx)
     {
@@ -285,6 +310,7 @@ std::optional<boxpp::Failure> recordPayoutStatus(BillingService& billing, const 
   {
     return approval.failure;
   }
+
   if (!*approval.value)
   {
     return noApproval();
@@ -296,16 +322,19 @@ std::optional<boxpp::Failure> recordPayoutStatus(BillingService& billing, const 
   {
     return badRequest(billing_api::WithdrawalErrorCode::StatusExtractionFailed, "No 'response' field is provided in find response");
   }
+
   const FourBillFoundTransaction& found                      = *answer->response();
   const boxpp::Outcome<billing_api::TransactionType> rowType = withdrawalRowType(found.status().value_or(0));
   if (!rowType.ok())
   {
     return rowType.failure;
   }
+
   if (const std::optional<boxpp::Failure> missing = missingPayeeData(found, mercadoPago))
   {
     return missing;
   }
+
   const std::string findText = answerToWire(jsonOf<FourBillFindResponse, FourBillFindResponseValidator>(*answer));
 
   const boxpp::Outcome<std::optional<boxpp::Failure>> written = billing.storage().write<std::optional<boxpp::Failure>>(
@@ -316,25 +345,30 @@ std::optional<boxpp::Failure> recordPayoutStatus(BillingService& billing, const 
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*locked.failure);
       }
+
       if (const std::optional<boxpp::Failure> refused = refusedLatestRow(*locked.value, transactionUuid))
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*refused);
       }
+
       const boxpp::Outcome<std::optional<PaymentTransactionData>> lockedApproval = approvalOf(tx, transactionUuid);
       if (!lockedApproval.ok())
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*lockedApproval.failure);
       }
+
       if (!*lockedApproval.value)
       {
         return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(noApproval());
       }
+
       return recordStatus(tx, billing, **locked.value, **lockedApproval.value, *rowType.value, found, findText);
     });
   if (!written.ok())
   {
     return written.failure;
   }
+
   return *written.value;
 }
 

@@ -23,6 +23,7 @@ std::optional<std::string> textAt(const nlohmann::json& request, const std::stri
   {
     return std::nullopt;
   }
+
   const std::string* text = value->get_ptr<const std::string*>();
   return text && !text->empty() ? std::optional<std::string>(*text) : std::nullopt;
 }
@@ -42,11 +43,13 @@ boxpp::Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionDa
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request is not JSON"));
   }
+
   const std::optional<billing_api::PositiveCents> amount = billing_api::PositiveCents::create(original.amount().value()).value;
   if (!amount)
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
   }
+
   const boxpp::CreateResult<Funds> funds = FundsValidator::create({
     .money_type_id = original.money_type_id(),
     .currency_id   = original.currency_id(),
@@ -56,6 +59,7 @@ boxpp::Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionDa
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
+
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
     .funds             = *funds.model,
     .psp_id            = original.psp_id(),
@@ -74,6 +78,7 @@ boxpp::Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionDa
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its stored request: " + made.error.value_or("")));
   }
+
   return boxpp::Outcome<WithdrawalRequest>::of(*made.model);
 }
 
@@ -90,12 +95,14 @@ boxpp::Outcome<WithdrawalRequest> requestOfRow(const PaymentTransactionData& ori
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_psp' data"));
   }
+
   const std::string& stored                          = original.request_to_psp()->value();
   const boxpp::CreateResult<WithdrawalRequest> model = modelOfJson<WithdrawalRequest, WithdrawalRequestValidator>(stored);
   if (model.model)
   {
     return boxpp::Outcome<WithdrawalRequest>::of(*model.model);
   }
+
   return requestOfTodaysForm(original, stored);
 }
 

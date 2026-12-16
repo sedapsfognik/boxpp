@@ -39,6 +39,7 @@ boxpp::Outcome<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
   {
     return boxpp::Outcome<NewPaymentTransactionData>::fail(internal("a withdrawal request's amount is not cents"));
   }
+
   // Request rows carry no fee or tax (today's TransactionParams leave them unset): the amount is gross.
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                     = uuid,
@@ -83,6 +84,7 @@ boxpp::Outcome<PaymentTransactionData> recordLimitFailure(const BillingService& 
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   // WithdrawalRequestedByPlayerFail (reason 42) moves no money.
   return billing.storage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
@@ -107,6 +109,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   return billing.storage().write<PaymentTransactionData>(
     [&billing, &row, &notice](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
@@ -122,12 +125,14 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
       {
         return requested;
       }
+
       // TODO(billing): the notice goes with the request's row, so a request the ledger then refuses was
       // announced too (today the notice followed the balance move); the apps re-read the balances.
       if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*noticed);
       }
+
       return requested;
     });
 }
@@ -146,6 +151,7 @@ std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const
     // as accepted. Should the ledger refuse it later, the withdrawal is closed then (onRefused: RefusedHold).
     return std::nullopt;
   }
+
   // TODO(billing): review — changed from today: today the balance check (an unlocked read, bug B6) threw
   // before any row was written; here the ledger refuses the hold atomically, after the request row was
   // committed, and the request is closed with WithdrawalRequestedByPlayerFailed on its own uuid.

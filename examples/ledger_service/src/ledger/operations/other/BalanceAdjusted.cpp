@@ -17,6 +17,7 @@ Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(adjustment.error);
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::BalanceAdjusted,
     .operation_version = chart::version1(),

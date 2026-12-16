@@ -20,6 +20,7 @@ void callTgHandler(BaseService& service, const TgRoute& route, const TgMessage& 
     detail::replyTgInvalidArguments(service, route, message, arguments.error.value_or("invalid"));
     return;
   }
+
   runTgHandler(service,
                route,
                message,

@@ -18,6 +18,7 @@ billing_api::Cents centsOf(std::int64_t cents) noexcept
   {
     boxpp::fatal("every int64 is Cents");
   }
+
   return *made;
 }
 
@@ -28,6 +29,7 @@ billing_api::CentsOrZero zeroOrMore(std::int64_t cents) noexcept
   {
     boxpp::fatal("0 or more is CentsOrZero");
   }
+
   return *made;
 }
 
@@ -42,6 +44,7 @@ std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::st
   {
     return std::nullopt;
   }
+
   return billing_api::ManagerComment::create(std::string(boxpp::slice(*text, 0, 4096))).value;
 }
 
@@ -53,6 +56,7 @@ appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransa
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   return payments::record(tx, settings, *row.value, effect);
 }
 
@@ -63,6 +67,7 @@ std::optional<boxpp::Failure> notifyBalance(BillingTx& tx, const BillingSettings
   {
     return internal("a balance notification breaks its model: " + made.error.value_or(""));
   }
+
   return events::balanceUpdated(tx, settings, *made.model);
 }
 

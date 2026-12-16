@@ -45,11 +45,13 @@ std::string keptRequest(const DepositRequest& request) noexcept
   {
     return text;
   }
+
   json parsed = json::parse(text, nullptr, false);
   if (parsed.is_discarded() || !parsed.is_object())
   {
     return text;
   }
+
   const std::string card = request.card_number()->value();
   const std::string mask = std::string(boxpp::slice(card, 0, 6)) + "+" + std::string(boxpp::slice(card, card.size() >= 4 ? card.size() - 4 : 0));
   parsed["card_number"]  = mask; // safe: parsed is an object
@@ -112,6 +114,7 @@ boxpp::Failure failedAfterRequest(BillingService& billing,
   {
     spdlog::error("[billing] deposit {}: can't record its {} row: {}", uuid.value(), billing_api::toStringStd(type), written->message());
   }
+
   return answer;
 }
 
@@ -149,6 +152,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(BillingService& billing,
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*locked);
       }
+
       // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
       // LackOfRequestedBalance, but answering 500 without a row, bug B3, DA:326-342). Billing holds no balance;
       // the ledger opens one on the first deposit, so there is no such check here.
@@ -160,11 +164,13 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(BillingService& billing,
         {
           return boxpp::Outcome<PaymentTransactionData>::fail(*verdict.failure);
         }
+
         const boxpp::Outcome<std::optional<std::string>> refused = refusalText(*verdict.value, request.funds());
         if (!refused.ok())
         {
           return boxpp::Outcome<PaymentTransactionData>::fail(*refused.failure);
         }
+
         if (*refused.value)
         {
           const boxpp::Outcome<NewPaymentTransactionData> row =
@@ -172,6 +178,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(BillingService& billing,
           return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
         }
       }
+
       const boxpp::Outcome<NewPaymentTransactionData> row =
         depositRow(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayer, kept, std::nullopt);
       return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
@@ -187,6 +194,7 @@ accountLimits(BillingService& billing, const billing_api::PlayerId& player, cons
   {
     return boxpp::Outcome<std::optional<LimitCheckAnswer>>::of(std::nullopt);
   }
+
   const boxpp::Outcome<LimitCheckAnswer> answered = billing.players().checkLimits({
     .player_id     = player,
     .funds         = request.funds(),
@@ -196,6 +204,7 @@ accountLimits(BillingService& billing, const billing_api::PlayerId& player, cons
   {
     return boxpp::Outcome<std::optional<LimitCheckAnswer>>::fail(*answered.failure);
   }
+
   return boxpp::Outcome<std::optional<LimitCheckAnswer>>::of(*answered.value);
 }
 
@@ -240,11 +249,13 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
   {
     return boxpp::Outcome<DepositStarted>::fail(*profile.failure);
   }
+
   const boxpp::Outcome<std::optional<LimitCheckAnswer>> account = accountLimits(billing, player, request, isBot);
   if (!account.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*account.failure);
   }
+
   // TODO(billing): today's deposits don't check the provider's row at all: active, archived_at, the per-country and
   // per-player visibility the cashier applies (bug B4); kept, nothing is checked here either.
   const boxpp::Uuid uuid                             = boxpp::generateUuid();
@@ -254,11 +265,13 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
   {
     return boxpp::Outcome<DepositStarted>::fail(*first.failure);
   }
+
   if (first.value->type_id() == billing_api::TransactionType::DepositRequestedByPlayerFailed)
   {
     const std::string refusal = first.value->psp_response() ? std::string(first.value->psp_response()->value()) : std::string();
     return boxpp::Outcome<DepositStarted>::fail(badRequest(billing_api::DepositErrorCode::DepositLimitError, refusal));
   }
+
   const billing_api::PspId psp = request.psp_id();
   if (needsKyc(psp) && !profile.value->kyc())
   {
@@ -274,6 +287,7 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
                                                                    text,
                                                                    internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
   }
+
   PspIntegration* const integration = billing.integration(psp);
   if (!integration)
   {
@@ -284,6 +298,7 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
       badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
                  "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(psp)))));
   }
+
   const DepositContext context                 = expectValid(DepositContextValidator::create({
                                                                .request          = request,
                                                                .profile          = *profile.value,
@@ -301,15 +316,18 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
       return boxpp::Outcome<DepositStarted>::fail(failedAfterRequest(
         billing, player, request, uuid, billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed, kept, failure.message(), failure));
     }
+
     // TODO(billing): today a provider answering NotSupportedPaymentProvider got the core's
     // DepositRequestedByPlayerFailed row (DA:540-573; no provider does, and B5 kept providers 1-4 from reaching it);
     // here every failure but DepositPreparationFailed is the provider's, its row written by it.
     return started;
   }
+
   if (notifiesStart(psp))
   {
     notifyStarted(billing, player, request, uuid);
   }
+
   return started;
 }
 

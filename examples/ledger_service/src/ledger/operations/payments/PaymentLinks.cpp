@@ -13,10 +13,12 @@ links(const boxpp::Uuid& transactionId, const std::optional<ExternalRefId>& stat
   {
     paymentLinks.push_back(paymentTransactionStateLink(*stateRowId));
   }
+
   if (providerTxId)
   {
     paymentLinks.push_back(providerTxLink(*providerTxId));
   }
+
   return paymentLinks;
 }
 

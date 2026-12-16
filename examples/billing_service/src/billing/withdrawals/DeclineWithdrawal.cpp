@@ -24,6 +24,7 @@ boxpp::Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
+
   // TODO(billing): review — changed from today: a decline took the amount out of pending for good
   // (withdrawalDeclineByPrm: a confiscation, fee and tax left in pending); the ledger withholds the amount
   // instead, the player's but unplayable (ledger COMPATIBILITY.md, reasons 8 and 91). The fee and tax
@@ -53,21 +54,25 @@ boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
       }
+
       if (!*latest.value)
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
+
       if (const std::optional<boxpp::Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*refused);
       }
+
       return recordDecline(tx, billing.settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
     });
   if (!declined.ok())
   {
     return boxpp::Outcome<TerminalDecision>::fail(*declined.failure);
   }
+
   // TODO(account_service): today the decline e-mails the player (template WithdrawalDecline, data {uuid,
   // amount: the latest row's funds as text, comment}) from a detached thread after the answer; e-mails
   // are account_service's, which must send it on billing's PaymentTransactionRecorded event of the

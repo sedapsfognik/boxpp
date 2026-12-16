@@ -34,6 +34,7 @@ std::optional<boxpp::Failure> PspIntegration::receiveDepositWebhook(const boxpp:
   {
     return refused;
   }
+
   return depositWebhook(request);
 }
 
@@ -43,6 +44,7 @@ std::optional<boxpp::Failure> PspIntegration::receiveWithdrawalWebhook(const box
   {
     return refused;
   }
+
   return withdrawalWebhook(request);
 }
 

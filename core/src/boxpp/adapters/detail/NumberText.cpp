@@ -18,6 +18,7 @@ std::optional<T> numberFromText(const std::string_view text) noexcept
   {
     return std::nullopt;
   }
+
   return value;
 }
 

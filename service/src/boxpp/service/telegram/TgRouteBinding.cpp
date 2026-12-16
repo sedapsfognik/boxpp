@@ -22,6 +22,7 @@ bool logsMessagesOf(const BaseService& service, const TgRoute& route) noexcept
   {
     return false;
   }
+
   return route.command.empty() ? settings->log_messages().value_or(false) : settings->log_commands().value_or(false);
 }
 
@@ -38,6 +39,7 @@ void bindTgRoutes(BaseService& service, const std::vector<TgRoute>& routes) noex
       {
         spdlog::info("[tgbot] {} from={} text={}", route.label, message.fromUser, bodyPreview(message.text));
       }
+
       route.handler(service, route, message);
     };
     if (route.command.empty())

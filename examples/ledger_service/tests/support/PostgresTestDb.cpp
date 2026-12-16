@@ -45,6 +45,7 @@ CreatedTestDb PostgresTestDb::create() noexcept
       .unavailable = admin.error,
     };
   }
+
   auto db = std::make_unique<PostgresTestDb>(ConstructKey{}, std::move(admin.connection));
   db->migrate();
   return CreatedTestDb{
@@ -86,17 +87,20 @@ void PostgresTestDb::migrate() noexcept
     keepFirstFailure(storageFailure(StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
     return;
   }
+
   std::vector<std::string> files;
   std::error_code error;
   for (std::filesystem::directory_iterator it(LEDGER_MIGRATIONS_DIR, error), end; !error && it != end; it.increment(error))
   {
     files.push_back(it->path().string());
   }
+
   if (error)
   {
     keepFirstFailure(storageFailure(StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
     return;
   }
+
   std::sort(files.begin(), files.end());
   for (const std::string& file : files)
   {

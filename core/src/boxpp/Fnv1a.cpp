@@ -62,6 +62,7 @@ std::string Fnv1a::hex() const noexcept
   {
     hexText.push_back(charAt(kDigits, (hash_ >> shift) & 0xF));
   }
+
   return hexText;
 }
 

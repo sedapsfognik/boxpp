@@ -58,17 +58,20 @@ std::optional<boxpp::Failure> expireLink(BillingService& billing, const PaymentT
       {
         return latest.failure;
       }
+
       // TODO(billing): review — changed from today: the payment is locked and its latest row read again, so a
       // row written since the round started wins (today no lock: two instances could act twice, bug #17).
       if (!*latest.value || (*latest.value)->id() != link.id())
       {
         return std::nullopt;
       }
+
       const std::optional<billing_api::CentsOrZero> noFee = payments::centsOrZero(0);
       if (!noFee)
       {
         return internal("GumBallPay: 0 is not CentsOrZero");
       }
+
       // The row being built: the link's fields, its provider id kept.
       NewPaymentTransactionData::Fields fields            = payments::nextRowFields(link, billing_api::TransactionType::DepositLinkExpired);
       fields.fee                                          = *noFee;
@@ -78,6 +81,7 @@ std::optional<boxpp::Failure> expireLink(BillingService& billing, const PaymentT
       {
         return row.failure;
       }
+
       return payments::record(tx, billing.settings(), *row.value).failure;
     });
 }
@@ -90,6 +94,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
   {
     return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::of(std::nullopt);
   }
+
   const nlohmann::json data{{"account", email}};
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
@@ -105,6 +110,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
   {
     return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
   }
+
   return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.value->id());
 }
 
@@ -125,11 +131,13 @@ std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx, const BillingSettings&
                                               }),
                                               "BalanceUpdated"));
   }
+
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
   if (!credited)
   {
     return internal("GumBallPay: an approved amount is negative: " + std::to_string(row.amount().value()));
   }
+
   const FundsOrZero delta = expectValid(FundsOrZeroValidator::create({
                                           .money_type_id = row.money_type_id(),
                                           .currency_id   = row.currency_id(),
@@ -175,11 +183,13 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     return latest.failure;
   }
+
   if (!*latest.value)
   {
     // Today InternalErrorException{2, …}: the round stops.
     return internal("failed to find transaction id: " + transactionUuid.value());
   }
+
   const PaymentTransactionData& previous = **latest.value;
   // TODO(billing): review — changed from today: the payment is locked and must still be at its link, so a row
   // written since the round started wins (today no lock, bug #17).
@@ -187,6 +197,7 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     return std::nullopt;
   }
+
   const std::string paynetOrderId = status.paynet_order_id().value_or("");
   if (!converted.ok())
   {
@@ -202,11 +213,13 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
                                    std::optional<std::string>(paynetOrderId))
       .failure;
   }
+
   const std::optional<billing_api::TransactionType> newType = transactionTypeOf(status.status().value_or(""));
   if (!newType)
   {
     return std::nullopt;
   }
+
   const bool approved                                 = *newType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
   const std::optional<billing_api::Cents> amount      = payments::cents(*converted.value);
   const std::optional<billing_api::CentsOrZero> noFee = payments::centsOrZero(0);
@@ -215,10 +228,12 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     return internal("GumBallPay: a converted amount breaks its type: " + std::to_string(*converted.value));
   }
+
   if (!method.ok())
   {
     return method.failure;
   }
+
   // The row being built: the link's fields with the order's. The credit is Paynet's amount and currency,
   // converted to the base currency (unlike MonoFop).
   NewPaymentTransactionData::Fields fields             = payments::nextRowFields(previous, *newType);
@@ -234,6 +249,7 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     return next.failure;
   }
+
   const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
                                                                                       billing.settings(),
                                                                                       *next.value,
@@ -246,10 +262,12 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     return recorded.failure;
   }
+
   if (approved)
   {
     logUnknownCard(tx, *recorded.value, status);
   }
+
   return notifyPlayer(tx, billing.settings(), *recorded.value);
 }
 
@@ -261,6 +279,7 @@ std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::ma
   {
     return internal("GumBallPay status answer: " + status.error.value_or("not an answer"));
   }
+
   const std::string currencyText                      = status.model->currency().value_or("");
   const std::optional<billing_api::Currency> currency = boxpp::fromString<billing_api::Currency>(currencyText);
   // TODO(billing): today an unknown currency became Currency::Invalid, whose conversion failed and wrote a
@@ -269,6 +288,7 @@ std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::ma
   {
     return internal("GumBallPay: unknown currency '" + currencyText + "'");
   }
+
   // TODO(billing): (money_t)(double(amount) * 100) truncates: "10.29" credits 1028 (bug #13); kept. Today a
   // non-number threw (bad_lexical_cast) and stopped the round; here too.
   const std::optional<std::int64_t> cents = money::centsTruncated(status.model->amount().value_or(""));
@@ -276,12 +296,14 @@ std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::ma
   {
     return internal("GumBallPay: the amount is not a number: " + status.model->amount().value_or(""));
   }
+
   const std::string merchantOrderId           = status.model->merchant_order_id().value_or("");
   const std::optional<boxpp::Uuid> parsedUuid = boxpp::Uuid::create(merchantOrderId).value;
   if (!parsedUuid)
   {
     return internal("failed to find transaction id: " + merchantOrderId);
   }
+
   const boxpp::Uuid transactionUuid            = *parsedUuid;
   const boxpp::Outcome<std::int64_t> converted = billing.exchange().toBase(*cents, *currency);
   const std::string response                   = answerJson(answer);
@@ -295,6 +317,7 @@ std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::ma
   {
     return failed;
   }
+
   return std::nullopt;
 }
 
@@ -307,6 +330,7 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
   {
     return internal("GumBallPay is not configured");
   }
+
   // TODO(billing): every payment whose latest row is a link is read, all providers, and GumBallPay's kept, with
   // no limit (bug #16: deposit_refresh_thread.transactions_count is never read); kept. Today's query took the
   // uuids whose highest type id is 3, so after the poller's own conversion-failure row (8) a deposit is never
@@ -317,6 +341,7 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
   {
     return pending.failure;
   }
+
   const std::chrono::system_clock::time_point expiredBefore =
     std::chrono::system_clock::now() - std::chrono::milliseconds(settings->time_allowed_to_use_deposit_link_ms());
   // The links still in their window, asked about after every expired one is written (as today).
@@ -327,6 +352,7 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
     {
       continue;
     }
+
     if (link.created_at() < expiredBefore)
     {
       spdlog::info("[billing] GumBallPay: expiring the deposit link of player {}, uuid {}", link.player_id().value(), link.uuid().value());
@@ -334,10 +360,13 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
       {
         return failed;
       }
+
       continue;
     }
+
     polled.push_back(link);
   }
+
   for (const PaymentTransactionData& link : polled)
   {
     const std::string orderId = link.psp_transaction_id() ? std::string(link.psp_transaction_id()->value()) : std::string();
@@ -346,6 +375,7 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
     {
       return answer.failure;
     }
+
     if (fieldOf(*answer.value, "type") != billing_api::toStringStd(billing_api::GumBallPayAnswerType::StatusResponse))
     {
       // TODO(billing): the error is read as error_code / error_message while Paynet sends error-code /
@@ -354,11 +384,13 @@ std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noex
                       link.uuid().value() + ", error code: " + fieldOf(*answer.value, "error_code") +
                         ", error message: " + fieldOf(*answer.value, "error_message"));
     }
+
     if (const std::optional<boxpp::Failure> failed = applyStatus(billing, *answer.value))
     {
       return failed;
     }
   }
+
   return std::nullopt;
 }
 

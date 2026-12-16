@@ -19,6 +19,7 @@ boxpp::Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_ap
   {
     return boxpp::Outcome<billing_api::Cents>::fail(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));
   }
+
   for (const AccountBalance& account : balances.data->accounts())
   {
     if (account.type_id() == billing_api::AccountType::PlayerAvailable && account.money_type_id() == moneyConfig.money_type_id() &&
@@ -27,12 +28,14 @@ boxpp::Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_ap
       return boxpp::Outcome<billing_api::Cents>::of(account.balance());
     }
   }
+
   // No such account yet: nothing available.
   const std::optional<billing_api::Cents> zero = billing_api::Cents::create(0).value;
   if (!zero)
   {
     boxpp::fatal("0 is not Cents");
   }
+
   return boxpp::Outcome<billing_api::Cents>::of(*zero);
 }
 

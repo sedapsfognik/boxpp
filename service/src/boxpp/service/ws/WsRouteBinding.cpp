@@ -32,6 +32,7 @@ void bindWsRoutes(BaseService& service, const std::vector<WsRoute>& routes) noex
                                         threadRequestUuid(),
                                         bodyPreview(message.data));
                          }
+
                          route.handler(service, route, connection, message);
                        });
   }

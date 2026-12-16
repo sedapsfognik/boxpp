@@ -34,11 +34,13 @@ std::string transactionUuidOf(const std::string& bodyText) noexcept
   {
     return "";
   }
+
   const nlohmann::json::const_iterator uuid = body.find("transaction_uuid");
   if (uuid == body.end() || !uuid->is_string())
   {
     return "";
   }
+
   return uuid->get<std::string>();
 }
 
@@ -55,6 +57,7 @@ boxpp::Outcome<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& tx, con
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(billing::internal("an Internal payment method breaks its model: " + method.error.value_or("")));
   }
+
   return tx.savePaymentMethodByData(*method.model);
 }
 
@@ -66,6 +69,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& approved) noexc
   {
     return std::nullopt;
   }
+
   return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = approved.money_type_id(),
                        .currency_id   = approved.currency_id(),
@@ -110,6 +114,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
   {
     return badRequest(notFound);
   }
+
   const std::optional<boxpp::Failure> failed = billing.storage().writeStatus(
     [&billing, &webhook, &uuid, &notFound](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
@@ -120,16 +125,19 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
       {
         return latest.failure;
       }
+
       if (!latest.value->has_value())
       {
         return badRequest(notFound);
       }
+
       const PaymentTransactionData& previous  = **latest.value;
       const billing_api::TransactionType next = billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
       if (!depositOrderAllowed(previous.type_id(), next))
       {
         return badRequest(depositOrderRefusal(previous.type_id(), next, *uuid.value));
       }
+
       // TODO(billing): the payment's provider isn't checked: any deposit at LinkGenerated, of any provider, is
       // approved as Internal and credited without payment (bug B2); kept, now that only the admin API key
       // reaches it. Today: InternalPp.cpp:248-263.
@@ -140,6 +148,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
       {
         return method.failure;
       }
+
       // TODO(billing): the money type is RealMoney whatever the deposit's is, the currency and amount the latest
       // row's; kept. The provider's transaction id is today's "" (no id here). Today: InternalPp.cpp:261-262, 311.
       const boxpp::Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
@@ -156,6 +165,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
       {
         return row.failure;
       }
+
       const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx,
                                                                                billing.settings(),
                                                                                *row.value,
@@ -167,12 +177,14 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
       {
         return recorded.failure;
       }
+
       return notifyApproved(tx, billing.settings(), *recorded.value);
     });
   if (failed)
   {
     return failed;
   }
+
   return std::nullopt;
 }
 

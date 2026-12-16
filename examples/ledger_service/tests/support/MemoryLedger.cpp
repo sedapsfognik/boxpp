@@ -59,6 +59,7 @@ std::int64_t MemoryLedger::shardsBalance(const AccountType type, const MoneyConf
   {
     sum += balance(anyAccount(type, 0, moneyConfig, refPrefix + std::to_string(shard))).value();
   }
+
   return sum;
 }
 

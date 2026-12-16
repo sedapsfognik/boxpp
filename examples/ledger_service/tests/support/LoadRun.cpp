@@ -35,6 +35,7 @@ double percentileMs(const std::vector<std::uint64_t>& sortedMicros, const std::u
   {
     return 0;
   }
+
   const std::uint64_t index = std::min<std::uint64_t>(size - 1, size * percent / 100);
   return static_cast<double>(sortedMicros.at(index)) / 1000.0;
 }
@@ -57,6 +58,7 @@ void callUntilStopped(const Load& load, GroupTotals& totals, const std::atomic<b
       totals.firstFailure = step.failure;
     }
   }
+
   const std::lock_guard<std::mutex> lock(totals.mutex);
   totals.micros.insert(totals.micros.end(), mine.begin(), mine.end());
 }
@@ -70,6 +72,7 @@ std::vector<Measured> runTogether(const std::vector<Load>& loads, const std::uin
   {
     totals.push_back(std::make_unique<GroupTotals>());
   }
+
   std::atomic<bool> stop{false};
   std::vector<std::thread> threads;
   const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
@@ -86,12 +89,14 @@ std::vector<Measured> runTogether(const std::vector<Load>& loads, const std::uin
         });
     }
   }
+
   std::this_thread::sleep_for(std::chrono::seconds(seconds));
   stop = true;
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
   std::vector<Measured> measured;
   for (std::uint64_t group = 0; group < loads.size(); ++group)
@@ -110,6 +115,7 @@ std::vector<Measured> runTogether(const std::vector<Load>& loads, const std::uin
       .firstFailure = groupTotals.firstFailure,
     });
   }
+
   return measured;
 }
 
@@ -122,11 +128,13 @@ void report(const Measured& measured) noexcept
   {
     line << " (" << std::setprecision(0) << static_cast<double>(measured.calls) / measured.seconds << " calls/s)";
   }
+
   line << "   p50 " << std::setw(7) << std::setprecision(2) << measured.p50Ms << " ms   p99 " << std::setw(8) << measured.p99Ms << " ms";
   if (measured.failed > 0)
   {
     line << "   failed " << measured.failed << " (" << measured.firstFailure << ")";
   }
+
   std::cout << line.str() << std::endl;
 }
 

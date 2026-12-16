@@ -23,6 +23,7 @@ std::string signedText(const nlohmann::ordered_json& payload) noexcept
       escaped.push_back(character);
     }
   }
+
   return escaped;
 }
 
@@ -32,6 +33,7 @@ std::optional<std::string> callbackSignature(const nlohmann::ordered_json& paylo
   {
     return std::nullopt;
   }
+
   return crypto::hmacSha256Hex(key, signedText(payload));
 }
 

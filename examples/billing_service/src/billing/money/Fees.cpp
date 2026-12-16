@@ -24,6 +24,7 @@ std::int64_t countryTax(const std::vector<CountryTaxData>& taxes, std::int64_t c
   {
     total += taxPart(tax, cents, roundUp);
   }
+
   return total;
 }
 

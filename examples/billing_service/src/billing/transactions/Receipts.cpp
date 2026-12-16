@@ -21,6 +21,7 @@ boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid&
   {
     return boxpp::Outcome<ReceiptRef>::fail(*rows.failure);
   }
+
   // Today's query takes the first row the database returns (GE:776-777); every row of a payment has the same
   // receipt (setReceipt names it on all of them).
   const PaymentTransactionData* const first = boxpp::firstOf(*rows.value);
@@ -28,10 +29,12 @@ boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid&
   {
     return boxpp::Outcome<ReceiptRef>::fail(notFound("Resource not found"));
   }
+
   if (!first->fiscal_receipt_id())
   {
     return boxpp::Outcome<ReceiptRef>::fail(notFound("Receipt not found"));
   }
+
   return boxpp::Outcome<ReceiptRef>::of(expectValid(ReceiptRefValidator::create({.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
 }
 
@@ -46,10 +49,12 @@ std::optional<boxpp::Failure> setReceipt(BillingService& billing, const boxpp::U
   {
     return updated.failure;
   }
+
   if (*updated.value == 0)
   {
     return notFound("Resource not found");
   }
+
   return std::nullopt;
 }
 

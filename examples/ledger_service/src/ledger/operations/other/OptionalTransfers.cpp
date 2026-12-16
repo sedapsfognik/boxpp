@@ -12,6 +12,7 @@ std::optional<TransferLine> transferIfAny(const Account& fromAccount, const Acco
   {
     return std::nullopt;
   }
+
   return transfer(fromAccount, toAccount, expectValid(PositiveCents::create(amount.value()), "a CentsOrZero above 0"));
 }
 
@@ -26,6 +27,7 @@ std::vector<TransferLine> transfersThatMove(std::initializer_list<std::optional<
       moved.push_back(*line);
     }
   }
+
   return moved;
 }
 

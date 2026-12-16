@@ -78,6 +78,7 @@ void BaseService::logSettings() const noexcept
                  entry.settings->threads_count(),
                  entry.settings->jwt_ttl());
   }
+
   for (const auto& entry : mysql_)
   {
     spdlog::info("  mysql     '{}': {}:{} database={} user={} pool={}",
@@ -88,6 +89,7 @@ void BaseService::logSettings() const noexcept
                  entry.settings->user(),
                  entry.settings->pool_size());
   }
+
   for (const auto& entry : postgres_)
   {
     spdlog::info("  postgres  '{}': {}:{} database={} user={} pool={}",
@@ -98,19 +100,23 @@ void BaseService::logSettings() const noexcept
                  entry.settings->user(),
                  entry.settings->pool_size());
   }
+
   for (const auto& entry : redis_)
   {
     spdlog::info(
       "  redis     '{}': {}:{} db={} pool={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->db(), entry.settings->pool_size());
   }
+
   for (const auto& entry : rabbitmq_)
   {
     spdlog::info("  rabbitmq  '{}': {}:{} vhost={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->vhost());
   }
+
   for (const auto& entry : websocket_)
   {
     spdlog::info("  websocket '{}': {}:{} threads={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->threads_count());
   }
+
   for (const auto& entry : tgbot_)
   {
     spdlog::info("  tgbot     '{}': polling_timeout={}s", entry.name, entry.settings->polling_timeout());
@@ -226,10 +232,12 @@ bool BaseService::connect() noexcept
   {
     entry.resource = std::make_unique<WsServer>(entry.settings);
   }
+
   for (auto& entry : tgbot_)
   {
     entry.resource = std::make_unique<TgBotClient>(entry.settings);
   }
+
   for (auto& entry : http_)
   {
     entry.resource = std::make_unique<HttpServiceBase>();
@@ -293,9 +301,11 @@ bool BaseService::serve() noexcept
         spdlog::error("[http] '{}' could not serve on port {}", entry.name, entry.settings->service_port());
         return false;
       }
+
       spdlog::info("[http] '{}' listening on port {}", entry.name, entry.settings->service_port());
     }
   }
+
   return true;
 }
 
@@ -305,6 +315,7 @@ void BaseService::stop() noexcept
   {
     return;
   }
+
   shutdownCalled_ = true;
 
   spdlog::info("Stopping service '{}'", serviceName_);
@@ -357,6 +368,7 @@ void BaseService::stop() noexcept
       entry.resource->disconnect();
     }
   }
+
   for (auto& entry : mysql_)
   {
     if (entry.resource)
@@ -364,6 +376,7 @@ void BaseService::stop() noexcept
       entry.resource->disconnect();
     }
   }
+
   for (auto& entry : postgres_)
   {
     if (entry.resource)

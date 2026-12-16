@@ -24,6 +24,7 @@ Result<JournalEntrySpec> approved(const DepositApproved& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("the absorbed fee must be in the deposit's money type and currency");
   }
+
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "deposit_approved");
   const PositiveCents amount     = request.funds().amount();
   const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());

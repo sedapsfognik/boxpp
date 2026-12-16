@@ -64,6 +64,7 @@ void addAssignment(Assignments& assignments,
   {
     return;
   }
+
   // The column's C++ type in sqlpp11: int64_t, uint64_t, double, std::string, bool or a time_point.
   using ColumnValue = typename sqlpp::value_type_of<typename Column::_spec_t>::_cpp_value_type;
   std::optional<ColumnValue> value;
@@ -71,6 +72,7 @@ void addAssignment(Assignments& assignments,
   {
     error = "Field '" + std::string(columnName) + "' is not a number";
   }
+
   if (value)
   {
     assignments.add(column = *value);
@@ -108,6 +110,7 @@ CommitResult runSqlppUpdate(const SqlppRowWriterBase& writer, Connection& connec
       {
         addAssignment(update.assignments, column, writer.fields(), error);
       }
+
       if constexpr (isIdColumn<Column>())
       {
         update.where.add(column == rowId);
@@ -119,10 +122,12 @@ CommitResult runSqlppUpdate(const SqlppRowWriterBase& writer, Connection& connec
   {
     return CommitResult{0, error}; // table has no 'id' column — nothing to update
   }
+
   if (error)
   {
     return CommitResult{std::nullopt, error};
   }
+
   connection(update);
   return CommitResult{static_cast<int64_t>(rowId), std::nullopt};
 }

@@ -65,6 +65,7 @@ int main()
   {
     return 1;
   }
+
   const demo::DemoServiceAdminClient admin(transport, *adminSettings.model);
 
   // A derived-type path parameter (public_id: uuid) goes into the path as text.
@@ -75,6 +76,7 @@ int main()
   {
     return 1;
   }
+
   transport->reply.body = R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "title": "t", "text": "x", "created_at": 0})";
   admin.httpDemoGetNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
   expect(transport->last.method == "GET", "GET note: method");
@@ -91,6 +93,7 @@ int main()
   {
     return 1;
   }
+
   transport->reply.body = R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "text": "a b/c?", "pinned": true, "created_at": 1764800000000})";
   const boxpp::ClientResult<Note> stored = admin.httpDemoCreateNote(draft.model->fields());
   expect(transport->last.method == "POST" && transport->last.url == "http://localhost:9081/notes",
@@ -127,6 +130,7 @@ int main()
   {
     return 1;
   }
+
   const demo::DemoServicePublicClient publicServer(transport,
                                                    *publicSettings.model,
                                                    []() noexcept
@@ -180,6 +184,7 @@ int main()
   {
     return 1;
   }
+
   expect(echoCall->client() == "DemoService/admin" && echoCall->endpoint() == "httpDemoEcho" &&
            echoCall->ordering_key() == std::optional<std::string>("note-7"),
          "at least once: the call names its client, endpoint and ordering key");
@@ -205,6 +210,7 @@ int main()
   {
     return 1;
   }
+
   transport->reply                = {200, "application/json", R"({"text": "again"})", {}};
   const boxpp::Delivery delivered = sender.send(*storedCall.model);
   expect(delivered.kind() == boxpp::DeliveryKind::Delivered, "at least once: a 200 is delivered (" + boxpp::deliveryText(delivered) + ")");

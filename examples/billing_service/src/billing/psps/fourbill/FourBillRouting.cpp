@@ -26,6 +26,7 @@ std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billin
   {
     return nullptr;
   }
+
   return std::make_shared<FourBillGateway>(billing.clientTransport(), *settings, method);
 }
 
@@ -35,11 +36,13 @@ boxpp::Outcome<std::shared_ptr<FourBillGateway>> gatewayForPayment(const Billing
   {
     return boxpp::Outcome<std::shared_ptr<FourBillGateway>>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
   }
+
   std::shared_ptr<FourBillGateway> gateway = gatewayOf(billing, psp);
   if (!gateway)
   {
     return boxpp::Outcome<std::shared_ptr<FourBillGateway>>::fail(internal("4bill has no settings (psps.fourbill)"));
   }
+
   return boxpp::Outcome<std::shared_ptr<FourBillGateway>>::of(std::move(gateway));
 }
 

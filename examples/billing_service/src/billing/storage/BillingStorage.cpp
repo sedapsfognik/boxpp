@@ -30,6 +30,7 @@ std::optional<boxpp::Failure> BillingStorage::writeStatus(const std::function<st
       {
         return boxpp::Outcome<bool>::fail(*failed);
       }
+
       return boxpp::Outcome<bool>::of(true);
     });
   return outcome.failure;
@@ -206,6 +207,7 @@ std::optional<boxpp::PostgresConnectionGuard> BillingStorage::lend() const noexc
   {
     return std::nullopt;
   }
+
   return lender_();
 }
 

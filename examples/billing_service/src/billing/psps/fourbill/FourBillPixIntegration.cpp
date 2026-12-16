@@ -26,6 +26,7 @@ boxpp::Outcome<DepositStarted> FourBillPixIntegration::requestDeposit(const Depo
   {
     return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "4bill has no settings (psps.fourbill)"));
   }
+
   return fourbill::requestDeposit(billing_, *gateway_, context);
 }
 
@@ -35,6 +36,7 @@ boxpp::Outcome<PspAnswer> FourBillPixIntegration::requestWithdrawal(BillingTx& t
   {
     return boxpp::Outcome<PspAnswer>::fail(internal("4bill has no settings (psps.fourbill)"));
   }
+
   return requestPayout(billing_, *gateway_, tx, context);
 }
 

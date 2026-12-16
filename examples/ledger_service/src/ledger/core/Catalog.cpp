@@ -55,10 +55,12 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
   {
     return fail("account type " + code + ": unknown owner type");
   }
+
   if (definition.ref_type_id() && !accountRefType(*definition.ref_type_id()))
   {
     return fail("account type " + code + ": unknown account ref type");
   }
+
   const bool codeTaken = std::any_of(accountTypes_.begin(),
                                      accountTypes_.end(),
                                      [&definition](const std::pair<const AccountType, AccountTypeDef>& entry) noexcept
@@ -69,6 +71,7 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
   {
     return fail("duplicate account type code " + code);
   }
+
   return accountTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate account type " + name(definition.id()));
 }
 
@@ -81,6 +84,7 @@ std::optional<std::string> Catalog::addOperation(const LedgerOperationDef& defin
       return fail("operation " + definition.code().value() + ": flow references an unknown account type");
     }
   }
+
   const LedgerOperationRef ref = LedgerOperationDefValidator::toLedgerOperationRef(definition);
   return operations_.emplace(ref, definition).second ? std::nullopt : fail("duplicate operation " + name(ref));
 }
@@ -92,10 +96,12 @@ std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noex
   {
     return fail("balance link " + linkName + ": unknown account type");
   }
+
   if (!link.targetMoneyConfig)
   {
     return fail("balance link " + linkName + ": no target money config");
   }
+
   balanceLinks_.push_back(link);
   return std::nullopt;
 }
@@ -137,6 +143,7 @@ std::optional<std::string> Catalog::changeOperation(const LedgerOperationRef& re
   {
     return fail("unknown operation " + name(ref));
   }
+
   LedgerOperationDef::Fields fields = found->second.fields();
   change(fields);
   const Result<LedgerOperationDef> changed = asResult(LedgerOperationDefValidator::create(fields));
@@ -144,6 +151,7 @@ std::optional<std::string> Catalog::changeOperation(const LedgerOperationRef& re
   {
     return fail("operation " + name(ref) + ": " + changed.error);
   }
+
   found->second = *changed.value;
   return std::nullopt;
 }
@@ -222,30 +230,36 @@ std::optional<std::string> Catalog::checkAccountShape(const Account& account) co
   {
     return "unknown account type " + name(account.type_id());
   }
+
   const std::string code          = type->code().value();
   const OwnerTypeDef* const owner = ownerType(type->owner_type_id());
   if (!owner)
   {
     return code + ": unknown owner type";
   }
+
   const bool hasOwner = account.owner_id().value() != 0;
   if (owner->has_owner_id() && !hasOwner)
   {
     return code + ": owner id required";
   }
+
   if (!owner->has_owner_id() && hasOwner)
   {
     return code + ": owner id must be 0";
   }
+
   const bool hasRef = !account.ref().value().empty();
   if (type->ref_type_id() && !hasRef)
   {
     return code + ": ref required";
   }
+
   if (!type->ref_type_id() && hasRef)
   {
     return code + ": takes no ref";
   }
+
   return std::nullopt;
 }
 

@@ -33,6 +33,7 @@ std::optional<Failure> RmqAtLeastOnce::publish(const std::string& exchange, cons
   {
     return internal("a publish on " + connection_ + " isn't a call: " + call.error.value_or("refused"));
   }
+
   return writer_.writeCall(*call.model);
 }
 

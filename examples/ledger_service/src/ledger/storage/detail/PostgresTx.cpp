@@ -84,6 +84,7 @@ std::string preparedName(const std::string& sql) noexcept
   {
     hash.addByte(byte);
   }
+
   return "ledger_" + std::to_string(hash.value());
 }
 
@@ -112,6 +113,7 @@ bool prepareOnce(PGconn* const handle, const std::string& name, const std::strin
       return true;
     }
   }
+
   const PgResult preparation(PQprepare(handle, name.c_str(), sql.c_str(), static_cast<int>(count), nullptr), PQclear);
   const char* const state    = preparation ? PQresultErrorField(preparation.get(), PG_DIAG_SQLSTATE) : nullptr;
   const bool alreadyPrepared = state && std::string_view(state) == "42P05";
@@ -119,6 +121,7 @@ bool prepareOnce(PGconn* const handle, const std::string& name, const std::strin
   {
     return false;
   }
+
   const std::lock_guard<std::mutex> lock(mutex);
   prepared.insert(key);
   return true;
@@ -132,6 +135,7 @@ PgResult nextPipelineResult(PGconn* const handle) noexcept
   {
     const PgResult end(PQgetResult(handle), PQclear); // every query's results end with a null
   }
+
   return result;
 }
 
@@ -158,34 +162,41 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
     {
       return {};
     }
+
     std::vector<const char*> statementValues;
     statementValues.reserve(parameters.size());
     for (const std::optional<std::string>& value : parameters)
     {
       statementValues.push_back(value ? value->c_str() : nullptr);
     }
+
     names.push_back(name);
     values.push_back(std::move(statementValues));
   }
+
   if (PQenterPipelineMode(handle) != 1)
   {
     return {};
   }
+
   bool sent = true;
   for (const std::string& statement : before)
   {
     sent = sent && PQsendQueryParams(handle, statement.c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0) == 1;
   }
+
   for (std::uint64_t index = 0; index < statements.size(); ++index)
   {
     const std::vector<const char*>& statementValues = values.at(index);
     sent =
       sent && PQsendQueryPrepared(handle, names.at(index).c_str(), static_cast<int>(statementValues.size()), statementValues.data(), nullptr, nullptr, 0) == 1;
   }
+
   for (const std::string& statement : after)
   {
     sent = sent && PQsendQueryParams(handle, statement.c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0) == 1;
   }
+
   sent = sent && PQpipelineSync(handle) == 1;
   std::vector<PgResult> answers;
   bool failed = !sent;
@@ -200,6 +211,7 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
         answers.push_back(std::move(result));
       }
     }
+
     for (std::uint64_t index = 0; index < statements.size(); ++index)
     {
       PgResult result = nextPipelineResult(handle);
@@ -209,14 +221,17 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
         answers.push_back(std::move(result));
       }
     }
+
     afterOk = !failed;
     for (std::uint64_t index = 0; index < after.size(); ++index)
     {
       const PgResult afterResult = nextPipelineResult(handle);
       afterOk                    = afterOk && afterResult && PQresultStatus(afterResult.get()) == PGRES_COMMAND_OK;
     }
+
     const PgResult sync(PQgetResult(handle), PQclear); // PGRES_PIPELINE_SYNC, which no null follows
   }
+
   PQexitPipelineMode(handle);
   return answers;
 }
@@ -271,6 +286,7 @@ std::string linksPart(const std::vector<JournalEntryLink>& links, Parameters& pa
   {
     rows += (rows.empty() ? "(" : ", (") + number(parameters, enumAsBigint(link.type_id())) + ", " + text(parameters, link.ref().value()) + ")";
   }
+
   return "lk AS (INSERT INTO ledger_journal_entry_link (journal_entry_id, type_id, ref) SELECT je.id, v.type_id, v.ref FROM je, (VALUES " + rows +
          ") AS v (type_id, ref))";
 }
@@ -294,6 +310,7 @@ std::string transfersPart(const std::vector<TransferWriteData>& transfers, Param
                      number(parameters, leg->balance_after().value()) + ")";
     }
   }
+
   return "tid AS (SELECT nextval('ledger_transfer_id_seq') AS id, ord FROM je, generate_series(1, " + std::to_string(order) +
          ") AS ord), "
          "tr AS (INSERT INTO ledger_transfer (id, journal_entry_id, from_account_id, to_account_id, amount, group_ref) "
@@ -315,6 +332,7 @@ std::string accountsPart(const std::vector<AccountWriteData>& accounts, Paramete
             number(parameters, asBigint(account.seq())) + ", " + number(parameters, asBigint(account.expected_seq())) + ", " +
             flag(parameters, account.close()) + ")";
   }
+
   const std::string open   = std::to_string(enumAsBigint(AccountStatus::Open));
   const std::string closed = std::to_string(enumAsBigint(AccountStatus::Closed));
   return "up AS (UPDATE ledger_account AS account SET balance = v.balance, seq = v.seq, "
@@ -343,10 +361,12 @@ StorageFailure failureOfResult(const PGresult* const result, const PGconn* const
   {
     return storageFailure(StorageFault::Retryable, message);
   }
+
   if (code == "23505")
   {
     return storageFailure(StorageFault::Duplicate, message);
   }
+
   return storageFailure(StorageFault::Failed, message.empty() ? "the posting's write failed" : message);
 }
 
@@ -358,20 +378,24 @@ StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result,
   {
     return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Failed, "the posting's write answered no row");
   }
+
   if (PQgetisnull(result, 0, 0) == 1)
   {
     return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Duplicate, "the idempotency key or the reversed journal entry is already recorded");
   }
+
   const std::optional<std::uint64_t> journalEntry = numberIn(PQgetvalue(result, 0, 0));
   const std::optional<std::uint64_t> updated      = numberIn(PQgetvalue(result, 0, 1));
   if (!journalEntry || !updated)
   {
     return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered an id that isn't a number");
   }
+
   if (*updated != accounts)
   {
     return StorageResult<WrittenJournalEntryData>::fail(StorageFault::ConcurrencyViolation, "seq guard failed on one of the posting's ledger accounts");
   }
+
   std::vector<TransferId> transferIds;
   const std::string ids = PQgetisnull(result, 0, 2) == 1 ? std::string() : std::string(PQgetvalue(result, 0, 2));
   for (std::uint64_t start = 0; start < ids.size();)
@@ -383,14 +407,17 @@ StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result,
     {
       return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered a transfer id that isn't one");
     }
+
     transferIds.push_back(*transferId);
     start = comma + 1;
   }
+
   const std::optional<JournalEntryId> journalEntryId = JournalEntryId::create(*journalEntry).value;
   if (!journalEntryId)
   {
     return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered a journal entry id that isn't one");
   }
+
   const Result<WrittenJournalEntryData> written = asResult(WrittenJournalEntryDataValidator::create({
     .journal_entry_id = *journalEntryId,
     .transfer_ids     = std::move(transferIds),
@@ -413,6 +440,7 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
             number(parameters, asBigint(account.owner_id())) + ", " + number(parameters, enumAsBigint(account.money_type_id())) + ", " +
             number(parameters, enumAsBigint(account.currency_id())) + ", " + text(parameters, account.ref().value()) + ")";
   }
+
   const std::string sameAccount =
     "a.type_id = w.type_id AND a.owner_id = w.owner_id AND a.money_type_id = w.money_type_id AND "
     "a.currency_id = w.currency_id AND a.ref = w.ref";
@@ -447,6 +475,7 @@ StorageResult<std::optional<AccountData>> accountRow(const PGresult* const resul
   {
     return StorageResult<std::optional<AccountData>>::of(std::nullopt);
   }
+
   const std::optional<std::int64_t> id      = signedIn(PQgetvalue(result, row, 1));
   const std::optional<std::int64_t> balance = signedIn(PQgetvalue(result, row, 2));
   const std::optional<std::int64_t> seq     = signedIn(PQgetvalue(result, row, 3));
@@ -460,6 +489,7 @@ StorageResult<std::optional<AccountData>> accountRow(const PGresult* const resul
   {
     return StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, "ledger_account row of " + jsonText(account) + " breaks its model");
   }
+
   const Result<AccountData> data = asResult(AccountDataValidator::create({
     .money_type_id = account.money_type_id(),
     .currency_id   = account.currency_id(),
@@ -484,6 +514,7 @@ StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(const PGre
     return StorageResult<std::optional<std::vector<AccountData>>>::fail(StorageFault::Failed,
                                                                         "resolving the posting's accounts answered the wrong number of rows");
   }
+
   std::vector<AccountData> rows;
   for (std::uint64_t index = 0; index < accounts.size(); ++index)
   {
@@ -493,12 +524,15 @@ StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(const PGre
     {
       return StorageResult<std::optional<std::vector<AccountData>>>::fail(failureOf(row));
     }
+
     if (!*read)
     {
       return StorageResult<std::optional<std::vector<AccountData>>>::of(std::nullopt);
     }
+
     rows.push_back(**read);
   }
+
   return StorageResult<std::optional<std::vector<AccountData>>>::of(std::move(rows));
 }
 
@@ -515,6 +549,7 @@ StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* co
   {
     return StorageResult<std::optional<PostedEntryData>>::of(std::nullopt);
   }
+
   const std::optional<std::int64_t> id               = signedIn(PQgetvalue(result, 0, 0));
   const std::optional<JournalEntryId> journalEntryId = id && *id > 0 ? JournalEntryId::create(static_cast<std::uint64_t>(*id)).value : std::nullopt;
   const std::optional<ledger_api::RequestHash> hash  = ledger_api::RequestHash::create(std::string(PQgetvalue(result, 0, 1))).value;
@@ -522,6 +557,7 @@ StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* co
   {
     return StorageResult<std::optional<PostedEntryData>>::fail(StorageFault::Corrupt, "ledger_journal_entry row breaks its model");
   }
+
   const Result<PostedEntryData> data = asResult(PostedEntryDataValidator::create({
     .id           = *journalEntryId,
     .request_hash = *hash,
@@ -558,6 +594,7 @@ StorageResult<AccountId> PostgresTx::resolveAccount(const Account& account) noex
   {
     return StorageResult<AccountId>::fail(*failure);
   }
+
   return guarded<AccountId>(
     [&]
     {
@@ -571,6 +608,7 @@ StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const
   {
     return StorageResult<std::vector<AccountData>>::of({});
   }
+
   PGconn* const handle = connection_.native_handle();
   // A second run sees an account another posting created after the first run's snapshot (its insert
   // waited for that posting and inserted nothing); a third would mean the database is misbehaving.
@@ -585,17 +623,20 @@ StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const
     {
       return StorageResult<std::vector<AccountData>>::fail(failureOfResult(result.get(), handle));
     }
+
     const StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(result.get(), accounts);
     const std::optional<std::vector<AccountData>>* const read         = valueOf(rows);
     if (!read)
     {
       return StorageResult<std::vector<AccountData>>::fail(failureOf(rows));
     }
+
     if (*read)
     {
       return StorageResult<std::vector<AccountData>>::of(**read);
     }
   }
+
   return StorageResult<std::vector<AccountData>>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
 }
 
@@ -605,6 +646,7 @@ StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const st
   {
     return StorageTx::lockAccountsAndFindPosted(accounts, key);
   }
+
   PGconn* const handle = connection_.native_handle();
   // As resolveAndLockAccounts, with the key's journal entry read in the same round trip, after the
   // locks (PostgreSQL runs a pipeline's statements in order).
@@ -623,33 +665,39 @@ StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const st
     {
       return StorageResult<LockedAccountsData>::fail(failureOfResult(locked, handle));
     }
+
     const StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(locked, accounts);
     const std::optional<std::vector<AccountData>>* const read         = valueOf(rows);
     if (!read)
     {
       return StorageResult<LockedAccountsData>::fail(failureOf(rows));
     }
+
     if (!*read)
     {
       continue;
     }
+
     const PGresult* const found = answerAt(answers, 1);
     if (!found || PQresultStatus(found) != PGRES_TUPLES_OK)
     {
       return StorageResult<LockedAccountsData>::fail(failureOfResult(found, handle));
     }
+
     const StorageResult<std::optional<PostedEntryData>> posted = postedEntryFrom(found);
     const std::optional<PostedEntryData>* const postedBefore   = valueOf(posted);
     if (!postedBefore)
     {
       return StorageResult<LockedAccountsData>::fail(failureOf(posted));
     }
+
     return StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
                                                                .accounts      = **read,
                                                                .posted_before = *postedBefore,
                                                              }),
                                                              "locked accounts and the entry posted before"));
   }
+
   return StorageResult<LockedAccountsData>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
 }
 
@@ -659,10 +707,12 @@ StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vect
   {
     return StorageResult<std::vector<AccountData>>::fail(*failure);
   }
+
   if (sortedIds.empty())
   {
     return StorageResult<std::vector<AccountData>>::of({});
   }
+
   return guarded<std::vector<AccountData>>(
     [&]
     {
@@ -682,6 +732,7 @@ StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempoten
   {
     return StorageResult<std::optional<JournalEntryHeaderData>>::fail(*failure);
   }
+
   return guarded<std::optional<JournalEntryHeaderData>>(
     [&]
     {
@@ -698,6 +749,7 @@ StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const Jo
   {
     return StorageResult<std::optional<JournalEntryId>>::fail(*failure);
   }
+
   return guarded<std::optional<JournalEntryId>>(
     [&]() -> StorageResult<std::optional<JournalEntryId>>
     {
@@ -708,6 +760,7 @@ StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const Jo
       {
         return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
+
       const StorageResult<JournalEntryId> reversal = idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
       return reversal.ok() ? StorageResult<std::optional<JournalEntryId>>::of(*reversal.value)
                            : StorageResult<std::optional<JournalEntryId>>::fail(failureOf(reversal));
@@ -720,6 +773,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(co
   {
     return StorageResult<std::vector<JournalEntryId>>::fail(*failure);
   }
+
   return guarded<std::vector<JournalEntryId>>(
     [&]
     {
@@ -744,14 +798,17 @@ StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const Journ
   {
     parts += ", " + linksPart(write.links(), parameters);
   }
+
   if (!write.transfers().empty())
   {
     parts += ", " + transfersPart(write.transfers(), parameters);
   }
+
   if (!write.accounts().empty())
   {
     parts += ", " + accountsPart(write.accounts(), parameters);
   }
+
   const std::string updated     = write.accounts().empty() ? "0" : "(SELECT count(*) FROM up)";
   const std::string transferIds = write.transfers().empty() ? "NULL::text" : "(SELECT string_agg(id::text, ',' ORDER BY ord) FROM tid)";
   const std::string sql         = "WITH " + parts + " SELECT (SELECT id FROM je), " + updated + ", " + transferIds;
@@ -772,11 +829,13 @@ StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const Journ
   {
     return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(result.get(), handle));
   }
+
   if (commits && !committed)
   {
     done_ = true; // a failed COMMIT ends the transaction
     return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(nullptr, handle));
   }
+
   committed_ = commits;
   done_      = commits;
   return writtenFrom(result.get(), write.accounts().size());
@@ -788,6 +847,7 @@ StorageStatus PostgresTx::closeAccount(const AccountId& id) noexcept
   {
     return failure;
   }
+
   return guardedStatus(
     [&]() -> StorageStatus
     {
@@ -805,6 +865,7 @@ StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(cons
   {
     return StorageResult<std::optional<JournalEntryData>>::fail(*failure);
   }
+
   return guarded<std::optional<JournalEntryData>>(
     [&]
     {
@@ -818,6 +879,7 @@ StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const AccountI
   {
     return StorageResult<std::optional<AccountData>>::fail(*failure);
   }
+
   return guarded<std::optional<AccountData>>(
     [&]
     {
@@ -831,15 +893,18 @@ StorageStatus PostgresTx::commit() noexcept
   {
     return storageFailure(StorageFault::Failed, "a joined transaction is committed by its owner");
   }
+
   if (committed_ || !begun_)
   {
     done_ = true;
     return std::nullopt; // committed with the write, or nothing ran
   }
+
   if (done_)
   {
     return storageFailure(StorageFault::Failed, "the transaction already ended");
   }
+
   done_ = true;
   return execute(connection_, "COMMIT");
 }
@@ -850,11 +915,13 @@ StorageStatus PostgresTx::rollback() noexcept
   {
     return storageFailure(StorageFault::Failed, "a joined transaction is rolled back by its owner");
   }
+
   if (done_ || !begun_)
   {
     done_ = true;
     return std::nullopt; // the transaction already ended, or nothing ran
   }
+
   done_ = true;
   return execute(connection_, "ROLLBACK");
 }
@@ -865,6 +932,7 @@ StorageStatus PostgresTx::beginIfNeeded() noexcept
   {
     return std::nullopt;
   }
+
   begun_ = true;
   return execute(connection_, beginStatements_.at(0) + "; " + beginStatements_.at(1));
 }

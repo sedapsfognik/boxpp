@@ -25,6 +25,7 @@ Delivery ScriptedSender::send(const OutboxCallData& call) const noexcept
   {
     return *next;
   }
+
   const Delivery* const last = lastOf(script_);
   return last ? *last : delivered();
 }

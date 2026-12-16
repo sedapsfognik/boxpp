@@ -49,16 +49,20 @@ std::optional<std::string> callbackSignature(const std::map<std::string, std::st
     {
       continue;
     }
+
     if (!joined.empty())
     {
       joined.push_back(':');
     }
+
     joined += value;
   }
+
   if (joined.empty())
   {
     return std::nullopt;
   }
+
   std::string decoded = percentDecode(joined, false);
   std::replace(decoded.begin(), decoded.end(), '+', ' ');
   return crypto::sha256Hex(decoded + std::string(secretKey));
@@ -71,11 +75,13 @@ bool callbackSigned(const std::map<std::string, std::string>& fields, std::strin
   {
     return false;
   }
+
   const bool isTest = fieldOrEmpty(fields, "is_test") == "true";
   if (isTest && !allowTestMode)
   {
     return false;
   }
+
   const std::optional<std::string> expected = callbackSignature(fields, secretKey);
   return expected && crypto::sameSignature(sign, *expected);
 }

@@ -28,6 +28,7 @@ std::optional<std::string> JsonFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' is missing from JSON object";
   }
 
@@ -39,6 +40,7 @@ std::optional<std::string> JsonFieldValidator::validate(const DataReader& adapte
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 
@@ -97,8 +99,10 @@ std::optional<std::string> JsonFieldValidator::validateValue(const std::string& 
     {
       return std::nullopt;
     }
+
     return "Field '" + getFieldName() + "' contains empty JSON string";
   }
+
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
   rapidjson::Document doc;
   doc.Parse(value.c_str());

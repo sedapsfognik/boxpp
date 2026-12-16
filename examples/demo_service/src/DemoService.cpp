@@ -28,6 +28,7 @@ boxpp::Outcome<void> DemoService::heartbeat() noexcept
   {
     return boxpp::Outcome<void>::fail(boxpp::internal(count.error.value_or("redis error")));
   }
+
   spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count.model->value(), getServiceName());
   return boxpp::Outcome<void>::of();
 }

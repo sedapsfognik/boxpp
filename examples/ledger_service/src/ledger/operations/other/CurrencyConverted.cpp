@@ -25,11 +25,13 @@ std::string rateMetadata(const std::string& rate) noexcept
     {
       metadata += '\\';
     }
+
     if (static_cast<std::uint8_t>(character) >= 0x20)
     {
       metadata += character;
     }
   }
+
   return metadata + "\"}";
 }
 
@@ -43,6 +45,7 @@ Result<JournalEntrySpec> converted(const CurrencyConverted& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("a conversion needs two different money configs");
   }
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::CurrencyConverted,
     .operation_version = chart::version1(),

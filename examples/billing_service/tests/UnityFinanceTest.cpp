@@ -111,10 +111,12 @@ TEST(UnityFinanceTest, paysWithApplePayOnlyFromApplePlatforms)
   {
     EXPECT_EQ(paymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::ApplePay) << platform;
   }
+
   for (const char* const platform : {"android", "windows", "IOS", "Ios", "MacOS", ""})
   {
     EXPECT_EQ(paymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::GooglePay) << platform;
   }
+
   EXPECT_EQ(paymentMethodOf(std::nullopt), billing_api::UnityFinancePaymentMethod::GooglePay);
 }
 

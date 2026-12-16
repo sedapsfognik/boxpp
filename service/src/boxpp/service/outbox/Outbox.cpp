@@ -25,6 +25,7 @@ std::vector<std::unique_ptr<OutboxSender>> rmqSendersOf(const BaseService& servi
   {
     senders.push_back(std::make_unique<RmqOutboxSender>(service, connection));
   }
+
   return senders;
 }
 
@@ -35,6 +36,7 @@ std::vector<const OutboxSender*> everySender(const std::vector<const OutboxSende
   {
     senders.push_back(sender.get());
   }
+
   return senders;
 }
 
@@ -63,10 +65,12 @@ Outbox::Outbox(
                                        {
                                          return ChronResult::error(failureText(delivered.failure.value_or(internal("no outcome"))));
                                        }
+
                                        if (*delivered.value > 0)
                                        {
                                          spdlog::info("[outbox] {} call(s) delivered", *delivered.value);
                                        }
+
                                        return ChronResult::ok();
                                      });
 }
@@ -88,6 +92,7 @@ Outcome<std::uint32_t> Outbox::deliverDue() const noexcept
   {
     return Outcome<std::uint32_t>::fail(unavailable(database_ + " is not connected"));
   }
+
   SqlTransaction sql(std::move(*guard), database_, *this);
   PostgresOutboxStore store(sql);
   return delivery_.deliverDue(store, refusalHookIn(sql));

@@ -54,6 +54,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> admissible(const BillingService& b
       allowed.push_back(method);
       continue;
     }
+
     const std::int64_t amount = method.funds().amount().value();
     const boxpp::Outcome<WithdrawalLimitVerdict> verdict =
       checkWithdrawalLimits(billing, tx, profile, available, moneyConfig, amount, method.psp_id(), std::string());
@@ -61,13 +62,16 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> admissible(const BillingService& b
     {
       return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(*verdict.failure);
     }
+
     if (verdict.value->corrected().value() < amount)
     {
       inadmissible.push_back(inadmissibleOf(method, *verdict.value));
       continue;
     }
+
     allowed.push_back(method);
   }
+
   return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(allowed));
 }
 
@@ -84,17 +88,20 @@ boxpp::Outcome<WithdrawalHints> hintsOf(const BillingService& billing,
   {
     return boxpp::Outcome<WithdrawalHints>::fail(*usages.failure);
   }
+
   const GlobalAllowance allowance = allowedByGlobalLimits(*usages.value);
   if (amount > allowance.allowed().value())
   {
     return boxpp::Outcome<WithdrawalHints>::fail(
       badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "failed due to global withdrawal limit exceeded"));
   }
+
   const boxpp::Outcome<std::vector<WithdrawalMethod>> loaded = loadMandatoryMethods(tx, player, moneyConfig);
   if (!loaded.ok())
   {
     return boxpp::Outcome<WithdrawalHints>::fail(*loaded.failure);
   }
+
   const boxpp::Outcome<std::vector<WithdrawalMethod>> mandatory = withParsedAccounts(*loaded.value);
   if (!mandatory.ok())
   {
@@ -115,17 +122,20 @@ boxpp::Outcome<WithdrawalHints> hintsOf(const BillingService& billing,
     {
       return boxpp::Outcome<WithdrawalHints>::fail(*deposits.failure);
     }
+
     const boxpp::Outcome<std::vector<WithdrawalMethod>> optional = withParsedAccounts(*deposits.value);
     if (!optional.ok())
     {
       return boxpp::Outcome<WithdrawalHints>::fail(*optional.failure);
     }
+
     const boxpp::Outcome<std::vector<WithdrawalMethod>> allowed =
       admissible(billing, tx, profile, available, moneyConfig, *optional.value, lastMandatory->player_payment_method_id(), inadmissibleOptional);
     if (!allowed.ok())
     {
       return boxpp::Outcome<WithdrawalHints>::fail(*allowed.failure);
     }
+
     for (const WithdrawalMethod& method : *allowed.value)
     {
       cleared.push_back(expectValid(ClearedMethodValidator::create({
@@ -145,8 +155,10 @@ boxpp::Outcome<WithdrawalHints> hintsOf(const BillingService& billing,
     {
       return boxpp::Outcome<WithdrawalHints>::fail(*allowed.failure);
     }
+
     offered = *allowed.value;
   }
+
   // TODO(billing): today `cleared_withdrawal_methods` is in the answer only when optional methods were
   // looked for; here it is always there (empty otherwise). Swagger describes it as an object keyed by
   // provider; the code returns a list (bug B18). Today: WithdrawalAPI.cpp:2775-2777.
@@ -177,11 +189,13 @@ withdrawalHints(const BillingService& billing, const billing_api::PlayerId& play
   {
     return boxpp::Outcome<WithdrawalHints>::fail(*available.failure);
   }
+
   const boxpp::Outcome<BillingPlayerProfile> profile = billing.players().profile(player);
   if (!profile.ok())
   {
     return boxpp::Outcome<WithdrawalHints>::fail(*profile.failure);
   }
+
   const std::int64_t availableCents = available.value->value();
   const std::int64_t amount         = request.amount().value();
   return billing.storage().read<WithdrawalHints>(

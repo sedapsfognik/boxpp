@@ -41,6 +41,7 @@ Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool 
   {
     return Result<OwnerTypeDef>::fail(typeCode.error);
   }
+
   return asResult(OwnerTypeDefValidator::create({
     .id           = id,
     .code         = *typeCode.value,
@@ -55,6 +56,7 @@ Result<AccountRefTypeDef> accountRefType(const AccountRefType id, const char* co
   {
     return Result<AccountRefTypeDef>::fail(typeCode.error);
   }
+
   return asResult(AccountRefTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
@@ -68,6 +70,7 @@ Result<LinkTypeDef> linkType(const LinkType id, const char* code) noexcept
   {
     return Result<LinkTypeDef>::fail(typeCode.error);
   }
+
   return asResult(LinkTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
@@ -91,6 +94,7 @@ void describeAccountType(Catalog& catalog,
     catalog.addAccountType(Result<AccountTypeDef>::fail(typeCode.value ? std::string(code) + ": " + words.error : typeCode.error));
     return;
   }
+
   catalog.addAccountType(asResult(AccountTypeDefValidator::create({
     .id             = id,
     .code           = *typeCode.value,
@@ -115,6 +119,7 @@ void describeOperation(Catalog& catalog,
     catalog.addOperation(Result<LedgerOperationDef>::fail(operationCode.error));
     return;
   }
+
   std::vector<AccountFlow> allowed;
   allowed.reserve(flows.size());
   for (const auto& [from, to] : flows)
@@ -125,6 +130,7 @@ void describeOperation(Catalog& catalog,
                                   }),
                                   "a flow"));
   }
+
   catalog.addOperation(asResult(LedgerOperationDefValidator::create({
     .operation_id      = id,
     .operation_version = version1(),
@@ -514,6 +520,7 @@ Result<BalanceLinkDef> rakePointsLink() noexcept
   {
     return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
   }
+
   return asResult(BalanceLinkDefValidator::create({
     .name                   = *name.value,
     .source_account_type_id = AccountType::HouseRake,

@@ -35,6 +35,7 @@ std::vector<billing_api::CentsOrZero> amounts(const std::vector<std::int64_t>& v
   {
     typed.push_back(billing::deposits::nonNegativeCents(value));
   }
+
   return typed;
 }
 
@@ -45,6 +46,7 @@ std::vector<std::int64_t> raw(const std::vector<billing_api::CentsOrZero>& typed
   {
     values.push_back(amount.value());
   }
+
   return values;
 }
 
@@ -60,6 +62,7 @@ billing_api::PositiveCents positive(std::int64_t value)
   {
     boxpp::fatal("a test amount isn't positive");
   }
+
   return *made;
 }
 
@@ -70,6 +73,7 @@ billing_api::PspName pspName(const std::string& name)
   {
     boxpp::fatal("a test provider name isn't a PspName");
   }
+
   return *made;
 }
 

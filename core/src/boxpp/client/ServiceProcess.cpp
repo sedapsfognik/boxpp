@@ -35,9 +35,11 @@ bool ServiceProcess::start(const std::string& bin, const std::string& config) no
       dup2(devNull, STDERR_FILENO);
       close(devNull);
     }
+
     execl(bin.c_str(), bin.c_str(), config.c_str(), nullptr);
     _exit(127);
   }
+
   return true;
 }
 
@@ -71,8 +73,10 @@ bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32
       curl_easy_cleanup(curl);
       return true;
     }
+
     std::this_thread::sleep_for(std::chrono::milliseconds(400));
   }
+
   curl_easy_cleanup(curl);
   return false;
 }
@@ -89,6 +93,7 @@ void ServiceProcess::stop() noexcept
     {
       kill(pid_, SIGKILL);
     }
+
     pid_ = -1;
   }
 }

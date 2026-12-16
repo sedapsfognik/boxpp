@@ -57,6 +57,7 @@ protected:
     {
       GTEST_SKIP() << "LEDGER_LOAD_TEST is not 1";
     }
+
     PostgresLedgerTest::SetUp();
   }
 
@@ -76,6 +77,7 @@ protected:
           }
         });
     }
+
     for (std::thread& thread : threads)
     {
       thread.join();
@@ -172,10 +174,12 @@ TEST_F(LoadTest, CasinoAndPokerTogether)
   {
     test::report(measured);
   }
+
   for (const Measured& measured : test::runTogether({casinoBets("engine: casino alone", kCasinoThreads)}, test::loadSeconds()))
   {
     test::report(measured);
   }
+
   for (const Measured& measured : test::runTogether(
          {pokerHands("engine: poker + casino: poker", kPokerThreads), casinoBets("engine: poker + casino: casino", kCasinoThreads)}, test::loadSeconds()))
   {

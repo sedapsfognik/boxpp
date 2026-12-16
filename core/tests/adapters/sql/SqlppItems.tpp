@@ -51,6 +51,7 @@ std::shared_ptr<SqlItem> readItem(std::int64_t id)
     EXPECT_FALSE(error.has_value()) << error.value_or("");
     return item;
   }
+
   return nullptr;
 }
 

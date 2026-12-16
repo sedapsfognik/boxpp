@@ -34,6 +34,7 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     {
       continue;
     }
+
     const MoneyConfig moneyConfig   = AccountDataValidator::toMoneyConfig(account);
     Cents& sum                      = sums.try_emplace(moneyConfig, asCents(0)).first->second;
     const std::optional<Cents> next = checked::add(sum, account.balance());
@@ -41,8 +42,10 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     {
       return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed, "the balances of money config " + jsonText(moneyConfig) + " overflow");
     }
+
     sum = *next;
   }
+
   std::vector<MoneyConfigSumData> moneyConfigSums;
   for (const auto& [moneyConfig, total] : sums)
   {
@@ -53,6 +56,7 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
                                           }),
                                           "a sum of balances"));
   }
+
   return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(moneyConfigSums));
 }
 
@@ -94,6 +98,7 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsOfOwner(const Own
       owned.push_back(storedAccount);
     }
   }
+
   return StorageResult<std::vector<AccountData>>::of(std::move(owned));
 }
 
@@ -121,6 +126,7 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
     {
       continue;
     }
+
     for (const PostingData& posting : *postings)
     {
       const JournalEntryId& id                   = posting.journal_entry_id();
@@ -131,6 +137,7 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
       }
     }
   }
+
   return StorageResult<std::optional<JournalEntryId>>::of(latest);
 }
 
@@ -144,11 +151,13 @@ StorageResult<std::vector<TransferData>> MemoryStorage::transfersOf(const Accoun
     {
       break;
     }
+
     if (transfer.from_account_id() == account || transfer.to_account_id() == account)
     {
       accountTransfers.push_back(transfer);
     }
   }
+
   return StorageResult<std::vector<TransferData>>::of(std::move(accountTransfers));
 }
 
@@ -187,6 +196,7 @@ StorageResult<std::vector<CheckpointData>> MemoryStorage::checkpointsOf(const st
       checkpoints.push_back(*checkpoint);
     }
   }
+
   return StorageResult<std::vector<CheckpointData>>::of(std::move(checkpoints));
 }
 
@@ -209,6 +219,7 @@ StorageResult<std::vector<PostingData>> MemoryStorage::postingsSinceCheckpoints(
       }
     }
   }
+
   return StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
 }
 
@@ -219,6 +230,7 @@ StorageStatus MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& 
   {
     tables_->checkpoints.insert_or_assign(checkpoint.account_id(), checkpoint);
   }
+
   return std::nullopt;
 }
 
@@ -235,6 +247,7 @@ void MemoryStorage::tamperBalance(const AccountId& id, const Cents& balance) noe
   {
     return;
   }
+
   AccountData::Fields fields = stored->fields();
   fields.balance             = balance;
   tables_->accounts.insert_or_assign(id, expectValid(AccountDataValidator::create(fields), "a tampered account"));

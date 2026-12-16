@@ -45,10 +45,12 @@ RmqResult<Model> RmqResult<Model>::of(const Outcome<Model>& outcome) noexcept
   {
     return RmqResult<Model>(std::make_shared<Model>(*outcome.value));
   }
+
   if (outcome.failure)
   {
     return failed(*outcome.failure);
   }
+
   return makeError("an Outcome with neither a value nor a failure");
 }
 

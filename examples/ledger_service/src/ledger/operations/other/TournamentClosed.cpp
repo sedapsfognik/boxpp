@@ -17,6 +17,7 @@ Result<JournalEntrySpec> closed(const TournamentClosed& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
+
   const Account poolAccount       = tournamentPoolAccount(request.tournament_id(), request.money_config());
   const Account feeIncomeAccount  = houseFeeIncomeAccount(request.money_config(), request.tournament_id());
   const Account chipIssuerAccount = tournamentChipIssuerAccount(request.tournament_id(), request.chip_config());

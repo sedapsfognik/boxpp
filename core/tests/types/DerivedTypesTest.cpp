@@ -280,6 +280,7 @@ TEST(BoxppUuidTest, GenerateMakesVersion4Uuids)
     EXPECT_NE(std::string("89ab").find(boxpp::charAt(u.value(), 19)), std::string::npos) << u.value(); // variant
     seen.insert(u);
   }
+
   EXPECT_EQ(seen.size(), 1000u);
 }
 
@@ -303,6 +304,7 @@ TEST(BoxppBase64Test, EncodeDecodeRoundTrip)
     const auto decoded = boxpp::decodeBase64(b64);
     EXPECT_EQ(std::string(decoded.begin(), decoded.end()), bytes);
   }
+
   EXPECT_EQ(boxpp::encodeBase64(std::string("foobar")).value(), "Zm9vYmFy");
   EXPECT_EQ(boxpp::encodeBase64(std::string("fo")).value(), "Zm8=");
 }

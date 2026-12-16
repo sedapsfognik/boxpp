@@ -79,6 +79,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const DataReader& 
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' is missing";
   }
 
@@ -90,6 +91,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const DataReader& 
     {
       return std::nullopt;
     }
+
     return "Field '" + fieldName + "' cannot be null";
   }
 

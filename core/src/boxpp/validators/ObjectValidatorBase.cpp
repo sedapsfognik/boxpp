@@ -28,6 +28,7 @@ std::optional<std::string> ObjectValidatorBase::validate(const DataReader& adapt
       {
         errors += "; ";
       }
+
       errors += "[" + fieldName + "] ";
       errors += *error;
     }
@@ -37,6 +38,7 @@ std::optional<std::string> ObjectValidatorBase::validate(const DataReader& adapt
   {
     return std::nullopt;
   }
+
   return errors;
 }
 
@@ -51,6 +53,7 @@ std::vector<std::string> ObjectValidatorBase::fieldNames() const noexcept
       names.push_back(validator->getFieldName());
     }
   }
+
   return names;
 }
 

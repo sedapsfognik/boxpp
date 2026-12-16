@@ -53,6 +53,9 @@ IndentWidth: 2
 IndentWrappedFunctionNames: false
 # Every if, else, for and while body is a block, even a one-line one.
 InsertBraces: true
+# One empty line follows a control block (if/else, for, while, switch, do, try/catch) or a bare
+# { ... } scope when another statement follows it. clang-format has no option for it: tools/boxpp-format adds the line after
+# clang-format (tools/boxpp_blank_lines.py), and MaxEmptyLinesToKeep keeps it.
 KeepEmptyLines:
   AtStartOfBlock: false
 MaxEmptyLinesToKeep: 1

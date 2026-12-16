@@ -57,6 +57,7 @@ struct PostgresDb
     {
       return "BOXPP_TEST_POSTGRES_HOST is not set — no PostgreSQL server to test against";
     }
+
     return std::nullopt;
   }
 
@@ -68,6 +69,7 @@ struct PostgresDb
       ADD_FAILURE() << "BOXPP_TEST_POSTGRES_PORT is not a port number";
       return nullptr;
     }
+
     const auto config = std::make_shared<sqlpp::postgresql::connection_config>();
     config->host      = sqlpp_it::env("BOXPP_TEST_POSTGRES_HOST");
     config->port      = *port;
@@ -104,6 +106,7 @@ TEST(PostgresSqlppRowWriterIntegrationTest, InsertReturnsIdFromAnySequence)
   {
     GTEST_SKIP() << *reason;
   }
+
   const auto conn = PostgresDb::connect();
   conn->execute("DROP TABLE IF EXISTS boxpp_it_items");
   conn->execute("DROP SEQUENCE IF EXISTS boxpp_it_custom_ids");

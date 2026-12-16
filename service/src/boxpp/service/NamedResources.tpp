@@ -49,10 +49,12 @@ Resource& NamedResources<Resource, ResourceSettings>::get(const std::string_view
   {
     fatal(notConfiguredMessage(name, service));
   }
+
   if (entry->resource == nullptr)
   {
     fatal(kind_ + " '" + std::string(name) + "' of service '" + service + "' is used before BaseService::start() created it");
   }
+
   return *entry->resource;
 }
 
@@ -65,6 +67,7 @@ std::shared_ptr<const ResourceSettings> NamedResources<Resource, ResourceSetting
   {
     fatal(notConfiguredMessage(name, service));
   }
+
   return entry->settings;
 }
 
@@ -76,6 +79,7 @@ std::vector<std::string> NamedResources<Resource, ResourceSettings>::names() con
   {
     names.push_back(entry.name);
   }
+
   return names;
 }
 
@@ -126,6 +130,7 @@ const typename NamedResources<Resource, ResourceSettings>::Entry* NamedResources
       return &entry;
     }
   }
+
   return nullptr;
 }
 

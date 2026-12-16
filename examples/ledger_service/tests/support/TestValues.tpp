@@ -16,6 +16,7 @@ ModelOf<Validator> request(const std::string& json) noexcept
   {
     boxpp::fatal("test request refused: " + created.error.value_or("?") + " in " + json);
   }
+
   return *created.model;
 }
 
@@ -39,6 +40,7 @@ T strong(const typename T::value_type& raw) noexcept
   {
     boxpp::fatal("test value refused: " + created.error.value_or("?"));
   }
+
   return *created.value;
 }
 
@@ -49,6 +51,7 @@ T must(const Result<T>& result) noexcept
   {
     boxpp::fatal("test value refused: " + result.error);
   }
+
   return *result.value;
 }
 

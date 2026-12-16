@@ -28,15 +28,18 @@ std::vector<PaymentTransactionData> latestOfPayments(const std::vector<PaymentTr
       payments.emplace(row.uuid().value(), std::make_pair(&row, &row));
       continue;
     }
+
     if (row.id().value() < found->second.first->id().value())
     {
       found->second.first = &row;
     }
+
     if (row.id().value() > found->second.second->id().value())
     {
       found->second.second = &row;
     }
   }
+
   std::vector<PaymentTransactionData> latest;
   for (const auto& [uuid, ends] : payments)
   {
@@ -45,8 +48,10 @@ std::vector<PaymentTransactionData> latestOfPayments(const std::vector<PaymentTr
     {
       continue;
     }
+
     latest.push_back(*ends.second);
   }
+
   std::sort(latest.begin(),
             latest.end(),
             [](const PaymentTransactionData& first, const PaymentTransactionData& second)
@@ -68,12 +73,15 @@ std::vector<billing_api::TransactionType> searchedStatuses(const std::vector<bil
       kept.push_back(type);
       continue;
     }
+
     dropped += billing_api::toStringStd(type) + " ";
   }
+
   if (!dropped.empty())
   {
     spdlog::warn("[billing] unknown transaction statuses, skipping: {}", dropped);
   }
+
   return kept.empty() ? reportable : kept;
 }
 

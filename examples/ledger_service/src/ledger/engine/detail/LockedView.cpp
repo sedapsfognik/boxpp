@@ -36,6 +36,7 @@ const AccountData* LockedView::stateOf(const Account& account) const noexcept
   {
     misuse_ = "planner read an undeclared account: " + jsonText(account);
   }
+
   return found;
 }
 

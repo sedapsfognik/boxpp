@@ -159,6 +159,7 @@ PokerHandNetsSettled handOf(const std::string& table,
   {
     list += (list.empty() ? "" : ",") + player;
   }
+
   return test::request<PokerHandNetsSettledValidator>(R"({"idempotency_key":)" + quoted("hand:" + table + ":" + hand) + R"(,"table_id":)" + quoted(table) +
                                                       R"(,"hand_id":)" + quoted(hand) + R"(,"rake":)" + fundsJson(moneyConfig, rake) + R"(,"players":[)" +
                                                       list + R"(],"reason_id":)" + reasonNumber(why) + "}");
@@ -467,6 +468,7 @@ std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
   {
     sum += memoryLedger.balance(shardAccount).value();
   }
+
   return sum;
 }
 
@@ -536,10 +538,12 @@ test::RollbackTargets targetsOf(MemoryLedger& memoryLedger, const std::vector<st
     {
       continue;
     }
+
     const std::vector<RolledBack> legs = casino::legsOf(*entry, accountOf);
     targets.legs.insert(targets.legs.end(), legs.begin(), legs.end());
     targets.entries.push_back(entry->id());
   }
+
   return targets;
 }
 
@@ -556,6 +560,7 @@ PostingOutcome rollBack(MemoryLedger& memoryLedger,
   {
     ids += (ids.empty() ? "" : ",") + quoted(target);
   }
+
   const test::RollbackTargets targets = targetsOf(memoryLedger, targetCallbackIds);
   const CasinoRolledBack request      = test::request<CasinoRolledBackValidator>(roundJson(alice, roundId, callbackId, why, bonus) + R"(,"money_config":)" +
                                                                             moneyJson(kEur) + R"(,"target_tx_ids":[)" + ids + "]}");
@@ -624,11 +629,13 @@ TEST(CasinoCompat, AnAggregatorsRoundsSpreadOverItsShards)
   {
     expectPosted(bet(memoryLedger, alice, "round-" + number(round), "b" + number(round), 1, false, std::nullopt));
   }
+
   std::uint32_t shardsUsed = 0;
   for (const Account& shardAccount : test::aggregatorClearingAccounts(kAggregator))
   {
     shardsUsed += memoryLedger.balance(shardAccount) != 0 ? 1 : 0;
   }
+
   EXPECT_GT(shardsUsed, 48u) << "200 rounds over 64 shards";
   EXPECT_EQ(clearingBalance(memoryLedger), 200);
   expectClean(memoryLedger);

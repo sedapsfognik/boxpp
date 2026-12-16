@@ -15,6 +15,7 @@ std::string jsonOf(const Model& model) noexcept
   {
     boxpp::fatal("a valid model didn't write as JSON: " + written.error.value_or(""));
   }
+
   return *written.data;
 }
 

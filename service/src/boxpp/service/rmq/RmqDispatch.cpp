@@ -14,15 +14,18 @@ RmqDiscriminator rmqDiscriminator(const std::string& body, const std::string& fi
   {
     return {std::nullopt, "the body is not a JSON object"};
   }
+
   const auto value = message.find(field);
   if (value == message.end())
   {
     return {std::nullopt, "'" + field + "' is missing — it tells the queue's messages apart"};
   }
+
   if (!value->is_number_integer() && !value->is_string())
   {
     return {std::nullopt, "'" + field + "' must be an integer or a string"};
   }
+
   return {value->dump(), {}};
 }
 

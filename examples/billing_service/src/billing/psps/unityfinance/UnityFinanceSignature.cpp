@@ -39,8 +39,10 @@ std::map<std::string, std::string> withSpaces(const std::map<std::string, std::s
     {
       std::replace(field.begin(), field.end(), '+', ' ');
     }
+
     spaced.insert_or_assign(key, field);
   }
+
   return spaced;
 }
 
@@ -56,6 +58,7 @@ std::optional<std::string> unityFinanceSignature(const std::map<std::string, std
       signedText += value + ":";
     }
   }
+
   signedText += secretKey;
   return crypto::sha256Base64(signedText);
 }
@@ -67,6 +70,7 @@ bool unityFinanceWebhookSigned(const std::map<std::string, std::string>& fields,
   {
     return false;
   }
+
   const std::optional<std::string> expected = unityFinanceSignature(withSpaces(fields), secretKey);
   // TODO(billing): today's comparison is `==`, not constant-time (bug 9); the answer is the same.
   return expected.has_value() && crypto::sameSignature(billing::percentDecode(received->second, false), *expected);

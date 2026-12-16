@@ -36,11 +36,13 @@ Planner waitlistEntryPaysFirst(const Cents& buyIn,
     {
       return rejected("waitlist entry: already closed");
     }
+
     const Cents held = balances.balance(waitlistAccount);
     if (held < 0)
     {
       return rejected("waitlist entry: a negative balance");
     }
+
     const Cents buyInFromEntry = std::min(held, buyIn);
     const Cents feeFromEntry   = std::min(asCents(held - buyInFromEntry), fee);
     return moves({transferIfAny(waitlistAccount, poolAccount, buyInFromEntry),
@@ -60,6 +62,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(notOneMoneyConfig());
   }
+
   const MoneyConfig chipsMoneyConfig                  = moneyConfigOf(request.chips());
   const Account availableAccount                      = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account poolAccount                           = tournamentPoolAccount(request.tournament_id(), moneyConfig);
@@ -82,6 +85,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
                                                      other::transferIfAny(availableAccount, feeIncomeAccount, request.fee().amount())}),
     });
   }
+
   // From the waitlist entry, which closes.
   const Cents buyIn             = asCents(request.buy_in().amount());
   const Cents fee               = asCents(request.fee().amount());

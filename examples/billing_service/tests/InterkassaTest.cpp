@@ -51,6 +51,7 @@ billing_api::Url url(const std::string& text)
   {
     boxpp::fatal("a test URL is not a Url");
   }
+
   return *made;
 }
 

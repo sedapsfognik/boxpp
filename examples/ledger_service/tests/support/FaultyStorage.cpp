@@ -29,6 +29,7 @@ StorageResult<std::unique_ptr<StorageTx>> FaultyStorage::begin() noexcept
   {
     return transaction;
   }
+
   calls_                     = 0;
   const std::uint32_t failAt = failAt_;
   failAt_                    = 0;

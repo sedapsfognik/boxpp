@@ -24,6 +24,7 @@ billing_api::CentsOrZero centsOrZero(std::int64_t value)
   {
     boxpp::fatal("test value refused");
   }
+
   return *made;
 }
 
@@ -34,6 +35,7 @@ GlobalWindowUsage usage(billing_api::GlobalLimitWindow window, std::int64_t limi
   {
     boxpp::fatal("test value refused");
   }
+
   return billing::expectValid(GlobalWindowUsageValidator::create({
                                 .window = window,
                                 .limit  = centsOrZero(limit),

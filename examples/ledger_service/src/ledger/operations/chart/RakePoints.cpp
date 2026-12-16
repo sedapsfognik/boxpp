@@ -39,6 +39,7 @@ std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyCo
   {
     return std::nullopt;
   }
+
   return expectValid(MoneyConfigValidator::create({
                        .money_type_id = *points,
                        .currency_id   = rakedMoneyConfig.currency_id(),

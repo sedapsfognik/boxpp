@@ -20,6 +20,7 @@ Result<JournalEntrySpec> refunded(const TournamentRefunded& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(notOneMoneyConfig());
   }
+
   const Account availableAccount  = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account heldAccount       = playerInPlayAccount(request.player_id(), request.chip_config(), request.session_id());
   const Account chipIssuerAccount = tournamentChipIssuerAccount(request.tournament_id(), request.chip_config());

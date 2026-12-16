@@ -18,6 +18,7 @@ std::optional<Cents> balanceAfter(const PostingOutcome& outcome, const Account& 
       return balance.balance();
     }
   }
+
   ADD_FAILURE() << "the posting left no balance on " << jsonText(account);
   return std::nullopt;
 }
@@ -45,6 +46,7 @@ std::string findingsText(const ReconcileReport& report) noexcept
   {
     lines += violation.invariant().value() + " #" + std::to_string(violation.subject()) + ": " + violation.message().value() + "\n";
   }
+
   return report.error() ? lines + "stopped: " + report.error()->value() + "\n" : lines;
 }
 

@@ -9,6 +9,7 @@ bool isRefusal(const std::optional<FourBillError>& error) noexcept
   {
     return false;
   }
+
   return !error->code() || *error->code() != 0;
 }
 

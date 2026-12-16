@@ -137,6 +137,7 @@ LedgerOperationDef operationDef(const LedgerOperation id, const std::string& cod
       .to_type_id   = to,
     }));
   }
+
   return test::make<LedgerOperationDefValidator>({
     .operation_id      = id,
     .operation_version = version1(),
@@ -385,6 +386,7 @@ TEST(Engine, PostInTransactionLeavesCommitToTheCaller)
     ASSERT_EQ(memoryLedger.ledger.postInTransaction(**transaction, p2pSpec(1, 2, 10)).result(), PostingResult::Posted);
     EXPECT_FALSE((*transaction)->rollback());
   }
+
   EXPECT_EQ(memoryLedger.available(2), 0);
   {
     const StorageResult<std::unique_ptr<StorageTx>> begun = memoryLedger.storage->begin();
@@ -394,6 +396,7 @@ TEST(Engine, PostInTransactionLeavesCommitToTheCaller)
     ASSERT_EQ(memoryLedger.ledger.postInTransaction(**transaction, p2pSpec(2, 3, 4)).result(), PostingResult::Posted);
     EXPECT_FALSE((*transaction)->commit());
   }
+
   EXPECT_EQ(memoryLedger.available(2), 6);
   EXPECT_EQ(memoryLedger.available(3), 4);
 }
@@ -416,6 +419,7 @@ TEST(Engine, BalancesOfOwner)
   {
     total += account.balance().value();
   }
+
   EXPECT_EQ(total, 100);
 }
 
@@ -483,6 +487,7 @@ TEST(Engine, ConcurrentTransfersConserveMoney)
   {
     memoryLedger.fund(player, 1000);
   }
+
   std::vector<std::thread> threads;
   std::atomic<std::uint32_t> posted{0};
   for (std::uint32_t t = 0; t < 8; ++t)
@@ -499,6 +504,7 @@ TEST(Engine, ConcurrentTransfersConserveMoney)
           {
             continue;
           }
+
           if (memoryLedger.ledger.post(p2pSpec(from, to, static_cast<std::int64_t>(random() % 50) + 1)).result() == PostingResult::Posted)
           {
             ++posted;
@@ -506,15 +512,18 @@ TEST(Engine, ConcurrentTransfersConserveMoney)
         }
       });
   }
+
   for (std::thread& thread : threads)
   {
     thread.join();
   }
+
   std::int64_t total = 0;
   for (std::uint64_t player = 1; player <= kPlayers; ++player)
   {
     total += memoryLedger.available(player).value();
   }
+
   EXPECT_EQ(total, static_cast<std::int64_t>(kPlayers) * 1000);
   EXPECT_GT(posted.load(), 1000u);
   const ReconcileReport report = memoryLedger.reconcile();

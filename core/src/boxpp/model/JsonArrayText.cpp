@@ -56,6 +56,7 @@ std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResu
   {
     return written.error;
   }
+
   rapidjson::Value element;
   element.CopyFrom(document, elements_->array.GetAllocator());
   elements_->push(std::move(element));
@@ -114,6 +115,7 @@ std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResu
   {
     return written.error;
   }
+
   elements_->array.push_back(std::move(element));
   return std::nullopt;
 }

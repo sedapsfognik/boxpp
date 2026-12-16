@@ -18,6 +18,7 @@ std::optional<InterkassaCheckout> checkoutFor(const InterkassaSettings& settings
       chosen = checkout;
     }
   }
+
   return chosen;
 }
 
@@ -30,6 +31,7 @@ std::optional<std::string> purseFor(const InterkassaCheckout& checkout, billing_
       return purse.id();
     }
   }
+
   return std::nullopt;
 }
 

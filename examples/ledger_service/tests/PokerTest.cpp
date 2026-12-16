@@ -114,6 +114,7 @@ std::int64_t netOf(const HandAllocation& allocation, const std::uint64_t player)
       return net.net().value();
     }
   }
+
   ADD_FAILURE() << "no net for player " << player;
   return 0;
 }
@@ -148,6 +149,7 @@ TEST(HandAllocation, DocExampleIsPairwiseAndExact)
   {
     edges.try_emplace(Edge{edge.from_player_id().value(), test::plainValue(edge.to_player_id())}, 0).first->second += edge.amount().value();
   }
+
   EXPECT_EQ(test::countOf(edges, Edge{alice, std::nullopt}), 2);
   EXPECT_EQ(test::countOf(edges, Edge{bob, std::nullopt}), 1);
   EXPECT_EQ(test::countOf(edges, Edge{alice, carol}), 48);
@@ -176,6 +178,7 @@ TEST(HandAllocation, SidePotsAreAllocatedSeparately)
     {
       EXPECT_EQ(edge.pot(), 1u) << "bob only wins from the side pot";
     }
+
     EXPECT_NE(to, std::optional<std::uint64_t>(edge.from_player_id().value())) << "no self transfers";
   }
 }
@@ -196,6 +199,7 @@ TEST(HandAllocation, SplitPotIsDeterministic)
     ASSERT_TRUE(firstEdge && secondEdge);
     EXPECT_EQ(firstEdge->amount().value(), secondEdge->amount().value());
   }
+
   EXPECT_EQ(netOf(*first.value, alice) + netOf(*first.value, bob), -1);
 }
 
@@ -237,6 +241,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
         contributions.push_back(contribution(i + 1, amount));
         total += amount;
       }
+
       const std::uint32_t winnerDraws = random() % 3 + 1;
       std::map<std::uint64_t, std::uint32_t> shares; // by player; a player drawn twice keeps the first share
       for (std::uint32_t i = 0; i < winnerDraws; ++i)
@@ -245,11 +250,13 @@ TEST(HandAllocation, RandomHandsConserveChips)
         const std::uint32_t share = random() % 3 + 1;
         shares.try_emplace(who, share);
       }
+
       std::vector<PotWinner> winners;
       for (const auto& [who, share] : shares)
       {
         winners.push_back(winner(who, share));
       }
+
       const std::int64_t potRake = static_cast<std::int64_t>(random() % static_cast<std::uint64_t>(total / 10 + 1));
       rake += potRake;
       pots.push_back(test::make<PotValidator>({
@@ -258,6 +265,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
         .winners       = winners,
       }));
     }
+
     const Result<HandAllocation> allocation = allocateHand(test::make<HandSettlementValidator>({
       .table_id      = test::strong<ExternalRefId>("t1"),
       .hand_id       = test::strong<ExternalRefId>("h" + std::to_string(handNumber)),
@@ -273,6 +281,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
     {
       netSum += net.net().value();
     }
+
     EXPECT_EQ(netSum, -rake);
     std::int64_t rakeEdges = 0;
     for (const HandEdge& edge : allocation.value->edges())
@@ -283,6 +292,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
         rakeEdges += edge.amount().value();
       }
     }
+
     EXPECT_EQ(rakeEdges, rake);
   }
 }
@@ -315,12 +325,14 @@ TEST(Poker, CashGameRoundTrip)
     ASSERT_TRUE(transfer);
     EXPECT_EQ(test::plainValue(transfer->group_ref()), "0");
   }
+
   for (std::uint64_t i = 4; i < 6; ++i)
   {
     const TransferData* const transfer = test::modelAt(entry->transfers(), i);
     ASSERT_TRUE(transfer);
     EXPECT_EQ(test::plainValue(transfer->group_ref()), std::nullopt);
   }
+
   const std::optional<MoneyConfig> pointsMoneyConfig = rakePointsMoneyConfig(kEur);
   ASSERT_TRUE(pointsMoneyConfig);
   std::int64_t issued = 0;
@@ -328,6 +340,7 @@ TEST(Poker, CashGameRoundTrip)
   {
     issued += memoryLedger.balance(operations::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *pointsMoneyConfig)).value();
   }
+
   EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
   EXPECT_EQ(memoryLedger.journalEntriesByLink(operations::gameRoundLink(test::strong<ExternalRefId>("h1"))).size(), 1u);
   EXPECT_EQ(memoryLedger.ledger.post(*settlement.value).result(), PostingResult::AlreadyPosted) << "a resent hand result posts nothing";

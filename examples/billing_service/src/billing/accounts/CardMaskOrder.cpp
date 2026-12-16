@@ -20,6 +20,7 @@ std::string textOf(const json& object, const char* key) noexcept
   {
     return std::string();
   }
+
   const std::string* const text = found->get_ptr<const std::string*>();
   return text ? *text : std::string();
 }
@@ -30,11 +31,13 @@ std::optional<std::string> depositMask(const std::optional<std::string>& respons
   {
     return std::nullopt;
   }
+
   const json parsed = json::parse(*response, nullptr, false);
   if (parsed.is_discarded() || !parsed.is_object())
   {
     return std::nullopt;
   }
+
   return textOf(parsed, "bin") + "+" + textOf(parsed, "last-four-digits");
 }
 
@@ -55,6 +58,7 @@ std::vector<billing_api::CardMask> orderedCardMasks(const std::vector<billing_ap
   {
     return masks;
   }
+
   std::vector<billing_api::CardMask> ordered{*found};
   for (auto mask = masks.begin(); mask != masks.end(); ++mask)
   {
@@ -63,6 +67,7 @@ std::vector<billing_api::CardMask> orderedCardMasks(const std::vector<billing_ap
       ordered.push_back(*mask);
     }
   }
+
   return ordered;
 }
 

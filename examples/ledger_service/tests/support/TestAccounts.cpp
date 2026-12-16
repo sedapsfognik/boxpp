@@ -27,6 +27,7 @@ std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId,
   {
     shards.push_back(anyAccount(AccountType::CasinoAggregatorClearing, 0, moneyConfig, aggregatorId + ":" + std::to_string(shard)));
   }
+
   return shards;
 }
 
@@ -37,6 +38,7 @@ std::vector<Account> pspClearingAccounts(const PspId provider, const MoneyConfig
   {
     shards.push_back(anyAccount(AccountType::PspClearing, 0, moneyConfig, ledger_api::toStringStd(provider) + ":" + std::to_string(shard)));
   }
+
   return shards;
 }
 

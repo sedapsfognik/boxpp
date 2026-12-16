@@ -7,5 +7,6 @@ boxpp::Outcome<T> BillingService::answered(const boxpp::Outcome<T>& outcome, con
   {
     return boxpp::Outcome<T>::fail(fold(*outcome.failure));
   }
+
   return outcome;
 }

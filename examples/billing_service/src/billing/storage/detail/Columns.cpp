@@ -19,6 +19,7 @@ std::vector<std::int64_t> typeIds(const std::vector<billing_api::TransactionType
   {
     ids.push_back(enumColumn(type));
   }
+
   return ids;
 }
 
@@ -29,6 +30,7 @@ std::optional<std::vector<billing_api::CentsOrZero>> centsArray(const std::strin
   {
     return std::nullopt;
   }
+
   std::vector<billing_api::CentsOrZero> amounts;
   for (const json& item : parsed)
   {
@@ -36,13 +38,16 @@ std::optional<std::vector<billing_api::CentsOrZero>> centsArray(const std::strin
     {
       return std::nullopt;
     }
+
     const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(item.get<std::int64_t>()).value;
     if (!amount)
     {
       return std::nullopt;
     }
+
     amounts.push_back(*amount);
   }
+
   return amounts;
 }
 
@@ -53,6 +58,7 @@ std::string centsArrayText(const std::vector<billing_api::CentsOrZero>& amounts)
   {
     array.push_back(amount.value());
   }
+
   return array.dump(-1, ' ', false, json::error_handler_t::replace);
 }
 

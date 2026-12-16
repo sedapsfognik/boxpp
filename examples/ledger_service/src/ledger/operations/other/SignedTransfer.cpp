@@ -17,6 +17,7 @@ Result<TransferLine> signedTransfer(const Account& houseAccount, const Account& 
   {
     return Result<TransferLine>::fail("amount must not be 0 (nor the lowest int64, which has no positive counterpart)");
   }
+
   return amount > 0 ? transfer(houseAccount, availableAccount, amount) : transfer(availableAccount, houseAccount, *taken);
 }
 
