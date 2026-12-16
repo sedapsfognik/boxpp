@@ -4,12 +4,13 @@
 
 #include <boxpp/Fatal.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 
 namespace ledger::test
 {
 
 template<class Validator>
-ModelOf<Validator> request(const std::string& json) noexcept
+boxpp::ModelOf<Validator> request(const std::string& json) noexcept
 {
   const typename Validator::CreateResult created = Validator::template create<boxpp::NlohmannJsonReader>(json);
   if (!created.model)
@@ -27,7 +28,7 @@ bool refused(const std::string& json) noexcept
 }
 
 template<class Validator>
-ModelOf<Validator> make(const typename ModelOf<Validator>::Fields& fields) noexcept
+boxpp::ModelOf<Validator> make(const typename boxpp::ModelOf<Validator>::Fields& fields) noexcept
 {
   return expectValid(Validator::create(fields), "test model");
 }

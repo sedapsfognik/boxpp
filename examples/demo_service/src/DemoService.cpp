@@ -6,6 +6,7 @@
 
 #include <boxpp/model/CreateResult.hpp>
 #include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 // The service's lifetime and its chron job.
@@ -23,13 +24,14 @@ DemoService::DemoService(const DemoServiceSettingsBase& settings) noexcept : Dem
 
 boxpp::Outcome<void> DemoService::heartbeat() noexcept
 {
-  const boxpp::CreateResult<CounterData> count = storage_.countHeartbeat();
-  if (!count.model)
+  const boxpp::StorageResult<CounterData> counted = storage_.countHeartbeat();
+  const CounterData* const count                  = boxpp::valueOf(counted);
+  if (!count)
   {
-    return boxpp::Outcome<void>::fail(boxpp::internal(count.error.value_or("redis error")));
+    return boxpp::Outcome<void>::fail(boxpp::asFailure(boxpp::failureOf(counted)));
   }
 
-  spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count.model->value(), getServiceName());
+  spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count->value(), getServiceName());
   return boxpp::Outcome<void>::of();
 }
 

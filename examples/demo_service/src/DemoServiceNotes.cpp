@@ -7,12 +7,13 @@
 
 #include <boxpp/model/CreateResult.hpp>
 #include <boxpp/service/Failures.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 // The notes: stored in PostgreSQL `notes` (an audit row in MySQL `audit` each), counted in Redis
-// `cache`, all through the storage (src/storage/DemoStorage). A storage error is an Internal
-// failure (boxpp's 500, a WebSocket 500, a nacked message), as a note the database stored but its
-// model refuses would be; a note that isn't there is NotFound.
+// `cache`, all through the storage (src/storage/DemoStorage). A storage failure answers as
+// boxpp::asFailure maps its fault: a database that is down or busy Unavailable (retried as a
+// message), a stored note its model refuses Internal; a note that isn't there is NotFound.
 
 boxpp::Outcome<Note> DemoService::createNote(const CreateNoteRequest& request) noexcept
 {
@@ -32,13 +33,14 @@ boxpp::Outcome<NoteStored> DemoService::storeNote(const CreateNoteRequest& reque
 
 boxpp::Outcome<void> DemoService::noteStored(const NoteStored& event) noexcept
 {
-  const boxpp::CreateResult<CounterData> count = storage_.countStoredNote();
-  if (!count.model)
+  const boxpp::StorageResult<CounterData> counted = storage_.countStoredNote();
+  const CounterData* const count                  = boxpp::valueOf(counted);
+  if (!count)
   {
-    return boxpp::Outcome<void>::fail(boxpp::internal(count.error.value_or("redis error")));
+    return boxpp::Outcome<void>::fail(boxpp::asFailure(boxpp::failureOf(counted)));
   }
 
-  spdlog::info("[demo] note #{} stored — {} so far", event.note().id().value(), count.model->value());
+  spdlog::info("[demo] note #{} stored — {} so far", event.note().id().value(), count->value());
   return boxpp::Outcome<void>::of();
 }
 
@@ -54,11 +56,17 @@ boxpp::Outcome<NoteList> DemoService::latestNotes(const std::uint32_t limit) noe
 
 boxpp::Outcome<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
 {
-  const std::optional<boxpp::CreateResult<Note>> found = storage_.findNote(publicId);
-  if (!found)
+  const boxpp::StorageResult<std::optional<Note>> found = storage_.findNote(publicId);
+  const std::optional<Note>* const note                 = boxpp::valueOf(found);
+  if (!note)
+  {
+    return boxpp::Outcome<Note>::fail(boxpp::asFailure(boxpp::failureOf(found)));
+  }
+
+  if (!*note)
   {
     return boxpp::Outcome<Note>::fail(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
   }
 
-  return boxpp::Outcome<Note>::of(*found);
+  return boxpp::Outcome<Note>::of(**note);
 }

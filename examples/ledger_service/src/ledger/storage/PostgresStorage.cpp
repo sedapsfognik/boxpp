@@ -10,7 +10,6 @@
 #include "db/ledger.h"
 #include "ledger/storage/LedgerDatabase.hpp"
 #include "ledger/storage/RawSql.hpp"
-#include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 #include "ledger/storage/detail/PostgresTx.hpp"
@@ -23,6 +22,8 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/service/storage/postgres/GuardedPostgres.hpp>
+#include <boxpp/service/storage/postgres/PostgresColumns.hpp>
+#include <boxpp/service/storage/postgres/PostgresRows.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -77,7 +78,7 @@ std::map<std::int64_t, std::string> ownerTypeRows(const Catalog& catalog) noexce
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.ownerTypes())
   {
-    rows.insert_or_assign(enumAsBigint(id), definition.code().value() + "|" + (definition.has_owner_id() ? "1" : "0"));
+    rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value() + "|" + (definition.has_owner_id() ? "1" : "0"));
   }
 
   return rows;
@@ -100,7 +101,7 @@ std::map<std::int64_t, std::string> accountRefTypeRows(const Catalog& catalog) n
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.accountRefTypes())
   {
-    rows.insert_or_assign(enumAsBigint(id), definition.code().value());
+    rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value());
   }
 
   return rows;
@@ -123,7 +124,7 @@ std::map<std::int64_t, std::string> linkTypeRows(const Catalog& catalog) noexcep
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.linkTypes())
   {
-    rows.insert_or_assign(enumAsBigint(id), definition.code().value());
+    rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value());
   }
 
   return rows;
@@ -147,10 +148,10 @@ std::map<std::int64_t, std::string> accountTypeRows(const Catalog& catalog) noex
   for (const auto& [id, definition] : catalog.accountTypes())
   {
     const std::optional<AccountRefType>& accountRefType = definition.ref_type_id();
-    rows.insert_or_assign(enumAsBigint(id),
-                          definition.code().value() + "|" + std::to_string(enumAsBigint(definition.owner_type_id())) + "|" +
-                            (accountRefType ? std::to_string(enumAsBigint(*accountRefType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") + "|" +
-                            definition.notes().value());
+    rows.insert_or_assign(boxpp::enumColumn(id),
+                          definition.code().value() + "|" + std::to_string(boxpp::enumColumn(definition.owner_type_id())) + "|" +
+                            (accountRefType ? std::to_string(boxpp::enumColumn(*accountRefType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") +
+                            "|" + definition.notes().value());
   }
 
   return rows;
@@ -253,23 +254,24 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(
     return boxpp::StorageResult<std::vector<AccountData>>::of({});
   }
 
-  return withConnection<std::vector<AccountData>>(source_,
-                                                  [&](sqlpp::postgresql::connection& connection)
-                                                  {
-                                                    const db::ledger::LedgerAccount accounts{};
-                                                    std::vector<std::int64_t> typeIds;
-                                                    for (const AccountType type : types)
-                                                    {
-                                                      typeIds.push_back(enumAsBigint(type));
-                                                    }
+  return withConnection<std::vector<AccountData>>(
+    source_,
+    [&](sqlpp::postgresql::connection& connection)
+    {
+      const db::ledger::LedgerAccount accounts{};
+      std::vector<std::int64_t> typeIds;
+      for (const AccountType type : types)
+      {
+        typeIds.push_back(boxpp::enumColumn(type));
+      }
 
-                                                    return modelsFrom<AccountDataValidator>(
-                                                      connection(sqlpp::select(sqlpp::all_of(accounts))
-                                                                   .from(accounts)
-                                                                   .where(accounts.ownerId == asBigint(owner) && accounts.typeId.in(sqlpp::value_list(typeIds)))
-                                                                   .order_by(accounts.id.asc())),
-                                                      "ledger_account");
-                                                  });
+      return boxpp::modelsFrom<AccountDataValidator>(
+        connection(sqlpp::select(sqlpp::all_of(accounts))
+                     .from(accounts)
+                     .where(accounts.ownerId == boxpp::bigintOf(owner) && accounts.typeId.in(sqlpp::value_list(typeIds)))
+                     .order_by(accounts.id.asc())),
+        "ledger_account");
+    });
 }
 
 boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEntry(const JournalEntryId& id) noexcept
@@ -283,16 +285,16 @@ boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEn
 
 boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
 {
-  return withConnection<std::vector<JournalEntryId>>(source_,
-                                                     [&](sqlpp::postgresql::connection& connection)
-                                                     {
-                                                       const db::ledger::LedgerJournalEntryLink links{};
-                                                       return journalEntryIdsFrom(
-                                                         connection(sqlpp::select(links.journalEntryId)
-                                                                      .from(links)
-                                                                      .where(links.typeId == enumAsBigint(link.type_id()) && links.ref == link.ref().value())
-                                                                      .order_by(links.journalEntryId.asc())));
-                                                     });
+  return withConnection<std::vector<JournalEntryId>>(
+    source_,
+    [&](sqlpp::postgresql::connection& connection)
+    {
+      const db::ledger::LedgerJournalEntryLink links{};
+      return journalEntryIdsFrom(connection(sqlpp::select(links.journalEntryId)
+                                              .from(links)
+                                              .where(links.typeId == boxpp::enumColumn(link.type_id()) && links.ref == link.ref().value())
+                                              .order_by(links.journalEntryId.asc())));
+    });
 }
 
 boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
@@ -309,17 +311,17 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJourn
     {
       const db::ledger::LedgerPosting postings{};
       const db::ledger::LedgerJournalEntry journalEntries{};
-      auto found =
-        connection(sqlpp::select(sqlpp::max(postings.journalEntryId).as(latest))
-                     .from(postings.join(journalEntries).on(journalEntries.id == postings.journalEntryId))
-                     .where(postings.accountId.in(sqlpp::value_list(asBigints(accounts))) && journalEntries.operationId == enumAsBigint(ledgerOperation)));
-      const auto* const row = firstRow(found);
+      auto found = connection(
+        sqlpp::select(sqlpp::max(postings.journalEntryId).as(latest))
+          .from(postings.join(journalEntries).on(journalEntries.id == postings.journalEntryId))
+          .where(postings.accountId.in(sqlpp::value_list(boxpp::bigintsOf(accounts))) && journalEntries.operationId == boxpp::enumColumn(ledgerOperation)));
+      const auto* const row = boxpp::firstRow(found);
       if (!row || row->latest.is_null())
       {
         return boxpp::StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
 
-      const boxpp::StorageResult<JournalEntryId> id = idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
+      const boxpp::StorageResult<JournalEntryId> id = boxpp::idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
       return id.ok() ? boxpp::StorageResult<std::optional<JournalEntryId>>::of(*id.value)
                      : boxpp::StorageResult<std::optional<JournalEntryId>>::fail(failureOf(id));
     });
@@ -334,10 +336,10 @@ boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(con
                                                      // ledger_transfer needs no index per side, which every transfer would pay for.
                                                      const db::ledger::LedgerTransfer transfers{};
                                                      const db::ledger::LedgerPosting postings{};
-                                                     return modelsFrom<TransferDataValidator>(
+                                                     return boxpp::modelsFrom<TransferDataValidator>(
                                                        connection(sqlpp::select(sqlpp::all_of(transfers))
                                                                     .from(postings.join(transfers).on(transfers.id == postings.transferId))
-                                                                    .where(postings.accountId == asBigint(account))
+                                                                    .where(postings.accountId == boxpp::bigintOf(account))
                                                                     .order_by(postings.seq.asc())
                                                                     .limit(limit)),
                                                        "ledger_transfer");
@@ -346,16 +348,18 @@ boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(con
 
 boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
 {
-  return withConnection<std::vector<AccountData>>(
-    source_,
-    [&](sqlpp::postgresql::connection& connection)
-    {
-      const db::ledger::LedgerAccount accounts{};
-      return modelsFrom<AccountDataValidator>(
-        connection(
-          sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(accounts.id > exclusiveLowerBound(afterId)).order_by(accounts.id.asc()).limit(limit)),
-        "ledger_account");
-    });
+  return withConnection<std::vector<AccountData>>(source_,
+                                                  [&](sqlpp::postgresql::connection& connection)
+                                                  {
+                                                    const db::ledger::LedgerAccount accounts{};
+                                                    return boxpp::modelsFrom<AccountDataValidator>(
+                                                      connection(sqlpp::select(sqlpp::all_of(accounts))
+                                                                   .from(accounts)
+                                                                   .where(accounts.id > boxpp::exclusiveLowerBound(afterId))
+                                                                   .order_by(accounts.id.asc())
+                                                                   .limit(limit)),
+                                                      "ledger_account");
+                                                  });
 }
 
 boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
@@ -367,12 +371,12 @@ boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntr
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
       const boxpp::StorageResult<std::vector<JournalEntryHeaderData>> headers =
-        modelsFrom<JournalEntryHeaderDataValidator>(connection(sqlpp::select(sqlpp::all_of(journalEntries))
-                                                                 .from(journalEntries)
-                                                                 .where(journalEntries.id > exclusiveLowerBound(afterId))
-                                                                 .order_by(journalEntries.id.asc())
-                                                                 .limit(limit)),
-                                                    "ledger_journal_entry");
+        boxpp::modelsFrom<JournalEntryHeaderDataValidator>(connection(sqlpp::select(sqlpp::all_of(journalEntries))
+                                                                        .from(journalEntries)
+                                                                        .where(journalEntries.id > boxpp::exclusiveLowerBound(afterId))
+                                                                        .order_by(journalEntries.id.asc())
+                                                                        .limit(limit)),
+                                                           "ledger_journal_entry");
       return headers.ok() ? withParts(connection, *headers.value) : boxpp::StorageResult<std::vector<JournalEntryData>>::fail(failureOf(headers));
     });
 }
@@ -384,12 +388,13 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSu
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerAccount accounts{};
-      return modelsFrom<MoneyConfigSumDataValidator>(connection(sqlpp::select(accounts.moneyTypeId, accounts.currencyId, sqlpp::sum(accounts.balance).as(sum))
-                                                                  .from(accounts)
-                                                                  .unconditionally()
-                                                                  .group_by(accounts.moneyTypeId, accounts.currencyId)
-                                                                  .order_by(accounts.moneyTypeId.asc(), accounts.currencyId.asc())),
-                                                     "ledger_account (sum by money config)");
+      return boxpp::modelsFrom<MoneyConfigSumDataValidator>(
+        connection(sqlpp::select(accounts.moneyTypeId, accounts.currencyId, sqlpp::sum(accounts.balance).as(sum))
+                     .from(accounts)
+                     .unconditionally()
+                     .group_by(accounts.moneyTypeId, accounts.currencyId)
+                     .order_by(accounts.moneyTypeId.asc(), accounts.currencyId.asc())),
+        "ledger_account (sum by money config)");
     });
 }
 
@@ -400,12 +405,13 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSu
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerAccount accounts{};
-      return modelsFrom<MoneyConfigSumDataValidator>(connection(sqlpp::select(accounts.moneyTypeId, accounts.currencyId, sqlpp::sum(accounts.balance).as(sum))
-                                                                  .from(accounts)
-                                                                  .where(accounts.typeId == enumAsBigint(type))
-                                                                  .group_by(accounts.moneyTypeId, accounts.currencyId)
-                                                                  .order_by(accounts.moneyTypeId.asc(), accounts.currencyId.asc())),
-                                                     "ledger_account (sum by money config)");
+      return boxpp::modelsFrom<MoneyConfigSumDataValidator>(
+        connection(sqlpp::select(accounts.moneyTypeId, accounts.currencyId, sqlpp::sum(accounts.balance).as(sum))
+                     .from(accounts)
+                     .where(accounts.typeId == boxpp::enumColumn(type))
+                     .group_by(accounts.moneyTypeId, accounts.currencyId)
+                     .order_by(accounts.moneyTypeId.asc(), accounts.currencyId.asc())),
+        "ledger_account (sum by money config)");
     });
 }
 
@@ -421,8 +427,8 @@ boxpp::StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
-      return modelsFrom<CheckpointDataValidator>(
-        connection(sqlpp::select(sqlpp::all_of(checkpoints)).from(checkpoints).where(checkpoints.accountId.in(sqlpp::value_list(asBigints(accounts))))),
+      return boxpp::modelsFrom<CheckpointDataValidator>(
+        connection(sqlpp::select(sqlpp::all_of(checkpoints)).from(checkpoints).where(checkpoints.accountId.in(sqlpp::value_list(boxpp::bigintsOf(accounts))))),
         "ledger_reconciliation_checkpoint");
     });
 }
@@ -439,10 +445,10 @@ boxpp::StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceChe
                                                   {
                                                     const db::ledger::LedgerPosting postings{};
                                                     const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
-                                                    return modelsFrom<PostingDataValidator>(
+                                                    return boxpp::modelsFrom<PostingDataValidator>(
                                                       connection(sqlpp::select(sqlpp::all_of(postings))
                                                                    .from(postings.left_outer_join(checkpoints).on(checkpoints.accountId == postings.accountId))
-                                                                   .where(postings.accountId.in(sqlpp::value_list(asBigints(accounts))) &&
+                                                                   .where(postings.accountId.in(sqlpp::value_list(boxpp::bigintsOf(accounts))) &&
                                                                           (checkpoints.verifiedSeq.is_null() || postings.seq > checkpoints.verifiedSeq))
                                                                    .order_by(postings.accountId.asc(), postings.seq.asc())),
                                                       "ledger_posting");
@@ -461,8 +467,8 @@ boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<Ch
   std::string rows;
   for (const CheckpointData& checkpoint : checkpoints)
   {
-    rows += (rows.empty() ? "(" : ", (") + std::to_string(asBigint(checkpoint.account_id())) + ", " + std::to_string(asBigint(checkpoint.verified_seq())) +
-            ", " + std::to_string(checkpoint.verified_balance().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + std::to_string(boxpp::bigintOf(checkpoint.account_id())) + ", " +
+            std::to_string(boxpp::bigintOf(checkpoint.verified_seq())) + ", " + std::to_string(checkpoint.verified_balance().value()) + ")";
   }
 
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +

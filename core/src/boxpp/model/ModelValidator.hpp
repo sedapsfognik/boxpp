@@ -58,6 +58,11 @@ public:
   CreateResult create(std::string_view mimeType, const T& data) noexcept;
 };
 
+/// The model a generated validator builds: AccountData for AccountDataValidator. A validator's
+/// CreateResult holds the model it built as a std::shared_ptr; this is the type it points to.
+template<typename Validator>
+using ModelOf = typename decltype(Validator::CreateResult::model)::element_type;
+
 } // namespace boxpp
 
 #include "ModelValidator.tpp"

@@ -8,11 +8,6 @@
 namespace ledger
 {
 
-// The model a generated validator builds: AccountData for AccountDataValidator. A validator's
-// CreateResult holds the model it built as a std::shared_ptr; this is the type it points to.
-template<class Validator>
-using ModelOf = typename decltype(Validator::CreateResult::model)::element_type;
-
 // A model built only from parts that are already valid (another model's fields, enums, words cut to
 // their type): its validator can't refuse it, so a refusal is a programming error and stops the
 // process (boxpp::fatal), like the generated toAncestor(). `what` names it in that message.
