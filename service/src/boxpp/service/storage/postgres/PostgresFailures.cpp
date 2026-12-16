@@ -50,8 +50,17 @@ bool lockTimedOut(const std::string& message) noexcept
 
 bool lostConnection(const std::string& message) noexcept
 {
-  return message.find("terminating connection") != std::string::npos || message.find("server closed the connection") != std::string::npos ||
-         message.find("no connection to the server") != std::string::npos;
+  // The server's (57P01 and its kin) and libpq's own words for a connection that is gone, over TCP or SSL.
+  for (const char* const gone :
+       {"terminating connection", "closed unexpectedly", "no connection to the server", "could not receive data from server", "could not send data to server"})
+  {
+    if (message.find(gone) != std::string::npos)
+    {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 StorageFault postgresFault(const std::string_view sqlState) noexcept

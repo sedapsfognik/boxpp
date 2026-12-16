@@ -28,7 +28,8 @@ bool deadTransaction(const std::string& message) noexcept;
 bool lockTimedOut(const std::string& message) noexcept;
 
 /// A connection the server ended (57P01 and its kin: "terminating connection due to administrator
-/// command") or lost ("server closed the connection unexpectedly"). sqlpp11 throws these as a plain
+/// command") or that libpq lost ("server closed the connection unexpectedly", over SSL "SSL connection has
+/// been closed unexpectedly", "could not receive data from server"). sqlpp11 throws these as a plain
 /// sql_error, not a broken_connection.
 bool lostConnection(const std::string& message) noexcept;
 
