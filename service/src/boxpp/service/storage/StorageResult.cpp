@@ -12,10 +12,10 @@ StorageResult<void> StorageResult<void>::of() noexcept
   };
 }
 
-StorageResult<void> StorageResult<void>::ofError(StorageError failure) noexcept
+StorageResult<void> StorageResult<void>::ofError(StorageError error) noexcept
 {
   return StorageResult{
-    .error = std::move(failure),
+    .error = std::move(error),
   };
 }
 
@@ -26,7 +26,7 @@ StorageResult<void> StorageResult<void>::ofError(const StorageErrorType type, co
 
 bool StorageResult<void>::ok() const noexcept
 {
-  return !failure.has_value();
+  return !error.has_value();
 }
 
 } // namespace boxpp

@@ -17,11 +17,11 @@ StorageResult<T> StorageResult<T>::of(T value) noexcept
 }
 
 template<typename T>
-StorageResult<T> StorageResult<T>::ofError(StorageError failure) noexcept
+StorageResult<T> StorageResult<T>::ofError(StorageError error) noexcept
 {
   return StorageResult{
     .value = std::nullopt,
-    .error = std::move(failure),
+    .error = std::move(error),
   };
 }
 
@@ -34,7 +34,7 @@ StorageResult<T> StorageResult<T>::ofError(const StorageErrorType type, const st
 template<typename T>
 bool StorageResult<T>::ok() const noexcept
 {
-  return !failure.has_value() && value.has_value();
+  return !error.has_value() && value.has_value();
 }
 
 } // namespace boxpp

@@ -20,21 +20,21 @@ ServiceResult<void> ServiceResult<void>::of(const StorageResult<void>& stored) n
   return stored.ok() ? of() : ofError(asServiceError(errorOf(stored)));
 }
 
-ServiceResult<void> ServiceResult<void>::ofError(ServiceError failure) noexcept
+ServiceResult<void> ServiceResult<void>::ofError(ServiceError error) noexcept
 {
   return ServiceResult{
-    .error = std::move(failure),
+    .error = std::move(error),
   };
 }
 
-ServiceResult<void> ServiceResult<void>::ofError(const StorageError& failure) noexcept
+ServiceResult<void> ServiceResult<void>::ofError(const StorageError& error) noexcept
 {
-  return ofError(asServiceError(failure));
+  return ofError(asServiceError(error));
 }
 
 bool ServiceResult<void>::ok() const noexcept
 {
-  return !failure.has_value();
+  return !error.has_value();
 }
 
 } // namespace boxpp

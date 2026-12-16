@@ -44,18 +44,18 @@ ServiceResult<T> ServiceResult<T>::of(const StorageResult<Stored>& stored) noexc
 }
 
 template<typename T>
-ServiceResult<T> ServiceResult<T>::ofError(ServiceError failure) noexcept
+ServiceResult<T> ServiceResult<T>::ofError(ServiceError error) noexcept
 {
   return ServiceResult{
     .value = std::nullopt,
-    .error = std::move(failure),
+    .error = std::move(error),
   };
 }
 
 template<typename T>
-ServiceResult<T> ServiceResult<T>::ofError(const StorageError& failure) noexcept
+ServiceResult<T> ServiceResult<T>::ofError(const StorageError& error) noexcept
 {
-  return ofError(asServiceError(failure));
+  return ofError(asServiceError(error));
 }
 
 template<typename T>
