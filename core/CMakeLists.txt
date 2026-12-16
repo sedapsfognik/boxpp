@@ -333,6 +333,14 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/FailuresTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/outbox/.*")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/storage/.*")
+    endif()
+    # What each database's failures become (tests/service/storage/{mysql,postgres}/), against the server.
+    if(NOT BOXPP_TESTS_MYSQL_INTEGRATION)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/storage/mysql/.*")
+    endif()
+    if(NOT BOXPP_TESTS_POSTGRES_INTEGRATION)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/storage/postgres/.*")
     endif()
 
     # CurlTransport's test (tests/client/) needs libcurl and a POSIX socket API.
@@ -465,7 +473,15 @@ if(BOXPP_BUILD_TESTS)
             ${BOXPP_SERVICE_SRC_DIR}/storage/StorageFailures.cpp
             ${BOXPP_SERVICE_SRC_DIR}/storage/StorageResult.cpp
             ${BOXPP_SERVICE_SRC_DIR}/outbox/Deliveries.cpp
-            ${BOXPP_SERVICE_SRC_DIR}/outbox/OutboxDelivery.cpp)
+            ${BOXPP_SERVICE_SRC_DIR}/outbox/OutboxDelivery.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/storage/redis/RedisFailures.cpp)
+        # What each database's failures become (tests/service/storage/): their classifiers.
+        if(BOXPP_TESTS_MYSQL_INTEGRATION)
+            list(APPEND BOXPP_TESTS_SERVICE_MODEL_SOURCES ${BOXPP_SERVICE_SRC_DIR}/storage/mysql/MysqlFailures.cpp)
+        endif()
+        if(BOXPP_TESTS_POSTGRES_INTEGRATION)
+            list(APPEND BOXPP_TESTS_SERVICE_MODEL_SOURCES ${BOXPP_SERVICE_SRC_DIR}/storage/postgres/PostgresFailures.cpp)
+        endif()
         target_sources(boxpp_core_tests PRIVATE ${BOXPP_TESTS_SERVICE_MODEL_SOURCES})
         set_source_files_properties(${BOXPP_TESTS_SERVICE_MODEL_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
         target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_models boxpp_service_settings)

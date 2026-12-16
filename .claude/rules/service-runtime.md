@@ -240,7 +240,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **sqlpp11 is caught in one place: `boxpp::guardedPostgres<T>(database, work)`**
   (`storage/postgres/GuardedPostgres.hpp`, library `boxpp_storage_postgres`), which `SqlTransaction`
   and the ledger's storage both run their statements in. What it caught is a StorageFailure naming the
-  database (`postgresFailure`): a broken connection or a lock timeout Failed, a deadlock or a
+  database (`postgresFailure`): a broken or terminated connection or a lock timeout Failed, a deadlock or a
   serialization failure Retryable, a unique violation Duplicate, any other refused statement Rejected.
 - **MySQL and Redis likewise**: `guardedMysql<T>(database, connection, work)` (`storage/mysql/`, library
   `boxpp_storage_mysql`; the fault from the connection's `mysql_errno`: a duplicate key Duplicate, a
@@ -272,7 +272,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   first, `FOR UPDATE SKIP LOCKED`, one ordering key's calls in order, the backoff doubling up to
   `max_backoff`. A call never gives up on its own; past `loud_after` attempts each retry logs an error.
   `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory), a storage like any other:
-  every call answers a `StorageResult` (a failed statement by its SQLSTATE, as `guardedPostgres` names it).
+  every call answers a `StorageResult` (a failed statement by its SQLSTATE, `postgresFault`, the faults `guardedPostgres` gives).
 - **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
   none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
   `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,

@@ -10,6 +10,7 @@
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/storage/postgres/PostgresFailures.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
 #include <libpq-fe.h>
@@ -24,23 +25,6 @@ namespace
 constexpr const char* kFirstOfItsKey =
   "(o.ordering_key IS NULL OR NOT EXISTS (SELECT 1 FROM boxpp_outbox e WHERE e.ordering_key = o.ordering_key "
   "AND e.status = 'Pending' AND e.id < o.id))";
-
-// What a failed statement is, by its SQLSTATE (PostgreSQL's error code): the faults guardedPostgres gives
-// sqlpp11's exceptions.
-StorageFault faultOfState(const std::string& state) noexcept
-{
-  if (state == "23505") // unique_violation
-  {
-    return StorageFault::Duplicate;
-  }
-
-  if (state == "40P01" || state == "40001") // deadlock_detected, serialization_failure: retried whole, it may pass
-  {
-    return StorageFault::Retryable;
-  }
-
-  return state == "55P03" ? StorageFault::Failed : StorageFault::Rejected; // lock_not_available: the row stayed busy
-}
 
 std::optional<std::string> columnAt(const std::vector<std::optional<std::string>>& row, const std::uint64_t index) noexcept
 {
@@ -220,7 +204,7 @@ StorageResult<std::vector<PostgresOutboxStore::Row>> PostgresOutboxStore::query(
     }
 
     const char* const state  = result ? PQresultErrorField(result.get(), PG_DIAG_SQLSTATE) : nullptr;
-    const StorageFault fault = faultOfState(state ? std::string(state) : std::string());
+    const StorageFault fault = postgresFault(state ? std::string_view(state) : std::string_view());
     const bool busy          = fault == StorageFault::Retryable || fault == StorageFault::Failed;
     return StorageResult<std::vector<Row>>::fail(fault, sql_.database() + (busy ? " busy: " : ": ") + message);
   }
