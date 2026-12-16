@@ -525,7 +525,7 @@ test::RollbackTargets targetsOf(MemoryLedger& memoryLedger, const std::vector<st
   const auto accountOf = [&memoryLedger](const AccountId& id) noexcept -> std::optional<Account>
   {
     const boxpp::StorageResult<std::optional<AccountData>> stored = memoryLedger.storage->account(id);
-    const std::optional<AccountData>* const data                  = ledger::valueOf(stored);
+    const std::optional<AccountData>* const data                  = boxpp::valueOf(stored);
     return data && data->has_value() ? std::optional<Account>(AccountDataValidator::toAccount(**data)) : std::nullopt;
   };
   test::RollbackTargets targets;

@@ -133,10 +133,10 @@ bool LedgerService::onInit() noexcept
   }
 
   const boxpp::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
-  const std::vector<std::string>* const differences             = ledger::valueOf(verified);
+  const std::vector<std::string>* const differences             = boxpp::valueOf(verified);
   if (!differences)
   {
-    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(ledger::failureOf(verified)));
+    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(boxpp::failureOf(verified)));
     return false;
   }
 

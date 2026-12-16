@@ -72,10 +72,10 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
   for (const ledger::ExternalRefId& callbackId : request.target_tx_ids())
   {
     const boxpp::StorageResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::operations::aggregatorTxLink(callbackId));
-    const std::vector<JournalEntryData>* const linked              = ledger::valueOf(read);
+    const std::vector<JournalEntryData>* const linked              = boxpp::valueOf(read);
     if (!linked)
     {
-      return refusedReceipt(ledger::PostingResult::Unavailable, storageFailureText(ledger::failureOf(read)));
+      return refusedReceipt(ledger::PostingResult::Unavailable, storageFailureText(boxpp::failureOf(read)));
     }
 
     const JournalEntryData* const callback = callbackJournalEntry(*linked, callbackId.value());
