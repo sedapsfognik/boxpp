@@ -1,4 +1,4 @@
-#include "logic/events/Events.hpp"
+#include "billing/events/Events.hpp"
 
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/events/FiscalReceiptRequestedValidator.hpp"

@@ -1,5 +1,6 @@
 #include "psps/interkassa/InterkassaWebhooks.hpp"
 
+#include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -9,7 +10,6 @@
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaSettings.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/payments/Rows.hpp"
 #include "psps/interkassa/InterkassaCheckouts.hpp"

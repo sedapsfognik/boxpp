@@ -36,13 +36,13 @@ client; what billing books there, and its events, are at-least-once calls (boxpp
   and overrides `onRefused` (a refused withdrawal hold is closed: `withdrawals/RefusedHold`).
 - `src/storage/` — the storage: `BillingStorage` + `BillingTx`.
 - `src/psps/<provider>/` — the providers' integrations, and `psps/transport/` (their signing transports).
-- `src/logic/` — pure code, no I/O: `core/`, `crypto/`, `events/`, `money/` (amounts, fees), and the pure parts
+- `src/logic/` — pure code, no I/O: `core/`, `crypto/`, `money/` (amounts, fees), and the pure parts
   of each area (`deposits/` limits, `cashier/` hints, `transactions/` report and comments, `withdrawals/`
   rules, transitions and rows, `accounts/` card mask order, `payments/` rows).
-- `src/billing/` — what the service still delegates to (taking `BillingService&` for what it needs):
-  `payments/`, `ledger/`, `money/Exchange`, `players/`, `accounts/`, `cashier/`, `catalog/`, `deposits/`,
-  `transactions/`, `withdrawals/`. Each moves into the service's own files, one per operation, with its
-  pure parts in `src/logic/`.
+- `src/billing/` — what the service still delegates to (taking `BillingService&` or a transaction): `events/`
+  (written in the caller's transaction), `payments/`, `ledger/`, `money/Exchange`, `players/`, `deposits/`,
+  `withdrawals/`. Each moves into the operations' own files (`src/service/<Operation>.cpp`), their pure parts
+  into static members or `src/logic/`.
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
 
 ## Building

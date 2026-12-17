@@ -1,5 +1,6 @@
 #include "psps/insideex/InsideExWebhooks.hpp"
 
+#include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -14,7 +15,6 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/payments/Rows.hpp"
 #include "psps/insideex/InsideExStatuses.hpp"

@@ -1,5 +1,6 @@
 #include "psps/test/TestWebhooks.hpp"
 
+#include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/TestDepositWebhookStatusConversions.hpp"
@@ -12,7 +13,6 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/payments/Rows.hpp"
 #include "psps/test/TestRows.hpp"
 #include "psps/test/TestTransitions.hpp"

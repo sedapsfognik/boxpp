@@ -1,5 +1,6 @@
 #include "psps/fourbill/FourBillPayouts.hpp"
 
+#include "billing/events/Events.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
@@ -11,7 +12,6 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "psps/fourbill/FourBillAmounts.hpp"
 #include "psps/fourbill/FourBillRefusals.hpp"
 #include "psps/fourbill/FourBillRequests.hpp"

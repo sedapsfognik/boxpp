@@ -1,6 +1,7 @@
 #include "billing/deposits/DepositRequests.hpp"
 
 #include "billing/deposits/DepositLimitCheck.hpp"
+#include "billing/events/Events.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
@@ -14,7 +15,6 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/deposits/CentsValues.hpp"
 #include "logic/deposits/DepositLimits.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/payments/Rows.hpp"
 #include "service/BillingService.hpp"
 
