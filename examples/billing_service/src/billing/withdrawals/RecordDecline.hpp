@@ -11,8 +11,6 @@
 
 #include <boxpp/service/ServiceResult.hpp>
 
-class BillingService;
-
 namespace billing::withdrawals
 {
 
@@ -30,7 +28,5 @@ boxpp::ServiceResult<PaymentTransactionData> recordDecline(BillingTx& tx,
                                                            const std::string& response) noexcept;
 
 /// PRM declines a withdrawal (today's declineWithdrawalByPrm, WithdrawalAPI.cpp:2228-2308): locks the
-/// payment, checks the transition, recordDecline with the comment, delivers the posting; {"terminal": true}.
-boxpp::ServiceResult<TerminalDecision> declineWithdrawal(const BillingService& billing, const WithdrawalDecision& request) noexcept;
 
 } // namespace billing::withdrawals

@@ -231,6 +231,10 @@ public:
   boxpp::ServiceResult<WithdrawalsStarted> requestWithdrawalLegacy(const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept;
   boxpp::ServiceResult<WithdrawalHints> withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept;
   boxpp::ServiceResult<void> cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept;
+  /// The row a player's cancel acts on (CancelWithdrawalByPlayer.cpp; pure): the payment's latest withdrawal row of
+  /// the player, which must still be the request; a BadRequest otherwise.
+  static boxpp::ServiceResult<PaymentTransactionData> playerCancellableRow(const billing_api::PlayerId& player,
+                                                                           const std::vector<PaymentTransactionData>& history) noexcept;
 
   // --- Staff and services (admin server) ---------------------------------------------------------
 
