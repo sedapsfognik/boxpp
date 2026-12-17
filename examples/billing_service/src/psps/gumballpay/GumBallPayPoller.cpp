@@ -1,5 +1,6 @@
 #include "psps/gumballpay/GumBallPayPoller.hpp"
 
+#include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -10,7 +11,6 @@
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/payments/Rows.hpp"
 #include "psps/gumballpay/GumBallPayCards.hpp"

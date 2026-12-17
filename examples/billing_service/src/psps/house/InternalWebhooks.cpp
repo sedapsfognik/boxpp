@@ -1,5 +1,6 @@
 #include "psps/house/InternalWebhooks.hpp"
 
+#include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -7,7 +8,6 @@
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/payments/Rows.hpp"
 #include "psps/house/InternalDepositOrder.hpp"
 #include "psps/house/InternalRows.hpp"

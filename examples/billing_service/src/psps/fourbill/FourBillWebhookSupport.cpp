@@ -1,12 +1,12 @@
 #include "psps/fourbill/FourBillWebhookSupport.hpp"
 
+#include "billing/events/Events.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/requests/TransactionPathValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/payments/Rows.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"

@@ -1,8 +1,8 @@
 #include "psps/payplace/PayplaceRows.hpp"
 
+#include "billing/events/Events.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "logic/events/Events.hpp"
 #include "logic/payments/Rows.hpp"
 
 #include <boxpp/CheckedAccess.hpp>

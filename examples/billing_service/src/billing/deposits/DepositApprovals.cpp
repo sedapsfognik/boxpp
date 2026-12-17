@@ -1,12 +1,12 @@
 #include "billing/deposits/DepositApprovals.hpp"
 
+#include "billing/events/Events.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/deposits/CentsValues.hpp"
-#include "logic/events/Events.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 

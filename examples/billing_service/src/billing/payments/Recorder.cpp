@@ -1,6 +1,6 @@
 #include "billing/payments/Recorder.hpp"
 
-#include "logic/events/Events.hpp"
+#include "billing/events/Events.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <boxpp/service/storage/StorageResultAccess.hpp>

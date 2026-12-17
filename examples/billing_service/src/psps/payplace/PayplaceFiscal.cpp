@@ -1,12 +1,12 @@
 #include "psps/payplace/PayplaceFiscal.hpp"
 
+#include "billing/events/Events.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/MoneyTypeConversions.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalFundsValidator.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalReceiptValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
-#include "logic/events/Events.hpp"
 
 namespace billing::psps::payplace
 {
