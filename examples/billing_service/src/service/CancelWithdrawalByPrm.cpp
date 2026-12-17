@@ -1,4 +1,3 @@
-#include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"
@@ -34,12 +33,12 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const Withdrawa
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
-      return billing::withdrawals::cancelWithdrawal(tx,
-                                                    settings(),
-                                                    (*original.value)->id(),
-                                                    billing_api::TransactionType::WithdrawalCancelledByPrm,
-                                                    billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
-                                                    comment);
+      return cancelWithdrawal(tx,
+                              settings(),
+                              (*original.value)->id(),
+                              billing_api::TransactionType::WithdrawalCancelledByPrm,
+                              billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
+                              comment);
     });
 
   return cancelled.ok() ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(as400Or503(*cancelled.error));

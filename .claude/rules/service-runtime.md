@@ -39,6 +39,11 @@ the calls to other services, and the decision, in one place:
   they can't reach `this`: they take values only (models, strong types, rows already read, another
   service's answer, the time as a value) and return a value (a decision, rows to write, a journal entry).
   Never the service, the storage, a client or a clock. Each is unit-tested as a black box.
+- The shell's steps (a write in a transaction, a call to another service, a payout) are private `static`
+  members too, taking what they work with (the transaction, the storage, the settings, a client, the
+  providers' integrations), never the service. A step one operation uses is defined in that operation's
+  file; one several operations share in its own file, `src/service/<Step>.cpp` (billing's `ApproveLocked`,
+  `RequestRows`). A small pure helper is a public static member like the operation's decisions.
 - An operation with no decision (a read that answers what the storage gave) has no pure function: a
   forwarder adds nothing. One that decides more than once is several shell steps, each around its own
   pure function; when the I/O is a loop, the pure function returns the plan and the shell carries it out.

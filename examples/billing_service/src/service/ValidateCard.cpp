@@ -20,26 +20,6 @@
 // Today's POST /public/validate_card (validateCardNumber, DA:889-984): GumBallPay only, a 16-digit card. A
 // refusal answers 400, a database that failed 503.
 
-namespace
-{
-
-bool allDigits(const std::string_view text) noexcept
-{
-  return std::all_of(text.begin(),
-                     text.end(),
-                     [](const char character)
-                     {
-                       return character >= '0' && character <= '9';
-                     });
-}
-
-std::int64_t microsecondsSinceEpoch(const std::chrono::system_clock::time_point time) noexcept
-{
-  return std::chrono::duration_cast<std::chrono::microseconds>(time.time_since_epoch()).count();
-}
-
-} // namespace
-
 boxpp::ServiceResult<CardValidated> BillingService::validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept
 {
   if (const std::optional<boxpp::ServiceError> refused = cardValidationRefusal(validation))
@@ -117,4 +97,19 @@ CardValidated BillingService::cardValidatedOf(const CardValidation& validation,
 
   const std::chrono::system_clock::time_point at = first != cardsOldestFirst.end() ? first->created_at() : now;
   return billing::expectValid(CardValidatedValidator::create({.requested_at = microsecondsSinceEpoch(at)}), "CardValidated");
+}
+
+bool BillingService::allDigits(const std::string_view text) noexcept
+{
+  return std::all_of(text.begin(),
+                     text.end(),
+                     [](const char character)
+                     {
+                       return character >= '0' && character <= '9';
+                     });
+}
+
+std::int64_t BillingService::microsecondsSinceEpoch(const std::chrono::system_clock::time_point time) noexcept
+{
+  return std::chrono::duration_cast<std::chrono::microseconds>(time.time_since_epoch()).count();
 }

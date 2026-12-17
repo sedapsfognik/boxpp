@@ -39,10 +39,10 @@ client; what billing books there, and its events, are at-least-once calls (boxpp
 - `src/logic/` — pure code, no I/O: `core/`, `crypto/`, `money/` (amounts, fees), and the pure parts
   of each area (`deposits/` limits, `cashier/` hints, `transactions/` report and comments, `withdrawals/`
   rules, transitions and rows, `accounts/` card mask order, `payments/` rows).
-- `src/billing/` — what the service still delegates to (taking `BillingService&` or a transaction): `events/`
-  (written in the caller's transaction), `payments/`, `ledger/`, `money/Exchange`, `players/`, `deposits/`,
-  `withdrawals/`. Each moves into the operations' own files (`src/service/<Operation>.cpp`), their pure parts
-  into static members or `src/logic/`.
+- `src/billing/` — what the service and the providers both use: `events/` (written in the caller's transaction),
+  `payments/` (`Recorder`), `ledger/` (the ledger port and its requests), `money/Exchange`, `players/` (account_service),
+  `withdrawals/WithdrawalNotices` (Interkassa's poller writes them too). The operations' steps are private static members
+  of `BillingService` (`src/service/<Step>.cpp` when several share one).
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
 
 ## Building

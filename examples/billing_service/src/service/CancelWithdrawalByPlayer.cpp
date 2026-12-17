@@ -1,4 +1,3 @@
-#include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/WithdrawalTypes.hpp"
@@ -37,12 +36,12 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
         return latest;
       }
 
-      return billing::withdrawals::cancelWithdrawal(tx,
-                                                    settings(),
-                                                    latest.value->id(),
-                                                    billing_api::TransactionType::WithdrawalCancelledByPlayer,
-                                                    billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,
-                                                    std::string());
+      return cancelWithdrawal(tx,
+                              settings(),
+                              latest.value->id(),
+                              billing_api::TransactionType::WithdrawalCancelledByPlayer,
+                              billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,
+                              std::string());
     });
 
   return cancelled.ok() ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(as400Or503(*cancelled.error));
