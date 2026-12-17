@@ -1,15 +1,16 @@
 #pragma once
 
+#include "billing/players/PlayerDirectory.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
+#include "generated/cpp/models/settings/BillingSettings.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
+#include "psps/PspIntegration.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <optional>
 
 #include <boxpp/service/ServiceResult.hpp>
-
-class BillingService;
 
 namespace billing::withdrawals
 {
@@ -23,7 +24,9 @@ namespace billing::withdrawals
 /// approval back, the provider's rows included, as today; the caller delivers the postings after its
 /// commit. The Test provider's flags come from the approval's body.
 boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                                           const BillingService& billing,
+                                                           const PlayerDirectory& players,
+                                                           const BillingSettings& settings,
+                                                           const PspIntegrations& integrations,
                                                            const PaymentTransactionData& approval,
                                                            const PaymentTransactionData& original,
                                                            const WithdrawalRequest& request,

@@ -112,6 +112,8 @@ public:
   billing::money::Exchange& exchange() noexcept;
   /// The provider's integration; nullptr for a provider billing has none for (1-4, retired before it).
   billing::PspIntegration* integration(billing_api::PspId psp) const noexcept;
+  /// Every provider's integration, for the steps that dispatch to one (the withdrawal approvals).
+  const billing::PspIntegrations& integrations() const noexcept;
 
   // --- The player's (public server) --------------------------------------------------------------
 
@@ -325,7 +327,7 @@ private:
   billing::ledger::LedgerPort ledger_;
   billing::PlayerDirectory players_;
   billing::money::Exchange exchange_;
-  std::map<billing_api::PspId, std::unique_ptr<billing::PspIntegration>> integrations_;
+  billing::PspIntegrations integrations_;
 };
 
 #include "service/BillingService.tpp"

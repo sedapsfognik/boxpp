@@ -8,6 +8,8 @@
 #include "generated/cpp/models/core/WithdrawalContext.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -32,6 +34,9 @@ class PspIntegration
 public:
   virtual ~PspIntegration() noexcept = default;
 
+  /// The integration of `psp` among `integrations` (BillingService's, PspIntegrations), nullptr for a provider
+  /// billing has none for (1-4, retired before it).
+  static PspIntegration* find(const std::map<billing_api::PspId, std::unique_ptr<PspIntegration>>& integrations, billing_api::PspId psp) noexcept;
   virtual billing_api::PspId psp() const noexcept = 0;
 
   /// Starts a deposit after its DepositRequestedByPlayer row is committed (today's requestDeposit):
@@ -74,5 +79,9 @@ protected:
   /// A withdrawal webhook whose signature holds. Default: NotFound, the provider has no withdrawal webhook.
   virtual std::optional<boxpp::ServiceError> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
 };
+
+/// The providers' integrations by their PspId: BillingService holds them and hands them to the steps that
+/// dispatch to a provider (PspIntegration::find).
+using PspIntegrations = std::map<billing_api::PspId, std::unique_ptr<PspIntegration>>;
 
 } // namespace billing

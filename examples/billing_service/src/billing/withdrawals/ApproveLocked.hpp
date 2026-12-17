@@ -1,16 +1,17 @@
 #pragma once
 
+#include "billing/players/PlayerDirectory.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
 #include "generated/cpp/models/requests/WithdrawalApprove.hpp"
+#include "generated/cpp/models/settings/BillingSettings.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
+#include "psps/PspIntegration.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <optional>
 #include <string>
 
 #include <boxpp/service/ServiceResult.hpp>
-
-class BillingService;
 
 namespace billing::withdrawals
 {
@@ -22,15 +23,12 @@ namespace billing::withdrawals
 /// latest row's amount and fee, `response` as its response), then finalizeWithdrawalApproval. The caller
 /// delivers the postings after its commit.
 boxpp::ServiceResult<PspAnswer> approveLocked(BillingTx& tx,
-                                              const BillingService& billing,
+                                              const PlayerDirectory& players,
+                                              const BillingSettings& settings,
+                                              const PspIntegrations& integrations,
                                               const PaymentTransactionData& latest,
                                               const std::string& response,
                                               const std::optional<bool>& failFundsConversion,
                                               const std::optional<bool>& failWithdrawalPreparation) noexcept;
-
-/// PRM approves a withdrawal (today's approveWithdrawalByPrmV2, WithdrawalAPI.cpp:1688-1804): the
-/// approver's IP rule, the payment locked, approveLocked with the plain comment as the response, the
-/// postings delivered; the provider's answer.
-boxpp::ServiceResult<PspAnswer> approveWithdrawal(const BillingService& billing, const WithdrawalApprove& request) noexcept;
 
 } // namespace billing::withdrawals

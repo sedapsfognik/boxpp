@@ -6,6 +6,12 @@
 namespace billing
 {
 
+PspIntegration* PspIntegration::find(const PspIntegrations& integrations, const billing_api::PspId psp) noexcept
+{
+  const auto found = integrations.find(psp);
+  return found == integrations.end() ? nullptr : found->second.get();
+}
+
 boxpp::ServiceResult<DepositStarted> PspIntegration::requestDeposit(const DepositContext& /*context*/) noexcept
 {
   return boxpp::ServiceResult<DepositStarted>::ofError(badRequest(
