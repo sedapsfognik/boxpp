@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsAdminNotesPage.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // WebSocket server `admin` (ws://host:9003/admin), message NotesPage — an
 // AdminMessage with `type_id: const 1`. The admin family numbers its messages

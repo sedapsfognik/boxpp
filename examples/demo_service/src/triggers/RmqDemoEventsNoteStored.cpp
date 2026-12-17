@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoEventsNoteStored.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // Queue demo_events, message NoteStored — a DemoEvent with
 // `event: const note_stored`. Counts the stored notes in the `cache` Redis

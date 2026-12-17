@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/TgMainShowNote.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // Bot `main`, /note <public_id> — the ShowNote command. The argument is
 // validated as a uuid before this body runs; the note comes from the `notes`

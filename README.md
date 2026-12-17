@@ -1620,7 +1620,7 @@ declared resources and their accessors, the service's own settings, the routes. 
 `DemoService` on top of it, the one entry point to the business logic:
 
 ```cpp
-// src/DemoService.hpp — every operation the service can do
+// src/service/DemoService.hpp — every operation the service can do
 class DemoService final : public DemoServiceBase
 {
 public:

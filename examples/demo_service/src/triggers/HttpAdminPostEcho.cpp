@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminPostEcho.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // POST /echo on the `admin` HTTP server (port 9081), with a JSON body.
 // Declared in the spec as `http/admin/post/echo`, under the root

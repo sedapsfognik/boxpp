@@ -295,7 +295,7 @@ def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
 
 def base_class_name(spec: Dict) -> str:
     """The generated service class: `name: DemoService` → DemoServiceBase. The team writes
-    DemoService (src/DemoService.hpp), derived from it."""
+    DemoService (src/service/DemoService.hpp), derived from it."""
     return f"{spec['name']}Base"
 
 

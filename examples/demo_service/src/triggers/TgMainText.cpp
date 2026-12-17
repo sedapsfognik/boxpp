@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/TgMainText.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // Bot `main`, plain text (tgbot/main/text) — any message that is not a
 // command, parsed and validated as an EchoText (its one string field takes the

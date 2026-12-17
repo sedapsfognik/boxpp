@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpPublicGetNotesFeed.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // GET /notes/feed on the `public` HTTP server: every stored note, for a reader that can only put its key
 // in the URL (a feed reader, a link). Declared in the spec with `auth: key(query access_key)`: the

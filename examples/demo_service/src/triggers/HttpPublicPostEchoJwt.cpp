@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpPublicPostEchoJwt.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // POST /echo/jwt on the `public` HTTP server. Declared in the spec with `auth: jwt(bearer)`: the caller
 // sends a JWT as `authorization: Bearer <token>`; the generated endpoint header checks its HMAC-SHA512

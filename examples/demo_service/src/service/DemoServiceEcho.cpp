@@ -1,7 +1,7 @@
-#include "DemoService.hpp"
 #include "generated/cpp/models/EchoResponseValidator.hpp"
 #include "generated/cpp/models/HealthResponseValidator.hpp"
 #include "generated/cpp/models/rmq/EchoedValidator.hpp"
+#include "service/DemoService.hpp"
 
 #include <string>
 

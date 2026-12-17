@@ -1,4 +1,4 @@
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 #include "generated/cpp/models/storage/CounterData.hpp"
 

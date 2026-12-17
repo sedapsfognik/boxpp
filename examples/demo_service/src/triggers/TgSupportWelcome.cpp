@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/TgSupportWelcome.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 #include <boxpp/service/telegram/TgReplies.hpp>
 

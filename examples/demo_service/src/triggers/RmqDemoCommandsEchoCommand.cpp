@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsEchoCommand.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // Queue demo_commands (connection `bus`), message EchoCommand — a DemoCommand
 // with `type_id: const 1`. The queue is bound to demo.events / demo.commands.#

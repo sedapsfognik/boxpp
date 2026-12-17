@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/ChronDemoHeartbeat.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // Scheduled job. Declared in the spec as `chron/demo_heartbeat` with
 // `every: 1m` and `runOnStart: true`. The scheduler invokes this on its own

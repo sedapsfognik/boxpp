@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsAdminCreateNote.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // WebSocket server `admin`, message CreateNote — an AdminMessage with
 // `type_id: const 2`, carrying the note as a CreateNoteRequest. The WebSocket

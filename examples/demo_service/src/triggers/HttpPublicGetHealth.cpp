@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpPublicGetHealth.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // GET /health on the `public` HTTP server (port 9080), public (no `auth:`).
 // Declared in the spec as `http/public/get/health`: the server, method and path

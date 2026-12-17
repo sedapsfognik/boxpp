@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsPublicEcho.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // WebSocket server `public`, message Echo — a PublicMessage with
 // `type_id: const 1` (models/requests/Echo.yaml). Declared in the spec as

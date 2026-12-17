@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/TgMainSay.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // Bot `main`, /say <text…> — the Say command. Its one field is a string, so it
 // takes the rest of the line: "/say hello  there" gives "hello  there". The

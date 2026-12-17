@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpPublicPostEchoBearer.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // POST /echo/bearer on the `public` HTTP server. Declared in the spec with `auth: key(bearer)`: the
 // caller sends the public server's `api_key` as `authorization: Bearer <key>` (RFC 6750), checked by the

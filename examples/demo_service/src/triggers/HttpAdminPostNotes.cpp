@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminPostNotes.hpp"
 
-#include "DemoService.hpp"
+#include "service/DemoService.hpp"
 
 // POST /notes on the `admin` HTTP server — SQL storage, write side. Declared in
 // the spec as `http/admin/post/notes`, with `auth: key(header x-api-key)`; the body
