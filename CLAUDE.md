@@ -12,7 +12,7 @@ C++ models and a service skeleton; the runtime libraries run it.
 | `service/` | `boxpp::service` (C++20): lifecycle, HTTP (Pistache), WebSocket (Beast), RabbitMQ, Telegram, chron, MySQL/PostgreSQL/Redis; settings specs in `service/settings/`; Terraform modules in `service/infra/` |
 | `spec/types/` | boxpp's own derived types: `uuid`, `base64`, `timestamp`, `ms` |
 | `examples/demo_service/` | The reference service: every transport and both databases; its `CLAUDE.md` says how to build and run it |
-| `examples/ledger_service/` | A double-entry ledger on boxpp (the `src/ledger/` library, PostgreSQL, HTTP, RabbitMQ, chron). Builds standalone with its own Docker image; its `CLAUDE.md` says how |
+| `examples/ledger_service/` | A double-entry ledger on boxpp (`src/logic/` and `src/storage/` hold the ledger itself; PostgreSQL, HTTP, RabbitMQ, chron). Builds standalone with its own Docker image; its `CLAUDE.md` says how |
 | `README.md` | The human API tour. When it disagrees with the code, the code is right; fix the README |
 | `VISION.md` | A parked, outdated draft of a future README and the open follow-ups. Ideas, not the contract; never cite it as a decision |
 | `TODO.md` | Ideas the owner collects for later. Not decisions: an item becomes work only after its design is agreed |

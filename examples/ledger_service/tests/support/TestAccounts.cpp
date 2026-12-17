@@ -1,8 +1,8 @@
 #include "support/TestAccounts.hpp"
 
 #include "generated/cpp/enums/PspIdConversions.hpp"
-#include "ledger/operations/Accounts.hpp"
-#include "ledger/operations/chart/ShardCount.hpp"
+#include "logic/operations/Accounts.hpp"
+#include "logic/operations/chart/ShardCount.hpp"
 #include "support/TestValues.hpp"
 
 #include <string>

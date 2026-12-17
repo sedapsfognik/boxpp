@@ -1,7 +1,7 @@
 #include "support/PostgresLedgerTest.hpp"
 
-#include "ledger/operations/chart/StandardCatalog.hpp"
-#include "ledger/reconcile/Reconciler.hpp"
+#include "logic/operations/chart/StandardCatalog.hpp"
+#include "service/reconcile/Reconciler.hpp"
 #include "support/Fund.hpp"
 #include "support/PostgresSettings.hpp"
 #include "support/TestAccounts.hpp"

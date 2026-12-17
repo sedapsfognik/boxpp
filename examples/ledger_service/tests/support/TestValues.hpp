@@ -6,8 +6,8 @@
 // with strong<T>(raw). A value its type refuses is a bug in the test: it stops the test binary at
 // once, with the reason.
 
-#include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/Result.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/Result.hpp"
 
 #include <string>
 

@@ -4,7 +4,7 @@
 
 #include "JournalEntryLink.hpp"
 #include "generated/cpp/boxpp/StorageError.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 
 #include <cstdint>
 #include <map>

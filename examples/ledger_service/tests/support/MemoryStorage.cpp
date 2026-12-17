@@ -2,9 +2,9 @@
 
 #include "AccountDataValidator.hpp"
 #include "MoneyConfigSumDataValidator.hpp"
-#include "ledger/core/AsCents.hpp"
-#include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/ExpectValid.hpp"
+#include "logic/core/AsCents.hpp"
+#include "logic/core/CheckedArithmetic.hpp"
+#include "logic/core/ExpectValid.hpp"
 #include "support/MemoryRows.hpp"
 #include "support/MemoryTables.hpp"
 #include "support/MemoryTx.hpp"

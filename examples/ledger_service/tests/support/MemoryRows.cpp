@@ -4,7 +4,7 @@
 #include "CheckpointData.hpp"
 #include "JournalEntryData.hpp"
 #include "TransferData.hpp"
-#include "ledger/core/ExpectValid.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>

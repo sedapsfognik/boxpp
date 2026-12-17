@@ -1,8 +1,8 @@
 #include "support/PostgresTestDb.hpp"
 
 #include "generated/cpp/types/DbLockTimeout.hpp"
-#include "ledger/core/ExpectValid.hpp"
-#include "ledger/storage/RawSql.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "storage/RawSql.hpp"
 #include "support/ConnectTo.hpp"
 #include "support/PostgresSettings.hpp"
 #include "support/TestPool.hpp"

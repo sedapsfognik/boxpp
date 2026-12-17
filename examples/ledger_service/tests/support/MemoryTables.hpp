@@ -7,7 +7,7 @@
 #include "JournalEntryLink.hpp"
 #include "PostingData.hpp"
 #include "TransferData.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 
 #include <cstdint>
 #include <map>

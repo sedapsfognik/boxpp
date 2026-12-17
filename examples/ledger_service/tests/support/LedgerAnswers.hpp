@@ -6,8 +6,8 @@
 #include "AccountData.hpp"
 #include "PostingOutcome.hpp"
 #include "ReconcileReport.hpp"
-#include "ledger/core/Catalog.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/Catalog.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 
 #include <optional>
 #include <string>

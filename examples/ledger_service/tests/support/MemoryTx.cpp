@@ -6,8 +6,8 @@
 #include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "WrittenJournalEntryDataValidator.hpp"
-#include "ledger/core/AsCents.hpp"
-#include "ledger/core/ExpectValid.hpp"
+#include "logic/core/AsCents.hpp"
+#include "logic/core/ExpectValid.hpp"
 #include "support/MemoryRows.hpp"
 
 #include <algorithm>

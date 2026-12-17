@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/storage/PostgresStorage.hpp"
+#include "storage/PostgresStorage.hpp"
 
 #include <memory>
 #include <mutex>

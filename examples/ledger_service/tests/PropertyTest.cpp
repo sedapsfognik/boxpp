@@ -1,5 +1,5 @@
-#include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/IsClean.hpp"
+#include "logic/core/ProtocolTypes.hpp"
+#include "service/reconcile/IsClean.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/Scenario.hpp"

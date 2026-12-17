@@ -415,7 +415,7 @@ rmq/payments/payment_events/WithdrawalPaid:
 chron/reconcile:
   summary: "Re-check the ledger's invariants"
   description: >
-    Runs the reconciler (ledger/reconcile): every account's postings are
+    Runs the reconciler (service/reconcile): every account's postings are
     contiguous and sum to its balance, every entry balances, money is
     conserved per currency, rake points equal the rake, and so on (I1-I11). Incremental: it resumes from
     each account's last verified checkpoint. A violation is logged as an error.

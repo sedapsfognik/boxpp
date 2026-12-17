@@ -1,7 +1,7 @@
 #include "support/LoadRequests.hpp"
 
 #include "generated/cpp/enums/UpdateBalanceReasonConversions.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 #include "support/RequestJson.hpp"
 #include "support/TestMoney.hpp"
 

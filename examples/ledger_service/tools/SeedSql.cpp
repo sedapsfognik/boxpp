@@ -1,8 +1,8 @@
 // Writes the catalog rows into the ledger's migration, between its markers:
 //   ./ledger_seed_sql ../db/ledger/migrations/<the migration>.sql
 // (the enum catalogs from the YAML enums, the chart from ledger::chart::standardCatalog()).
-#include "ledger/operations/chart/ChartSql.hpp"
-#include "ledger/operations/chart/StandardCatalog.hpp"
+#include "logic/operations/chart/ChartSql.hpp"
+#include "logic/operations/chart/StandardCatalog.hpp"
 
 #include <cstdint>
 #include <fstream>

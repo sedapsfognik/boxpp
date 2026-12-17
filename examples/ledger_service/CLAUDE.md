@@ -3,12 +3,12 @@
 A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (postings), RabbitMQ
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
-`src/LedgerService.hpp` is the service class over the generated `LedgerServiceBase`, the one entry
+`src/service/LedgerService.hpp` is the service class over the generated `LedgerServiceBase`, the one entry
 point to the business logic: it holds the engine as members (built in its constructor from the `LedgerSettings` `main()` read — `boxpp::runService<LedgerService>`:
 the settings JSON is that one model, flat, its resources' keys `<name>_<kind>` from the generated `LedgerServiceSettingsBase`;
 `onInit()` only checks the chart against the database; no globals), has
-one method per operation (defined by area in `src/LedgerService<Area>.cpp`) and turns outcomes into
-Receipts and `boxpp::ServiceResult`s. The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
+one method per operation (defined by area in `src/service/LedgerService<Area>.cpp`) and turns outcomes into
+Receipts and `boxpp::ServiceResult`s. The code is under `src/` (`src/README.md`): `service/`, `triggers/`, `storage/` (the engine among it) and `logic/`; its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
 step when an endpoint or operation changes.
@@ -58,11 +58,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   operations, owner/ref/link types, money types, currencies, reasons and posting results are
   `protocol/spec/enums/*.yaml` (a storage fault is boxpp's `StorageErrorType`); the ledger library includes the generated headers and
   never defines its own enum or numeric constant for them. A new account type or operation is a YAML
-  value first, then the chart's description of it (`src/ledger/operations/chart/StandardCatalog.cpp`).
+  value first, then the chart's description of it (`src/logic/operations/chart/StandardCatalog.cpp`).
 - **Nothing in the ledger throws.** Operations that can refuse return `Result<JournalEntrySpec>`,
   postings a `PostingOutcome`, reads and the storage a `boxpp::StorageResult` (boxpp's, with its `StorageErrorType`); sqlpp11's
   exceptions are caught at one boundary, boxpp's `boxpp::guardedPostgres` (every query of
-  `ledger/storage/` runs inside it) and,
+  `storage/` runs inside it) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
   behaviour: checked access (`<boxpp/CheckedAccess.hpp>`), overflow-checked sums. The repository's C++
   rules (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement
@@ -94,10 +94,10 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   storage rows all inherit it; a layer never narrows late what its parent could have said.
 - **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
   least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Operations that add, negate or
-  scale request amounts use `ledger/core/CheckedArithmetic.hpp` and refuse an overflow as Invalid.
+  scale request amounts use `logic/core/CheckedArithmetic.hpp` and refuse an overflow as Invalid.
 - **Every amount the ledger computes is a `Cents`**: balances, sums, what a planner moves. Arithmetic
   on strong numbers gives the plain `int64` (boxpp's rule), and `asCents(...)`
-  (`ledger/core/AsCents.hpp`) types the result again; it also widens a `PositiveCents`,
+  (`logic/core/AsCents.hpp`) types the result again; it also widens a `PositiveCents`,
   `CentsOrZero` or `NonZeroCents`. No alias for a raw amount; a plain `std::int64_t` only for what
   isn't money (participation weights, the rake-points ratio) and at the database boundary.
 - **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
@@ -105,7 +105,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   posting depends on is checked inside that transaction, never read before it: an entry that acts
   on other entries (a rollback's targets) declares them in `acts_on`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
-- **Everything the ledger passes is a generated model or strong type** (`ledger/core/ProtocolTypes.hpp` names
+- **Everything the ledger passes is a generated model or strong type** (`logic/core/ProtocolTypes.hpp` names
   them). An operation takes only its validated request (`deposit::approved(const
   DepositApproved&)`): the reason, actor and comment come from the request (the operation's own
   reason where it has none), the posting service from the engine's `LedgerOptions`. The engine
@@ -125,7 +125,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   returns a `Result`: a transfer of a computed `Cents` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
   parts so it can't, where possible), and the journal entry (`journalEntrySpec(...)`). The builders are
-  `ledger/operations/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and
+  `logic/operations/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and
   `JournalEntries.hpp`.
 - **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
   it, return its error when it failed, then go on; never build several and collect them afterwards
@@ -139,15 +139,15 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
   after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
   `pspClearingAccount(provider, moneyConfig, transactionId)`), one per type, all in
-  `ledger/operations/Accounts.hpp`, and operations name accounts only through them; a sharded
+  `logic/operations/Accounts.hpp`, and operations name accounts only through them; a sharded
   account's builder takes what its shard comes from (the transaction, the round, the hand) and
   picks the shard itself: no caller computes or passes a shard, and no helper wraps a builder; links likewise
-  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/operations/Links.hpp`.
+  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `logic/operations/Links.hpp`.
 - **The storage is the ledger's one door to its data** (`../../.claude/rules/service-runtime.md`,
-  "Storage"): `ledger/engine/Storage.hpp` (`StorageReader` + `begin()`) and `StorageTx.hpp`, implemented
-  by `ledger/storage/PostgresStorage` (and, for the differential tests only, `tests/support/MemoryStorage`). Every read or write, the startup catalog
-  check included, is a member of both; nothing outside `ledger/storage/` touches SQL or a connection.
-- **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
+  "Storage"): `storage/engine/Storage.hpp` (`StorageReader` + `begin()`) and `StorageTx.hpp`, implemented
+  by `storage/PostgresStorage` (and, for the differential tests only, `tests/support/MemoryStorage`). Every read or write, the startup catalog
+  check included, is a member of both; nothing outside `storage/` touches SQL or a connection.
+- **The storage hands out validated models, never raw values.** `storage/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
   `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it
   writes. There is no hand-written row struct and nothing converts between the engine and a
@@ -165,7 +165,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   journal entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
   a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
   answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
-- **Postings go through operations** (`src/ledger/operations/`), never ad-hoc `JournalEntrySpec`s in a
+- **Postings go through operations** (`src/logic/operations/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.
 - **Every posting has an idempotency key**, from the caller or the operation (payments: transaction

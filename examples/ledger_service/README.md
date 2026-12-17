@@ -31,8 +31,8 @@ domain — money — carried by boxpp end to end.
 | `protocol/spec/service/LedgerService.yaml` | The service: resources and every endpoint — the contract, read top to bottom |
 | `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/<Endpoint>.cpp` | One handler per endpoint: one call of the service, its answer (auth, validation, JSON, logging are boxpp's) |
-| `src/LedgerService.hpp` | The service class (over the generated `LedgerServiceBase`), the one entry point to the business logic: one method per operation, the engine built over boxpp's PostgreSQL pools in its constructor (`onInit()` checks the chart against the database before anything is served), outcomes as Receipts / `boxpp::ServiceResult`s; its methods by area in `src/LedgerService<Area>.cpp` |
-| `src/ledger/` | The ledger library: engine, chart, operations, reconciliation, PostgreSQL storage — [its README](src/ledger/README.md) |
+| `src/service/LedgerService.hpp` | The service class (over the generated `LedgerServiceBase`), the one entry point to the business logic: one method per operation, the engine built over boxpp's PostgreSQL pools in its constructor (`onInit()` checks the chart against the database before anything is served), outcomes as Receipts / `boxpp::ServiceResult`s; its methods by area in `src/service/LedgerService<Area>.cpp` |
+| `src/` | `service/` (LedgerService, reconciliation), `triggers/` (one handler per endpoint), `storage/` (the engine and PostgreSQL), `logic/` (core, chart, operations) — [its README](src/README.md) |
 | `tests/` | The ledger's tests (`ledger_tests`), their helpers in `tests/support/` |
 | `tools/SeedSql.cpp` | `ledger_seed_sql`: writes the catalog rows into the migration |
 | `db/ledger/` | dbmate migrations and the committed schema snapshot the storage's sqlpp11 tables are generated from |
@@ -136,6 +136,6 @@ service posts each item's operation (`deposit::approved(request)`) and answers i
 - **A new endpoint**: add its key to `LedgerService.yaml`, its models under `protocol/spec`, its method
   on `LedgerService`, and `src/<EndpointHeader>.cpp` with the handler macro calling it. The build
   generates the rest.
-- **A new posting rule**: an operation in `src/ledger/operations/<module>/<LedgerOperation>.cpp`, with its test in `tests/`.
+- **A new posting rule**: an operation in `src/logic/operations/<module>/<LedgerOperation>.cpp`, with its test in `tests/`.
 - **A schema change**: a new file in `db/ledger/migrations` (`tools/boxpp db new examples/ledger_service ledger <name>`),
   then `tools/boxpp db snapshot examples/ledger_service` and commit `schema.sql` with it.

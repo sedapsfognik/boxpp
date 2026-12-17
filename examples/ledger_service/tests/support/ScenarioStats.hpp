@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 
 #include <cstdint>
 #include <map>

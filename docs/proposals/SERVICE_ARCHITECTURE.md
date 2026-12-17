@@ -42,7 +42,7 @@ The spec generates `<Name>Base : boxpp::BaseService` (today's generated `<Name>`
 resources, the typed settings, the clients, the routes. The team writes one class on top of it:
 
 ```cpp
-// src/LedgerService.hpp — the ledger's business logic: every operation, one entry point.
+// src/service/LedgerService.hpp — the ledger's business logic: every operation, one entry point.
 class LedgerService final : public LedgerServiceBase
 {
 public:

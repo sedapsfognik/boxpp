@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/ExpectValid.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <boxpp/Fatal.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>

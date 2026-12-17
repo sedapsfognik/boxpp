@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/storage/PostgresStorage.hpp"
+#include "storage/PostgresStorage.hpp"
 #include "support/CreatedTestDb.hpp"
 #include "support/TestConnection.hpp"
 
