@@ -1,7 +1,22 @@
+#include "logic/operations/Accounts.hpp"
+#include "logic/operations/poker/DrainAndClose.hpp"
 #include "logic/operations/poker/PokerOperations.hpp"
 #include "service/LedgerService.hpp"
 
 Receipt LedgerService::pokerWaitlistReturned(const PokerWaitlistReturned& request) noexcept
 {
-  return receiptOfPosting(ledger::operations::poker::waitlistReturned(request));
+  return receiptOfPosting(planPokerWaitlistReturned(request));
+}
+
+ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerWaitlistReturned(const PokerWaitlistReturned& request) noexcept
+{
+  const Account waitlistAccount  = ledger::operations::playerInWaitlistAccount(request.player_id(), request.money_config(), request.waitlist_entry_id());
+  const Account availableAccount = ledger::operations::playerAvailableAccount(request.player_id(), request.money_config());
+  return ledger::operations::poker::drainAndClose(ledger::LedgerOperation::PokerWaitlistReturned,
+                                                  ledger::UpdateBalanceReason::WaitlistReturn,
+                                                  request.idempotency_key(),
+                                                  {},
+                                                  waitlistAccount,
+                                                  availableAccount,
+                                                  "waitlist entry");
 }

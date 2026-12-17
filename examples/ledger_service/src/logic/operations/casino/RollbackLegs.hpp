@@ -1,7 +1,7 @@
 #pragma once
 
 // The aggregator cancels earlier callbacks (bets, wins) of a round: their money goes back the other
-// way in one entry (casino::rolledBack). One leg (RolledBack) per transfer a target made between a
+// way in one entry (LedgerService::planCasinoRolledBack). One leg (RolledBack) per transfer a target made between a
 // player-side account and the aggregator.
 
 #include "Account.hpp"

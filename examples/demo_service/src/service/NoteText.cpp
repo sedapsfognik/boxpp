@@ -4,7 +4,11 @@
 
 std::string DemoService::noteText(const boxpp::Uuid& publicId) noexcept
 {
-  const boxpp::ServiceResult<Note> found = findNote(publicId);
+  return noteTextOf(findNote(publicId));
+}
+
+std::string DemoService::noteTextOf(const boxpp::ServiceResult<Note>& found) noexcept
+{
   if (!found.value)
   {
     return found.error ? "Could not show the note: " + found.error->message() : std::string("Could not show the note");

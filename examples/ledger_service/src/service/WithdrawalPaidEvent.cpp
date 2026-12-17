@@ -7,5 +7,5 @@
 
 boxpp::ServiceResult<EntryPosted> LedgerService::withdrawalPaidEvent(const WithdrawalPaid& event) noexcept
 {
-  return entryPostedOf(engine().post(ledger::operations::withdrawal::paid(event)), event.transaction_id().value() + ":withdrawal_paid");
+  return entryPostedOf(engine().post(planWithdrawalPaid(event)), event.transaction_id().value() + ":withdrawal_paid");
 }

@@ -9,12 +9,6 @@
 namespace ledger::operations::balance
 {
 
-Result<JournalEntrySpec> opened(const BalanceOpened& request) noexcept
-{
-  return opened(
-    playerAvailableAccount(request.player_id(), moneyConfigOf(request.funds())), request.funds().amount(), request.reason_id(), request.idempotency_key());
-}
-
 Result<JournalEntrySpec>
 opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key) noexcept
 {

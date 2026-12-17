@@ -193,6 +193,6 @@ changes boxpp's documented targets, so it's a decision of its own.
 | To… | Change |
 | --- | --- |
 | Add an endpoint | `LedgerService.yaml` + its models + `src/<Endpoint>.cpp` |
-| Add or change a posting rule | `src/logic/operations/<module>/<LedgerOperation>.cpp`, with a test in `tests/` |
+| Add or change a posting rule | `src/service/<LedgerOperation>.cpp` (`LedgerService::plan<LedgerOperation>`), with a test in `tests/` |
 | Change the schema | a new migration in `db/ledger/migrations`, then `tools/boxpp db snapshot examples/ledger_service` |
 | Change the chart | `src/logic/operations/chart/StandardCatalog.cpp`, then regenerate the seed and the protocol enums (see `src/README.md`) |

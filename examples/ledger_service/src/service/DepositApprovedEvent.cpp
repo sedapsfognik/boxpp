@@ -7,5 +7,5 @@
 
 boxpp::ServiceResult<EntryPosted> LedgerService::depositApprovedEvent(const DepositApproved& event) noexcept
 {
-  return entryPostedOf(engine().post(ledger::operations::deposit::approved(event)), event.transaction_id().value() + ":deposit_approved");
+  return entryPostedOf(engine().post(planDepositApproved(event)), event.transaction_id().value() + ":deposit_approved");
 }

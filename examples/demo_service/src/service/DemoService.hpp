@@ -68,8 +68,13 @@ public:
 
   // The note with this public id as a line of text, or why there is none.
   std::string noteText(const boxpp::Uuid& publicId) noexcept;
+  /// The note as the bot shows it, or why it can't (NoteText.cpp; pure).
+  static std::string noteTextOf(const boxpp::ServiceResult<Note>& found) noexcept;
   // The newest `limit` notes, one per line, or why there are none.
   std::string latestNotesText(std::uint32_t limit) noexcept;
+  /// The latest notes as the bot lists them, "No notes yet." for none, or why they can't be read
+  /// (LatestNotesText.cpp; pure).
+  static std::string latestNotesTextOf(const boxpp::ServiceResult<NoteList>& notes) noexcept;
 
 protected:
   bool onInit() noexcept override;

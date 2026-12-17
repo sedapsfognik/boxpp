@@ -24,6 +24,7 @@
 #include "logic/operations/casino/CasinoOperations.hpp"
 #include "logic/operations/payments/PaymentsOperations.hpp"
 #include "logic/operations/poker/PokerOperations.hpp"
+#include "service/LedgerService.hpp"
 #include "service/reconcile/IsClean.hpp"
 #include "storage/engine/Ledger.hpp"
 #include "storage/engine/StorageReader.hpp"
@@ -123,13 +124,14 @@ rollbackOf(const MemoryLedger& memoryLedger, const std::string& roundId, const s
 {
   const std::vector<JournalEntryData> entries = memoryLedger.journalEntriesByLink(aggregatorTxLink(test::strong<ExternalRefId>(target)));
   const JournalEntryData* const entry         = test::modelAt(entries, 0);
-  return casino::rolledBack(test::request<CasinoRolledBackValidator>(daveRound(roundId, callbackId, UpdateBalanceReason::CasinoRollback) +
-                                                                     R"(,"money_config":)" + kEurConfig + R"(,"target_tx_ids":[")" + target + R"("]})"),
-                            {test::make<RolledBackValidator>({
-                              .type_id   = AccountType::PlayerAvailable,
-                              .to_player = test::strong<NonZeroCents>(-300),
-                            })},
-                            entry ? std::vector<JournalEntryId>{entry->id()} : std::vector<JournalEntryId>{});
+  return LedgerService::planCasinoRolledBack(test::request<CasinoRolledBackValidator>(daveRound(roundId, callbackId, UpdateBalanceReason::CasinoRollback) +
+                                                                                      R"(,"money_config":)" + kEurConfig + R"(,"target_tx_ids":[")" + target +
+                                                                                      R"("]})"),
+                                             {test::make<RolledBackValidator>({
+                                               .type_id   = AccountType::PlayerAvailable,
+                                               .to_player = test::strong<NonZeroCents>(-300),
+                                             })},
+                                             entry ? std::vector<JournalEntryId>{entry->id()} : std::vector<JournalEntryId>{});
 }
 
 std::vector<Step> story() noexcept
@@ -138,37 +140,37 @@ std::vector<Step> story() noexcept
     {"deposit",
      [](const MemoryLedger&) noexcept
      {
-       return deposit::approved(test::request<DepositApprovedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(10000) +
-                                                                        R"(,"provider":1,"transaction_id":")" + kCarolDeposit + R"("})"));
+       return LedgerService::planDepositApproved(test::request<DepositApprovedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(10000) +
+                                                                                         R"(,"provider":1,"transaction_id":")" + kCarolDeposit + R"("})"));
      }},
     {"deposit Dave",
      [](const MemoryLedger&) noexcept
      {
-       return deposit::approved(test::request<DepositApprovedValidator>(playerJson(kDave) + R"(,"funds":)" + eur(10000) +
-                                                                        R"(,"provider":1,"transaction_id":")" + kDaveDeposit + R"("})"));
+       return LedgerService::planDepositApproved(test::request<DepositApprovedValidator>(playerJson(kDave) + R"(,"funds":)" + eur(10000) +
+                                                                                         R"(,"provider":1,"transaction_id":")" + kDaveDeposit + R"("})"));
      }},
     {"waitlist",
      [](const MemoryLedger&) noexcept
      {
-       return poker::waitlistReserved(
+       return LedgerService::planPokerWaitlistReserved(
          test::request<PokerWaitlistReservedValidator>(playerJson(kCarol) + R"(,"idempotency_key":"wl1","waitlist_entry_id":"e1","funds":)" + eur(5000) + "}"));
      }},
     {"seat",
      [](const MemoryLedger&) noexcept
      {
-       return poker::boughtIn(test::request<PokerBoughtInValidator>(
+       return LedgerService::planPokerBoughtIn(test::request<PokerBoughtInValidator>(
          playerJson(kCarol) + R"(,"idempotency_key":"seat1","reason_id":12,"table_id":"t1","funds":)" + eur(4000) + R"(,"waitlist_entry_id":"e1"})"));
      }},
     {"buy-in Dave",
      [](const MemoryLedger&) noexcept
      {
-       return poker::boughtIn(
+       return LedgerService::planPokerBoughtIn(
          test::request<PokerBoughtInValidator>(playerJson(kDave) + R"(,"idempotency_key":"bi2","reason_id":12,"table_id":"t1","funds":)" + eur(4000) + "}"));
      }},
     {"hand",
      [](const MemoryLedger&) noexcept
      {
-       return poker::handNetsSettled(test::request<PokerHandNetsSettledValidator>(
+       return LedgerService::planPokerHandNetsSettled(test::request<PokerHandNetsSettledValidator>(
          R"({"idempotency_key":"hand:t1:h1","table_id":"t1","hand_id":"h1","rake":)" + eur(50) + R"(,"players":[)" + playerJson(kCarol) + R"(,"net":)" +
          eur(1450) + R"(,"participation":1,"left_table":false},)" + playerJson(kDave) + R"(,"net":)" + eur(-1500) +
          R"(,"participation":1,"left_table":false}],"reason_id":16})"));
@@ -176,13 +178,13 @@ std::vector<Step> story() noexcept
     {"cashout",
      [](const MemoryLedger&) noexcept
      {
-       return poker::cashedOut(test::request<PokerCashedOutValidator>(
+       return LedgerService::planPokerCashedOut(test::request<PokerCashedOutValidator>(
          playerJson(kCarol) + R"(,"idempotency_key":"co1","reason_id":15,"table_id":"t1","money_config":)" + kEurConfig + "}"));
      }},
     {"bet",
      [](const MemoryLedger&) noexcept
      {
-       return casino::betPlaced(
+       return LedgerService::planCasinoBetPlaced(
          test::request<CasinoBetPlacedValidator>(daveRound("r1", "b1", UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}"));
      }},
     {"rollback",
@@ -193,28 +195,28 @@ std::vector<Step> story() noexcept
     {"reserve",
      [](const MemoryLedger&) noexcept
      {
-       return casino::depositReserved(
+       return LedgerService::planCasinoDepositReserved(
          test::request<CasinoDepositReservedValidator>(playerJson(kDave) + R"(,"deposit_id":")" + kDaveDeposit + R"(","funds":)" + eur(2000) + "}"));
      }},
     {"activate",
      [](const MemoryLedger&) noexcept
      {
-       return casino::bonusActivated(test::request<CasinoBonusActivatedValidator>(playerJson(kDave) + R"(,"bonus_id":"bonus-1","deposit_id":")" + kDaveDeposit +
-                                                                                  R"(","money_config":)" + kEurConfig + R"(,"cashout_cap":)" + eur(10000) +
-                                                                                  "}"));
+       return LedgerService::planCasinoBonusActivated(
+         test::request<CasinoBonusActivatedValidator>(playerJson(kDave) + R"(,"bonus_id":"bonus-1","deposit_id":")" + kDaveDeposit + R"(","money_config":)" +
+                                                      kEurConfig + R"(,"cashout_cap":)" + eur(10000) + "}"));
      }},
     {"settle",
      [](const MemoryLedger&) noexcept
      {
-       return casino::bonusSettled(test::request<CasinoBonusSettledValidator>(
+       return LedgerService::planCasinoBonusSettled(test::request<CasinoBonusSettledValidator>(
          playerJson(kDave) + R"(,"bonus_id":"bonus-1","campaign_id":"welcome","settlement_id":"bonus-1","bonus_balance":)" + eur(500) +
          R"(,"completed":true})"));
      }},
     {"withdraw",
      [](const MemoryLedger&) noexcept
      {
-       return withdrawal::requested(test::request<WithdrawalRequestedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(1000) +
-                                                                                R"(,"provider":1,"transaction_id":")" + kCarolWithdrawal + R"("})"));
+       return LedgerService::planWithdrawalRequested(test::request<WithdrawalRequestedValidator>(
+         playerJson(kCarol) + R"(,"funds":)" + eur(1000) + R"(,"provider":1,"transaction_id":")" + kCarolWithdrawal + R"("})"));
      }},
   };
 }
@@ -287,7 +289,7 @@ namespace
 // Dave's bet of 300 by callback `callbackId`, in round "r-<callbackId>".
 PostingOutcome stake(MemoryLedger& memoryLedger, const std::string& callbackId) noexcept
 {
-  return memoryLedger.ledger.post(casino::betPlaced(
+  return memoryLedger.ledger.post(LedgerService::planCasinoBetPlaced(
     test::request<CasinoBetPlacedValidator>(daveRound("r-" + callbackId, callbackId, UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}")));
 }
 

@@ -20,7 +20,7 @@ the words and the change to the rows — not the C++.
 2. **Spec.** The YAML follows the words: enums (`protocol/spec/enums`), request models
    (`protocol/spec/models`), the endpoint (`protocol/spec/service/LedgerService.yaml`). The code that
    is generated from it (models, validation, routing, clients) needs no writing.
-3. **Rule.** The operation (`src/logic/operations/<area>/<Operation>.cpp`) and, if the flows
+3. **Rule.** The operation (`src/service/<Operation>.cpp`: `LedgerService::plan<Operation>`, beside the method that posts it) and, if the flows
    or an account type change, the chart (`src/logic/operations/chart/StandardCatalog.cpp`).
 4. **Tests.** The operation's test (`tests/<Area>Test.cpp`); a new operation also joins the
    random operation stream (`tests/support/Scenario.cpp`), so the property and differential

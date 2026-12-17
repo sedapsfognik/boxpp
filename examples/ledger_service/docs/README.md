@@ -79,5 +79,5 @@ write-off on the payments page writes off a debt a casino rollback created.
 | What each account type is (owner, ref, may it go negative) and which flows each operation may post | `src/logic/operations/chart/StandardCatalog.cpp` | [The catalogue](2-catalogue.md#account-types), each operation's "Allowed flows" |
 | Requests, answers, amounts | `protocol/spec/models`, `protocol/spec/types` | each operation's "Request", [the API](4-api.md) |
 | Endpoints, queues, the schedule | `protocol/spec/service/LedgerService.yaml` | [the API](4-api.md) |
-| The posting rules (who pays whom, how much) | `src/logic/operations/<area>/<Operation>.cpp` | each operation's "Rules" |
+| The posting rules (who pays whom, how much) | `src/service/<Operation>.cpp` (`LedgerService::plan<Operation>`) | each operation's "Rules" |
 | Tables | `db/ledger/schema.sql` (from `db/ledger/migrations`) | [How the ledger works](1-how-the-ledger-works.md#the-tables) |

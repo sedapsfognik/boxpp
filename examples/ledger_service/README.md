@@ -136,6 +136,6 @@ service posts each item's operation (`deposit::approved(request)`) and answers i
 - **A new endpoint**: add its key to `LedgerService.yaml`, its models under `protocol/spec`, its method
   on `LedgerService`, and `src/<EndpointHeader>.cpp` with the handler macro calling it. The build
   generates the rest.
-- **A new posting rule**: an operation in `src/logic/operations/<module>/<LedgerOperation>.cpp`, with its test in `tests/`.
+- **A new posting rule**: an operation in `src/service/<LedgerOperation>.cpp` (`LedgerService::plan<LedgerOperation>`, a pure static member beside the method that posts it), with its test in `tests/`.
 - **A schema change**: a new file in `db/ledger/migrations` (`tools/boxpp db new examples/ledger_service ledger <name>`),
   then `tools/boxpp db snapshot examples/ledger_service` and commit `schema.sql` with it.
