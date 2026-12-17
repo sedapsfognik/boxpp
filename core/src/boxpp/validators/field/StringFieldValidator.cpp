@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <exception>
+#include <map>
 #include <sstream>
 
 #include <boost/regex.hpp>
@@ -41,17 +42,30 @@ bool matches(const std::string& value, const boost::regex& pattern, bool& failed
   }
 }
 
-} // namespace
-
-struct StringFieldValidator::CompiledPattern
+// The pattern compiled, from this thread's cache, compiling it the first time; null when it
+// doesn't compile (which isn't cached). Per thread, so no lock: a server's threads are few and
+// long-lived, and each compiles a pattern once.
+std::shared_ptr<const boost::regex> compiledPattern(const std::string& regexPattern) noexcept
 {
-  boost::regex regex;
-};
+  thread_local std::map<std::string, std::shared_ptr<const boost::regex>> compiled;
+  if (const auto found = compiled.find(regexPattern); found != compiled.end())
+  {
+    return found->second;
+  }
 
-// Defined here, where CompiledPattern is complete.
-StringFieldValidator::~StringFieldValidator() noexcept                                 = default;
-StringFieldValidator::StringFieldValidator(StringFieldValidator&&) noexcept            = default;
-StringFieldValidator& StringFieldValidator::operator=(StringFieldValidator&&) noexcept = default;
+  try // nothrow: Boost.Regex
+  {
+    const std::shared_ptr<const boost::regex> pattern = std::make_shared<const boost::regex>(regexPattern, boost::regex::ECMAScript);
+    compiled.emplace(regexPattern, pattern);
+    return pattern;
+  }
+  catch (const boost::regex_error&)
+  {
+    return nullptr;
+  }
+}
+
+} // namespace
 
 StringFieldValidator::StringFieldValidator(const std::string& fieldName,
                                            std::optional<std::string> regexPattern,
@@ -75,15 +89,13 @@ StringFieldValidator::StringFieldValidator(const std::string& fieldName,
 
 bool StringFieldValidator::setPattern(const std::string& regexPattern) noexcept
 {
-  try // nothrow: Boost.Regex
-  {
-    regex_ = std::make_unique<CompiledPattern>(CompiledPattern{boost::regex(regexPattern, boost::regex::ECMAScript)});
-  }
-  catch (const boost::regex_error&)
+  std::shared_ptr<const boost::regex> compiled = compiledPattern(regexPattern);
+  if (!compiled)
   {
     return false;
   }
 
+  regex_   = std::move(compiled);
   pattern_ = regexPattern;
   return true;
 }
@@ -176,7 +188,7 @@ std::optional<std::string> StringFieldValidator::validate(const DataReader& adap
   if (pattern_ && regex_)
   {
     bool boxppRegexFailed = false;
-    if (!matches(v, regex_->regex, boxppRegexFailed))
+    if (!matches(v, *regex_, boxppRegexFailed))
     {
       std::ostringstream message;
       if (boxppRegexFailed)
@@ -229,7 +241,7 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
   if (pattern_ && regex_)
   {
     bool boxppRegexFailed = false;
-    if (!matches(value, regex_->regex, boxppRegexFailed))
+    if (!matches(value, *regex_, boxppRegexFailed))
     {
       std::ostringstream message;
       if (boxppRegexFailed)

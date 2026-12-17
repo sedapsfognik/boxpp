@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -6,10 +7,45 @@
 #include <stdexcept>
 
 #include <boxpp/service/rmq/RmqClient.hpp>
+#include <event2/util.h>
 #include <spdlog/spdlog.h>
+#include <sys/socket.h>
 
 namespace boxpp
 {
+
+namespace
+{
+
+// libevent's callback for the wake socket's read end: reads what wake() wrote, so the loop can sleep again.
+void drainWake(const evutil_socket_t socket, const short events, void* argument) noexcept
+{
+  static_cast<void>(events);
+  static_cast<void>(argument);
+  std::array<char, 64> bytes{};
+  while (recv(socket, bytes.data(), bytes.size(), 0) > 0)
+  {
+  }
+}
+
+// libevent's callback for the loop_pause timer: firing is all it is for (it ends the loop's sleep).
+void tick(const evutil_socket_t socket, const short events, void* argument) noexcept
+{
+  static_cast<void>(socket);
+  static_cast<void>(events);
+  static_cast<void>(argument);
+}
+
+void freeEvent(struct event*& event) noexcept
+{
+  if (event)
+  {
+    event_free(event);
+    event = nullptr;
+  }
+}
+
+} // namespace
 
 RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
   : name_(std::move(name))
@@ -18,6 +54,9 @@ RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
   , connected_(false)
   , channelOpen_(false)
   , running_(false)
+  , wakeSockets_({-1, -1})
+  , wakeEvent_(nullptr)
+  , tickEvent_(nullptr)
   , channelGeneration_(0)
   , reconnectBackoff_(settings_->reconnect_first_backoff())
   , reconnectAttempts_(0)
@@ -47,6 +86,12 @@ bool RmqClient::connect() noexcept
     if (!eventBase_)
     {
       spdlog::error("Failed to create event base");
+      return false;
+    }
+
+    if (!openWake())
+    {
+      spdlog::error("[rmq] '{}': the event loop's wake-up couldn't be made", name_);
       return false;
     }
 
@@ -257,6 +302,7 @@ void RmqClient::disconnect() noexcept
     }
 
     handler_.reset();
+    closeWake();
 
     if (eventBase_)
     {
@@ -473,7 +519,7 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
     pending_.push_back(pending);
   }
 
-  wake_.notify_one();
+  wake();
   if (taken.wait_for(settings_->publish_timeout()) != std::future_status::ready)
   {
     spdlog::error("[rmq] '{}': no confirm of a publish to '{}' within {} ms", name_, exchange, settings_->publish_timeout().count());
@@ -698,12 +744,7 @@ void RmqClient::stop() noexcept
   }
 
   running_ = false;
-  wake_.notify_one();
-  if (eventBase_)
-  {
-    event_base_loopbreak(eventBase_);
-  }
-
+  wake();
   loopThread_.join();
   failPendingPublishes();
   failUnconfirmed();
@@ -740,27 +781,77 @@ void RmqClient::eventLoop() noexcept
     }
 
     runPendingPublishes();
-    event_base_loop(eventBase_, EVLOOP_NONBLOCK);
 
-    std::unique_lock<std::mutex> lock(pendingMutex_);
-    wake_.wait_for(lock,
-                   settings_->loop_pause(),
-                   [this]()
-                   {
-                     return !pending_.empty() || !running_;
-                   });
+    // Sleeps until the socket, wake() or the loop_pause timer has something, and runs it. A publish
+    // handed before this call finds its byte on the wake socket, so it isn't missed.
+    event_base_loop(eventBase_, EVLOOP_ONCE);
   }
 
   spdlog::info("[rmq] '{}' event loop stopped", name_);
 }
 
+bool RmqClient::openWake() noexcept
+{
+  if (evutil_socketpair(AF_UNIX, SOCK_STREAM, 0, wakeSockets_.data()) != 0)
+  {
+    return false;
+  }
+
+  evutil_make_socket_nonblocking(wakeSockets_.at(0));
+  evutil_make_socket_nonblocking(wakeSockets_.at(1));
+  wakeEvent_ = event_new(eventBase_, wakeSockets_.at(0), EV_READ | EV_PERSIST, drainWake, nullptr);
+  tickEvent_ = event_new(eventBase_, -1, EV_PERSIST, tick, nullptr);
+  if (!wakeEvent_ || !tickEvent_)
+  {
+    return false;
+  }
+
+  const std::int64_t pauseMs = settings_->loop_pause().count();
+  const timeval period{
+    .tv_sec  = static_cast<time_t>(pauseMs / 1000),
+    .tv_usec = static_cast<suseconds_t>((pauseMs % 1000) * 1000),
+  };
+  return event_add(wakeEvent_, nullptr) == 0 && event_add(tickEvent_, &period) == 0;
+}
+
+void RmqClient::closeWake() noexcept
+{
+  freeEvent(wakeEvent_);
+  freeEvent(tickEvent_);
+  for (evutil_socket_t& socket : wakeSockets_)
+  {
+    if (socket >= 0)
+    {
+      evutil_closesocket(socket);
+      socket = -1;
+    }
+  }
+}
+
+void RmqClient::wake() noexcept
+{
+  const evutil_socket_t socket = wakeSockets_.at(1);
+  if (socket < 0)
+  {
+    return;
+  }
+
+  const char byte = 1;
+  send(socket, &byte, 1, MSG_NOSIGNAL);
+}
+
 void RmqClient::runPendingPublishes() noexcept
 {
-  std::deque<std::shared_ptr<PendingPublish>> handed;
+  // Most turns hand nothing: no deque is made for them (an empty std::deque allocates).
+  std::unique_lock<std::mutex> lock(pendingMutex_);
+  if (pending_.empty())
   {
-    const std::lock_guard<std::mutex> lock(pendingMutex_);
-    handed.swap(pending_);
+    return;
   }
+
+  std::deque<std::shared_ptr<PendingPublish>> handed;
+  handed.swap(pending_);
+  lock.unlock();
 
   for (const std::shared_ptr<PendingPublish>& pending : handed)
   {

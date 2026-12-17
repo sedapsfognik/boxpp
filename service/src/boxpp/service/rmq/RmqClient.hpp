@@ -1,6 +1,7 @@
 #pragma once
 
 #include <amqpcpp.h>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -17,8 +18,6 @@
 #include <amqpcpp/libevent.h>
 #include <event2/event.h>
 #include <settings/RmqSettings.hpp>
-
-#include <condition_variable>
 
 namespace boxpp
 {
@@ -226,9 +225,19 @@ private:
     std::promise<bool> taken;
   };
 
-  // The event loop, run by loopThread_ until stop(): it runs the handed publishes, then
-  // AMQP-CPP's ready events, then waits (at most the settings' loop_pause) for the next publish.
+  // The event loop, run by loopThread_ until stop(): it runs the handed publishes, then sleeps in
+  // libevent until there is work: the socket has something for AMQP-CPP (a confirm, a delivery), a
+  // publish or stop() woke it (wake()), or the settings' loop_pause passed (a lost channel, a due
+  // reconnect). Nothing spins: an idle connection wakes once per loop_pause.
   void eventLoop() noexcept;
+
+  // The loop's wake-up: a socket pair whose read end and a loop_pause timer are events of the loop
+  // (connect()), and their teardown (disconnect()).
+  bool openWake() noexcept;
+  void closeWake() noexcept;
+
+  // Wakes the loop from any thread: one byte on the wake socket (a full socket is a wake-up pending already).
+  void wake() noexcept;
 
   // The publish itself, on the thread that may call AMQP-CPP: its delivery tag on the current
   // channel (what the broker's confirm names), or 0 when it wasn't sent.
@@ -280,10 +289,13 @@ private:
 
   std::deque<std::shared_ptr<PendingPublish>> pending_;
   std::mutex pendingMutex_;
-  std::condition_variable wake_;
 
-  // How long the loop waits for a publish before it looks at the socket again (the
-  // 10 ms the loop always slept between turns), and how long a publish waits for the loop.
+  // The wake-up (openWake()): wakeSockets_ is libevent's socket pair, the loop reading the first and
+  // wake() writing the second; -1 when closed.
+  std::array<evutil_socket_t, 2> wakeSockets_;
+  struct event* wakeEvent_;
+  struct event* tickEvent_;
+
   std::vector<ExchangeDeclaration> exchanges_;
   std::vector<QueueDeclaration> queues_;
   std::vector<QueueBinding> bindings_;
