@@ -60,10 +60,23 @@ Then each service's two stacks (`examples/ledger_service/infra/digitalocean/READ
 the services' GitHub workflows, which push to the registry named by the repository variable
 `DIGITALOCEAN_REGISTRY` (`boxpp`).
 
+All of it at once, the ledger and billing included, with the images built from a branch or tag:
+
+```sh
+DIGITALOCEAN_TOKEN=… examples/environment/digitalocean/recreate.sh develop
+```
+
+`recreate.sh` applies every stack in the order above and dispatches the image workflows as soon as the
+registry exists, so the images build while the cluster is made; it prints each step's time. From
+nothing it took 26 min 37 s on 2026-12-17 with the images after the cluster: the images (12 min) were the
+longest step, which this order takes off the critical path.
+
 Nodes count against the account's Droplet limit (`doctl account get`: 3 here), so `max_nodes` is 3.
 
 To remove everything: each service's k8s stack, then its cloud stack, then this folder's k8s and cloud
-stacks. Destroying the registry deletes its images.
+stacks (7 min). Destroy the k8s stacks while the cluster has nodes: with none, a namespace can't finish
+deleting (Kubernetes waits for every API, metrics-server's included) and the destroy times out.
+Destroying the registry deletes its images.
 
 **No VPC of its own.** The cluster runs in the region's default VPC, and each service's database joins it,
 behind a firewall that admits only the cluster. DigitalOcean keeps a region's default VPC and refuses to
