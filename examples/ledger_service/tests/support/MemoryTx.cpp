@@ -97,6 +97,7 @@ boxpp::StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account)
                                                   .seq           = expectValid(Seq::create(std::uint64_t{0}), "a new account's seq"),
                                                 }),
                                                 "a new account"));
+
   tables_.accountIds.insert_or_assign(account, id);
   undo_.push_back(
     [this, account, id]() noexcept
@@ -234,7 +235,8 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
                                                                                            .group_ref        = transfer.group_ref(),
                                                                                          }),
                                                                                          "a new transfer"));
-    const TransferId* const transferId                      = valueOf(insertedTransfer);
+
+    const TransferId* const transferId = valueOf(insertedTransfer);
     if (!transferId)
     {
       return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(insertedTransfer));
@@ -394,16 +396,18 @@ boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData&
     return boxpp::StorageResult<TransferId>::ofError(missingRow("journal entry", journalEntry.value()));
   }
 
-  const TransferId id             = nextIdOf(tables_.transfers);
-  const TransferData row          = expectValid(TransferDataValidator::create({
-                                                  .journal_entry_id = transfer.journal_entry_id(),
-                                                  .from_account_id  = transfer.from_account_id(),
-                                                  .to_account_id    = transfer.to_account_id(),
-                                                  .amount           = transfer.amount(),
-                                                  .group_ref        = transfer.group_ref(),
-                                                  .id               = id,
+  const TransferId id = nextIdOf(tables_.transfers);
+
+  const TransferData row = expectValid(TransferDataValidator::create({
+                                         .journal_entry_id = transfer.journal_entry_id(),
+                                         .from_account_id  = transfer.from_account_id(),
+                                         .to_account_id    = transfer.to_account_id(),
+                                         .amount           = transfer.amount(),
+                                         .group_ref        = transfer.group_ref(),
+                                         .id               = id,
                                        }),
                                        "a new transfer");
+
   JournalEntryData::Fields fields = stored->fields();
   fields.transfers.push_back(row);
   replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));

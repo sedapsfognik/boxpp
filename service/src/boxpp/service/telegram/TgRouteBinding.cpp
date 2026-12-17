@@ -32,7 +32,8 @@ void bindTgRoutes(BaseService& service, const std::vector<TgRoute>& routes) noex
 {
   for (const TgRoute& route : routes)
   {
-    const bool logMessages                = logsMessagesOf(service, route);
+    const bool logMessages = logsMessagesOf(service, route);
+
     TgBotClient::CommandCallback runRoute = [&service, route, logMessages](const TgMessage& message)
     {
       if (logMessages)

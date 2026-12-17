@@ -26,8 +26,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
   // TODO(billing): today a body without withdrawal_request_uuid answered 400 WithdrawalPreparationFailed
   // "has not identifier for transaction" and an empty one 400 NoRequestedTransactionsToApproveWithdrawalByPrm;
   // here boxpp refuses the body (400, no code). Today: WithdrawalAPI.cpp:1703-1712.
-  const boxpp::Uuid& uuid                    = request.withdrawal_request_uuid();
-  const std::string response                 = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::Uuid& uuid    = request.withdrawal_request_uuid();
+  const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
+
   const boxpp::ServiceResult<PspAnswer> paid = storage().write<PspAnswer>(
     [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {

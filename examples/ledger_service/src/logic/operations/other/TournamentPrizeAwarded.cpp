@@ -44,6 +44,7 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
     [amount, poolAccount, overlayAccount, winnerAccount](const BalanceView& balances) noexcept
     {
       const std::optional<Cents> lacking = checked::sub(amount, balances.balance(poolAccount));
+
       if (!lacking)
       {
         return rejected("tournament pool: a balance out of range");

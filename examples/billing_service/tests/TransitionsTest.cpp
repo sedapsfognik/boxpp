@@ -110,6 +110,7 @@ TEST(TransitionsTest, TypesWithoutARuleAreRefused)
   // Kept bug B24: today's switch has no rule for these and throws.
   const boxpp::ServiceResult<bool> expired =
     isTransitionAllowed(TransactionType::WithdrawalWebhookExpiredByPaymentProvider, TransactionType::WithdrawalRequestApprovedByPaymentProvider, std::nullopt);
+
   ASSERT_FALSE(expired.ok());
   EXPECT_EQ(expired.error->code(), std::optional<std::string>("IncorrectNewTransactionTypeId"));
   EXPECT_EQ(expired.error->message(), "incorrect new transaction type id: 55");

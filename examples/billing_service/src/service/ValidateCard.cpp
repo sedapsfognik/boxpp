@@ -107,7 +107,8 @@ CardValidated BillingService::cardValidatedOf(const CardValidation& validation,
 {
   // The first card with this mask (DA:925-933), else now. The validation was checked: the card has a mask.
   const std::string mask = cardMaskOf(validation.card_number()).value_or("");
-  const auto first       = std::find_if(cardsOldestFirst.begin(),
+
+  const auto first = std::find_if(cardsOldestFirst.begin(),
                                   cardsOldestFirst.end(),
                                   [&mask](const KycCardData& card)
                                   {

@@ -145,8 +145,10 @@ void TgBotClient::publishMenu() noexcept
   }
 
   const auto [request, requestError] = TelegramSetMyCommandsValidator::create(commands);
+
   const WriteResult<std::string> body =
     request ? requestJson<TelegramSetMyCommandsValidator>(*request) : WriteResult<std::string>{requestError, std::nullopt, std::nullopt};
+
   if (!body.data)
   {
     spdlog::warn("[tgbot] @{} menu not published: {}", username_, body.error.value_or(""));
@@ -196,6 +198,7 @@ bool TgBotClient::start() noexcept
   spdlog::info("[tgbot] connected as @{} (id={})", username_, bot.id());
 
   publishMenu();
+
   pollThread_ = std::thread(
     [this]()
     {
@@ -346,8 +349,10 @@ TgBotClient::CommandCallback TgBotClient::handlerOf(const TgMessage& msg) const 
 bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text) noexcept
 {
   const auto [request, requestError] = TelegramSendMessageValidator::create(chatId, text);
+
   const WriteResult<std::string> body =
     request ? requestJson<TelegramSendMessageValidator>(*request) : WriteResult<std::string>{requestError, std::nullopt, std::nullopt};
+
   if (!body.data)
   {
     spdlog::warn("[tgbot] sendMessage not sent, chat={}: {}", chatId, body.error.value_or(""));

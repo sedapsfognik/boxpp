@@ -189,6 +189,7 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
   for (std::uint64_t index = 0; index < statements.size(); ++index)
   {
     const std::vector<const char*>& statementValues = values.at(index);
+
     sent =
       sent && PQsendQueryPrepared(handle, names.at(index).c_str(), static_cast<int>(statementValues.size()), statementValues.data(), nullptr, nullptr, 0) == 1;
   }
@@ -450,6 +451,7 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
   const std::string sameAccount =
     "a.type_id = w.type_id AND a.owner_id = w.owner_id AND a.money_type_id = w.money_type_id AND "
     "a.currency_id = w.currency_id AND a.ref = w.ref";
+
   return "WITH wanted (ord, type_id, owner_id, money_type_id, currency_id, ref) AS (VALUES " + rows +
          "), "
          "found AS (SELECT w.ord, a.id, a.balance, a.seq, a.status_id FROM wanted w JOIN ledger_account a ON " +
@@ -486,8 +488,10 @@ boxpp::StorageResult<std::optional<AccountData>> accountRow(const PGresult* cons
   const std::optional<std::int64_t> balance = signedIn(PQgetvalue(result, row, 2));
   const std::optional<std::int64_t> seq     = signedIn(PQgetvalue(result, row, 3));
   const std::optional<std::int64_t> status  = signedIn(PQgetvalue(result, row, 4));
+
   const std::optional<AccountStatus> statusId =
     status && *status >= 0 && *status <= 255 ? ledger_api::fromInt<AccountStatus>(static_cast<std::uint8_t>(*status)) : std::nullopt;
+
   const std::optional<AccountId> accountId = id && *id > 0 ? AccountId::create(static_cast<std::uint64_t>(*id)).value : std::nullopt;
   const std::optional<Cents> cents         = balance ? Cents::create(*balance).value : std::nullopt;
   const std::optional<Seq> version         = seq && *seq >= 0 ? Seq::create(static_cast<std::uint64_t>(*seq)).value : std::nullopt;
@@ -664,10 +668,12 @@ boxpp::StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(c
     Parameters lockParameters;
     const std::string lockSql = resolveAndLockStatement(accounts, lockParameters);
     Parameters keyParameters;
-    const std::string keySql            = postedUnderKeyStatement(key, keyParameters);
-    bool unused                         = false;
+    const std::string keySql = postedUnderKeyStatement(key, keyParameters);
+    bool unused              = false;
+
     const std::vector<PgResult> answers = executePipelinedStatements(
       handle, begun_ ? std::vector<std::string>{} : beginStatements_, {{lockSql, lockParameters}, {keySql, keyParameters}}, {}, unused);
+
     begun_                       = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
     const PGresult* const locked = answerAt(answers, 0);
     if (!locked || PQresultStatus(locked) != PGRES_TUPLES_OK)
@@ -766,8 +772,10 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(c
     [&]() -> boxpp::StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
+
       auto found =
         connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == boxpp::bigintOf(id)).for_update());
+
       const auto* const row = boxpp::firstRow(found);
       if (!row)
       {
@@ -829,16 +837,18 @@ boxpp::StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(cons
 
   // The write is the posting's last statement, so an owned transaction commits with it: the accounts'
   // locks go a round trip sooner, and commit() then has nothing left to do.
-  PGconn* const handle  = connection_.native_handle();
-  const bool commits    = owned_;
-  bool committed        = false;
+  PGconn* const handle = connection_.native_handle();
+  const bool commits   = owned_;
+  bool committed       = false;
+
   const PgResult result = executePipelined(handle,
                                            begun_ ? std::vector<std::string>{} : beginStatements_,
                                            sql,
                                            parameters,
                                            commits ? std::vector<std::string>{"COMMIT"} : std::vector<std::string>{},
                                            committed);
-  begun_                = true;
+
+  begun_ = true;
   if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
   {
     return boxpp::StorageResult<WrittenJournalEntryData>::ofError(failureOfResult(result.get(), handle));

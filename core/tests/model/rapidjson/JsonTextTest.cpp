@@ -37,8 +37,9 @@ rapidjson::Document parse(const std::string& text)
 
 TEST(RapidJsonNestedTest, AModelWithANestedModelAndAnArrayIsWritten)
 {
-  const std::string json  = R"({"id": 7, "name": "Rex", "legs": 4, "breed": "border-collie", "friends": [1, 2],
+  const std::string json = R"({"id": 7, "name": "Rex", "legs": 4, "breed": "border-collie", "friends": [1, 2],
                                "home": {"street": "1 Main St", "city": "Springfield", "zipcode": "12345"}})";
+
   const auto [dog, error] = DogValidator::create<boxpp::RapidJsonReader>(json);
   ASSERT_TRUE(dog) << error.value_or("");
   ASSERT_EQ(dog->friends().size(), 2u) << "read";

@@ -111,6 +111,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> conversionFailed(Billin
                                                                       pspTransactionId,
                                                                       std::nullopt,
                                                                       errorText);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*row.error);
@@ -196,6 +197,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
                                                                       pspTransactionId,
                                                                       nudgeText(latest.uuid()),
                                                                       findText);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*row.error);
@@ -211,12 +213,15 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
   // TODO(billing): the notification also carried document_id, which notifyBalanceUpdated drops
   // (BalanceController.cpp:3478-3534); BalanceUpdated has no field for it.
   const bool approved = type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+
   const bool declined =
     type == billing_api::TransactionType::DepositRequestedByPlayerFailed || type == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
+
   if (approved || declined)
   {
     const billing_api::UpdateBalanceReason reason =
       approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp;
+
     if (const std::optional<boxpp::ServiceError> notified = notifyPlayer(tx, billing, *stored.value, reason, baseDelta(billing, *credit), approved))
     {
       return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*notified);
@@ -252,6 +257,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
 
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> link =
     billing.storage().latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+
   if (!link.ok())
   {
     return boxpp::asServiceError(boxpp::errorOf(link));
@@ -295,6 +301,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
 
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> lockedLink =
         tx.latestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+
       if (!lockedLink.ok())
       {
         return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(boxpp::errorOf(lockedLink));

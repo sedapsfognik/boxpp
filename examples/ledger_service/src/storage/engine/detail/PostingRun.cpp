@@ -703,6 +703,7 @@ Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
                                      .close        = std::find(closeAfter_.begin(), closeAfter_.end(), account) != closeAfter_.end(),
                                    }),
                                    "an account's write"));
+
     written.insert(account);
   }
 

@@ -30,6 +30,7 @@ Result<JournalEntrySpec> writtenOff(const DebtWrittenOff& request) noexcept
     [debtAccount, badDebtAccount](const BalanceView& balances) noexcept
     {
       const Cents owed = payments::debtOf(balances, debtAccount);
+
       return owed == 0 ? rejected("no debt to write off") : moves({transferIfAny(badDebtAccount, debtAccount, owed)});
     });
 }

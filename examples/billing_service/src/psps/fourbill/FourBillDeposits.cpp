@@ -129,6 +129,7 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
     {
       const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
         tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+
       if (!rows.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(rows));
@@ -303,9 +304,10 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("FourBill deposit preparation error: no auth hash");
   }
 
-  const FourBillSettings& settings                       = gateway.settings();
-  const FourBillMethodSettings& method                   = gateway.methodSettings();
-  const std::string uuid                                 = context.transaction_uuid().value();
+  const FourBillSettings& settings     = gateway.settings();
+  const FourBillMethodSettings& method = gateway.methodSettings();
+  const std::string uuid               = context.transaction_uuid().value();
+
   const boxpp::CreateResult<FourBillDepositFields> payer = FourBillDepositFieldsValidator::create({
     .traffic_type = trafficType,
     .first_name   = mercadoPago ? request.first_name() : std::nullopt,

@@ -49,6 +49,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::cashierPsps(const billing_api:
 
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> withdrawals =
     storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
+
   if (!withdrawals.ok())
   {
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(withdrawals))));
@@ -77,6 +78,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::cashierPsps(const billing_api:
 
   const boxpp::ServiceResult<CashierPsps> entries =
     cashierEntries(*profile.value, *visible.value, *catalog.value, *withdrawals.value, base, feesInBase, settings().max_deposit_hints());
+
   return entries.ok() ? entries : boxpp::ServiceResult<CashierPsps>::ofError(as503(*entries.error));
 }
 

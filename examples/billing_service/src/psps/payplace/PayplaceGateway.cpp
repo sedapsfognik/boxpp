@@ -232,6 +232,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const std::int64_t requestedCents           = funds.amount().value();
   const billing_api::Currency depositCurrency = pspRow.value->currency_id();
   const std::string kycJson                   = kyc.raw();
+
   // A failed conversion writes DepositCurrencyConversionFailed and throws today, so the core writes its
   // DepositLinkGenerationByPaymentProviderFailed after it (PayplacePp.cpp:208-281, DepositAPI.cpp:512-537).
   // TODO(billing): today's row keeps the KYC data the provider got as its request (name, tax id); kept.
@@ -239,6 +240,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   {
     NewPaymentTransactionData::Fields fields =
       rowIn(*requested.value, billing_api::TransactionType::DepositCurrencyConversionFailed, moneyType, currency, cents);
+
     fields.request_to_psp = payments::payload(kycJson);
     fields.psp_response   = payments::payload(text);
     if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, fields))
@@ -271,9 +273,10 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   }
 
   // The invoice (createDepositTransaction, PayplacePp.cpp:1464-1498).
-  const billing_api::PayplaceService service           = payinServiceOf(psp_, context.request().platform());
-  const bool isCard                                    = psp_ == billing_api::PspId::PayplaceCard;
-  const std::string uuidText                           = std::string(context.transaction_uuid().value());
+  const billing_api::PayplaceService service = payinServiceOf(psp_, context.request().platform());
+  const bool isCard                          = psp_ == billing_api::PspId::PayplaceCard;
+  const std::string uuidText                 = std::string(context.transaction_uuid().value());
+
   const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create({
     .reference_id      = std::to_string(playerId),
     .name              = fullName,
@@ -292,6 +295,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
                                                           }),
                                                           "PayplaceGatewayOptions")}
       : std::nullopt;
+
   if (!customer.model || !metadata.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
@@ -330,6 +334,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
                                       "PayplacePaymentInvoiceCreateData"),
                 }),
                 "PayplacePaymentInvoiceCreate");
+
   const std::string invoiceJson = jsonOf<PayplacePaymentInvoiceCreate, PayplacePaymentInvoiceCreateValidator>(invoice);
 
   // A refused or unreadable invoice: today's depositCreationFail (PayplacePp.cpp:283-316), its own row, then a
@@ -341,9 +346,10 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
                                                      funds.money_type_id(),
                                                      funds.currency_id(),
                                                      *baseCents.value);
-    fields.fee                               = zeroOrMore(*baseFeeCents.value);
-    fields.request_to_psp                    = payments::payload(invoiceJson);
-    fields.psp_response                      = payments::payload(response);
+
+    fields.fee            = zeroOrMore(*baseFeeCents.value);
+    fields.request_to_psp = payments::payload(invoiceJson);
+    fields.psp_response   = payments::payload(response);
     if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, fields))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*notWritten);
@@ -376,13 +382,15 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   // The card invoice waits for its hold (DepositWebhookAuthPending, PayplacePp.cpp:352-356).
   const billing_api::TransactionType type =
     isCard ? billing_api::TransactionType::DepositWebhookAuthPending : billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
+
   NewPaymentTransactionData::Fields fields = rowIn(*requested.value, type, funds.money_type_id(), funds.currency_id(), *baseCents.value);
   fields.fee                               = zeroOrMore(*baseFeeCents.value);
   fields.psp_transaction_id                = invoiceIdOf(answered.data->data().id());
   fields.request_to_psp                    = payments::payload(invoiceJson);
   // TODO(billing): today the provider's whole answer is stored; the client gives its model, so what billing reads
   // of it is (TODO(boxpp): a client's raw answer body).
-  fields.psp_response                                        = payments::payload(answerJson);
+  fields.psp_response = payments::payload(answerJson);
+
   const boxpp::ServiceResult<PaymentTransactionData> written = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
@@ -548,12 +556,13 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
                                                              "the Payplace payout breaks its model: " + customer.error.value_or(metadata.error.value_or(""))));
   }
 
-  const std::optional<PayplacePayoutOptions> options                    = isCard ? std::nullopt
-                                                                                 : std::optional<PayplacePayoutOptions>{expectValid(PayplacePayoutOptionsValidator::create({
-                                                                                                                                      .allow_partially = false,
-                                                                                                                                      .auto_process    = true,
+  const std::optional<PayplacePayoutOptions> options = isCard ? std::nullopt
+                                                              : std::optional<PayplacePayoutOptions>{expectValid(PayplacePayoutOptionsValidator::create({
+                                                                                                                   .allow_partially = false,
+                                                                                                                   .auto_process    = true,
                                                                                                                  }),
                                                                                                                  "PayplacePayoutOptions")};
+
   const boxpp::CreateResult<PayplacePayoutInvoiceAttributes> attributes = PayplacePayoutInvoiceAttributesValidator::create({
     .service      = billing_api::toStringStd(payoutServiceOf(psp_)),
     .amount       = amountText(netCents),
@@ -578,6 +587,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   // TODO(boxpp): a field named `fields`: the attributes go as JSON with `fields` added here.
   nlohmann::json attributesJson =
     nlohmann::json::parse(jsonOf<PayplacePayoutInvoiceAttributes, PayplacePayoutInvoiceAttributesValidator>(*attributes.model), nullptr, false);
+
   if (!attributesJson.is_object())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("the Payplace payout's attributes aren't a JSON object"));
@@ -637,6 +647,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
 
   NewPaymentTransactionData::Fields fields =
     payments::nextRowFields(context.approval_row(), billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+
   fields.money_type_id                                       = original.money_type_id();
   fields.currency_id                                         = withdrawalCurrency;
   fields.amount                                              = centsOf(*converted.value);
@@ -729,6 +740,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
   // The credit (PayplacePp.cpp:142-166): the held row's funds and fee, the manager's comment.
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(held, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
   fields.commentary                        = commentOf(comment);
+
   const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx,
                                                                          billing_.settings(),
                                                                          fields,
@@ -759,9 +771,12 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
                   .payouts          = std::nullopt,
                 }),
                 "PayplaceFiscalReceipt");
+
   const nlohmann::json fiscalRequest = nlohmann::json::parse(jsonOf<PayplaceFiscalReceipt, PayplaceFiscalReceiptValidator>(receipt), nullptr, false);
-  const nlohmann::json delta         = nlohmann::json::parse(
+
+  const nlohmann::json delta = nlohmann::json::parse(
     jsonOf<PayplaceFiscalFunds, PayplaceFiscalFundsValidator>(fiscalFunds(held.money_type_id(), held.currency_id(), held.amount().value())), nullptr, false);
+
   nlohmann::json answer      = nlohmann::json::object();
   answer["transaction_type"] = billing_api::toStringStd(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider); // safe: a new object
   answer["player_id"]        = held.player_id().value();                                                                        // safe: a new object

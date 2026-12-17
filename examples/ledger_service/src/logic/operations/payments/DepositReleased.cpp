@@ -38,6 +38,7 @@ Result<JournalEntrySpec> released(const DepositReleased& request) noexcept
     {
       // Nothing held (0 or less) is no PositiveCents.
       const Result<PositiveCents> held = asResult(PositiveCents::create(balances.balance(holdAccount).value()));
+
       return held.value ? payments::creditRepayingDebt(balances, holdAccount, debtAccount, availableAccount, *held.value)
                         : rejected("nothing held for " + transaction);
     });

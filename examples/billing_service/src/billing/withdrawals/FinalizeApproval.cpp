@@ -55,10 +55,12 @@ BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const Wi
   const bool paidAtOnce   = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
   const bool withDelta    = paidAtOnce || psp == billing_api::PspId::Test;
   const bool withContacts = psp != billing_api::PspId::InterKassa && psp != billing_api::PspId::Internal && psp != billing_api::PspId::Test;
+
   const billing_api::UpdateBalanceReason reason = paidAtOnce ? billing_api::UpdateBalanceReason::WithdrawalApproveByPrm
                                                   : psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::Test
                                                     ? billing_api::UpdateBalanceReason::WithdrawalApproveByPp
                                                     : billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp;
+
   return BalanceUpdated::Fields{
     .player_id        = original.player_id(),
     .reason           = reason,
@@ -85,9 +87,11 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
                                                            const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
   const billing_api::PspId psp = original.psp_id();
+
   const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
                           psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || isPayplacePayout(psp) ||
                           psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto || psp == billing_api::PspId::Test;
+
   PspIntegration* const integration = dispatched ? PspIntegration::find(integrations, psp) : nullptr;
   if (!integration)
   {
@@ -132,8 +136,10 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   // holding the payment's lock for the call. A payout the provider took but answered ambiguously is rolled
   // back with the approval, and the withdrawal can be approved again (bug B10); kept.
   const bool paidAtOnce = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
+
   const boxpp::ServiceResult<PspAnswer> answer =
     paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model);
+
   if (!answer.ok())
   {
     return answer;

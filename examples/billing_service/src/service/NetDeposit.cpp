@@ -25,6 +25,7 @@ boxpp::ServiceResult<NetDeposit> BillingService::netDeposit(const NetDepositQuer
                            billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
                          },
                          std::nullopt);
+
   if (!rows.ok())
   {
     return boxpp::ServiceResult<NetDeposit>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(rows))));
@@ -43,6 +44,7 @@ NetDeposit BillingService::netDepositOf(const std::vector<PaymentTransactionData
     const bool counted = (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider ||
                           row.type_id() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider) &&
                          row.money_type_id() == query.money_type_id() && row.currency_id() == query.currency_id();
+
     if (!counted)
     {
       continue;

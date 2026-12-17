@@ -260,7 +260,8 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                          const boxpp::Uuid& uuid) noexcept
 {
   const std::string orderId = callback.shop_order_id().value_or("");
-  const Settled settled     = billing.storage().write<std::optional<boxpp::ServiceError>>(
+
+  const Settled settled = billing.storage().write<std::optional<boxpp::ServiceError>>(
     [&](BillingTx& tx) -> Settled
     {
       return settle(tx, billing, callback, fields, uuid, orderId);

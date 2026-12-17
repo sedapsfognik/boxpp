@@ -225,6 +225,7 @@ boxpp::ServiceResult<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWeb
 {
   const boxpp::CreateResult<P2PayDepositWebhookData> signedData =
     modelOfJson<P2PayDepositWebhookData, P2PayDepositWebhookDataValidator>(webhook.data().value_or(""));
+
   if (!signedData.model)
   {
     // TODO(billing): today `data` that isn't JSON threw from json::parse (a 500; the 400 meant for it was
@@ -240,6 +241,7 @@ recordDepositCallback(BillingService& billing, const billing_api::PspTxId& searc
 {
   // What today's rows keep as the answer: the body as nlohmann wrote it back (P2PayPp.cpp:363, 429).
   const std::string body = nlohmann::json::parse(requestBody, nullptr, false).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+
   const boxpp::ServiceResult<boxpp::Uuid> settled = billing.storage().write<boxpp::Uuid>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<boxpp::Uuid>
     {

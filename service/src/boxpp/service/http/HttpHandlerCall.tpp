@@ -15,7 +15,8 @@ template<typename Result, typename Handler>
 void callHttpHandler(const HttpRequest& req, Pistache::Http::ResponseWriter& res, Handler&& handler) noexcept
 {
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-  const std::optional<Result> result                = guardHandler(
+
+  const std::optional<Result> result = guardHandler(
     "http",
     req.path(),
     [&handler]() -> std::optional<Result>

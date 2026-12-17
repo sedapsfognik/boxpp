@@ -36,7 +36,8 @@ std::string moneyText(billing_api::Currency currency, std::int64_t cents) noexce
 std::optional<boxpp::ServiceError>
 appendDepositRow(BillingService& billing, const DepositContext& context, billing_api::TransactionType type, const std::optional<std::string>& response) noexcept
 {
-  const Funds& funds                                        = context.request().funds();
+  const Funds& funds = context.request().funds();
+
   const boxpp::ServiceResult<NewPaymentTransactionData> row = testRow(context.transaction_uuid(),
                                                                       context.profile().player_id(),
                                                                       type,
@@ -47,6 +48,7 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
                                                                       std::nullopt,
                                                                       std::nullopt,
                                                                       response);
+
   if (!row.ok())
   {
     return row.error;
@@ -75,6 +77,7 @@ recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTran
                                                                       std::nullopt,
                                                                       std::nullopt,
                                                                       response);
+
   if (!row.ok())
   {
     return row.error;
@@ -184,6 +187,7 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
                                                                       std::nullopt,
                                                                       std::nullopt,
                                                                       std::string("test payment provider: withdrawal preparation successful"));
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);

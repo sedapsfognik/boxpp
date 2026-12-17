@@ -98,14 +98,15 @@ TEST(FourBillTest, AuthHashIsLowerHexMd5OfPointSecretAndKey)
 
 TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
 {
-  const FourBillMethodSettings method    = billing::expectValid(FourBillMethodSettingsValidator::create({
-                                                                  .secret_key        = "s3cr3t",
-                                                                  .payin_service_id  = 1,
-                                                                  .payout_service_id = 2,
-                                                                  .point_id          = 12345,
-                                                                  .wallet_id         = 3,
+  const FourBillMethodSettings method = billing::expectValid(FourBillMethodSettingsValidator::create({
+                                                               .secret_key        = "s3cr3t",
+                                                               .payin_service_id  = 1,
+                                                               .payout_service_id = 2,
+                                                               .point_id          = 12345,
+                                                               .wallet_id         = 3,
                                                              }),
                                                              "FourBillMethodSettings");
+
   const std::optional<FourBillAuth> auth = authOf(method, 1700000000);
   ASSERT_TRUE(auth.has_value());
   EXPECT_EQ(auth->key(), 1700000000U);
@@ -249,6 +250,7 @@ TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
 {
   const boxpp::ServiceResult<FourBillPayoutFields> fields =
     payoutFields("", "20123456789", "player@example.com", "+5491100000000", "0000003100000000000001", "Maria de la Cruz");
+
   ASSERT_TRUE(fields.ok());
   EXPECT_FALSE(fields.value->pix_key().has_value());
   EXPECT_FALSE(fields.value->tax_id_country().has_value());
@@ -288,6 +290,7 @@ TEST(FourBillTest, PayerIsFieldsOnTheWire)
 
   const nlohmann::json read =
     nlohmann::json::parse(billing::psps::fourbill::answerFromWire(R"({"response":{"id":7,"status":1,"fields":{"tax_id":"1"}}})"), nullptr, false);
+
   ASSERT_TRUE(read.is_object());
   const auto response = read.find("response");
   ASSERT_NE(response, read.end());

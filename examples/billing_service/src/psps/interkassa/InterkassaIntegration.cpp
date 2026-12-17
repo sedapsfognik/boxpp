@@ -251,6 +251,7 @@ formRequestOf(const InterkassaSettings& settings, const DepositContext& context,
 {
   const std::optional<billing_api::Url> resultUrl =
     billing_api::Url::create(std::string(settings.result_url().value()) + std::string(context.transaction_uuid().value())).value;
+
   if (!resultUrl)
   {
     return boxpp::CreateResult<InterkassaPaymentRequest>{
@@ -362,7 +363,8 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
   form.insert_or_assign("ik_sign", *signature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (InterkassaP2PPp.cpp:168-176).
-  const bool isTest                                       = billing_.settings().allow_test_mode() && context.request().is_test().value_or(false);
+  const bool isTest = billing_.settings().allow_test_mode() && context.request().is_test().value_or(false);
+
   const boxpp::ServiceResult<InterkassaRedirect> redirect = isTest
                                                               ? boxpp::ServiceResult<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
                                                                                                                            .action = "DummyRedirectUrl",
@@ -370,6 +372,7 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
                                                                                                                          }),
                                                                                                                          "InterkassaRedirect"))
                                                               : requestPaymentForm(billing_.clientTransport(), settings, form);
+
   if (!redirect.ok())
   {
     // TODO(billing): our signed form and SCI's answer are not kept on a failure, only the text (bug B18); kept.
@@ -546,8 +549,10 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   // paymentNo (bug B26); kept.
   const boxpp::ServiceResult<InterkassaWithdrawAnswer> posted = postWithdrawal(billing_.clientTransport(), settings, form, headers);
   const std::string postFailure                               = posted.ok() ? "" : "withdrawal request failed: " + posted.error->message();
+
   const boxpp::ClientResult<InterkassaWithdrawalList> found =
     withdrawApi_->withdrawalsByPaymentNo({.paymentNo = context.approval_row().uuid()}, settings.api_key(), checkout->id());
+
   if (!found.data)
   {
     spdlog::error("[billing] Interkassa's withdrawal by paymentNo {}: {}", std::string(context.approval_row().uuid().value()), found.error.value_or(""));
@@ -555,6 +560,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
 
   const InterkassaPayoutDecision decision =
     payoutDecision(posted.value, postFailure, found.data ? std::optional<InterkassaWithdrawalList>(*found.data) : std::nullopt);
+
   if (!decision.accepted())
   {
     // Today's instantDeclineWithdrawalRequestByPsp wrote a junk player_payment_method (the text as
@@ -636,10 +642,12 @@ std::optional<boxpp::ServiceError> InterkassaIntegration::depositWebhook(const b
   }
 
   const std::map<std::string, std::string> fields = decodedBodyForm(request.body());
+
   // TODO(billing): today a missing field read as "" and failed later (a missing ik_am was a 500); here a
   // webhook without one of the required fields answers 400 before the payment is read.
   const boxpp::CreateResult<InterkassaDepositNotification> notification =
     formModel<InterkassaDepositNotification, InterkassaDepositNotificationValidator>(fields);
+
   if (!notification.model)
   {
     return badRequest("Interkassa webhook: " + notification.error.value_or(""));

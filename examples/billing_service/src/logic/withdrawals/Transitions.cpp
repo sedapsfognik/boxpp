@@ -110,8 +110,10 @@ boxpp::ServiceResult<bool> isTransitionAllowed(billing_api::TransactionType newT
 std::optional<boxpp::ServiceError> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
 {
   const std::optional<billing_api::TransactionType> previous = latest ? std::optional<billing_api::TransactionType>(latest->type_id()) : std::nullopt;
+
   const std::optional<std::string> response =
     latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
+
   const boxpp::ServiceResult<bool> allowed = isTransitionAllowed(newType, previous, response);
   if (!allowed.ok())
   {

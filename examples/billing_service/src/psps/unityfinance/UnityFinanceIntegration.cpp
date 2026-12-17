@@ -282,6 +282,7 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (UnityFinancePp.cpp:152-160).
   const bool isTest = billing_.settings().allow_test_mode() && context.request().is_test().value_or(false);
+
   const boxpp::ServiceResult<UnityFinanceRedirect> redirect =
     isTest ? boxpp::ServiceResult<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
                                                                           .location = "DummyRedirectUrl",
@@ -289,6 +290,7 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
                                                                         }),
                                                                         "UnityFinanceRedirect"))
            : requestRedirectUrl(billing_.clientTransport(), settings, form);
+
   if (!redirect.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*redirect.error);

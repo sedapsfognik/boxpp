@@ -155,6 +155,7 @@ TEST(FieldsTest, DesignatedInitialisersNameOnlyWhatTheyMean)
 {
   const auto [to, toError] = AddressValidator::create({.city = "Springfield"});
   ASSERT_TRUE(to) << toError.value_or("");
+
   const auto [shipment, error] = ShipmentValidator::create({
     .id          = 9,
     .destination = *to,

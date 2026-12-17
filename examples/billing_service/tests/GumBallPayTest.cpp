@@ -44,6 +44,7 @@ TEST(GumBallPayTest, anAnswerIsSplitWithoutDecoding)
 {
   const boxpp::ServiceResult<std::map<std::string, std::string>> answer =
     parseAnswer("type=async-form-response\n&paynet-order-id=90210&redirect-url=https%3A%2F%2Fpay.example.com%2Fform%3Fid%3D1&serial-number=a=b");
+
   ASSERT_TRUE(answer.ok());
   EXPECT_EQ(answer.value->at("type"), "async-form-response");
   EXPECT_EQ(answer.value->at("paynet-order-id"), "90210");

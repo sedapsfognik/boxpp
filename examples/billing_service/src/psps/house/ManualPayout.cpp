@@ -50,6 +50,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
   BillingTx& tx, const BillingSettings& settings, const WithdrawalContext& context, billing_api::PspId psp, const std::optional<std::string>& request) noexcept
 {
   const PaymentTransactionData& original = context.original_row();
+
   // TODO(billing): the card holder, phone and crypto wallet today's code passes along aren't kept on the rows
   // (only today's PlayerTransaction observer event carried them, BalanceController.cpp:845-869); the event
   // billing records for a row doesn't carry them either. Today: InternalCryptoPp.cpp:56, 77.
@@ -63,6 +64,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
                                                                                original.player_payment_method_id(),
                                                                                request,
                                                                                std::string());
+
   if (!accepted.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*accepted.error);
@@ -84,6 +86,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
                                                                            original.player_payment_method_id(),
                                                                            std::nullopt,
                                                                            std::string());
+
   if (!paid.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*paid.error);
@@ -93,9 +96,10 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
   // from pending, what its request held; today it takes the amount only (the payout row's fee and tax are
   // empty), which leaves a fee or tax in pending for good. Today's requests hold no fee or tax, so the two
   // agree today. Today: InternalPp.cpp:120-139, InternalCryptoPp.cpp:66-86, BalanceController.cpp:343-352.
-  const std::int64_t fee                                     = original.fee().value();
-  const std::int64_t tax                                     = original.country_tax().value();
-  const std::int64_t total                                   = original.amount().value() + fee + tax;
+  const std::int64_t fee   = original.fee().value();
+  const std::int64_t tax   = original.country_tax().value();
+  const std::int64_t total = original.amount().value() + fee + tax;
+
   const boxpp::ServiceResult<PaymentTransactionData> paidRow = payments::record(tx,
                                                                                 settings,
                                                                                 *paid.value,

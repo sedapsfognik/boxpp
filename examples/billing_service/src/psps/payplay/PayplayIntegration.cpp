@@ -165,6 +165,7 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(
                                                                              "",
                                                                              jsonOf<DepositRequest, DepositRequestValidator>(context.request()),
                                                                              errorText));
+
   if (recorded)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*recorded);
@@ -294,7 +295,8 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     return conversionFailed(billing_, context, billing_api::Currency::USD, feeUsd, "to base currency fee funds: " + baseFee.error->message());
   }
 
-  const std::string uuidText                          = context.transaction_uuid().toString();
+  const std::string uuidText = context.transaction_uuid().toString();
+
   const boxpp::CreateResult<PayplayTopupRequest> body = PayplayTopupRequestValidator::create({
     .amount            = money::decimalText(totalUsd),
     .currency          = billing_api::toStringStd(billing_api::Currency::USD),
@@ -317,7 +319,8 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     // core answers as a generic 500 (the code dropped). internal() without a code: the core passes it on.
     // TODO(boxpp): today's row keeps Payplay's answer to a failed call; a ClientResult keeps only boxpp's
     // error text. Today: PayplayPp.cpp:844-856.
-    const std::string error                           = answer.error.value_or("no answer");
+    const std::string error = answer.error.value_or("no answer");
+
     const std::optional<boxpp::ServiceError> recorded = recordAlone(billing_,
                                                                     depositRow(context,
                                                                                billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
@@ -327,6 +330,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
                                                                                "",
                                                                                bodyText,
                                                                                error));
+
     if (recorded)
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*recorded);
@@ -357,6 +361,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
                                                                              order.order_number().value_or(""),
                                                                              bodyText,
                                                                              answerText));
+
   if (recorded)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*recorded);
@@ -407,6 +412,7 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
     // PayplayPp.cpp:688-729.
     const std::string errorText = errorJson(billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed),
                                             "to payment currency funds: " + convertedUsdt.error->message());
+
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
 
@@ -425,6 +431,7 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
   // is substracted already", BasePp.cpp:73-75).
   const std::int64_t fee       = money::pspFee(**pspRow.value, *convertedUsdt.value, false, true);
   const std::int64_t totalUsdt = *convertedUsdt.value - fee;
+
   // TODO(billing): the wallet isn't checked and the network is always TRC20; kept. Today: PayplayPp.cpp:888-892.
   const boxpp::CreateResult<PayplayPayoutRequest> body = PayplayPayoutRequestValidator::create({
     .amount      = money::decimalText(totalUsdt),

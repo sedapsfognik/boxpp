@@ -23,6 +23,7 @@ boxpp::ServiceResult<WithdrawalRevision> LedgerService::playerWithdrawalRevision
 
   const boxpp::StorageResult<std::optional<ledger::JournalEntryId>> read =
     engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
+
   const std::optional<ledger::JournalEntryId>* const revision = boxpp::valueOf(read);
   if (!revision)
   {

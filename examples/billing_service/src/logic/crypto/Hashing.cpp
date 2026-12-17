@@ -53,6 +53,7 @@ std::optional<Digest> hmac(const EVP_MD* algorithm, std::string_view key, std::s
 {
   std::array<std::uint8_t, EVP_MAX_MD_SIZE> out{};
   unsigned int length = 0; // NOLINT: OpenSSL's out-parameter type
+
   // safe: OpenSSL's C API takes the key and the bytes as C pointers
   const std::uint8_t* const result = HMAC(algorithm,
                                           key.data(),
@@ -61,6 +62,7 @@ std::optional<Digest> hmac(const EVP_MD* algorithm, std::string_view key, std::s
                                           text.size(),
                                           out.data(),
                                           &length);
+
   if (result == nullptr)
   {
     return std::nullopt;
@@ -147,6 +149,7 @@ std::string base64Encode(std::string_view bytes) noexcept
     const std::uint32_t triple = (static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes.at(index))) << 16U) |
                                  (static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes.at(index + 1))) << 8U) |
                                  static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes.at(index + 2)));
+
     text.push_back(alphabet.at((triple >> 18U) & 0x3FU));
     text.push_back(alphabet.at((triple >> 12U) & 0x3FU));
     text.push_back(alphabet.at((triple >> 6U) & 0x3FU));
@@ -167,6 +170,7 @@ std::string base64Encode(std::string_view bytes) noexcept
   {
     const std::uint32_t pair = (static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes.at(index))) << 16U) |
                                (static_cast<std::uint32_t>(static_cast<std::uint8_t>(bytes.at(index + 1))) << 8U);
+
     text.push_back(alphabet.at((pair >> 18U) & 0x3FU));
     text.push_back(alphabet.at((pair >> 12U) & 0x3FU));
     text.push_back(alphabet.at((pair >> 6U) & 0x3FU));
@@ -194,6 +198,7 @@ std::optional<std::string> base64Decode(std::string_view text) noexcept
                                : (character == '+' || character == '-') ? 62
                                : (character == '/' || character == '_') ? 63
                                                                         : -1;
+
     if (value < 0)
     {
       return std::nullopt;

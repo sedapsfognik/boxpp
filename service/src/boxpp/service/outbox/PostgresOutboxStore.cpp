@@ -157,6 +157,7 @@ StorageResult<std::vector<OutboxStore::Written>> PostgresOutboxStore::add(const 
     "FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS c(client, endpoint, request, ordering_key, position) "
     "ORDER BY c.position RETURNING id, client, endpoint, request, ordering_key, attempts, last_error, next_attempt_at <= now()",
     {textArray(clients), textArray(endpoints), textArray(requests), textArray(keys), std::to_string(lease.count())});
+
   const std::vector<Row>* const rows = valueOf(inserted);
   if (!rows)
   {
@@ -208,6 +209,7 @@ StorageResult<std::vector<OutboxCallData>> PostgresOutboxStore::claimDue(const s
     "AND e.status = 'Pending' AND e.id < d.id)) ORDER BY d.id LIMIT $1::bigint FOR UPDATE OF d SKIP LOCKED) c WHERE o.id = c.id "
     "RETURNING o.id, o.client, o.endpoint, o.request, o.ordering_key, o.attempts, o.last_error",
     {std::to_string(limit), std::to_string(lease.count())});
+
   const std::vector<Row>* const rows = valueOf(claimed);
   if (!rows)
   {

@@ -253,6 +253,7 @@ boxpp::ServiceResult<std::optional<std::string>> refusalText(const DepositLimitV
   const std::string text = "request failed due to deposit limit[" + billing_api::toStringStd(decided.result()) + " -> " +
                            fundsText(requested.currency_id(), decided.crossed_limit()->value()) +
                            "], requested: " + std::to_string(requested.amount().value()) + ", allowed: " + std::to_string(decided.allowed().value());
+
   return boxpp::ServiceResult<std::optional<std::string>>::of(std::optional<std::string>(text));
 }
 

@@ -31,6 +31,7 @@ const std::string publicKey =
   "MEkwEwYHKoZIzj0CAQYIKoZIzj0DAQEDMgAEbw2hOvkrzzpAPHRbjKi/TPo4AZ2t\n"
   "Dw0OsgvWAhoTh7lVmoYdXaidbJbuk8BKma29\n"
   "-----END PUBLIC KEY-----\n";
+
 const std::string data      = R"({"searchRequestId":"0b6f1c3e-5a52-4d2b-9a3e-2f1d6c7b8a90","status":"DONE"})";
 const std::string signature = "MDUCGQDazVKeJ6yrsAwEsJU6YHROFHwRhCZ42YgCGF5EAafK0YylcGp7lv/tsW4RefZmAdfIKA==";
 

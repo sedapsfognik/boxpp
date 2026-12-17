@@ -71,13 +71,16 @@ TEST(StorageResultTest, AServiceResultIsMadeFromWhatTheStorageAnswered)
 
   const boxpp::ServiceResult<std::string> refused =
     boxpp::ServiceResult<std::string>::of(boxpp::StorageResult<std::string>::ofError(boxpp::StorageErrorType::Corrupt, "a row breaks its model"));
+
   ASSERT_FALSE(refused.ok());
   ASSERT_TRUE(refused.error.has_value());
   EXPECT_EQ(refused.error->type(), boxpp::ServiceErrorType::Internal);
 
   EXPECT_TRUE(boxpp::ServiceResult<void>::of(boxpp::StorageResult<void>::of()).ok());
+
   const boxpp::ServiceResult<void> busy =
     boxpp::ServiceResult<void>::of(boxpp::StorageResult<void>::ofError(boxpp::StorageErrorType::Unavailable, "lock timeout"));
+
   ASSERT_FALSE(busy.ok());
   ASSERT_TRUE(busy.error.has_value());
   EXPECT_EQ(busy.error->type(), boxpp::ServiceErrorType::Unavailable);

@@ -145,8 +145,10 @@ TEST(InterkassaTest, refusesAWebhookWithoutASignature)
 TEST(InterkassaTest, decodesTheWholeBodyBeforeSplittingIt)
 {
   using billing::psps::interkassa::decodedBodyForm;
+
   const std::map<std::string, std::string> fields =
     decodedBodyForm("ik_desc=Deposit+to+PokerCasta&ik_sign=a%2Bb%3D%3D&ik_inv_crt=2024-01-01%2012%3A00&bare&k=1&k=2");
+
   EXPECT_EQ(fields.at("ik_desc"), "Deposit+to+PokerCasta");
   EXPECT_EQ(fields.at("ik_sign"), "a+b==");
   EXPECT_EQ(fields.at("ik_inv_crt"), "2024-01-01 12:00");
@@ -168,6 +170,7 @@ TEST(InterkassaTest, picksTheLowestCheckoutOfAGeo)
 {
   using billing::psps::interkassa::checkoutFor;
   using billing::psps::interkassa::purseFor;
+
   const InterkassaSettings settings = settingsWith({
     checkout("b-kz-br", {"kz", "br"}, billing_api::Currency::USD),
     checkout("c-ua", {"ua"}, billing_api::Currency::UAH),

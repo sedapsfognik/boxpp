@@ -67,6 +67,7 @@ template<typename Validator, typename Rows>
 StorageResult<std::vector<ModelOf<Validator>>> modelsFrom(Rows&& result, const std::string_view table)
 {
   std::vector<ModelOf<Validator>> models;
+
   const StorageResult<void> read = eachModel<Validator>(std::forward<Rows>(result),
                                                         table,
                                                         [&models](const auto&, const ModelOf<Validator>& model) noexcept -> StorageResult<void>

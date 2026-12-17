@@ -180,6 +180,7 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
 {
   fund(1, 100);
   const JournalEntryLink round = operations::gameRoundLink(strong<ledger_api::ExternalRefId>("r-1"));
+
   const JournalEntrySpec spec =
     changed(p2pSpec(1, 2, 30, "k1"),
             [&round](JournalEntryDraft::Fields& fields) noexcept
@@ -255,6 +256,7 @@ TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
   EXPECT_TRUE(pg::execute(*direct.connection, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1").ok());
   const ReconcileReport report = reconcile();
   EXPECT_FALSE(isClean(report));
+
   const bool balanceBroken = std::any_of(report.violations().begin(),
                                          report.violations().end(),
                                          [](const Violation& violation) noexcept
@@ -370,6 +372,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
                                            .transfers         = transfers,
                                          })))
                                          .result();
+
           if (result == PostingResult::Posted)
           {
             ++posted;
@@ -440,14 +443,17 @@ TEST_F(PostgresLedgerTest, IdempotencyKeyRaceYieldsExactlyOnePosting)
 TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
 {
   fund(1, 1000);
+
   const PostingOutcome bet = ledger_->post(operations::casino::betPlaced(
     test::request<CasinoBetPlacedValidator>(roundJson("agg", "r1", "b1", UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + fundsJson(kEur, 300) + "}")));
+
   ASSERT_EQ(bet.result(), PostingResult::Posted) << test::refusalWords(bet);
   ASSERT_TRUE(bet.journal_entry_id());
   const JournalEntryId betEntry = *bet.journal_entry_id();
-  const RolledBack stake        = test::make<RolledBackValidator>({
-           .type_id   = AccountType::PlayerAvailable,
-           .to_player = strong<NonZeroCents>(-300),
+
+  const RolledBack stake = test::make<RolledBackValidator>({
+    .type_id   = AccountType::PlayerAvailable,
+    .to_player = strong<NonZeroCents>(-300),
   });
 
   std::atomic<std::uint32_t> posted{0};
@@ -461,6 +467,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
         const CasinoRolledBack request =
           test::request<CasinoRolledBackValidator>(roundJson("agg", "r1", "rb" + std::to_string(t), UpdateBalanceReason::CasinoRollback) +
                                                    R"(,"money_config":)" + moneyJson(kEur) + R"(,"target_tx_ids":["b1"]})");
+
         const PostingResult result = ledger_->post(operations::casino::rolledBack(request, {stake}, {betEntry})).result();
         if (result == PostingResult::Posted)
         {
@@ -506,6 +513,7 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
           const Result<JournalEntrySpec> credit = operations::promo::credited(test::request<PromoCreditedValidator>(
             R"({"player_id":)" + std::to_string(t + 1) + R"(,"idempotency_key":"c)" + std::to_string(t) + ":" + std::to_string(i) +
             R"(","reason_id":19,"campaign_id":"same-new-campaign","funds":)" + fundsJson(kEur, 1) + "}"));
+
           if (ledger_->post(credit).result() == PostingResult::Posted)
           {
             ++posted;

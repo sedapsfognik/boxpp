@@ -132,13 +132,16 @@ TEST(DepositApprovals, Comment)
                                                                 .comment          = typed<billing_api::ManagerComment>(std::string("ignored")),
                                                               }),
                                                               "DepositApproveByPrm");
+
   EXPECT_EQ(BillingService::approvalComment(byTelegram), "Deposit approved by Telegram user id: 42");
+
   const DepositApproveByPrm byText = billing::expectValid(DepositApproveByPrmValidator::create({
                                                             .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
                                                             .telegram_user_id = std::nullopt,
                                                             .comment          = typed<billing_api::ManagerComment>(std::string("paid by hand")),
                                                           }),
                                                           "DepositApproveByPrm");
+
   EXPECT_EQ(BillingService::approvalComment(byText), "paid by hand");
 }
 
@@ -150,13 +153,15 @@ TEST(NetDeposits, DepositsPlusWithdrawals)
                                                        .currency_id   = billing_api::Currency::USD,
                                                      }),
                                                      "NetDepositQuery");
-  const NetDeposit net        = BillingService::netDepositOf(
+
+  const NetDeposit net = BillingService::netDepositOf(
     {
       approvedRow(1, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::Currency::USD, 1000, 300),
       approvedRow(2, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider, billing_api::Currency::USD, 400, 100),
       approvedRow(3, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::Currency::EUR, 9999, 50),
     },
     query);
+
   // Bug B24, kept: the withdrawal is added.
   EXPECT_EQ(net.value().value(), 1400);
   ASSERT_TRUE(net.from().has_value());

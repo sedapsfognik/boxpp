@@ -81,8 +81,10 @@ PostingOutcome placeBet(MemoryLedger& memoryLedger,
                         const bool partial                      = false) noexcept
 {
   const UpdateBalanceReason reason = partial ? UpdateBalanceReason::CasinoWageringBet : UpdateBalanceReason::CasinoBet;
-  const CasinoBetPlaced bet        = test::request<CasinoBetPlacedValidator>("{" + roundFields(callbackId, bonus, reason) + R"(,"stake":)" + eur(stake) +
+
+  const CasinoBetPlaced bet = test::request<CasinoBetPlacedValidator>("{" + roundFields(callbackId, bonus, reason) + R"(,"stake":)" + eur(stake) +
                                                                       (partial ? R"(,"partial":true)" : "") + "}");
+
   return memoryLedger.ledger.post(betPlaced(bet));
 }
 
@@ -91,6 +93,7 @@ payWin(MemoryLedger& memoryLedger, const std::int64_t amount, const std::string&
 {
   const CasinoWinPaid win =
     test::request<CasinoWinPaidValidator>("{" + roundFields(callbackId, bonus, UpdateBalanceReason::CasinoWin) + R"(,"funds":)" + eur(amount) + "}");
+
   return memoryLedger.ledger.post(winPaid(win));
 }
 
@@ -99,10 +102,13 @@ void activateWithDeposit(MemoryLedger& memoryLedger, const std::int64_t deposit)
 {
   const CasinoDepositReserved reserve = test::request<CasinoDepositReservedValidator>(R"({"player_id":)" + std::to_string(kPlayer) + R"(,"deposit_id":")" +
                                                                                       kDeposit + R"(","funds":)" + eur(deposit) + "}");
+
   ASSERT_EQ(memoryLedger.ledger.post(depositReserved(reserve)).result(), PostingResult::Posted);
+
   const CasinoBonusActivated activate =
     test::request<CasinoBonusActivatedValidator>(R"({"player_id":)" + std::to_string(kPlayer) + R"(,"bonus_id":")" + kBonus + R"(","deposit_id":")" + kDeposit +
                                                  R"(","money_config":)" + test::moneyJson(kEur) + R"(,"cashout_cap":)" + eur(10 * deposit) + "}");
+
   const PostingOutcome activated = memoryLedger.ledger.post(bonusActivated(activate));
   ASSERT_EQ(activated.result(), PostingResult::Posted) << test::refusalWords(activated);
 }

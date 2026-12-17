@@ -53,6 +53,7 @@ std::string headerOf(const RecordedRequest& request, const std::string& name) no
 int main()
 {
   const auto transport = std::make_shared<RecordingTransport>();
+
   // A client is built from its settings (where the server is, its key, the timeout), as a service builds the
   // clients of the services it calls from the ClientSettings fields of its settings model.
   const boxpp::CreateResult<ClientSettings> adminSettings = ClientSettingsValidator::create({
@@ -72,6 +73,7 @@ int main()
   // A derived-type path parameter (public_id: uuid) goes into the path as text.
   const boxpp::CreateResult<NoteRef> ref =
     NoteRefValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"public_id": "550e8400-e29b-41d4-a716-446655440000"})"));
+
   expect(ref.ok() && ref.model, "NoteRef from JSON");
   if (!ref.model)
   {
@@ -89,6 +91,7 @@ int main()
   // A JSON body (POST /notes), and the response read back into a Note.
   const boxpp::CreateResult<CreateNoteRequest> draft =
     CreateNoteRequestValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"text": "a b/c?", "pinned": true})"));
+
   expect(draft.ok() && draft.model, "CreateNoteRequest from JSON");
   if (!draft.model)
   {
@@ -104,7 +107,8 @@ int main()
   expect(stored.ok() && stored.data && stored.data->text().value() == "a b/c?", "POST notes: response parsed (" + stored.error.value_or("") + ")");
 
   // A value the request model refuses (remind_in under a minute) is an error before anything is sent.
-  transport->last                         = {};
+  transport->last = {};
+
   const boxpp::ClientResult<Note> refused = admin.httpDemoCreateNote({
     .text      = draft.model->text(),
     .pinned    = false,
@@ -199,6 +203,7 @@ int main()
 
   // The sender reads a stored call back and sends it through the client, the key where `auth:` says.
   const demo::DemoServiceAdminSender sender(admin);
+
   const boxpp::CreateResult<boxpp::OutboxCallData> storedCall = boxpp::OutboxCallDataValidator::create({
     .id           = 1,
     .client       = echoCall->client(),

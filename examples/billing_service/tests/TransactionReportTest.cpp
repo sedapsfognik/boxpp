@@ -153,9 +153,11 @@ TEST(TransactionList, LatestRowsFilteredByFirstTimeAndLatestStatus)
   const std::vector<PaymentTransactionData> recent = latestOfPayments(rows, may1 - std::chrono::hours(1), std::nullopt, reportableTypes());
   ASSERT_EQ(recent.size(), 1U);
   EXPECT_EQ(recent.at(0).id().value(), 4);
+
   // The statuses apply to the latest row.
   const std::vector<PaymentTransactionData> approved =
     latestOfPayments(rows, std::nullopt, std::nullopt, {TransactionType::DepositWebhookApprovedByPaymentProvider});
+
   ASSERT_EQ(approved.size(), 1U);
   EXPECT_EQ(approved.at(0).id().value(), 3);
   EXPECT_TRUE(latestOfPayments(rows, std::nullopt, std::nullopt, {TransactionType::DepositRequestedByPlayer}).empty());

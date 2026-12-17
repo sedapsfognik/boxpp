@@ -34,8 +34,10 @@ std::optional<AccountType> unknownLeg(const std::map<AccountType, Cents>& sums, 
   for (const std::pair<const AccountType, Cents>& sum : sums)
   {
     const AccountType type = sum.first;
-    const bool known       = type == AccountType::PlayerAvailable || type == AccountType::HouseBonusForfeit || type == AccountType::PlayerBonusWinnings ||
+
+    const bool known = type == AccountType::PlayerAvailable || type == AccountType::HouseBonusForfeit || type == AccountType::PlayerBonusWinnings ||
                        (stakes && type == AccountType::PlayerBonusDeposit);
+
     if (!known)
     {
       return type;
@@ -147,12 +149,15 @@ Plan rollBack(const BalanceView& balances,
   }
 
   const bool active = state == CasinoBonusState::Active;
+
   // Once the bonus settled, its principal comes back free, and what stakes took from held winnings
   // is paid within the allowance after a completion (the rest forfeited).
   const Cents paid =
     wallet && heldStakes > 0 && state == CasinoBonusState::Completed ? std::min(heldStakes, balances.balance(wallet->allowance())) : asCents(0);
+
   const Cents toAvailable =
     asCents(sumOf(stakes, AccountType::PlayerAvailable) - sumOf(wins, AccountType::PlayerAvailable) + (active ? 0 : depositStakes + paid));
+
   const Cents owed  = toAvailable < 0 ? asCents(-toAvailable) : asCents(0);
   const Cents taken = std::min(owed, std::max(asCents(0), balances.balance(availableAccount)));
   // A wallet's transfer without a wallet: its amounts are 0.
@@ -208,9 +213,11 @@ rolledBack(const CasinoRolledBack& request, const std::vector<RolledBack>& legs,
   const Account debtAccount      = playerDebtAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
   const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig, round.player_id());
+
   // The wallet of the bonus the round names, if it names one.
   const std::optional<CasinoWallet> wallet =
     round.bonus_id() ? std::optional<CasinoWallet>(walletOf(round.player_id(), moneyConfig, *round.bonus_id())) : std::nullopt;
+
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoRolledBack,

@@ -63,7 +63,8 @@ CommitResult PostgresSqlppRowWriter::insert(const SqlppRowWriterBase& writer, Co
   // PostgreSQL answers a plain INSERT with the affected row count only, so the id is asked
   // for in the same statement: RETURNING <table>.id AS boxpp_inserted_id, whose fixed alias
   // gives the result row a member name that does not depend on the table definition.
-  int64_t insertedId       = 0;
+  int64_t insertedId = 0;
+
   const bool hasIntegralId = detail::withIntegralIdColumn<Table>(
     [&](const auto& idColumn)
     {

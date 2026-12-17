@@ -100,7 +100,8 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
                                                     std::int64_t feeCents,
                                                     const std::string& answer) noexcept
 {
-  const std::string uuid                                     = std::string(pending.uuid().value());
+  const std::string uuid = std::string(pending.uuid().value());
+
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
@@ -263,6 +264,7 @@ std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> latest =
     billing.storage().latestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
+
   if (!latest.ok())
   {
     return boxpp::asServiceError(boxpp::errorOf(latest));

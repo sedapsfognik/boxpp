@@ -30,8 +30,10 @@ boxpp::ServiceResult<TransactionReport> BillingService::formattedTransactions(co
   }
 
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+
   const std::chrono::system_clock::time_point defaultFrom =
     now - std::chrono::seconds(static_cast<std::int64_t>(settings().default_request_transactions_period_in_days()) * 86400);
+
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from = billing::transactions::searchBound(search.from(), false, defaultFrom);
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = billing::transactions::searchBound(search.to(), true, now);
   if (!from.ok() || !to.ok())
@@ -74,7 +76,9 @@ TransactionReport BillingService::transactionReportOf(const std::vector<PaymentT
   // 913-916). Here it formats the page as that code means to.
   const std::vector<PaymentTransactionData> latest =
     billing::transactions::latestOfPayments(rows, from, to, billing::transactions::searchedStatuses(search.statuses()));
+
   const std::vector<TransactionView> views = billing::transactions::pageOf(
     latest, billing::transactions::searchedOffset(search), std::min<std::uint64_t>(billing::transactions::searchedLimit(search), limitMax));
+
   return billing::expectValid(TransactionReportValidator::create({.report = billing::transactions::transactionsCsv(views)}), "TransactionReport");
 }

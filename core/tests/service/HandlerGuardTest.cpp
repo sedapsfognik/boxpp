@@ -33,7 +33,8 @@ TEST(HandlerGuardTest, AnExceptionBecomesTheTransportsError)
 {
   // A standard call that throws (std::vector::at past the end): the guard's onError receives
   // what() — logged by the guard, never sent.
-  bool gotTheMessage       = false;
+  bool gotTheMessage = false;
+
   const std::string result = boxpp::guardHandler(
     "test",
     "throws",

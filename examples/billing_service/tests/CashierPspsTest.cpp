@@ -125,10 +125,13 @@ TEST(CashierPsps, NoProviderForAPlayerWithoutADepositLimit)
 {
   const std::vector<PspData> catalog      = {psp(billing_api::PspId::PayplaceIban, billing_api::Currency::UAH, 0)};
   const std::vector<PspHintsData> visible = {hints(billing_api::PspId::PayplaceIban, billing_api::Currency::UAH)};
+
   const boxpp::ServiceResult<CashierPsps> withoutRow =
     BillingService::cashierEntries(profile(false, 5000), visible, catalog, {}, billing_api::Currency::USD, {}, kMaxHints);
+
   const boxpp::ServiceResult<CashierPsps> withoutRemainder =
     BillingService::cashierEntries(profile(true, std::nullopt), visible, catalog, {}, billing_api::Currency::USD, {}, kMaxHints);
+
   ASSERT_TRUE(withoutRow.ok());
   ASSERT_TRUE(withoutRemainder.ok());
   EXPECT_TRUE(withoutRow.value->psps().empty());
@@ -137,12 +140,15 @@ TEST(CashierPsps, NoProviderForAPlayerWithoutADepositLimit)
 
 TEST(CashierPsps, OneEntryPerVisibleHintsRow)
 {
-  const std::vector<PspData> catalog      = {psp(billing_api::PspId::PayplaceIban, billing_api::Currency::UAH, 0),
-                                             psp(billing_api::PspId::P2Pay, billing_api::Currency::USD, 0)};
+  const std::vector<PspData> catalog = {psp(billing_api::PspId::PayplaceIban, billing_api::Currency::UAH, 0),
+                                        psp(billing_api::PspId::P2Pay, billing_api::Currency::USD, 0)};
+
   const std::vector<PspHintsData> visible = {hints(billing_api::PspId::PayplaceIban, billing_api::Currency::UAH),
                                              hints(billing_api::PspId::P2Pay, billing_api::Currency::USD)};
+
   const boxpp::ServiceResult<CashierPsps> entries =
     BillingService::cashierEntries(profile(true, 5000), visible, catalog, {}, billing_api::Currency::USD, {}, kMaxHints);
+
   ASSERT_TRUE(entries.ok());
   EXPECT_EQ(entries.value->psps().size(), 2U);
 }
@@ -151,8 +157,10 @@ TEST(CashierPsps, AHintsRowOfAnUnknownProviderIsInternal)
 {
   const std::vector<PspData> catalog      = {psp(billing_api::PspId::PayplaceIban, billing_api::Currency::UAH, 0)};
   const std::vector<PspHintsData> visible = {hints(billing_api::PspId::P2Pay, billing_api::Currency::USD)};
+
   const boxpp::ServiceResult<CashierPsps> entries =
     BillingService::cashierEntries(profile(true, 5000), visible, catalog, {}, billing_api::Currency::USD, {}, kMaxHints);
+
   ASSERT_FALSE(entries.ok());
   EXPECT_EQ(entries.error->type(), boxpp::ServiceErrorType::Internal);
 }

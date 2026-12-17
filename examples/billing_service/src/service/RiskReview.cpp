@@ -79,6 +79,7 @@ boxpp::ServiceResult<PspAnswer> approve(const BillingStorage& storage,
   }
 
   const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
+
   // TODO(billing): review — changed from today: the original request and its stored data were checked
   // before the payment was locked and the transition checked; here after (only which 400 comes first
   // differs). Today: WithdrawalAPI.cpp:914-934.
@@ -143,6 +144,7 @@ cancel(const BillingStorage& storage, const BillingSettings& settings, const box
 
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
         tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+
       if (!original.ok())
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
@@ -184,12 +186,16 @@ boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskR
   const std::string operation                       = billing::withdrawals::reviewOperation(action);
 
   const std::optional<std::uint64_t> actorOfText = request.actor_tg_id() ? billing::withdrawals::actorTgIdOfText(*request.actor_tg_id()) : std::nullopt;
+
   const std::optional<std::uint64_t> actorOfBody = actorOfText             ? actorOfText
                                                    : request.reviewed_by() ? billing::withdrawals::tgManagerIdOfJson(*request.reviewed_by())
                                                                            : std::nullopt;
-  const std::optional<std::string>& commentJson  = request.comment_object() ? request.comment_object() : request.comment();
+
+  const std::optional<std::string>& commentJson = request.comment_object() ? request.comment_object() : request.comment();
+
   const boxpp::ServiceResult<std::optional<ReviewComment>> parsed =
     commentJson ? billing::withdrawals::parseManagerComment(*commentJson, operation) : boxpp::ServiceResult<std::optional<ReviewComment>>::of(std::nullopt);
+
   if (!parsed.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*parsed.error));

@@ -42,12 +42,13 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfRowAlone(const PaymentTransacti
     return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
   }
 
-  const Funds funds                                 = expectValid(FundsValidator::create({
-                                                                    .money_type_id = original.money_type_id(),
-                                                                    .currency_id   = original.currency_id(),
-                                                                    .amount        = *amount,
+  const Funds funds = expectValid(FundsValidator::create({
+                                    .money_type_id = original.money_type_id(),
+                                    .currency_id   = original.currency_id(),
+                                    .amount        = *amount,
                                   }),
                                   "Funds");
+
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
     .funds             = funds,
     .psp_id            = original.psp_id(),
@@ -87,6 +88,7 @@ boxpp::ServiceResult<PspAnswer> payOut(BillingTx& tx,
 
   PspIntegration* const integration =
     psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::Test ? PspIntegration::find(integrations, psp) : nullptr;
+
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
@@ -145,8 +147,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
   }
 
-  const boxpp::Uuid& uuid                    = request.withdrawal_request_uuid();
-  const std::string response                 = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::Uuid& uuid    = request.withdrawal_request_uuid();
+  const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
+
   const boxpp::ServiceResult<PspAnswer> paid = storage().write<PspAnswer>(
     [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
@@ -170,6 +173,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
 
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
         tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+
       if (!original.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(original)));
@@ -185,6 +189,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
       // WithdrawalAPI.cpp:1094-1098.
       const boxpp::ServiceResult<NewPaymentTransactionData> row =
         billing::withdrawals::decisionRow(**latest.value, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
+
       if (!row.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);

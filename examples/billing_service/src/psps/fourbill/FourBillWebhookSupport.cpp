@@ -76,6 +76,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx,
                                                     .bonuses_updated   = bonusesUpdated,
                                                   }),
                                                   "BalanceUpdated");
+
   return events::balanceUpdated(tx, billing.settings(), notification);
 }
 

@@ -37,12 +37,14 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& b
     return boxpp::ServiceResult<boxpp::HttpClientResponse>::ofError(internal("GumBallPay: no HTTP transport"));
   }
 
-  const std::string url                    = std::string(settings.base_url().value()) + "/" + std::string(operation) + "/group/" + settings.group_id();
+  const std::string url = std::string(settings.base_url().value()) + "/" + std::string(operation) + "/group/" + settings.group_id();
+
   const boxpp::HttpClientResponse response = transport->post(url,
                                                              multipartBody(fields, multipartBoundary),
                                                              "multipart/form-data; boundary=" + std::string(multipartBoundary),
                                                              std::map<std::string, std::string>{},
                                                              settings.timeout());
+
   if (response.statusCode == 0)
   {
     return boxpp::ServiceResult<boxpp::HttpClientResponse>::ofError(internal("GumBallPay " + std::string(operation) + ": no answer"));

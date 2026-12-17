@@ -48,7 +48,8 @@ bool WsServer::start() noexcept
 
   acceptor_->acceptConnections(*this);
 
-  running_      = true;
+  running_ = true;
+
   serverThread_ = std::thread(
     [this]()
     {

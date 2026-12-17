@@ -240,8 +240,9 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
     return conversionFailed(billing_, uuid, requestJson, depositCurrency, fee, "to base currency fee funds: " + baseFee.error->message());
   }
 
-  const std::string sentJson                                = jsonOf<P2PaySearchRequest, P2PaySearchRequestValidator>(*search.model);
-  const std::string answeredJson                            = jsonOf<P2PaySearchRequestCreated, P2PaySearchRequestCreatedValidator>(created);
+  const std::string sentJson     = jsonOf<P2PaySearchRequest, P2PaySearchRequestValidator>(*search.model);
+  const std::string answeredJson = jsonOf<P2PaySearchRequestCreated, P2PaySearchRequestCreatedValidator>(created);
+
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {

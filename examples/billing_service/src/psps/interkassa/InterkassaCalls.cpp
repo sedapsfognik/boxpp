@@ -54,6 +54,7 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
   // (interkassa.md §2, ApiClient.cpp:117-160).
   const boxpp::HttpClientResponse response = transport->post(
     std::string(settings.deposit_api_address().value()), billing::encodeForm(fields), std::string(formType), withAccept({}), settings.timeout());
+
   if (response.statusCode != httpOk)
   {
     // TODO(billing): today's text names the reason phrase, which the transport doesn't give; the status and
@@ -79,8 +80,10 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
 
   const std::int64_t code   = answer.model->resultCode().value_or(-1);
   const std::string message = answer.model->resultMsg().value_or("");
-  const bool succeeded      = message == billing_api::toStringStd(billing_api::InterkassaResultMessage::Success) &&
+
+  const bool succeeded = message == billing_api::toStringStd(billing_api::InterkassaResultMessage::Success) &&
                          code == static_cast<std::int64_t>(billing_api::toInt(billing_api::InterkassaResultCode::Success));
+
   if (!succeeded)
   {
     return boxpp::ServiceResult<InterkassaRedirect>::ofError(
@@ -120,6 +123,7 @@ boxpp::ServiceResult<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_
                                                              std::string(formType),
                                                              withAccept(headers),
                                                              settings.timeout());
+
   if (response.statusCode == 0 || response.statusCode >= firstHttpError)
   {
     return boxpp::ServiceResult<InterkassaWithdrawAnswer>::ofError(

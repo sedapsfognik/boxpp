@@ -219,6 +219,7 @@ std::optional<boxpp::ServiceError> notifyDeposit(BillingTx& tx,
                                           .amount        = zeroOrMore(row.amount().value()),
                                         }),
                                         "FundsOrZero");
+
   switch (row.type_id())
   {
     case billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider:
@@ -330,16 +331,17 @@ boxpp::ServiceResult<PaymentTransactionData> appendDepositRow(BillingService& bi
   fields.amount                            = centsOf(*baseCents.value);
   // TODO(billing): Payplace's fee is in the provider's currency and is stored in the base currency's config without
   // converting (bug B23); kept. Today: PayplacePp.cpp:771-772.
-  fields.fee                                                 = zeroOrMore(*fee);
-  fields.country_tax                                         = zeroOrMore(0);
-  fields.resolution_id                                       = storedResolution;
-  fields.psp_id                                              = psp;
-  fields.player_payment_method_id                            = std::nullopt;
-  fields.psp_transaction_id                                  = invoiceId;
-  fields.request_to_psp                                      = payments::payload(rawBody);
-  fields.psp_response                                        = payments::payload(rawBody);
-  fields.commentary                                          = commentOf(commentary);
-  const bool approved                                        = type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  fields.fee                      = zeroOrMore(*fee);
+  fields.country_tax              = zeroOrMore(0);
+  fields.resolution_id            = storedResolution;
+  fields.psp_id                   = psp;
+  fields.player_payment_method_id = std::nullopt;
+  fields.psp_transaction_id       = invoiceId;
+  fields.request_to_psp           = payments::payload(rawBody);
+  fields.psp_response             = payments::payload(rawBody);
+  fields.commentary               = commentOf(commentary);
+  const bool approved             = type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+
   const boxpp::ServiceResult<PaymentTransactionData> written = approved ? appendRow(tx,
                                                                                     billing.settings(),
                                                                                     fields,
@@ -348,6 +350,7 @@ boxpp::ServiceResult<PaymentTransactionData> appendDepositRow(BillingService& bi
                                                                                       return ledger::depositApproved(row, row.amount().value());
                                                                                     })
                                                                         : appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
+
   if (!written.ok())
   {
     return written;
@@ -488,6 +491,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(
   // The payment is locked (BillingTx::latestRowLocked), so of two concurrent callbacks the second sees the first one's
   // row. TODO(billing): review — changed from today: today's lookup takes no lock (bug B7), so two could both credit.
   std::string conversionError;
+
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {

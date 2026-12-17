@@ -58,7 +58,8 @@ TEST(ServiceResultTest, AValueOrAFailure)
 
 TEST(ServiceResultTest, AModelItsValidatorRefusedIsAnInternalFailure)
 {
-  const boxpp::ServiceError model                      = boxpp::badRequest("x");
+  const boxpp::ServiceError model = boxpp::badRequest("x");
+
   const boxpp::ServiceResult<boxpp::ServiceError> made = boxpp::ServiceResult<boxpp::ServiceError>::of(boxpp::CreateResult<boxpp::ServiceError>{
     .model = std::make_shared<boxpp::ServiceError>(model),
     .error = std::nullopt,

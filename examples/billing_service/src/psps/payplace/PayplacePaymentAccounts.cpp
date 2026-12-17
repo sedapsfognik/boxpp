@@ -64,6 +64,7 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
 {
   const std::optional<std::string> rawMask =
     attributes.payload() && attributes.payload()->payment_card() ? attributes.payload()->payment_card()->mask() : std::nullopt;
+
   if (!rawMask)
   {
     spdlog::error("[payplace] no card mask found in PayplaceCard deposit webhook for player: {}", player.value());
