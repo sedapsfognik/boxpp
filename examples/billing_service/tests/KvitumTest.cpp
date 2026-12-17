@@ -184,6 +184,7 @@ TEST(KvitumTest, theFormIsDecodedWholeThenSplit)
     {"b", "x=y"},
     {"c", "d+e"},
   };
+
   EXPECT_EQ(fields, expected);
 }
 
@@ -200,6 +201,7 @@ TEST(KvitumTest, semicolonsSplitOnlyWhereNoAmpersandFollows)
     {"d", "4"},
     {"e", "5"},
   };
+
   EXPECT_EQ(callbackFields("a=1&b=2;c=3&d=4;e=5"), expected);
 }
 
@@ -277,6 +279,7 @@ TEST(KvitumTest, thePageUrlKeepsTodaysOrderUnencoded)
     .callback_url          = url(webhookUrl),
     .callback_rejected_url = url(webhookUrl),
   });
+
   ASSERT_NE(query.model, nullptr) << query.error.value_or("");
   EXPECT_EQ(pageUrl(url("https://pay.kvitum.net"), *query.model),
             "https://pay.kvitum.net/uk/pay?amount=457&currency=980&shop_id=476"

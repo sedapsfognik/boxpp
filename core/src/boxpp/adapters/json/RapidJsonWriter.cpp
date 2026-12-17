@@ -17,6 +17,7 @@ bool registerRapidJsonWriter() noexcept
                                                                       {
                                                                         return std::make_unique<RapidJsonWriter>(doc);
                                                                       });
+
   return true;
 }
 

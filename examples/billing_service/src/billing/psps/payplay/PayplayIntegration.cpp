@@ -70,6 +70,7 @@ std::shared_ptr<billing_api::PayplayApiApiClient> clientOf(const BillingService&
                                                                std::map<std::string, std::string>{
                                                                  {"authorization", "Bearer " + settings->api_key()},
                                                                });
+
   // Today's timeout is cpprest's default, 30 s; no retries, as today.
   return std::make_shared<billing_api::PayplayApiApiClient>(authenticated, pspClientSettings(settings->base_url(), std::chrono::milliseconds(30000)));
 }
@@ -302,6 +303,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     .failure_link    = settings->result_url() + uuidText,
     .successful_link = settings->result_url() + uuidText,
   });
+
   if (!body.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "Payplay top-up request: " + body.error.value_or("")));
@@ -431,6 +433,7 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
     .network     = billing_api::toStringStd(billing_api::PayplayNetwork::Trc20),
     .wallet      = context.request().crypto_wallet().value_or(""),
   });
+
   if (!body.model)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(

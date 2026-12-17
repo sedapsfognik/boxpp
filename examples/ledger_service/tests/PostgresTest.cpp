@@ -188,6 +188,7 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
               fields.metadata  = R"({"fee": 3})";
               fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(30), strong<ledger_api::GroupRef>("0"))};
             });
+
   const PostingOutcome posted = ledger_->post(spec);
   ASSERT_EQ(posted.result(), PostingResult::Posted) << test::refusalWords(posted);
   ASSERT_TRUE(posted.journal_entry_id());
@@ -260,6 +261,7 @@ TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
                                          {
                                            return violation.invariant().value() == "I2";
                                          });
+
   EXPECT_TRUE(balanceBroken) << test::findingsText(report);
 }
 
@@ -447,6 +449,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
            .type_id   = AccountType::PlayerAvailable,
            .to_player = strong<NonZeroCents>(-300),
   });
+
   std::atomic<std::uint32_t> posted{0};
   std::atomic<std::uint32_t> refused{0};
   std::vector<std::thread> threads;

@@ -103,6 +103,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
                                                                                 {
                                                                                   return ledger::withdrawalPaid(stored, total, fee, tax);
                                                                                 });
+
   if (!paidRow.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*paidRow.error);
@@ -112,6 +113,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
     {"id", paidRow.value->id().value()},
     {"uuid", paidRow.value->uuid().value()},
   };
+
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                            .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
                                                          }),

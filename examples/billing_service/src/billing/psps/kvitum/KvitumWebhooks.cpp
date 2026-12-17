@@ -55,6 +55,7 @@ std::optional<boxpp::ServiceError> balanceUpdated(BillingTx& tx,
     .delta            = delta,
     .bonuses_updated  = reason == billing_api::UpdateBalanceReason::DepositApproveByPp,
   });
+
   if (!event.model)
   {
     return internal("BalanceUpdated: " + event.error.value_or(""));
@@ -207,6 +208,7 @@ Settled settle(BillingTx& tx,
     .data            = payments::payload(""),
     .payment_account = std::nullopt,
   });
+
   if (!method.model)
   {
     return Settled::ofError(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
@@ -235,6 +237,7 @@ Settled settle(BillingTx& tx,
     .currency_id   = approved.value->currency_id(),
     .amount        = *credited,
   });
+
   if (!funds.model)
   {
     return Settled::ofError(internal("FundsOrZero: " + funds.error.value_or("")));
@@ -262,6 +265,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       return settle(tx, billing, callback, fields, uuid, orderId);
     });
+
   if (!settled.ok())
   {
     return settled.error;

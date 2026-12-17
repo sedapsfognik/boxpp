@@ -80,6 +80,7 @@ boxpp::ServiceResult<PspData> p2payPsp(BillingTx& tx) noexcept
                                     {
                                       return row.currency_id() == billing_api::Currency::UAH;
                                     });
+
   if (!takesUah)
   {
     return boxpp::ServiceResult<PspData>::ofError(
@@ -137,6 +138,7 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing,
 
       return recordConversionFailure(tx, billing.settings(), *previous.value, currency, cents, requestJson, text);
     });
+
   if (!recorded.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*recorded.error);
@@ -177,6 +179,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
     {
       return p2payPsp(tx);
     });
+
   if (!catalogRow.ok())
   {
     return thrown(catalogRow.error->message());
@@ -206,6 +209,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
     .allowAmountChange = false,
     .webhookUrl        = std::string(settings->deposit_webhook_url().value()),
   });
+
   if (!search.model)
   {
     return thrown("P2Pay deposit error: " + search.error.value_or(""));
@@ -273,6 +277,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
+
   if (!linked.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*linked.error);
@@ -285,6 +290,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
     .url              = billing_api::Url::create(redirectUrl).value,
     .transaction_id   = std::nullopt,
   });
+
   if (!started.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(internal("DepositStarted: " + started.error.value_or("")));

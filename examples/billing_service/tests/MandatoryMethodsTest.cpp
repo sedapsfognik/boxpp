@@ -113,6 +113,7 @@ TEST(MandatoryMethodsTest, DepositsLessPayoutsFromTheFront)
     row(14, TransactionType::WithdrawalWebhookApprovedByPaymentProvider, 1, 1200, billing_api::Currency::USD),
     row(15, TransactionType::WithdrawalWebhookApprovedByPaymentProvider, 2, 500, billing_api::Currency::USD), // front is method 1: ignored
   };
+
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::mandatoryMethods(rows, data, usd);
   ASSERT_TRUE(methods.ok());
   EXPECT_EQ(amountsOf(*methods.value), (std::vector<std::int64_t>{1800, 2000}));
@@ -128,6 +129,7 @@ TEST(MandatoryMethodsTest, APayoutConsumesWholeDeposits)
     row(11, TransactionType::DepositWebhookApprovedByPaymentProvider, 1, 1000, billing_api::Currency::USD),
     row(12, TransactionType::WithdrawalWebhookApprovedByPaymentProvider, 1, 1500, billing_api::Currency::USD),
   };
+
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::mandatoryMethods(rows, data, usd);
   ASSERT_TRUE(methods.ok());
   EXPECT_EQ(amountsOf(*methods.value), (std::vector<std::int64_t>{500}));
@@ -161,6 +163,7 @@ TEST(MandatoryMethodsTest, NeighboursWithOneAccountMerge)
     method(3, R"({"account":"b"})", 700),
     method(4, R"({"account":"a"})", 300),
   };
+
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> compressed = billing::withdrawals::compressByAccount(methods);
   ASSERT_TRUE(compressed.ok());
   EXPECT_EQ(amountsOf(*compressed.value), (std::vector<std::int64_t>{1500, 700, 300}));

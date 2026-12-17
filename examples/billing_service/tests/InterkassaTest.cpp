@@ -173,6 +173,7 @@ TEST(InterkassaTest, picksTheLowestCheckoutOfAGeo)
     checkout("c-ua", {"ua"}, billing_api::Currency::UAH),
     checkout("a-br", {"br"}, billing_api::Currency::USD),
   });
+
   ASSERT_TRUE(checkoutFor(settings, "br").has_value());
   EXPECT_EQ(checkoutFor(settings, "br")->id(), "a-br");
   EXPECT_EQ(checkoutFor(settings, "kz")->id(), "b-kz-br");

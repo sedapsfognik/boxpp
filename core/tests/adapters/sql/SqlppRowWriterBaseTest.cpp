@@ -495,6 +495,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, SetExecutorMakesHasExecutorTrue)
     {
       return CommitResult{99, std::nullopt};
     });
+
   EXPECT_TRUE(writer.hasExecutor());
 }
 
@@ -516,6 +517,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorCallsIt)
       called = true;
       return CommitResult{static_cast<int64_t>(w.size() * 100), std::nullopt};
     });
+
   writer.setInt32Field("a", 1);
   writer.setStringField("b", "two");
   DataWriter& iWriter              = writer;
@@ -533,6 +535,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorNoFieldsReturnsNullopt)
     {
       return CommitResult{1, std::nullopt};
     });
+
   DataWriter& iWriter = writer;
   EXPECT_EQ(iWriter.commit().id, std::nullopt);
 }
@@ -547,6 +550,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitInsertModePassesCorrectState)
       EXPECT_EQ(w.size(), 2u);
       return CommitResult{42, std::nullopt};
     });
+
   writer.setInt32Field("x", 1);
   writer.setStringField("y", "hello");
   DataWriter& iWriter          = writer;
@@ -565,6 +569,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitUpdateModePassesCorrectState)
       EXPECT_EQ(w.updateId(), std::optional<uint64_t>{77u});
       return CommitResult{static_cast<int64_t>(w.updateId().value_or(0)), std::nullopt};
     });
+
   writer.setInt32Field("buy_in", 2000);
   DataWriter& iWriter          = writer;
   const boxpp::CommitResult id = iWriter.commit();
@@ -585,6 +590,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitRespectsSkippedFields)
       EXPECT_EQ(w.fields().count("name"), 1u);
       return CommitResult{1, std::nullopt};
     });
+
   writer.setUInt64Field("id", 1);
   writer.setStringField("name", "test");
   writer.setInt64Field("created_at", 12345);
@@ -603,6 +609,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitReturnsOptionalInt64)
     {
       return CommitResult{55, std::nullopt};
     });
+
   writer.setStringField("x", "val");
 
   DataWriter& iWriter              = writer;

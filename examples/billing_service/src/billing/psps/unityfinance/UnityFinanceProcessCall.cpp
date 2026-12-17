@@ -67,6 +67,7 @@ boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_
     {"body", response.body},
     {"headers", headers},
   };
+
   if (response.statusCode == 0)
   {
     return boxpp::ServiceResult<UnityFinanceRedirect>::ofError(preparationFailed("no answer: " + response.body));

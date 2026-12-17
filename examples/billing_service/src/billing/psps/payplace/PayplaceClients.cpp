@@ -19,6 +19,7 @@ clientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSet
                                                                std::map<std::string, std::string>{
                                                                  {"authorization", "Basic " + crypto::base64Encode(credentials)},
                                                                });
+
   return std::make_shared<billing_api::PayplaceApiApiClient>(authenticated, pspClientSettings(settings.base_url(), std::chrono::milliseconds(10000)));
 }
 

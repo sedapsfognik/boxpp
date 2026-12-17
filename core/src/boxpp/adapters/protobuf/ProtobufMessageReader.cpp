@@ -26,6 +26,7 @@ bool registerProtobufReader() noexcept
                                                      {
                                                        return std::make_unique<ProtobufMessageReader>(message);
                                                      });
+
   return true;
 }
 

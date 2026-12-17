@@ -68,6 +68,7 @@ boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
                                                                                  {
                                                                                    return ledger::withdrawalReturned(stored, returned, reason);
                                                                                  });
+
   if (!recorded.ok())
   {
     return recorded;

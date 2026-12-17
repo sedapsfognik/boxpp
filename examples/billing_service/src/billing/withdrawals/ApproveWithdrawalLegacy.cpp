@@ -48,6 +48,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfRowAlone(const PaymentTransacti
     .payment_method_id = original.player_payment_method_id(),
     .customer_ip       = approverIp,
   });
+
   if (!made.model)
   {
     return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("the payout request breaks its model: " + made.error.value_or("")));
@@ -110,6 +111,7 @@ boxpp::ServiceResult<PspAnswer> payOut(BillingTx& tx,
     .fail_funds_conversion       = request.fail_funds_conversion(),
     .fail_withdrawal_preparation = request.fail_withdrawal_preparation(),
   });
+
   if (!context.model)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
@@ -185,6 +187,7 @@ boxpp::ServiceResult<PspAnswer> approveWithdrawalLegacy(const BillingService& bi
 
       return payOut(tx, billing, *approval.value, **original.value, request);
     });
+
   return paid;
 }
 

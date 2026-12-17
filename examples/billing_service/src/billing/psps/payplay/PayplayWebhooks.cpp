@@ -322,6 +322,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   {
     return ledger::depositApproved(stored, stored.amount().value());
   };
+
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
   if (!recorded.ok())
@@ -453,6 +454,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
     {
       return ledger::withdrawalReturned(stored, stored.amount().value(), billing_api::UpdateBalanceReason::WithdrawalCurrencyToPpCurrencyConversionFail);
     };
+
     const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, returned);
     if (!recorded.ok())
     {
@@ -524,6 +526,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       return recordDeposit(billing, tx, uuid, transaction, bodies);
     });
+
   return answered(done);
 }
 
@@ -538,6 +541,7 @@ std::optional<boxpp::ServiceError> recordPayoutCallback(BillingService& billing,
     {
       return recordPayout(billing, tx, uuid, transaction, bodies);
     });
+
   return answered(done);
 }
 

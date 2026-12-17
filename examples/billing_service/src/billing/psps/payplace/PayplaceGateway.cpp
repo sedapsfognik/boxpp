@@ -126,6 +126,7 @@ std::optional<boxpp::ServiceError> PayplaceGateway::recordDepositFailure(const D
     {
       return appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
     });
+
   if (!written.ok())
   {
     spdlog::error("[payplace] deposit {}: its failure row wasn't written: {}", std::string(context.transaction_uuid().value()), written.error->message());
@@ -186,6 +187,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
 
       return boxpp::ServiceResult<PaymentTransactionData>::of(**row.value);
     });
+
   if (!requested.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*requested.error);
@@ -220,6 +222,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
 
       return boxpp::ServiceResult<PspData>::of(**row.value);
     });
+
   if (!pspRow.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*pspRow.error);
@@ -246,6 +249,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     const std::int32_t code = static_cast<std::int32_t>(billing_api::DepositErrorCode::DepositCurrencyConversionFailed);
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, errorJson(code, text)));
   };
+
   const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requestedCents, funds.currency_id(), depositCurrency);
   if (!converted.ok())
   {
@@ -275,10 +279,12 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     .name              = fullName,
     .individual_tax_id = taxId,
   });
+
   const boxpp::CreateResult<PayplaceMetadata> metadata = PayplaceMetadataValidator::create({
     .purpose = settings->payin_purpose(),
     .tax     = std::nullopt,
   });
+
   const std::optional<PayplaceGatewayOptions> gatewayOptions =
     isCard
       ? std::optional<PayplaceGatewayOptions>{expectValid(PayplaceGatewayOptionsValidator::create({
@@ -308,6 +314,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     .customer  = *customer.model,
     .metadata  = *metadata.model,
   });
+
   if (!attributes.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
@@ -346,6 +353,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     // own failure row after this one (docs/requests/payplace.md). Today's answer is the same 500.
     return boxpp::ServiceResult<DepositStarted>::ofError(internal("failed to create Payplace deposit transaction: " + text));
   };
+
   const boxpp::ClientResult<PayplaceInvoice> answered = payin_->createPaymentInvoice(invoice.fields());
   if (!answered.ok() || !answered.data)
   {
@@ -380,6 +388,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     {
       return appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
     });
+
   if (!written.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*written.error);
@@ -443,6 +452,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
                                      {
                                        return card.card_mask() && cardMaskMatchesCardNumber(card.card_mask()->value(), cardNumber);
                                      });
+
     if (!matches)
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(
@@ -483,6 +493,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::WithdrawalErrorCode::WithdrawalCurrencyConversionFailed, text));
   };
+
   const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(grossCents, original.currency_id(), withdrawalCurrency);
   if (!converted.ok())
   {
@@ -525,10 +536,12 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     .name              = cardHolderName,
     .individual_tax_id = documentId,
   });
+
   const boxpp::CreateResult<PayplaceMetadata> metadata = PayplaceMetadataValidator::create({
     .purpose = settings->payout_purpose(),
     .tax     = isCard ? std::nullopt : std::optional<std::string>{"0"},
   });
+
   if (!customer.model || !metadata.model)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed,
@@ -554,6 +567,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     .description = isCard ? std::nullopt : std::optional<std::string>{settings->payout_purpose()},
     .options     = options,
   });
+
   if (!attributes.model)
   {
     // A negative net amount (fee and tax above the gross) breaks the amount's pattern; today it went out as "-1.00".
@@ -588,6 +602,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
                         }),
                         "PayplacePayoutInvoiceCreateData"),
   });
+
   // TODO(billing): review — changed from today: today a failed payout call writes WithdrawalRequestDeclinedByPaymentProvider
   // and a refund, then returns the JSON array ["error", "…"] (bug B11), which finalizeWithdrawalApproval doesn't see as
   // an error: the approval commits and answers 200 as if paid. Here a failed payout answers BadGateway (502) and the
@@ -721,6 +736,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
                                                                          {
                                                                            return ledger::depositApproved(row, row.amount().value());
                                                                          });
+
   if (!written.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*written.error);

@@ -38,6 +38,7 @@ orderFields(const GumBallPaySettings& settings, const boxpp::Uuid& clientOrderId
     .login          = settings.login(),
     .orderid        = orderId,
   });
+
   if (!request.model)
   {
     return boxpp::ServiceResult<std::map<std::string, std::string>>::ofError(

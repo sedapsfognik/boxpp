@@ -65,6 +65,7 @@ std::shared_ptr<billing_api::InsideExApiApiClient> clientOf(const BillingService
                                                                std::map<std::string, std::string>{
                                                                  {"x-api-key", settings->api_key()},
                                                                });
+
   // Today's timeout is cpprest's default, 30 s; no retries, as today.
   return std::make_shared<billing_api::InsideExApiApiClient>(authenticated, pspClientSettings(settings->base_url(), std::chrono::milliseconds(30000)));
 }
@@ -179,20 +180,22 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing, c
 boxpp::ServiceResult<InsideExDepositRequest>
 depositRequestOf(const InsideExSettings& settings, const DepositContext& context, const std::string& uuidText, std::int64_t totalArs) noexcept
 {
-  const DepositRequest& request                        = context.request();
-  const boxpp::CreateResult<InsideExDepositData> data  = InsideExDepositDataValidator::create({
-     .amount       = money::decimalText(totalArs),
-     .callback_url = settings.deposit_webhook_url().value(),
-     .currency     = billing_api::toStringStd(billing_api::Currency::ARS),
-     .customer_id  = std::to_string(context.profile().player_id().value()),
-     .order_id     = uuidText,
-     .redirect_url = settings.result_url().value() + uuidText,
+  const DepositRequest& request                       = context.request();
+  const boxpp::CreateResult<InsideExDepositData> data = InsideExDepositDataValidator::create({
+    .amount       = money::decimalText(totalArs),
+    .callback_url = settings.deposit_webhook_url().value(),
+    .currency     = billing_api::toStringStd(billing_api::Currency::ARS),
+    .customer_id  = std::to_string(context.profile().player_id().value()),
+    .order_id     = uuidText,
+    .redirect_url = settings.result_url().value() + uuidText,
   });
+
   const boxpp::CreateResult<InsideExPayerFields> payer = InsideExPayerFieldsValidator::create({
     .first_name = request.first_name().value_or(""),
     .last_name  = request.last_name().value_or(""),
     .notation   = settings.deposit_description(),
   });
+
   if (!data.model || !payer.model)
   {
     return boxpp::ServiceResult<InsideExDepositRequest>::ofError(
@@ -212,6 +215,7 @@ depositRequestOf(const InsideExSettings& settings, const DepositContext& context
   const boxpp::CreateResult<InsideExDepositRequest> made = InsideExDepositRequestValidator::create({
     .data = joined.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
   });
+
   if (!made.model)
   {
     return boxpp::ServiceResult<InsideExDepositRequest>::ofError(internal(preparationFailed, "InsideEx deposit request: " + made.error.value_or("")));

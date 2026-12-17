@@ -210,6 +210,7 @@ TEST(HandAllocation, RejectsInconsistentInput)
   {
     return hand("h1", "[" + pot + "]");
   };
+
   EXPECT_FALSE(allocateHand(withMainPot(potJson(81, kDocContributions, kCarolWins))).ok());
   EXPECT_FALSE(allocateHand(withMainPot(potJson(3, kDocContributions, "[]"))).ok());
   EXPECT_FALSE(
@@ -275,6 +276,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
       .reported_rake = test::strong<ledger_api::CentsOrZero>(0),
       .reason_id     = UpdateBalanceReason::WinLoss,
     }));
+
     ASSERT_TRUE(allocation.ok()) << allocation.error;
     std::int64_t netSum = 0;
     for (const PlayerNet& net : allocation.value->nets())

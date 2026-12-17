@@ -36,6 +36,7 @@ PostingData postingOf(const PostingLegData& leg, const JournalEntryId& journalEn
     .journal_entry_id = journalEntryId,
     .transfer_id      = transferId,
   };
+
   return expectValid(PostingDataValidator::create(fields), "a posting");
 }
 
@@ -103,6 +104,7 @@ boxpp::StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account)
       tables_.accountIds.erase(account);
       tables_.accounts.erase(id);
     });
+
   return boxpp::StorageResult<AccountId>::of(id);
 }
 
@@ -337,6 +339,7 @@ boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJourn
 
       tables_.journalEntries.erase(id);
     });
+
   return boxpp::StorageResult<JournalEntryId>::of(id);
 }
 
@@ -410,6 +413,7 @@ boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData&
     {
       tables_.transfers.erase(id);
     });
+
   return boxpp::StorageResult<TransferId>::of(id);
 }
 

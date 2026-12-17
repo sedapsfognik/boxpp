@@ -71,6 +71,7 @@ TEST(Reconcile, ChecksOwnerExistence)
                                       {
                                         return id.value() != 666;
                                       });
+
   const ReconcileReport report = reconciler.run(reconciliation);
   ASSERT_EQ(report.violations().size(), 1u) << test::findingsText(report);
   const Violation* const violation = test::modelAt(report.violations(), 0);

@@ -139,6 +139,7 @@ std::optional<boxpp::ServiceError> approveDepositByPrm(BillingService& billing, 
 
       return answer;
     });
+
   if (!approved.ok())
   {
     return approved.error;

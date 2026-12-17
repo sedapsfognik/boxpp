@@ -81,6 +81,7 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
                                      {
                                        return entry.second.code() == definition.code();
                                      });
+
   if (codeTaken)
   {
     return fail("duplicate account type code " + code);

@@ -61,6 +61,7 @@ Outbox::Outbox(BaseService& service,
     .cron       = {},
     .runOnStart = true,
   };
+
   service.getChronScheduler().addJob("boxpp_outbox",
                                      schedule,
                                      [this]() -> ChronResult

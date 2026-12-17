@@ -42,6 +42,7 @@ void callWsHandler(BaseService& service, const WsRoute& route, const WsServer::C
     {
       return WsResult<Response>::makeError("internal error", 500); // the exception text is logged, never sent
     });
+
   const double handlerMilliseconds = millisecondsSince(start);
 
   if (result.isError())

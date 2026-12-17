@@ -293,6 +293,7 @@ TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
   {
     return test::request<HandPlayerValidator>(handPlayer(player, kEur, 0, participation));
   };
+
   EXPECT_EQ(poker::splitRakePoints(asCents(7), {weight(alice, 1), weight(bob, 1), weight(carol, 1)}),
             (std::vector<Cents>{asCents(2'333'334), asCents(2'333'333), asCents(2'333'333)}));
   EXPECT_EQ(poker::splitRakePoints(asCents(0), {weight(alice, 5)}), (std::vector<Cents>{asCents(0)}));
@@ -311,6 +312,7 @@ TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
     .idempotency_key   = test::strong<IdempotencyKey>("hand:t1:raw"),
     .transfers         = {operations::transfer(inPlayAccount(alice), houseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))},
   }));
+
   expectPosted(memoryLedger.ledger.post(raw));
   const ReconcileReport report = memoryLedger.reconcile();
   ASSERT_EQ(report.violations().size(), 1u) << test::findingsText(report);
@@ -528,6 +530,7 @@ test::RollbackTargets targetsOf(MemoryLedger& memoryLedger, const std::vector<st
     const std::optional<AccountData>* const data                  = boxpp::valueOf(stored);
     return data && data->has_value() ? std::optional<Account>(AccountDataValidator::toAccount(**data)) : std::nullopt;
   };
+
   test::RollbackTargets targets;
   for (const std::string& callbackId : callbackIds)
   {
@@ -650,6 +653,7 @@ TEST(CasinoCompat, AnAggregatorIdLeavesRoomForTheShard)
            R"(,"round_id":"round-long","aggregator_tx_id":"long-1","reason_id":)" + reasonNumber(UpdateBalanceReason::CasinoBet) + R"(,"stake":)" +
            fundsJson(kEur, 1) + "}";
   };
+
   EXPECT_TRUE(test::refused<CasinoBetPlacedValidator>(betAt(std::string(62, 'a'))));
   ASSERT_FALSE(test::refused<CasinoBetPlacedValidator>(betAt(std::string(61, 'a'))));
   MemoryLedger memoryLedger;
@@ -856,6 +860,7 @@ TEST(ManagedCompat, FlushTakesEverythingUnderTheLock)
     return memoryLedger.ledger.post(managed::flushed(test::request<ManagedFlushedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":)" +
                                                                                             quoted(key) + R"(,"money_config":)" + moneyJson(kEur) + "}")));
   };
+
   expectPosted(memoryLedger.ledger.post(managed::toppedUp(
     test::request<ManagedToppedUpValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"top-up:1","funds":)" + fundsJson(kEur, 70) + "}"))));
   expectPosted(flush("flush:1"));
@@ -884,6 +889,7 @@ TEST(OpeningsCompat, AStartingGrantAndAPresavedBalanceOnTheSameAccount)
       balance::opened(test::request<BalanceOpenedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":)" + quoted(key) + R"(,"reason_id":)" +
                                                             reasonNumber(why) + R"(,"funds":)" + fundsJson(test::kPlay, amount) + "}")));
   };
+
   expectPosted(opening(UpdateBalanceReason::Initial, 1000, "initial:1"));
   expectPosted(opening(UpdateBalanceReason::PresavedBalance, 250, "presaved:1"));
   EXPECT_EQ(memoryLedger.available(alice, test::kPlay), 1250);

@@ -96,6 +96,7 @@ TEST(CardMaskOrder, LatestDepositCardFirst)
     typed<billing_api::CardMask>(std::string("222222+2222")),
     typed<billing_api::CardMask>(std::string("333333+3333")),
   };
+
   EXPECT_EQ(texts(billing::accounts::orderedCardMasks(masks, std::string(R"({"bin":"222222","last-four-digits":"2222"})"))),
             (std::vector<std::string>{"222222+2222", "111111+1111", "333333+3333"}));
   EXPECT_EQ(texts(billing::accounts::orderedCardMasks(masks, std::string(R"({"bin":"999999","last-four-digits":"2222"})"))),
@@ -111,6 +112,7 @@ TEST(PaymentAccountList, IbansMaskedApart)
     method(2, billing_api::PspId::PayplaceIban, std::string("UA21 3223 1300 0002 6007 2335 6600 1")),
     method(3, billing_api::PspId::P2Pay, std::nullopt),
   });
+
   ASSERT_EQ(accounts.cards().size(), 1U);
   EXPECT_EQ(accounts.cards().at(0).mask(), "512381+0000");
   ASSERT_EQ(accounts.ibans().size(), 1U);

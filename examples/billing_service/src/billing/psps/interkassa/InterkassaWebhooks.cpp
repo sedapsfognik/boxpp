@@ -75,6 +75,7 @@ std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& 
     .delta            = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
     .bonuses_updated  = approved,
   });
+
   if (!event.model)
   {
     return internal("BalanceUpdated: " + event.error.value_or(""));
@@ -117,6 +118,7 @@ Settled conversionFailed(BillingTx& tx,
     .psp_response             = payments::payload(errorText),
     .commentary               = std::nullopt,
   });
+
   if (!row.ok())
   {
     return Settled::ofError(*row.error);
@@ -236,6 +238,7 @@ Settled settle(BillingTx& tx,
     .psp_response             = payments::payload(webhookJson(fields)),
     .commentary               = std::nullopt,
   });
+
   if (!row.ok())
   {
     return Settled::ofError(*row.error);
@@ -275,6 +278,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       return settle(tx, billing, settings, notification, fields, uuid);
     });
+
   if (!settled.ok())
   {
     return *settled.error;

@@ -183,6 +183,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> conversionFailed(Billin
                      {
                        return ledger::withdrawalReturned(written, cents, billing_api::UpdateBalanceReason::WithdrawalCurrencyToPpCurrencyConversionFail);
                      });
+
   if (!stored.ok())
   {
     return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*stored.error);
@@ -310,6 +311,7 @@ std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, c
     {
       return approvalOf(tx, transactionUuid);
     });
+
   if (!approval.ok())
   {
     return approval.error;
@@ -368,6 +370,7 @@ std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, c
 
       return recordStatus(tx, billing, **locked.value, **lockedApproval.value, *rowType.value, found, findText);
     });
+
   if (!written.ok())
   {
     return written.error;

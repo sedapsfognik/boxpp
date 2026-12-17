@@ -193,6 +193,7 @@ OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std:
     error,
 
   });
+
   return row.model ? *row.model : call;
 }
 

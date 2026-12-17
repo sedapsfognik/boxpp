@@ -47,6 +47,7 @@ std::vector<Cents> splitRakePoints(const Cents& rake, const std::vector<HandPlay
                    {
                      return one.first > other.first;
                    });
+
   for (const auto& [remainder, index] : remainders)
   {
     if (given >= total)

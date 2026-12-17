@@ -154,6 +154,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
     {
       return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, amount, psp, externalId);
     });
+
   if (!verdict.ok())
   {
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(*verdict.error);
@@ -197,6 +198,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
     .crypto_wallet    = request.card_holder_name(),
     .bonuses_updated  = false,
   };
+
   // TODO(billing): the request row names no payment method even when payment_method_id chose one; kept.
   // Today: WithdrawalAPI.cpp:779-783.
   const boxpp::ServiceResult<PaymentTransactionData> requested =

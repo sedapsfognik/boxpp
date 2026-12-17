@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""An empty line after every control block and bare scope: the step of tools/boxpp-format that clang-format 21
-has no option for (.claude/rules/cpp-code.md, "Formatting is clang-format's").
+"""An empty line after every control block, bare scope and multi-line braced statement: the step of
+tools/boxpp-format that clang-format 21 has no option for (.claude/rules/cpp-code.md, "Formatting is clang-format's").
 
     tools/boxpp_blank_lines.py <file>...          insert the missing empty lines in place
     tools/boxpp_blank_lines.py --check <file>...  list the files that would change, exit 1
@@ -16,7 +16,11 @@ an access specifier), or is the enclosing block's `{` or a `case`/`default:` lab
 under. A lambda, a braced initialiser, a function, a class, struct, enum or namespace, and a case
 block (`case X:` then `{`) are neither. A do-while closes with `} while (...);`.
 
-After such a block one empty line goes in, unless the next line is already empty, closes a block
+A multi-line braced statement is one whose last line starts with `}` and ends the statement with `;`
+(`});`, `};`, `}, flags);`): a braced initialiser, a call taking a braced list or a lambda. A class,
+struct, union or enum definition (its `{` alone under a head that starts with one of them) is not.
+
+After such a block or statement one empty line goes in, unless the next line is already empty, closes a block
 (`}`), continues the statement (`else`, `catch`, the `while` of a do-while), is a `case` or
 `default:` label, or is `#else`/`#elif`/`#endif`. A comment after the block is judged by the code
 line after it. Comments, string and character literals (raw strings included) are masked first;
@@ -35,6 +39,10 @@ CASE_LABEL = re.compile(r"(case\b.*|default\s*):$")
 CONTROL_HEAD = re.compile(r"(if|else|for|while|switch|do|try|catch)\b")
 NO_LINE_BEFORE = re.compile(r"(\}|else\b|catch\b|case\b|default\s*:)")
 DO_WHILE_CLOSER = re.compile(r"\}\s*while\b.*;$")
+BRACED_STATEMENT_END = re.compile(r"\}.*;$")
+TYPE_HEAD = re.compile(r"(template\b.*>\s*)?(class|struct|union|enum)\b")
+ACCESS_SPECIFIER = re.compile(r"(public|protected|private)\s*:$")
+STATEMENT = "statement"  # a statement whose braces span lines
 PREPROCESSOR_CONTINUING = re.compile(r"#\s*(else|elif|elifdef|elifndef|endif)\b")
 RAW_STRING = re.compile(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(')
 
@@ -173,6 +181,22 @@ def _block_head(lines: list[Line], close: int) -> str | None:
     return SCOPE if STATEMENT_END.search(code) else None
 
 
+def _ends_braced_statement(lines: list[Line], close: int) -> bool:
+    """Whether line `close` (a `}` that ends a statement with `;`) ends a multi-line braced statement,
+    not a class, struct, union or enum definition."""
+    code = lines[close].code
+    if not BRACED_STATEMENT_END.match(code) or DO_WHILE_CLOSER.match(code):
+        return False
+    indent = lines[close].indent
+    open_ = _previous_at_indent(lines, close, indent)
+    while open_ is not None and ACCESS_SPECIFIER.match(lines[open_].code):
+        open_ = _previous_at_indent(lines, open_, indent)
+    if open_ is None or lines[open_].code != "{":
+        return True
+    head = _previous_at_indent(lines, open_, indent)
+    return head is None or not TYPE_HEAD.match(lines[head].code)
+
+
 def _wants_empty_line(lines: list[Line], close: int, head: str) -> bool:
     following = close + 1
     if following >= len(lines) or lines[following].kind == BLANK:
@@ -194,14 +218,18 @@ def _wants_empty_line(lines: list[Line], close: int, head: str) -> bool:
 
 
 def fix_text(text: str) -> str:
-    """`text` with one empty line after every control block and bare scope that another statement
-    follows."""
+    """`text` with one empty line after every control block, bare scope and multi-line braced statement
+    that another statement follows."""
     raw = text.split("\n")
     lines = _mask(raw)
     out = []
     for k, line in enumerate(lines):
         out.append(line.text)
         if line.kind != CODE:
+            continue
+        if _ends_braced_statement(lines, k):
+            if _wants_empty_line(lines, k, STATEMENT):
+                out.append("")
             continue
         if line.code != "}" and not DO_WHILE_CLOSER.match(line.code):
             continue

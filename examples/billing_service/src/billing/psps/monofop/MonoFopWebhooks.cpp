@@ -244,6 +244,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       return appendStatus(billing, tx, transactionUuid, requestedCents, newType, invoice, body);
     });
+
   if (!written.ok())
   {
     return *written.error;

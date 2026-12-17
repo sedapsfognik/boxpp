@@ -49,6 +49,7 @@ bool withIntegralIdColumn(Use&& use)
         found = true;
       }
     });
+
   return found;
 }
 
@@ -91,6 +92,7 @@ std::optional<std::string> addInsertAssignments(Insert& insert, const std::map<s
         addAssignment(insert.insert_list, column, fields, error);
       }
     });
+
   return error;
 }
 

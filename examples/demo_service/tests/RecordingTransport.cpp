@@ -53,5 +53,6 @@ boxpp::HttpClientResponse RecordingTransport::record(const std::string& method,
     .contentType = contentType,
     .headers     = headers,
   };
+
   return reply;
 }

@@ -147,6 +147,7 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
     {limits.weekly(), &weekly},
     {limits.monthly(), &monthly},
   };
+
   // (the limit, what is left of it) per configured window, in today's order.
   std::vector<std::pair<std::int64_t, std::int64_t>> remainders;
   for (const auto& [limit, usage] : windows)
@@ -177,6 +178,7 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
                                          {
                                            return first.second < second.second;
                                          });
+
   if (smallest->second - requested > 0)
   {
     return verdict(billing_api::LimitCheckResult::Updated, smallest->first, requested);
@@ -232,6 +234,7 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
                                       {
                                         return first.allowed().value() < second.allowed().value();
                                       });
+
   return *least;
 }
 

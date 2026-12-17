@@ -58,6 +58,7 @@ std::vector<PaymentTransactionData> latestOfPayments(const std::vector<PaymentTr
             {
               return first.id().value() > second.id().value();
             });
+
   return latest;
 }
 

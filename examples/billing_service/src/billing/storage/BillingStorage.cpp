@@ -33,6 +33,7 @@ std::optional<boxpp::ServiceError> BillingStorage::writeStatus(const std::functi
 
       return boxpp::ServiceResult<bool>::of(true);
     });
+
   return outcome.error;
 }
 

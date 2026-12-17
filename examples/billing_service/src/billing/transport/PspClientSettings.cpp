@@ -16,6 +16,7 @@ ClientSettings pspClientSettings(const billing_api::Url& baseUrl, const std::chr
     .api_key  = std::nullopt,
     .timeout  = timeout,
   });
+
   if (!settings.ok() || !settings.model)
   {
     boxpp::fatal("a PSP's client settings: " + settings.error.value_or("refused"));

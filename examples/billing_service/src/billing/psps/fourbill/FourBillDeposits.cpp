@@ -115,6 +115,7 @@ std::string conversionErrorJson(const std::string& errorText) noexcept
     {"code", billing_api::toInt(billing_api::DepositErrorCode::DepositCurrencyConversionFailed)},
     {"description", errorText},
   };
+
   return jsonText(nlohmann::json{{"error", error}});
 }
 
@@ -312,10 +313,12 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     .email        = email->value(),
     .tax_id       = *request.document_id(),
   });
-  const boxpp::CreateResult<FourBillPoint> point         = FourBillPointValidator::create({
-            .return_url   = std::string(settings.result_url().value()) + uuid,
-            .callback_url = withUuid(settings.deposit_webhook_url().value(), uuid),
+
+  const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create({
+    .return_url   = std::string(settings.result_url().value()) + uuid,
+    .callback_url = withUuid(settings.deposit_webhook_url().value(), uuid),
   });
+
   if (!payer.model || !point.model)
   {
     return thrown("FourBill deposit preparation error: " + payer.error.value_or("") + point.error.value_or(""));
@@ -335,6 +338,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     .external_transaction_id = context.transaction_uuid(),
     .point                   = *point.model,
   });
+
   if (!made.model)
   {
     return thrown("FourBill deposit preparation error: " + made.error.value_or(""));

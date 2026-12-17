@@ -110,6 +110,7 @@ TEST(MonoFopTest, theCastaPayFormIsAlphabeticalAndPercentEncoded)
     {"redirect_url", "https://example.com/depositresult?order_id=a31e410c-9c7f-4713-9f4b-396843129f62"},
     {"webhook_url", "https://api.example.com/casta_pay/deposit_webhook"},
   };
+
   EXPECT_EQ(billing::encodeForm(fields),
             "amount=10.21&email=player%2B1%40example.com&order_id=a31e410c-9c7f-4713-9f4b-396843129f62"
             "&redirect_url=https%3A%2F%2Fexample.com%2Fdepositresult%3Forder_id%3Da31e410c-9c7f-4713-9f4b-396843129f62"

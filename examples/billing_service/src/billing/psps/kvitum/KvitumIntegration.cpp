@@ -67,6 +67,7 @@ boxpp::ServiceResult<PspData> kvitumPsp(BillingTx& tx) noexcept
                                     {
                                       return row.currency_id() == billing_api::Currency::UAH;
                                     });
+
   if (!takesUah)
   {
     return boxpp::ServiceResult<PspData>::ofError(
@@ -124,6 +125,7 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing,
 
       return recordConversionFailure(tx, billing.settings(), *previous.value, currency, cents, requestJson, text);
     });
+
   if (!recorded.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*recorded.error);
@@ -164,6 +166,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
     {
       return kvitumPsp(tx);
     });
+
   if (!catalogRow.ok())
   {
     return thrown(catalogRow.error->message());
@@ -209,6 +212,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
     .callback_url          = settings->deposit_webhook_url(),
     .callback_rejected_url = settings->deposit_webhook_url(),
   });
+
   if (!query.model)
   {
     return thrown("Kvitum redirectUrl preparation error: " + query.error.value_or(""));
@@ -268,6 +272,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
+
   if (!linked.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*linked.error);
@@ -278,6 +283,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
     .url              = *url.value,
     .transaction_id   = std::nullopt,
   });
+
   if (!started.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(internal("DepositStarted: " + started.error.value_or("")));

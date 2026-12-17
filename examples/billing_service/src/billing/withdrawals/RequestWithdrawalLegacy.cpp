@@ -77,6 +77,7 @@ boxpp::ServiceResult<WithdrawalMethod> chosenMethod(const BillingService& billin
     .account                  = (*method.value)->data().value(),
     .funds                    = funds,
   });
+
   if (!made.model)
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
@@ -97,6 +98,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> methodsFor(const BillingServ
     {
       return loadMandatoryMethods(tx, player, moneyConfig);
     });
+
   if (!mandatory.ok())
   {
     return mandatory;
@@ -167,6 +169,7 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
       {
         return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, methodAmount, psp, std::string());
       });
+
     if (!verdict.ok())
     {
       return boxpp::ServiceResult<WithdrawalsStarted>::ofError(*verdict.error);

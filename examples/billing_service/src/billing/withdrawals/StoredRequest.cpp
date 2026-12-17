@@ -55,6 +55,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
     .currency_id   = original.currency_id(),
     .amount        = *amount,
   });
+
   if (!funds.model)
   {
     return boxpp::ServiceResult<WithdrawalRequest>::ofError(internal("withdrawal funds: " + funds.error.value_or("")));
@@ -74,6 +75,7 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
     .cbu_cvu           = textAt(request, "cbu_cvu"),
     .customer_ip       = strongAt<billing_api::IpAddress>(request, "X-Real-Ip"),
   });
+
   if (!made.model)
   {
     return boxpp::ServiceResult<WithdrawalRequest>::ofError(

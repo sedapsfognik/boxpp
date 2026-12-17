@@ -27,6 +27,7 @@ std::string PistacheHeaderReader::normalizeHeaderName(const std::string_view nam
                  {
                    return std::tolower(c);
                  });
+
   return result;
 }
 
@@ -254,6 +255,7 @@ std::optional<std::string> PistacheHeaderReader::isBoolField(const std::string_v
                      {
                        return std::tolower(c);
                      });
+
       if (s == "true" || s == "1" || s == "false" || s == "0")
       {
         return std::nullopt;

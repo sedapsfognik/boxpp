@@ -158,6 +158,7 @@ std::string StringEnumFieldValidator::normalize(const std::string& str) const no
                  {
                    return std::tolower(c);
                  });
+
   return result;
 }
 

@@ -36,6 +36,7 @@ loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const M
             {
               return left.id().value() < right.id().value();
             });
+
   // TODO(billing): today the join is on the method alone, so a row pointing at another player's method
   // (the Test webhook's hard-coded method 1) joins too; so it does here (each method read by its id).
   std::map<std::int64_t, std::string> dataByMethod;
@@ -88,6 +89,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     .currency_id   = moneyConfig.currency_id(),
     .amount        = *amount,
   });
+
   if (!funds.model)
   {
     return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("withdrawal funds: " + funds.error.value_or("")));
@@ -111,6 +113,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
                                                                                      {
                                                                                        return candidate.id() == *deposit.player_payment_method_id();
                                                                                      });
+
     if (method == methods.value->end())
     {
       continue;
@@ -123,6 +126,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
       .account                  = method->data().value(),
       .funds                    = *funds.model,
     });
+
     if (!made.model)
     {
       return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("a withdrawal method breaks its model: " + made.error.value_or("")));

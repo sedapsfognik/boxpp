@@ -42,6 +42,7 @@ void bindTgRoutes(BaseService& service, const std::vector<TgRoute>& routes) noex
 
       route.handler(service, route, message);
     };
+
     if (route.command.empty())
     {
       service.getTgBot(route.bot).onText(std::move(runRoute));

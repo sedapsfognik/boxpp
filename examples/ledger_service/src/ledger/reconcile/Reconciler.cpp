@@ -377,6 +377,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
     .verified_seq     = account.seq(),
     .verified_balance = account.balance(),
   }));
+
   if (!saved.value)
   {
     return storageFailedWhile("saving a checkpoint", storageError(boxpp::StorageErrorType::Corrupt, saved.error));

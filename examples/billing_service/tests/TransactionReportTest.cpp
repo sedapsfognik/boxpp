@@ -122,6 +122,7 @@ TEST(TransactionReport, CsvGroupedByUuid)
     transactionView(row(9, second, TransactionType::WithdrawalRequestedByPlayer, 2550, may1), false),
     transactionView(row(4, first, TransactionType::DepositLinkExpired, 1029, may1 - std::chrono::hours(1)), false),
   };
+
   EXPECT_EQ(transactionsCsv(views),
             "UUID,TYPE,PAYMENT PROVIDER,CURRENCY,AMOUNT,TIMESTAMP(UTC)\n"
             "aaaaaaaa-1111-4111-8111-111111111111,ExpireDepositLink,Payplay,USD,10.29,2024-05-01 11:34:56.000000\n"
@@ -143,6 +144,7 @@ TEST(TransactionList, LatestRowsFilteredByFirstTimeAndLatestStatus)
     row(3, first, TransactionType::DepositWebhookApprovedByPaymentProvider, 1000, may1),
     row(4, second, TransactionType::DepositLinkGeneratedByPaymentProvider, 500, may1),
   };
+
   const std::vector<PaymentTransactionData> all = latestOfPayments(rows, std::nullopt, std::nullopt, reportableTypes());
   ASSERT_EQ(all.size(), 2U);
   EXPECT_EQ(all.at(0).id().value(), 4);

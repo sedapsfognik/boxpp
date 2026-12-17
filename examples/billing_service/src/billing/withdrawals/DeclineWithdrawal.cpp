@@ -68,6 +68,7 @@ boxpp::ServiceResult<TerminalDecision> declineWithdrawal(const BillingService& b
 
       return recordDecline(tx, billing.settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
     });
+
   if (!declined.ok())
   {
     return boxpp::ServiceResult<TerminalDecision>::ofError(*declined.error);

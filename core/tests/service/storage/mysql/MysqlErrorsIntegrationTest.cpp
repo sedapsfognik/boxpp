@@ -130,6 +130,7 @@ TEST_F(MysqlErrors, ADeadlockIsRetryable)
     {
       firstWaited.emplace(run(*first, "UPDATE boxpp_it_locks SET v = 1 WHERE id = 2"));
     });
+
   const boxpp::StorageResult<void> secondWaited = run(*second, "UPDATE boxpp_it_locks SET v = 2 WHERE id = 1");
   crossing.join();
 

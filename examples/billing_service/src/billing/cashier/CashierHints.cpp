@@ -25,12 +25,13 @@ std::int64_t cashierMinDeposit(std::int64_t rowMinimum, const std::optional<Fund
 std::vector<billing_api::CentsOrZero>
 adaptedDepositHints(std::int64_t minDeposit, const std::vector<billing_api::CentsOrZero>& hints, std::uint32_t maxHints) noexcept
 {
-  const auto first          = std::find_if(hints.begin(),
+  const auto first = std::find_if(hints.begin(),
                                   hints.end(),
                                   [minDeposit](const billing_api::CentsOrZero& hint)
                                   {
                                     return hint.value() >= minDeposit;
                                   });
+
   const auto from           = first == hints.end() ? hints.begin() : first;
   const std::uint64_t left  = static_cast<std::uint64_t>(std::distance(from, hints.end()));
   const std::uint64_t count = std::min<std::uint64_t>(maxHints, left);

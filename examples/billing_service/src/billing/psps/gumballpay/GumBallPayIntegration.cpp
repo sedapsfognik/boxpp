@@ -67,6 +67,7 @@ std::optional<boxpp::ServiceError> baseCurrencyOffered(const BillingService& bil
                                    {
                                      return row.currency_id() == base;
                                    });
+
   return offered ? std::nullopt : std::optional<boxpp::ServiceError>(preparationFailed("no payment provider currency match for player's deposit currency"));
 }
 
@@ -113,6 +114,7 @@ boxpp::ServiceError conversionFailed(const BillingService& billing, const Deposi
                                      errorText,
                                      std::nullopt);
     });
+
   return written.ok() ? internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText) : *written.error;
 }
 
@@ -165,6 +167,7 @@ std::map<std::string, std::string> saleFormFields(const GumBallPaySaleForm& form
     {"redirect_success_url", form.redirect_success_url()},
     {"zip_code", form.zip_code()},
   };
+
   if (form.cardrefid())
   {
     fields.insert_or_assign("cardrefid", *form.cardrefid());
@@ -227,6 +230,7 @@ saleForm(const GumBallPaySettings& settings, const DepositContext& context, std:
     .redirect_success_url = std::string(settings.success_url().value()),
     .zip_code             = profile.zip().value_or(""),
   });
+
   if (!form.model)
   {
     return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay sale form: " + form.error.value_or("refused")));
@@ -381,6 +385,7 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
+
   if (!linked.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*linked.error);

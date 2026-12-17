@@ -28,6 +28,7 @@ std::optional<FundsOrZero> fundsOrZero(billing_api::MoneyType moneyType, billing
     .currency_id   = currency,
     .amount        = *cents,
   });
+
   return funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt;
 }
 
@@ -84,6 +85,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::
         .account                  = *data,
         .funds                    = *funds,
       });
+
       if (!method.model)
       {
         return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("a withdrawal method breaks its model: " + method.error.value_or("")));

@@ -69,6 +69,7 @@ std::vector<Cents> splitByWeights(const Cents& total, const std::vector<std::int
                    {
                      return one.first > other.first;
                    });
+
   // Largest remainder: fewer odd minor units than weights are left over.
   __int128 left = total.value() - given;
   for (const auto& [remainder, index] : remainders)

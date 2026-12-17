@@ -307,6 +307,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
 
       return recordStatus(tx, billing, **locked.value, *lockedLink.value, *rowType.value, found, findText);
     });
+
   if (!written.ok())
   {
     return written.error;

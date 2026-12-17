@@ -160,6 +160,7 @@ TEST(FieldsTest, DesignatedInitialisersNameOnlyWhatTheyMean)
     .destination = *to,
     .label       = "fragile",
   });
+
   ASSERT_TRUE(shipment) << error.value_or("");
   EXPECT_EQ(shipment->id(), 9u);
   EXPECT_FALSE(shipment->origin().has_value());

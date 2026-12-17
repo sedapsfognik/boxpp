@@ -45,6 +45,7 @@ std::string lowerCase(std::string text) noexcept
                  {
                    return static_cast<char>(std::tolower(character));
                  });
+
   return text;
 }
 

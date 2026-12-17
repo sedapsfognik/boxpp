@@ -84,6 +84,7 @@ TEST(RapidJsonNestedTest, AWriteErrorIsReturned)
   {
     return boxpp::WriteResult<>{std::string("[city] broken"), std::nullopt};
   };
+
   EXPECT_EQ(boxpp::writeJsonText(failing).error.value_or(""), "[city] broken");
   boxpp::JsonArrayText arr;
   EXPECT_EQ(arr.addModel(failing).value_or(""), "[city] broken");

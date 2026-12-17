@@ -221,6 +221,7 @@ std::optional<std::string> PistacheFormDataReader::isBoolField(const std::string
                  {
                    return std::tolower(c);
                  });
+
   if (s == "true" || s == "1" || s == "false" || s == "0")
   {
     return std::nullopt;

@@ -126,6 +126,7 @@ TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
                          nlohmann::json{
                            {"city", "Springfield"},
                          });
+
   const auto [dog, error] = fromJson<DogValidator>(withHome);
   ASSERT_TRUE(dog) << error.value_or("");
   const Animal animal = DogValidator::toAnimal(*dog);
@@ -195,6 +196,7 @@ TEST(DerivedModelsTest, PuppyConvertsToEveryAncestor)
                          nlohmann::json{
                            {"city", "Springfield"},
                          });
+
   const auto [puppy, error] = fromJson<PuppyValidator>(j);
   ASSERT_TRUE(puppy) << error.value_or("");
 

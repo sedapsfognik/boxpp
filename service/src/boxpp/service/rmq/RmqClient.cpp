@@ -166,6 +166,7 @@ bool RmqClient::openChannel() noexcept
             confirm(deliveryTag, multiple, /*taken=*/false);
           }
         });
+
     channel_->onError(
       [this, generation](const char* message)
       {
@@ -179,6 +180,7 @@ bool RmqClient::openChannel() noexcept
         failUnconfirmed();
         spdlog::error("[rmq] '{}': channel closed by the broker: {}; reconnecting in {} ms", name_, message, reconnectBackoff_.count());
       });
+
     channel_->onReady(
       [this, generation]()
       {
@@ -195,6 +197,7 @@ bool RmqClient::openChannel() noexcept
         reconnectAttempts_ = 0;
         reconnectBackoff_  = settings_->reconnect_first_backoff();
       });
+
     return true;
   }
   catch (const std::exception& e)
@@ -338,6 +341,7 @@ bool RmqClient::declareExchange(const std::string& name, const std::string& type
     .durable    = durable,
     .autoDelete = autoDelete,
   };
+
   {
     const std::lock_guard<std::mutex> lock(declarationsMutex_);
     const bool known = std::any_of(exchanges_.begin(),
@@ -346,6 +350,7 @@ bool RmqClient::declareExchange(const std::string& name, const std::string& type
                                    {
                                      return declared.name == name;
                                    });
+
     if (!known)
     {
       exchanges_.push_back(exchange);
@@ -400,6 +405,7 @@ std::string RmqClient::declareQueue(const std::string& name, const bool durable,
     .exclusive  = exclusive,
     .autoDelete = autoDelete,
   };
+
   {
     const std::lock_guard<std::mutex> lock(declarationsMutex_);
     queues_.push_back(queue);
@@ -451,6 +457,7 @@ bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange,
     .exchange   = exchange,
     .routingKey = routingKey,
   };
+
   {
     const std::lock_guard<std::mutex> lock(declarationsMutex_);
     bindings_.push_back(binding);
@@ -513,7 +520,8 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
     .persistent = persistent,
     .taken      = std::promise<bool>(),
   });
-  std::future<bool> taken                       = pending->taken.get_future();
+
+  std::future<bool> taken = pending->taken.get_future();
   {
     const std::lock_guard<std::mutex> lock(pendingMutex_);
     pending_.push_back(pending);
@@ -577,6 +585,7 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
     .onError   = onError,
     .autoAck   = autoAck,
   };
+
   {
     const std::lock_guard<std::mutex> lock(declarationsMutex_);
     consumers_.push_back(consumer);
@@ -733,6 +742,7 @@ bool RmqClient::start() noexcept
     {
       eventLoop();
     });
+
   return true;
 }
 
@@ -811,6 +821,7 @@ bool RmqClient::openWake() noexcept
     .tv_sec  = static_cast<time_t>(pauseMs / 1000),
     .tv_usec = static_cast<suseconds_t>((pauseMs % 1000) * 1000),
   };
+
   return event_add(wakeEvent_, nullptr) == 0 && event_add(tickEvent_, &period) == 0;
 }
 

@@ -110,6 +110,7 @@ boxpp::ServiceResult<double> Exchange::apiRate(billing_api::Currency from, billi
     .base    = fromName,
     .symbols = toName,
   });
+
   if (!answer.ok() || !answer.data)
   {
     return boxpp::ServiceResult<double>::ofError(badRequest("exchange rate API: " + answer.error.value_or("no answer")));

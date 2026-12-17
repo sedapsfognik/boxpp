@@ -80,6 +80,7 @@ ludomanVerdict(const BillingService& billing, const billing_api::PlayerId& playe
     .funds         = funds,
     .is_withdrawal = true,
   });
+
   if (!answer.ok())
   {
     return boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>>::ofError(*answer.error);
@@ -444,6 +445,7 @@ globalWithdrawalUsage(const BillingSettings& settings, BillingTx& tx, const bill
     {billing_api::GlobalLimitWindow::Weekly, limits.weekly()},
     {billing_api::GlobalLimitWindow::Monthly, limits.monthly()},
   };
+
   std::vector<GlobalWindowUsage> usages;
   for (const std::pair<billing_api::GlobalLimitWindow, std::optional<billing_api::CentsOrZero>>& window : windows)
   {

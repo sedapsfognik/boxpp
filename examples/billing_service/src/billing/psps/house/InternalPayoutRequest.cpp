@@ -48,6 +48,7 @@ std::string payoutRequestText(std::int64_t uahCents, const std::string& cardNumb
     {"method", "card"},
     {"paymentNo", paymentUuid},
   };
+
   // TODO(billing): stored as a one-element array, as today's json_t{ params } makes it (bug M12); kept.
   // Today: InternalPp.cpp:108.
   return nlohmann::json::array({parameters}).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);

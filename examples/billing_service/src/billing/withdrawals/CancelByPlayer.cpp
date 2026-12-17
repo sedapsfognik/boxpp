@@ -59,6 +59,7 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,
                               std::string());
     });
+
   if (!cancelled.ok())
   {
     return cancelled.error;
