@@ -1,7 +1,7 @@
-"""The emulator's settings: one JSON file (python -m emulator <settings.json>).
+"""The PSP emulator's settings: one JSON file (python -m psp_emulator <settings.json>).
 
 The `psps` block is billing's own (BillingSettings.psps), so both sides read the same keys, URLs and
-secrets; the rest is the emulator's: where billing's callbacks server is, the private half of P2Pay's
+secrets; the rest is the PSP emulator's: where billing's callbacks server is, the private half of P2Pay's
 key (billing holds only the public one), the fake account_service's and exchange-rate API's keys, and
 how the providers behave (delays, declines, repeats).
 """
@@ -58,7 +58,7 @@ class Events:
 class Settings:
     port: int
     billing_callbacks: str  # billing's callbacks server, e.g. http://billing-service:9282 (Payplay's webhooks)
-    public_url: str  # where the emulator is, as billing reaches it: the payment links point here
+    public_url: str  # where the PSP emulator is, as billing reaches it: the payment links point here
     account_service_api_key: str
     exchange_rates_api_key: str
     rates: dict[str, float]  # how many of each currency one USD buys

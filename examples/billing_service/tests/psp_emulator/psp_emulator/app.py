@@ -1,4 +1,4 @@
-"""The emulator's HTTP server: every fake provider, account_service and the exchange-rate API on one port,
+"""The PSP emulator's HTTP server: every fake provider, account_service and the exchange-rate API on one port,
 each under its own path prefix (billing's settings point each base URL there), plus
 
   GET /health                 200 once serving
@@ -20,7 +20,7 @@ from .stats import Stats
 from .store import Store
 from .webhooks import Sender
 
-log = logging.getLogger("emulator")
+log = logging.getLogger("psp_emulator")
 
 
 def build(settings: Settings) -> web.Application:
@@ -37,7 +37,7 @@ def build(settings: Settings) -> web.Application:
         return web.json_response({**stats.as_json(), "payments_known": len(store), "flows_in_flight": sender.pending()})
 
     async def pay_page(request: web.Request) -> web.Response:
-        return web.Response(text=f"{request.match_info['psp']} payment {request.match_info['id']}: the emulator completes it by itself\n")
+        return web.Response(text=f"{request.match_info['psp']} payment {request.match_info['id']}: the PSP emulator completes it by itself\n")
 
     async def on_startup(_: web.Application) -> None:
         await sender.start()

@@ -19,8 +19,8 @@ managed PostgreSQL boxpp-staging-ledger    managed PostgreSQL boxpp-staging-bill
 
 The ledger's endpoints and API keys come from the ledger's k8s state in the bucket
 (`boxpp-staging/ledger/k8s.tfstate`); the PSPs'
-settings are rendered once from `tests/load/psps.json.tftpl` for billing and the emulator, with secrets
-and P2Pay's key pair made by Terraform. The emulator fakes account_service too: there is no
+settings are rendered once from `tests/load/psps.json.tftpl` for billing and the PSP emulator, with secrets
+and P2Pay's key pair made by Terraform. The PSP emulator fakes account_service too: there is no
 account_service in this environment (its endpoints don't exist yet, `docs/HANDOVER.md` D6).
 
 ## Deploy

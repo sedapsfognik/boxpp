@@ -1,4 +1,4 @@
-"""python -m emulator <settings.json>"""
+"""python -m psp_emulator <settings.json>"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .config import load
 
 def main() -> int:
     if len(sys.argv) != 2:
-        print("usage: python -m emulator <settings.json>", file=sys.stderr)
+        print("usage: python -m psp_emulator <settings.json>", file=sys.stderr)
         return 1
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)

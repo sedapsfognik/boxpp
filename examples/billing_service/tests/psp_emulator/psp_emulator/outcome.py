@@ -1,7 +1,7 @@
 """What happens to a payment, decided from its id alone, so the load test can predict it.
 
 The id is billing's transaction uuid (every provider but P2Pay gets it) or, for P2Pay, the uuid billing
-sent nowhere: P2Pay's own search request id, which the emulator makes from the player and amount. The
+sent nowhere: P2Pay's own search request id, which the PSP emulator makes from the player and amount. The
 same rule is in the load test (tests/load/billing.js, `outcomeOf`): md5 of the id, its first 8 hex
 digits as a number, modulo 100.
 """

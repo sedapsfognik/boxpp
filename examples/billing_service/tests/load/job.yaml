@@ -1,4 +1,4 @@
-# k6 running tests/load/billing.js inside the cluster, next to billing, the ledger and the emulator. run.sh
+# k6 running tests/load/billing.js inside the cluster, next to billing, the ledger and the PSP emulator. run.sh
 # creates the ConfigMap billing-load from billing.js and fills in the __…__ values. The keys come from the
 # secret billing-load, which the k8s stack makes (keys public, admin, ledger_public).
 apiVersion: batch/v1

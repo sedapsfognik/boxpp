@@ -25,7 +25,7 @@ class Context:
         return outcome_of(payment_id, self.settings.behaviour.decline_percent)
 
     def pay_url(self, psp: str, payment_id: str, outcome: Outcome) -> str:
-        """The player's payment page. It does nothing (the emulator completes payments by itself); its
+        """The player's payment page. It does nothing (the PSP emulator completes payments by itself); its
         `outcome` tells the load test how the deposit will end."""
         return f"{self.settings.public_url}/pay/{psp}/{quote(payment_id)}?outcome={outcome.value}"
 

@@ -20,7 +20,7 @@ from aiohttp import web
 
 from .context import Context
 
-log = logging.getLogger("emulator.fake_platform")
+log = logging.getLogger("psp_emulator.fake_platform")
 UKRAINE = 233
 
 

@@ -54,7 +54,7 @@ def payplace_signature(private_api_key: str, raw_body: bytes) -> str:
 
 def fourbill_auth_hash(point_id: int, secret_key: str, key: int) -> str:
     """FourBill: lower-hex MD5 of point id, secret and the key (unix seconds), as decimal text with no
-    separators (psps/fourbill/FourBillAuthentication.cpp). Billing signs its calls; the emulator checks."""
+    separators (psps/fourbill/FourBillAuthentication.cpp). Billing signs its calls; the PSP emulator checks."""
     return hashlib.md5(f"{point_id}{secret_key}{key}".encode("utf-8")).hexdigest()
 
 
