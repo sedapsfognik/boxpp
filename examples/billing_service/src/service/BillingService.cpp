@@ -1,8 +1,10 @@
 #include "service/BillingService.hpp"
 
+#include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "generated/cpp/models/BillingHealthValidator.hpp"
 #include "generated/cpp/models/PspRefValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/transactions/PaymentGroups.hpp"
 #include "psps/Registry.hpp"
 #include "storage/BillingDatabase.hpp"
 
@@ -148,4 +150,18 @@ boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::S
 PspRef BillingService::pspRefOf(const billing_api::PspId id) noexcept
 {
   return billing::expectValid(PspRefValidator::create({.id = id}), "PspRef");
+}
+
+void BillingService::logDroppedStatuses(const TransactionSearch& search) noexcept
+{
+  std::string dropped;
+  for (const billing_api::TransactionType type : billing::transactions::droppedStatuses(search.statuses()))
+  {
+    dropped += billing_api::toStringStd(type) + " ";
+  }
+
+  if (!dropped.empty())
+  {
+    spdlog::warn("[billing] unknown transaction statuses, skipping: {}", dropped);
+  }
 }

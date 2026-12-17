@@ -1,4 +1,4 @@
-#include "billing/transactions/TransactionViews.hpp"
+#include "logic/transactions/TransactionViews.hpp"
 
 #include "generated/cpp/enums/PayplaceFailureReasonConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
