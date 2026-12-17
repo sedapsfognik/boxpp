@@ -8,11 +8,14 @@
 #include "generated/cpp/models/ReceiptValidator.hpp"
 #include "generated/cpp/models/core/LedgerOptionsValidator.hpp"
 #include "generated/cpp/models/core/PostingOutcomeValidator.hpp"
+#include "generated/cpp/models/rmq/EntryPostedValidator.hpp"
 #include "generated/cpp/models/settings/LedgerSettings.hpp"
+#include "generated/cpp/types/IdempotencyKey.hpp"
 #include "generated/cpp/types/ServiceName.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/TextForPeople.hpp"
 #include "logic/operations/chart/StandardCatalog.hpp"
+#include "logic/operations/payments/PaymentsOperations.hpp"
 #include "storage/PostgresStorage.hpp"
 #include "storage/engine/StorageReader.hpp"
 
@@ -24,6 +27,7 @@
 #include <vector>
 
 #include <boxpp/Fatal.hpp>
+#include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
@@ -101,11 +105,6 @@ Receipt LedgerService::emptyItemAnswer() noexcept
   return refusedReceipt(ledger::PostingResult::Invalid, "an empty item");
 }
 
-boxpp::ServiceResult<HealthResponse> LedgerService::health() noexcept
-{
-  return boxpp::ServiceResult<HealthResponse>::of(HealthResponseValidator::create()); // status is the spec's const: always "ok"
-}
-
 bool LedgerService::onInit() noexcept
 {
   if (!chartIsValid(catalog_.get()))
@@ -179,4 +178,40 @@ std::string LedgerService::refusalText(const PostingOutcome& outcome) noexcept
 std::string LedgerService::storageErrorText(const boxpp::StorageError& failure) noexcept
 {
   return boxpp::toStringStd(failure.type()) + ": " + failure.message();
+}
+
+boxpp::ServiceResult<EntryPosted> LedgerService::entryPostedOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept
+{
+  const std::string why = ledger_api::toStringStd(outcome.result()) + ": " + refusalText(outcome);
+  switch (outcome.result())
+  {
+    case ledger_api::PostingResult::Posted:
+    case ledger_api::PostingResult::AlreadyPosted:
+    {
+      const std::optional<ledger_api::IdempotencyKey> key = ledger_api::IdempotencyKey::create(idempotencyKey).value;
+      if (!key)
+      {
+        return boxpp::ServiceResult<EntryPosted>::ofError(boxpp::internal("idempotency key refused: " + why));
+      }
+
+      return boxpp::ServiceResult<EntryPosted>::of(EntryPostedValidator::create({
+        .journal_entry_id = outcome.journal_entry_id(),
+        .result           = outcome.result(),
+        .idempotency_key  = *key,
+      }));
+    }
+    case ledger_api::PostingResult::Unavailable:
+    case ledger_api::PostingResult::RetryTransaction:
+      return boxpp::ServiceResult<EntryPosted>::ofError(boxpp::unavailable(why));
+    default:
+      spdlog::error("[ledger] payment event {} refused: {}", idempotencyKey, why);
+      return boxpp::ServiceResult<EntryPosted>::ofError(boxpp::conflict(why));
+  }
+}
+
+// A stored row the API can't show, logged; the words of the answer.
+std::string LedgerService::logCorrupt(const std::string& what) noexcept
+{
+  spdlog::error("[ledger] {}", what);
+  return what;
 }

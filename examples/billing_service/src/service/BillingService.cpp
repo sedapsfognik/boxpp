@@ -86,11 +86,6 @@ billing::PspIntegration* BillingService::integration(const billing_api::PspId ps
   return found == integrations_.end() ? nullptr : found->second.get();
 }
 
-boxpp::ServiceResult<BillingHealth> BillingService::health() noexcept
-{
-  return boxpp::ServiceResult<BillingHealth>::of(BillingHealthValidator::create(std::string("ok")));
-}
-
 bool BillingService::onInit() noexcept
 {
   spdlog::info("[billing] started: ledger at {}, account_service at {}", settings().ledger_admin().base_url(), settings().account_service().base_url());

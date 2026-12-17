@@ -9,8 +9,8 @@
 // (`return Result::of(service.findNote(query->public_id()));`): no storage, no SQL, no logic there.
 //
 // The methods take and return generated models: a value, or a boxpp::ServiceResult<T> that may carry the
-// boxpp::ServiceError saying why there is none. They are defined by area: DemoService.cpp (lifetime, the
-// heartbeat), DemoServiceNotes.cpp, DemoServiceEcho.cpp, DemoServiceTelegram.cpp.
+// boxpp::ServiceError saying why there is none. Each is defined in its own file,
+// src/service/<Operation>.cpp, named after the method (CreateNote.cpp); DemoService.cpp holds the lifetime.
 
 #include "generated/cpp/models/EchoResponse.hpp"
 #include "generated/cpp/models/HealthResponse.hpp"
@@ -33,7 +33,7 @@ class DemoService final : public DemoServiceBase
 public:
   explicit DemoService(const DemoServiceSettingsBase& settings) noexcept;
 
-  // --- Health and echo (DemoServiceEcho.cpp) -----------------------------------------------------
+  // --- Health and echo ---------------------------------------------------------------------------
 
   // The service is up.
   boxpp::ServiceResult<HealthResponse> health() noexcept;
@@ -44,7 +44,7 @@ public:
   // An Echoed event came back: logs it.
   boxpp::ServiceResult<void> echoed(const Echoed& event) noexcept;
 
-  // --- Notes (DemoServiceNotes.cpp) --------------------------------------------------------------
+  // --- Notes -------------------------------------------------------------------------------------
 
   // Stores the note (PostgreSQL `notes`, its audit row in MySQL `audit`) and returns it as stored.
   boxpp::ServiceResult<Note> createNote(const CreateNoteRequest& request) noexcept;
@@ -59,12 +59,12 @@ public:
   // The note with this public id; NotFound when there is none.
   boxpp::ServiceResult<Note> findNote(const boxpp::Uuid& publicId) noexcept;
 
-  // --- The chron job (DemoService.cpp) -----------------------------------------------------------
+  // --- The chron job -----------------------------------------------------------------------------
 
   // One more heartbeat: counts it (Redis `cache`) and logs that the service is alive.
   boxpp::ServiceResult<void> heartbeat() noexcept;
 
-  // --- The bots' answers (DemoServiceTelegram.cpp) -----------------------------------------------
+  // --- The bots' answers -------------------------------------------------------------------------
 
   // The note with this public id as a line of text, or why there is none.
   std::string noteText(const boxpp::Uuid& publicId) noexcept;

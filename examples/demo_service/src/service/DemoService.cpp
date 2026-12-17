@@ -22,19 +22,6 @@ DemoService::DemoService(const DemoServiceSettingsBase& settings) noexcept : Dem
 {
 }
 
-boxpp::ServiceResult<void> DemoService::heartbeat() noexcept
-{
-  const boxpp::StorageResult<CounterData> counted = storage_.countHeartbeat();
-  const CounterData* const count                  = boxpp::valueOf(counted);
-  if (!count)
-  {
-    return boxpp::ServiceResult<void>::ofError(boxpp::asServiceError(boxpp::errorOf(counted)));
-  }
-
-  spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count->value(), getServiceName());
-  return boxpp::ServiceResult<void>::of();
-}
-
 bool DemoService::onInit() noexcept
 {
   // Nothing to prepare: the tables exist before the service starts — the

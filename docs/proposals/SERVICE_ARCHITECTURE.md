@@ -203,8 +203,9 @@ Each step is its own PR, behaviour unchanged, every build green.
 
 ## Decisions (the owner, 2026-12-15)
 
-1. **The service class's methods are split over several `.cpp` files by area** (`LedgerService.cpp`,
-   `LedgerServiceCasino.cpp`, …), one header: the class is the one entry point.
+1. **The service class's methods are split over several `.cpp` files, one per operation**
+   (`src/service/<Operation>.cpp`, since 2026-12-17; by area before), one header: the class is the one
+   entry point.
 2. **Triggers receive the service as an explicit parameter** (`LedgerService& service`), first.
 3. **An in-memory storage is test code**: it lives in the service's `tests/`, never in its sources (the
    ledger's moved to `tests/support/MemoryStorage*`).

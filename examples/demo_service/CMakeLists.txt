@@ -5,7 +5,7 @@
 # the top-level project), or standalone:
 #   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 # The service class: src/service/DemoService.hpp (over the generated DemoServiceBase), its methods in
-# src/service/DemoService*.cpp; main.cpp constructs it. Every handler calls one of its methods.
+# src/service/<Operation>.cpp; main.cpp constructs it. Every handler calls one of its methods.
 # Showcases one endpoint per transport:
 #   HTTP    src/triggers/HttpPublicGetHealth.cpp (server `public`), src/triggers/HttpAdminPostEcho.cpp (server `admin`)
 #   WS      src/triggers/WsPublicEcho.cpp, src/triggers/WsPublicGetNote.cpp (server `public`),
@@ -68,7 +68,7 @@ find_package(protobuf CONFIG REQUIRED)
 # =============================================================================
 # Service Endpoints
 # =============================================================================
-# The service class (src/service/DemoService*.cpp), the handlers (src/triggers/*.cpp) and the storage
+# The service class (src/service/*.cpp), the handlers (src/triggers/*.cpp) and the storage
 # (src/storage/DemoStorage.cpp)
 file(GLOB_RECURSE DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
