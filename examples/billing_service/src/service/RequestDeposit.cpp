@@ -275,7 +275,7 @@ boxpp::ServiceError BillingService::depositFailedAfterRequest(const billing::Bil
   const std::optional<boxpp::ServiceError> written = row.ok() ? recordDepositRowAlone(storage, settings, *row.value) : row.error;
   if (written)
   {
-    spdlog::error("[billing] deposit {}: can't billing::payments::record its {} row: {}", uuid.value(), billing_api::toStringStd(type), written->message());
+    spdlog::error("[billing] deposit {}: can't record its {} row: {}", uuid.value(), billing_api::toStringStd(type), written->message());
   }
 
   return answer;
