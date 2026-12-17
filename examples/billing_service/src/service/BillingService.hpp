@@ -219,6 +219,13 @@ public:
   static boxpp::ServiceResult<ExchangeRateAnswer> exchangeRateAnswerOf(const ExchangeRateQuery& query, const boxpp::ServiceResult<double>& rate) noexcept;
   boxpp::ServiceResult<GlobalLimits> globalLimits() noexcept;
   boxpp::ServiceResult<WithdrawalStarted> requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept;
+  /// Whether the provider pays out to an IBAN rather than a card (RequestWithdrawal.cpp; pure; today's
+  /// PspTools::usesIbanRequisite).
+  static bool usesIbanRequisite(billing_api::PspId psp) noexcept;
+  /// The request as the first row keeps it, its requisites resolved: the payout reads only this
+  /// (RequestWithdrawal.cpp; pure).
+  static boxpp::ServiceResult<WithdrawalRequest>
+  withdrawalRequestToKeep(const WithdrawalRequest& request, const std::string& cardNumber, const std::string& iban) noexcept;
   boxpp::ServiceResult<WithdrawalsStarted> requestWithdrawalLegacy(const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept;
   boxpp::ServiceResult<WithdrawalHints> withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept;
   boxpp::ServiceResult<void> cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept;

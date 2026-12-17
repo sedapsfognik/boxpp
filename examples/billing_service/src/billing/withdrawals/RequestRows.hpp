@@ -4,9 +4,11 @@
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
+#include "generated/cpp/models/settings/BillingSettings.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/PlayerPaymentMethodId.hpp"
+#include "storage/BillingStorage.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -15,8 +17,6 @@
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
-class BillingService;
-
 namespace billing::withdrawals
 {
 
@@ -24,7 +24,8 @@ namespace billing::withdrawals
 
 /// A request a limit refused: a WithdrawalRequestedByPlayerFailed row under a new uuid (no money moves),
 /// the request as `storedRequest` and the refusal as its response (today's WithdrawalAPI.cpp:736-765).
-boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
+boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingStorage& storage,
+                                                                const BillingSettings& settings,
                                                                 const billing_api::PlayerId& player,
                                                                 const MoneyConfig& moneyConfig,
                                                                 std::int64_t amount,
@@ -36,7 +37,8 @@ boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingSer
 /// A request: the WithdrawalRequestedByPlayer row under `uuid`, its WithdrawalRequested posting (the
 /// amount from available to pending; the ledger refuses it when the player hasn't the money) and the
 /// notice when there is one, in one transaction (today's WithdrawalAPI.cpp:774-798).
-boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService& billing,
+boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingStorage& storage,
+                                                           const BillingSettings& settings,
                                                            const boxpp::Uuid& uuid,
                                                            const billing_api::PlayerId& player,
                                                            const MoneyConfig& moneyConfig,
@@ -51,6 +53,6 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
 /// BillingService::onRefused) and the answer is today's for "not enough money" (Internal; today a 500 from
 /// BalanceController::withdrawalRequestByPlayer, thrown before any row was written). Nothing when the
 /// ledger took it or is unavailable.
-std::optional<boxpp::ServiceError> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
+std::optional<boxpp::ServiceError> settleRequest(const BillingStorage& storage, const PaymentTransactionData& requested, std::int64_t available) noexcept;
 
 } // namespace billing::withdrawals
