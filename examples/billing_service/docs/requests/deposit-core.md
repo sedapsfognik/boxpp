@@ -1,6 +1,6 @@
 # Requests from the deposit core and the read/admin endpoints
 
-Area: `src/billing/deposits/`, `cashier/`, `transactions/`, `accounts/`, `catalog/`, `storage/PspCatalog.cpp`,
+Area: `src/service/` (one file per operation), `src/logic/deposits/`, `cashier/`, `transactions/`, `accounts/`, `catalog/`, `storage/PspCatalog.cpp`,
 `storage/PaymentMethods.cpp`, their handlers in `src/`, `tests/{CashierHints,DepositLimits,TransactionReport,AccountViews}Test.cpp`.
 The code is written as if each request below were merged, unless it says otherwise.
 
@@ -17,9 +17,9 @@ Four 400s carry today's codes from enums billing doesn't have; here they carry n
 
 | Today | Where here |
 | --- | --- |
-| `RequestTransactionsErrorCode::InvalidTimerange`, `MaximumTransactionLimitFailed` | `billing/transactions/TransactionHistory.cpp` |
-| `CurrencyErrorCode::InvalidCurrencyType` (exchange rate; net deposit's `MoneyTypeErrorCode` is now the model's 400) | `billing/catalog/ExchangeRates.cpp` |
-| `UpdatePspErrorCode::InvalidPsp` | `billing/catalog/PspAdmin.cpp` |
+| `RequestTransactionsErrorCode::InvalidTimerange`, `MaximumTransactionLimitFailed` | `src/service/Transactions.cpp` |
+| `CurrencyErrorCode::InvalidCurrencyType` (exchange rate; net deposit's `MoneyTypeErrorCode` is now the model's 400) | `src/service/ExchangeRate.cpp` |
+| `UpdatePspErrorCode::InvalidPsp` | `src/service/AddPsp.cpp` |
 
 If they should keep their codes: the enums in `protocol/spec/enums/` and a `badRequest(<Enum>, text)` overload each
 in `logic/core/ServiceErrors.hpp`.
@@ -30,14 +30,14 @@ Three reads load a player's rows and aggregate them in C++ where today's code ru
 TODO(billing)); fine for today's volumes, worth a query each later:
 
 - the global deposit limits' usage (`GlobalLimitUsageData`: approved deposits since a time + pending deposits of all
-  time, per player and money config; BS:252-285) — `billing/deposits/DepositLimitCheck.cpp` over `playerRows`;
+  time, per player and money config; BS:252-285) — `src/service/RequestDeposit.cpp` over `playerRows`;
 - the transaction list's grouping and paging (first and latest row per uuid, GE:401-450) —
-  `billing/transactions/TransactionHistory.cpp` over `allPlayerRows`;
-- the net deposit (SUM/MIN/MAX, GE:1298-1310) — `billing/catalog/NetDeposits.cpp` over `playerRows`.
+  `src/service/Transactions.cpp` over `allPlayerRows`;
+- the net deposit (SUM/MIN/MAX, GE:1298-1310) — `src/service/NetDeposit.cpp` over `playerRows`.
 
 ## 5. Contract with the Payplace port (approveDepositByPrm, deposits)
 
-- **PRM approval** (`billing/deposits/DepositApprovals.cpp`): the core locks the payment, calls
+- **PRM approval** (`src/service/ApproveDepositByPrm.cpp`): the core locks the payment, calls
   `integration->approveDepositByPrm(tx, uuid, comment)` and then, in the same transaction, writes the
   `BalanceUpdated` event (reason `DepositApproveByPp`, `delta` = the payment's latest row's funds, `bonuses_updated`
   true) and, unless the provider is PayplaceIban, the `FiscalReceiptRequested` event from the **`fiscal_request`
@@ -48,9 +48,9 @@ TODO(billing)); fine for today's volumes, worth a query each later:
 - **Deposits**: for PayplaceIban, PayplaceCard and PayplaceAppleGooglePay the core refuses a player without
   `profile.kyc` before dispatching (today's DA:450-479: the `DepositLinkGenerationByPaymentProviderFailed` row and 500
   `DepositPreparationFailed`, bug B8 kept), so the integration may rely on `context.profile.kyc()` being present.
-- `billing/transactions/TransactionViews.cpp` reads a stored Payplace answer's failure reason with
+- `logic/transactions/TransactionViews.cpp` reads a stored Payplace answer's failure reason with
   `providers::payplace::failureReasonOf` (PayplaceCodes.hpp) and `PayplaceFailureReason`'s number.
-- `billing/accounts/PaymentAccountList.cpp` masks IBANs with `providers::payplace::maskedIban`. The same function
+- `src/service/PaymentAccounts.cpp` masks IBANs with `providers::payplace::maskedIban`. The same function
   also exists as `billing::withdrawals::maskIban` (withdrawals/RequisiteMasks.hpp): one of them should go.
 
 ## 6. Spec: one new model

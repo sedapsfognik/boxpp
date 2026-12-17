@@ -2,7 +2,6 @@
 // PPM:223-246, validateCardNumber's mask, DA:911-922), the PRM approval's comment (DA:1932-1934) and the net
 // deposit (GE:1282-1326).
 
-#include "billing/deposits/DepositApprovals.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrmValidator.hpp"
 #include "generated/cpp/models/requests/NetDepositQueryValidator.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
@@ -133,14 +132,14 @@ TEST(DepositApprovals, Comment)
                                                                 .comment          = typed<billing_api::ManagerComment>(std::string("ignored")),
                                                               }),
                                                               "DepositApproveByPrm");
-  EXPECT_EQ(billing::deposits::approvalComment(byTelegram), "Deposit approved by Telegram user id: 42");
+  EXPECT_EQ(BillingService::approvalComment(byTelegram), "Deposit approved by Telegram user id: 42");
   const DepositApproveByPrm byText = billing::expectValid(DepositApproveByPrmValidator::create({
                                                             .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
                                                             .telegram_user_id = std::nullopt,
                                                             .comment          = typed<billing_api::ManagerComment>(std::string("paid by hand")),
                                                           }),
                                                           "DepositApproveByPrm");
-  EXPECT_EQ(billing::deposits::approvalComment(byText), "paid by hand");
+  EXPECT_EQ(BillingService::approvalComment(byText), "paid by hand");
 }
 
 TEST(NetDeposits, DepositsPlusWithdrawals)

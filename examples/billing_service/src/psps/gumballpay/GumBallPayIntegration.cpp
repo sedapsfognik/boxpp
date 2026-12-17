@@ -306,7 +306,7 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
   }
 
   // The player's card_number: today stored in full on the deposit's first row (DepositAPI.cpp:387, bug #2);
-  // the core now keeps it masked (its review TODO, billing/deposits/DepositRequests.cpp keptRequest). Here the
+  // the core now keeps it masked (its review TODO, src/service/RequestDeposit.cpp, BillingService::keptRequest). Here the
   // number is only turned into its mask, never stored or logged.
   const billing_api::Currency base = billing_.exchange().baseCurrency();
   if (const std::optional<boxpp::ServiceError> notOffered = baseCurrencyOffered(billing_, base))

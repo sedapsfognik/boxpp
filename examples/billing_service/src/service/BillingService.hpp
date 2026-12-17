@@ -53,6 +53,8 @@
 #include "generated/cpp/models/WithdrawalStarted.hpp"
 #include "generated/cpp/models/WithdrawalsStarted.hpp"
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
+#include "generated/cpp/models/account/LimitCheckAnswer.hpp"
+#include "generated/cpp/models/core/DepositLimitVerdict.hpp"
 #include "generated/cpp/models/requests/CardValidation.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrm.hpp"
 #include "generated/cpp/models/requests/DepositRequest.hpp"
@@ -69,6 +71,7 @@
 #include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
 #include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
 #include "generated/cpp/models/storage/KycCardData.hpp"
+#include "generated/cpp/models/storage/NewPaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PlayerPaymentMethodData.hpp"
 #include "generated/cpp/models/storage/PspData.hpp"
@@ -114,6 +117,32 @@ public:
 
   boxpp::ServiceResult<BillingHealth> health() noexcept;
   boxpp::ServiceResult<DepositStarted> requestDeposit(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
+  /// The request as the deposit's first row keeps it (RequestDeposit.cpp; pure; today: the body verbatim, DA:387).
+  /// TODO(billing): review — changed from today: the card number is kept masked (first 6 + last 4), not in full
+  /// (bug B26).
+  static std::string keptRequest(const DepositRequest& request) noexcept;
+  /// A status row of the deposit as today's core writes it: the requested funds, the provider, the kept request and
+  /// what went wrong, if anything (RequestDeposit.cpp; pure).
+  static boxpp::ServiceResult<NewPaymentTransactionData> depositRowOf(const billing_api::PlayerId& player,
+                                                                      const DepositRequest& request,
+                                                                      const boxpp::Uuid& uuid,
+                                                                      billing_api::TransactionType type,
+                                                                      const std::string& kept,
+                                                                      const std::optional<std::string>& response) noexcept;
+  /// Today's three Payplace providers take the player's KYC data instead of the request (RequestDeposit.cpp; pure).
+  static bool needsKyc(billing_api::PspId psp) noexcept;
+  /// Only the external providers tell the player's apps a deposit started (RequestDeposit.cpp; pure).
+  static bool notifiesStart(billing_api::PspId psp) noexcept;
+  /// The limit that decides a deposit request (RequestDeposit.cpp; pure; today's checkLimits, BC:2708-2775): the
+  /// traffic minimum from the profile, the provider's bounds from its hints row, account_service's answer and the
+  /// global limits over the player's deposit rows up to `now`.
+  static DepositLimitVerdict depositLimitVerdictOf(const BillingSettings& settings,
+                                                   const DepositRequest& request,
+                                                   const BillingPlayerProfile& profile,
+                                                   const LimitCheckAnswer& account,
+                                                   const std::optional<PspHintsData>& hints,
+                                                   const std::vector<PaymentTransactionData>& depositRows,
+                                                   std::chrono::system_clock::time_point now) noexcept;
   boxpp::ServiceResult<CashierPsps> cashierPsps(const billing_api::PlayerId& player) noexcept;
   /// The cashier's decision (CashierPsps.cpp; pure): one entry per visible hints row of a provider in the
   /// catalog, none for a player without a deposit limit; a hints row of an unknown provider is Internal.
@@ -197,6 +226,11 @@ public:
   // --- Staff and services (admin server) ---------------------------------------------------------
 
   boxpp::ServiceResult<void> approveDepositByPrm(const DepositApproveByPrm& approval) noexcept;
+  /// The comment a PRM approval writes: the Telegram user's, else the request's (ApproveDepositByPrm.cpp; pure).
+  static std::string approvalComment(const DepositApproveByPrm& approval) noexcept;
+  /// Why a deposit isn't approved by PRM (ApproveDepositByPrm.cpp; pure): no such payment, or a provider other than
+  /// Payplace card and IBAN (DA:1955-1960), a BadRequest.
+  static std::optional<boxpp::ServiceError> prmApprovalRefusal(const boxpp::Uuid& uuid, const std::optional<PaymentTransactionData>& latest) noexcept;
   boxpp::ServiceResult<DepositStarted> requestDepositByStaff(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
   boxpp::ServiceResult<PspRef> addPsp(const PspCreate& psp) noexcept;
   /// Why a provider isn't added (AddPsp.cpp; pure): one with its id exists, a BadRequest.
@@ -253,6 +287,8 @@ private:
   static boxpp::ServiceError as404Or503(const boxpp::ServiceError& failure) noexcept;
   /// Every kind answers 503.
   static boxpp::ServiceError as503(const boxpp::ServiceError& failure) noexcept;
+  /// A deposit request, the player's or staff's (RequestDeposit.cpp): `isBot` skips every limit.
+  boxpp::ServiceResult<DepositStarted> startDeposit(const billing_api::PlayerId& player, const DepositRequest& request, bool isBot) noexcept;
   /// A provider's reference, the answer of AddPsp and UpdatePsp.
   static PspRef pspRefOf(billing_api::PspId id) noexcept;
   /// Logs the statuses a transaction search asks for that aren't reportable (Transactions, FormattedTransactions).
