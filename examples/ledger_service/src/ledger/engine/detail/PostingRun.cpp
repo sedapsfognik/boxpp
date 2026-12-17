@@ -657,6 +657,7 @@ Result<JournalEntryWriteData> PostingRun::journalEntryWrite() const noexcept
       .debit           = *debit,
       .credit          = *credit,
     }));
+
     if (!transfer.value)
     {
       return Result<JournalEntryWriteData>::fail("transfer: " + transfer.error);
@@ -756,6 +757,7 @@ std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vecto
       .from_account_id = *fromId,
       .to_account_id   = *toId,
     }));
+
     if (!postedTransfer.value)
     {
       return outcome(PostingResult::Invalid, "transfer: " + postedTransfer.error);

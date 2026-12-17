@@ -91,6 +91,7 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
                                                                                     {
                                                                                       return accountForLegs(accountId, firstReadFailure);
                                                                                     });
+
     if (firstReadFailure)
     {
       return refusedReceipt(ledger::PostingResult::Unavailable, *firstReadFailure);

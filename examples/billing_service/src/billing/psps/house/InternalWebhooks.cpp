@@ -55,6 +55,7 @@ boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& t
     .data            = payments::payload(""),
     .payment_account = std::nullopt,
   });
+
   if (!method.model)
   {
     return boxpp::ServiceResult<PlayerPaymentMethodData>::ofError(
@@ -176,6 +177,7 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
                                                                                      {
                                                                                        return ledger::depositApproved(stored, stored.amount().value());
                                                                                      });
+
       if (!recorded.ok())
       {
         return recorded.error;
@@ -183,6 +185,7 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
 
       return notifyApproved(tx, billing.settings(), *recorded.value);
     });
+
   if (failed)
   {
     return failed;

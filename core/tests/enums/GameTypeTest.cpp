@@ -75,6 +75,7 @@ TEST(GameTypeTest, FromStringRoundTrip)
     GameType::NlhMttKnockout,
     GameType::PloMttKnockout,
   };
+
   for (const auto v : all)
   {
     const auto s = toString(v);
@@ -118,6 +119,7 @@ TEST(GameTypeTest, IsTournamentGameType_AllTournamentTypes)
     GameType::NlhMttKnockout,
     GameType::PloMttKnockout,
   };
+
   for (const auto v : tournaments)
   {
     EXPECT_TRUE(isTournamentGameType(v)) << "Expected tournament: " << toString(v).value_or("?");
@@ -133,6 +135,7 @@ TEST(GameTypeTest, IsTournamentGameType_NonTournamentTypes)
     GameType::NlhCash,
     GameType::PloCash,
   };
+
   for (const auto v : nonTournaments)
   {
     EXPECT_FALSE(isTournamentGameType(v)) << "Expected non-tournament: " << toString(v).value_or("?");

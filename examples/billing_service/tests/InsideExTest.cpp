@@ -74,6 +74,7 @@ TEST(InsideExTest, SignedTextIsTheCompactSortedArrayWithoutAnyWhitespace)
     {"b", "two words"},
     {"a", "x/y"},
   };
+
   // Whitespace inside values and the key goes too; '/' is not escaped.
   EXPECT_EQ(billing::psps::insideex::signedText(data, "a key"), R"([{"a":"x/y","b":"twowords"},"akey"])");
   const std::optional<std::string> digest = billing::crypto::sha256Hex(R"([{"a":"x/y","b":"twowords"},"akey"])");

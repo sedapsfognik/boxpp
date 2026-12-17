@@ -126,6 +126,7 @@ TEST(UnityFinanceTest, buildsTodaysMultipartBodyWithoutAClosingLine)
     {"ik_am", "10.00"},
     {"ik_act", "process"},
   };
+
   EXPECT_EQ(billing::psps::unityfinance::processBody(fields, "XyZ"),
             "--XyZ\r\nContent-Disposition: form-data; name=\"ik_act\"\r\n\r\nprocess\r\n"
             "--XyZ\r\nContent-Disposition: form-data; name=\"ik_am\"\r\n\r\n10.00\r\n");

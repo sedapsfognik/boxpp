@@ -38,6 +38,7 @@ std::optional<boxpp::ServiceError> cancelWithdrawalByPrm(const BillingService& b
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
                               comment);
     });
+
   if (!cancelled.ok())
   {
     return cancelled.error;

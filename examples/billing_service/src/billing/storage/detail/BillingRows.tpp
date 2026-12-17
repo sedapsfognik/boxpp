@@ -44,6 +44,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
     .payment_method_status_id = *status,
     .created_at               = row.createdAt.value(),
   });
+
   if (!made.model)
   {
     return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(

@@ -302,6 +302,7 @@ TEST(GlobalLimitUsage, ApprovedInTheWindowAndPendingForever)
     // Another currency: nothing.
     row(7, "44444444-4444-4444-8444-444444444444", TransactionType::DepositRequestedByPlayer, billing_api::Currency::EUR, 70, now),
   };
+
   const GlobalLimitUsageData weekly = globalLimitUsage(rows, usdConfig, now - std::chrono::hours(24 * 7));
   EXPECT_EQ(weekly.approved().value(), 1000);
   EXPECT_EQ(weekly.pending().value(), 300);

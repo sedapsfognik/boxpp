@@ -217,6 +217,7 @@ TEST(FourBillTest, LocaleIsThePlayersWhenThePageHasIt)
     strong<billing_api::LanguageCode>(std::string("en")),
     strong<billing_api::LanguageCode>(std::string("pt")),
   };
+
   EXPECT_EQ(localeFor(strong<billing_api::LanguageCode>(std::string("pt")), available), "pt");
   EXPECT_EQ(localeFor(strong<billing_api::LanguageCode>(std::string("es")), available), "en");
   EXPECT_EQ(localeFor(std::nullopt, available), "en");

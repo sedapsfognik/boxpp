@@ -119,6 +119,7 @@ TEST(LimitRulesTest, GlobalLimits)
     usage(billing_api::GlobalLimitWindow::Weekly, 50000, 46000),
     usage(billing_api::GlobalLimitWindow::Monthly, 100000, 0),
   };
+
   expectVerdict(*billing::withdrawals::globalLimitVerdict(usages, 1000), LimitCheckResult::Updated, 50000, 1000, code);
   expectVerdict(*billing::withdrawals::globalLimitVerdict(usages, 4000), LimitCheckResult::PartiallyUpdatedDueToGlobalWithdrawalLimit, 50000, 4000, code);
   expectVerdict(*billing::withdrawals::globalLimitVerdict(usages, 5000), LimitCheckResult::PartiallyUpdatedDueToGlobalWithdrawalLimit, 50000, 4000, code);
@@ -137,6 +138,7 @@ TEST(LimitRulesTest, AllowedByGlobalLimits)
     usage(billing_api::GlobalLimitWindow::Weekly, 50000, 46000),
     usage(billing_api::GlobalLimitWindow::Monthly, 54000, 50000),
   });
+
   EXPECT_EQ(weekly.window(), billing_api::GlobalLimitWindow::Weekly);
   EXPECT_EQ(weekly.allowed().value(), 4000);
   const GlobalAllowance over = billing::withdrawals::allowedByGlobalLimits({usage(billing_api::GlobalLimitWindow::Monthly, 1000, 1500)});

@@ -36,6 +36,7 @@ std::string injectDebugData(const std::string& json, const double handlerMillise
     {"handler_fn_ms", static_cast<std::int64_t>(handlerMilliseconds)},
     {"thread_id", threadIdText()},
   };
+
   const std::string& requestUuid = threadRequestUuid();
   if (!requestUuid.empty())
   {

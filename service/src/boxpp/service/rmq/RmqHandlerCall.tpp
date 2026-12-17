@@ -39,6 +39,7 @@ void callRmqHandler(BaseService& service, const RmqRoute& route, const std::stri
     {
       return RmqResult<Response>::makeError("uncaught exception: " + what);
     });
+
   finishRmqMessage<Response, ResponseValidator>(service, route, result, deliveryTag, millisecondsSince(start));
 }
 

@@ -76,6 +76,7 @@ bool settleHold(billing_api::PayplaceApiApiClient& client, const PayplaceInvoice
                         }),
                         "PayplaceInvoiceRefData"),
   };
+
   const boxpp::ClientVoidResult settled = capture ? client.capturePaymentInvoice(reference, path) : client.voidPaymentInvoice(reference, path);
   if (!settled.ok())
   {
@@ -146,6 +147,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
 
       return row;
     });
+
   if (!written.ok())
   {
     spdlog::error("[payplace] preauth check: no row for uuid: {}: {}", uuid, written.error->message());

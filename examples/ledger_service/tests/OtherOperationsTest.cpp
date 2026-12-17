@@ -140,10 +140,12 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
   {
     return R"({"player_id":1,"idempotency_key":")" + key + R"(","reason_id":2,"funds":)" + test::fundsJson(kEur, amount) + staff + "}";
   };
+
   const auto adjustment = [&adjustmentJson](const std::string& key, const std::int64_t amount) noexcept
   {
     return test::request<BalanceAdjustedValidator>(adjustmentJson(key, amount, R"(,"actor":"admin:7","comment":"support ticket 42")"));
   };
+
   // The request names its actor and comment: without either it is refused before any operation.
   EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"comment":"support ticket 42")"))) << "needs actor";
   EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"actor":"admin:7")"))) << "needs comment";
@@ -164,6 +166,7 @@ TEST(Ops, OpeningBalancesForEveryBucket)
   {
     return memoryLedger.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
   };
+
   ASSERT_EQ(open(test::availableAccount(1), 100), PostingResult::Posted);
   ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<ExternalRefId>("t1")), 40), PostingResult::Posted);
   EXPECT_EQ(open(test::availableAccount(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";

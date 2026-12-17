@@ -199,6 +199,7 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
     {"id", recorded.value->id().value()},
     {"uuid", recorded.value->uuid().value()},
   };
+
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                            .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
                                                          }),

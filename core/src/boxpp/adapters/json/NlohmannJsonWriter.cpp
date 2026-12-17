@@ -34,6 +34,7 @@ bool registerNlohmannWriter() noexcept
                                                                  {
                                                                    return std::make_unique<NlohmannJsonWriter>(json);
                                                                  });
+
   return true;
 }
 

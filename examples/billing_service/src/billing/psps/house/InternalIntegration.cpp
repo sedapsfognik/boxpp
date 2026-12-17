@@ -38,6 +38,7 @@ std::string conversionFailureText(const std::string& errorText) noexcept
        {"description", errorText},
      }},
   };
+
   return error.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 

@@ -88,6 +88,7 @@ std::map<std::string, std::string> formOf(const InterkassaPaymentRequest& reques
     {"ik_result_url", std::string(request.ik_result_url().value())},
     {"ik_sub_acc_no", request.ik_sub_acc_no().toString()},
   };
+
   if (request.ik_sign())
   {
     form.insert_or_assign("ik_sign", *request.ik_sign());
@@ -147,6 +148,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
     {
       return pspCurrencies(tx);
     });
+
   if (!currencies.ok())
   {
     return *currencies.error;
@@ -231,6 +233,7 @@ boxpp::ServiceError conversionFailed(
                 .psp_response             = payments::payload(errorText),
                 .commentary               = std::nullopt,
               });
+
   if (!recorded.ok())
   {
     return *recorded.error;
@@ -416,6 +419,7 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
                                                                         .psp_response             = payments::payload(redirect.value->answer()),
                                                                         .commentary               = std::nullopt,
                                                                       });
+
   if (!link.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*link.error);
@@ -527,6 +531,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
     .details_pix_key     = std::nullopt,
     .details_email       = std::nullopt,
   });
+
   if (!payout.model)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("Interkassa payout: " + payout.error.value_or("")));
@@ -584,6 +589,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
     .psp_response             = payments::payload(decision.text()),
     .commentary               = std::nullopt,
   });
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);

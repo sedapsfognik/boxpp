@@ -59,6 +59,7 @@ bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32
     {
       return s * n;
     });
+
   curl_easy_setopt(curl, CURLOPT_TIMEOUT, 1L);
 
   const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSec);

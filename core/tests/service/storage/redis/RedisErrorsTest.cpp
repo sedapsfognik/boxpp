@@ -57,6 +57,7 @@ TEST(GuardedRedis, AnAnswerPassesThrough)
                                                                                        {
                                                                                          return boxpp::StorageResult<std::int64_t>::of(redis.incr(key));
                                                                                        });
+
   redis.del(key);
   ASSERT_TRUE(counted.ok());
   EXPECT_EQ(*counted.value, 1);
@@ -74,6 +75,7 @@ TEST(GuardedRedis, ACommandOnTheWrongTypeIsRejected)
                                                                         redis.lpush(key, "item");
                                                                         return boxpp::StorageResult<void>::of();
                                                                       });
+
   redis.del(key);
   ASSERT_FALSE(pushed.ok());
   EXPECT_EQ(boxpp::errorOf(pushed).type(), boxpp::StorageErrorType::Rejected) << boxpp::errorOf(pushed).message();
@@ -89,6 +91,7 @@ TEST(GuardedRedis, AnUnreachableServerIsFailed)
                                                                         nowhere.ping();
                                                                         return boxpp::StorageResult<void>::of();
                                                                       });
+
   ASSERT_FALSE(pinged.ok());
   EXPECT_EQ(boxpp::errorOf(pinged).type(), boxpp::StorageErrorType::Unavailable) << boxpp::errorOf(pinged).message();
 }

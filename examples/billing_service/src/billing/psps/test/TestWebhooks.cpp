@@ -45,6 +45,7 @@ boxpp::ServiceResult<PlayerPaymentMethodData> testPaymentMethod(BillingTx& tx, c
     .data            = payments::payload(data),
     .payment_account = std::nullopt,
   });
+
   if (!method.model)
   {
     return boxpp::ServiceResult<PlayerPaymentMethodData>::ofError(billing::internal("a Test payment method breaks its model: " + method.error.value_or("")));
@@ -189,6 +190,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
       const nlohmann::json account = {
         {"account", body.account().value_or("")},
       };
+
       const bool approved                                        = *status == billing_api::TestDepositWebhookStatus::DepositWebhookApprove;
       const std::string methodData                               = approved ? account.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : bodyText;
       const boxpp::ServiceResult<PlayerPaymentMethodData> method = testPaymentMethod(tx, requested.player_id(), methodData);
@@ -234,6 +236,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
 
       return boxpp::ServiceResult<boxpp::Uuid>::of(requested.uuid());
     });
+
   if (!written.ok())
   {
     return written.error;
@@ -298,6 +301,7 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
       // Today's withdrawal callback notifies no one (TestsPspAPI.cpp:454-611): no BalanceUpdated.
       return payments::record(tx, billing.settings(), *row.value, withdrawalEffect(*status)).error;
     });
+
   if (failed)
   {
     return failed;
@@ -311,6 +315,7 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
     {
       return testPaymentMethod(tx, body.player_id(), bodyText).error;
     });
+
   if (saved)
   {
     spdlog::error("[billing] test withdrawal webhook: the payment method wasn't saved: {}", saved->message());

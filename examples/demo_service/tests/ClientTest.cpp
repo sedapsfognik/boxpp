@@ -60,6 +60,7 @@ int main()
     .api_key  = "the-key",
     .timeout  = std::chrono::milliseconds{5000},
   });
+
   expect(adminSettings.ok() && adminSettings.model, "ClientSettings");
   if (!adminSettings.model)
   {
@@ -109,6 +110,7 @@ int main()
     .pinned    = false,
     .remind_in = std::chrono::milliseconds{1000},
   });
+
   expect(!refused.ok() && refused.statusCode == 0 && refused.error.value_or("").rfind("request: ", 0) == 0,
          "a refused request is an error (" + refused.error.value_or("") + ")");
   expect(transport->last.method.empty(), "a refused request is not sent");
@@ -125,6 +127,7 @@ int main()
     .api_key  = "the-public-key",
     .timeout  = std::chrono::milliseconds{5000},
   });
+
   expect(publicSettings.ok() && publicSettings.model, "public ClientSettings");
   if (!publicSettings.model)
   {
@@ -205,6 +208,7 @@ int main()
     .attempts     = 0,
     .last_error   = std::nullopt,
   });
+
   expect(storedCall.ok() && storedCall.model && sender.client() == "DemoService/admin", "at least once: a stored call");
   if (!storedCall.model)
   {

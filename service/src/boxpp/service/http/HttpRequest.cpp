@@ -69,6 +69,7 @@ const std::map<std::string, std::string>& HttpRequest::headers() const noexcept
                      {
                        return static_cast<char>(std::tolower(character));
                      });
+
       byName.insert_or_assign(std::move(lower), header.value());
     }
 

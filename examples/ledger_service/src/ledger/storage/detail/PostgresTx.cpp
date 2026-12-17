@@ -427,6 +427,7 @@ boxpp::StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const 
     .journal_entry_id = *journalEntryId,
     .transfer_ids     = std::move(transferIds),
   }));
+
   return written.value ? boxpp::StorageResult<WrittenJournalEntryData>::of(*written.value)
                        : boxpp::StorageResult<WrittenJournalEntryData>::ofError(boxpp::StorageErrorType::Corrupt, written.error);
 }
@@ -507,6 +508,7 @@ boxpp::StorageResult<std::optional<AccountData>> accountRow(const PGresult* cons
     .id            = *accountId,
     .seq           = *version,
   }));
+
   return data.value ? boxpp::StorageResult<std::optional<AccountData>>::of(*data.value)
                     : boxpp::StorageResult<std::optional<AccountData>>::ofError(boxpp::StorageErrorType::Corrupt, data.error);
 }
@@ -568,6 +570,7 @@ boxpp::StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGres
     .id           = *journalEntryId,
     .request_hash = *hash,
   }));
+
   return data.value ? boxpp::StorageResult<std::optional<PostedEntryData>>::of(*data.value)
                     : boxpp::StorageResult<std::optional<PostedEntryData>>::ofError(boxpp::StorageErrorType::Corrupt, data.error);
 }

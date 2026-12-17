@@ -314,6 +314,7 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   {
     return R"({"player_id":1,"idempotency_key":"c","funds":)" + eurJson(150) + R"(,"from":3,"transaction_id":")" + kWithheldWithdrawal + R"(")" + staff + "}";
   };
+
   EXPECT_TRUE(test::refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(memoryLedger.ledger.post(funds::confiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(houseConfiscationAccount(kEur, kPlayer)), 150);

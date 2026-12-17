@@ -46,6 +46,7 @@ std::optional<boxpp::ServiceError> setReceipt(BillingService& billing, const box
     {
       return boxpp::ServiceResult<std::uint64_t>::of(tx.setReceipt(uuid, receipt));
     });
+
   if (!updated.ok())
   {
     return updated.error;

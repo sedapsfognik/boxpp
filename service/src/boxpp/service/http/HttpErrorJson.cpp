@@ -12,6 +12,7 @@ std::string httpErrorJson(const std::string& error, const std::optional<std::str
   nlohmann::json json = {
     {"error", error},
   };
+
   if (code)
   {
     json.emplace("code", *code);

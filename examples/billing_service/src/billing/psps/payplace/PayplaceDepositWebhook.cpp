@@ -493,6 +493,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(
     {
       return recordDeposit(billing, tx, psp, service, invoice, rawBody, conversionError);
     });
+
   if (!written.ok())
   {
     return written.error;

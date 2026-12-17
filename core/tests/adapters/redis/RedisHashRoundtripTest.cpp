@@ -33,6 +33,7 @@ protected:
       o.connect_timeout = std::chrono::seconds(2);
       return o;
     }();
+
     shared_ = std::make_unique<sw::redis::Redis>(options);
   }
 
@@ -301,6 +302,7 @@ TEST(RedisHashReaderUnreachable, ReportsTheErrorOnEveryRead)
     o.connect_timeout = std::chrono::milliseconds(200);
     return o;
   }();
+
   sw::redis::Redis unreachable(options);
 
   const RedisHashReader r(unreachable, "boxpp_test:unreachable");

@@ -22,6 +22,7 @@ bool registerNlohmannReader() noexcept
                                                    {
                                                      return std::make_unique<NlohmannJsonReader>(data);
                                                    });
+
   return true;
 }
 

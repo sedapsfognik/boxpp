@@ -26,6 +26,7 @@ bool registerUrlParamsReader() noexcept
                                                    {
                                                      return std::make_unique<UrlParamsReader>(data);
                                                    });
+
   return true;
 }
 

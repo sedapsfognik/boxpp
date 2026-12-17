@@ -42,6 +42,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql:
                                               {
                                                 return storage::paymentMethodOf(row);
                                               });
+
   if (!existing.ok())
   {
     return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(boxpp::errorOf(existing));
@@ -65,6 +66,7 @@ boxpp::StorageResult<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql:
                                                                                                                         {
                                                                                                                           return storage::paymentMethodOf(row);
                                                                                                                         });
+
   if (!stored.ok())
   {
     return boxpp::StorageResult<PlayerPaymentMethodData>::ofError(boxpp::errorOf(stored));

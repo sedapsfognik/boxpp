@@ -348,6 +348,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
           {
             return ledger::withdrawalReturned(row, row.amount().value() + row.fee().value(), billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp);
           });
+
   const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx, billing.settings(), fields, effect);
   if (!written.ok())
   {
@@ -410,6 +411,7 @@ std::optional<boxpp::ServiceError> recordPayoutCallback(
     {
       return recordPayout(billing, tx, psp, invoice, document, rawBody, conversionError);
     });
+
   if (!written.ok())
   {
     return written.error;

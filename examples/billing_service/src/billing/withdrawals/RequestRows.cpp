@@ -121,6 +121,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
                          {
                            return ledger::withdrawalRequested(stored, stored.amount().value() + stored.fee().value() + stored.country_tax().value());
                          });
+
       if (!requested.ok() || !notice)
       {
         return requested;

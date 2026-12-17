@@ -26,6 +26,7 @@ void callHttpHandler(const HttpRequest& req, Pistache::Http::ResponseWriter& res
     {
       return std::optional<Result>(); // empty: the handler threw
     });
+
   const double handlerMilliseconds = millisecondsSince(start);
   if (result)
   {

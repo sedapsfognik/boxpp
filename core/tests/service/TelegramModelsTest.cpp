@@ -98,6 +98,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
     {
       return TelegramSendMessageValidator::write(*send, writer);
     });
+
   ASSERT_TRUE(sendJson.data.has_value()) << sendJson.error.value_or("");
   EXPECT_EQ(nlohmann::json::parse(*sendJson.data), (nlohmann::json{{"chat_id", -1001234567890}, {"text", "hi \"there\""}}));
 
@@ -110,6 +111,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
     {
       return TelegramSetMyCommandsValidator::write(*menu, writer);
     });
+
   ASSERT_TRUE(menuJson.data.has_value()) << menuJson.error.value_or("");
   EXPECT_EQ(nlohmann::json::parse(*menuJson.data), (nlohmann::json{{"commands", {{{"command", "start"}, {"description", "Say hello"}}}}}));
 }

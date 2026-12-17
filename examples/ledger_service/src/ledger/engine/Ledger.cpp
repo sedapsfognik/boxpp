@@ -308,6 +308,7 @@ PostingOutcome Ledger::postReversal(
       .amount    = storedTransfer.amount(),
       .group_ref = storedTransfer.group_ref(),
     }));
+
     if (!mirrored.value)
     {
       return outcome(PostingResult::Invalid, "journal entry " + id.toString() + ": " + mirrored.error);
@@ -332,6 +333,7 @@ PostingOutcome Ledger::postReversal(
     .links             = original.links(),
     .transfers         = std::move(transfers),
   }));
+
   if (!draft.value)
   {
     return outcome(PostingResult::Invalid, "reversal: " + draft.error);

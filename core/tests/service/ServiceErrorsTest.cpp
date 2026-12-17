@@ -63,12 +63,14 @@ TEST(ServiceResultTest, AModelItsValidatorRefusedIsAnInternalFailure)
     .model = std::make_shared<boxpp::ServiceError>(model),
     .error = std::nullopt,
   });
+
   EXPECT_TRUE(made.ok());
 
   const boxpp::ServiceResult<boxpp::ServiceError> refused = boxpp::ServiceResult<boxpp::ServiceError>::of(boxpp::CreateResult<boxpp::ServiceError>{
     .model = nullptr,
     .error = std::string("[message] too long"),
   });
+
   EXPECT_FALSE(refused.ok());
   ASSERT_TRUE(refused.error.has_value());
   EXPECT_EQ(refused.error->type(), boxpp::ServiceErrorType::Internal);

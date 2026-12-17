@@ -32,6 +32,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
     .currency_id   = row.currency_id(),
     .amount        = *amount,
   });
+
   return funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt;
 }
 

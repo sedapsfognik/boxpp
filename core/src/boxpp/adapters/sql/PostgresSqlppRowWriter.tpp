@@ -73,6 +73,7 @@ CommitResult PostgresSqlppRowWriter::insert(const SqlppRowWriterBase& writer, Co
         insertedId = static_cast<int64_t>(rows.front().boxppInsertedId.value()); // safe: sqlpp11 result, empty() checked above
       }
     });
+
   if (!hasIntegralId)
   {
     conn(statement);

@@ -120,6 +120,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
     .fail_funds_conversion       = failFundsConversion,
     .fail_withdrawal_preparation = failWithdrawalPreparation,
   });
+
   if (!context.model)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));

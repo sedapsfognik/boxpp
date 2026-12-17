@@ -66,6 +66,7 @@ void ChronScheduler::start() noexcept
     {
       run();
     });
+
   spdlog::info("[chron] scheduler started with {} job(s)", jobs_.size());
 }
 
@@ -183,6 +184,7 @@ void ChronScheduler::run() noexcept
                    {
                      return !running_.load();
                    });
+
       break;
     }
 
@@ -194,6 +196,7 @@ void ChronScheduler::run() noexcept
                          {
                            return !running_.load();
                          });
+
       continue; // re-evaluate (woken by deadline or stop())
     }
 

@@ -24,6 +24,7 @@ bool registerRapidJsonReader() noexcept
                                                    {
                                                      return std::make_unique<RapidJsonReader>(data);
                                                    });
+
   return true;
 }
 

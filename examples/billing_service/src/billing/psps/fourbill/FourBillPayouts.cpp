@@ -97,6 +97,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
       {"code", billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed)},
       {"description", errorText},
     };
+
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, jsonText(nlohmann::json{{"error", error}})));
   }
@@ -143,6 +144,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     .return_url   = std::nullopt,
     .callback_url = withUuid(settings.withdrawal_webhook_url().value(), uuid),
   });
+
   if (!point.model)
   {
     return unknownFailure(point.error.value_or("the point is refused"));
@@ -162,6 +164,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     .customer_ip_address     = customerIp,
     .external_transaction_id = original.uuid(),
   });
+
   if (!made.model)
   {
     return unknownFailure(made.error.value_or("the payout request is refused"));

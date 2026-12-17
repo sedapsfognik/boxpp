@@ -61,6 +61,7 @@ boxpp::ServiceResult<void> LedgerService::reconcile() noexcept
     .journal_entries_after = verified > overlap ? verified - overlap : 0,
     .batch                 = ledgerSettings.reconcile_batch(),
   };
+
   ledger::Reconciler reconciler(*catalog_, *replica_, *storage_);
   const ReconcileReport report = reconciler.run(ledger::expectValid(ReconcileOptionsValidator::create(options), "the run's reconciliation options"));
   if (ledger::isClean(report))

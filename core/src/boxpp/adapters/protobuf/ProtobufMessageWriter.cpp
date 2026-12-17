@@ -26,6 +26,7 @@ bool registerProtobufWriter() noexcept
                                                      {
                                                        return std::make_unique<ProtobufMessageWriter>(message);
                                                      });
+
   return true;
 }
 

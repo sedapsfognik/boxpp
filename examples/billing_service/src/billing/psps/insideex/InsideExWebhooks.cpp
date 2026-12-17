@@ -274,6 +274,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   {
     return ledger::depositApproved(stored, stored.amount().value());
   };
+
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
   if (!recorded.ok())
@@ -481,6 +482,7 @@ recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const In
     {
       return recordDeposit(billing, tx, uuid, data, bodies);
     });
+
   if (failed)
   {
     return failed;
@@ -498,6 +500,7 @@ recordPayoutCallback(BillingService& billing, const boxpp::Uuid& uuid, const Ins
     {
       return recordPayout(billing, tx, uuid, data, bodies);
     });
+
   if (failed)
   {
     return failed;

@@ -25,6 +25,7 @@ TEST(HandlerGuardTest, ReturnsTheHandlersResult)
     {
       return "error: " + what;
     });
+
   EXPECT_EQ(result, "done");
 }
 
@@ -46,6 +47,7 @@ TEST(HandlerGuardTest, AnExceptionBecomesTheTransportsError)
       gotTheMessage = !what.empty();
       return std::string("error");
     });
+
   EXPECT_EQ(result, "error");
   EXPECT_TRUE(gotTheMessage);
 }
@@ -64,6 +66,7 @@ TEST(HandlerGuardTest, AMissedAtIsCaughtToo)
     {
       return std::string("500");
     });
+
   EXPECT_EQ(result, "500");
 }
 

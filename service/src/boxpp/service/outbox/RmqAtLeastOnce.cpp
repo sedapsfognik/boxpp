@@ -23,6 +23,7 @@ std::optional<ServiceError> RmqAtLeastOnce::publish(const std::string& exchange,
     {"routing_key", routingKey},
     {"message", message},
   };
+
   const CreateResult<NewOutboxCallData> call = NewOutboxCallDataValidator::create({
     .client       = clientOf(connection_),
     .endpoint     = "publish",

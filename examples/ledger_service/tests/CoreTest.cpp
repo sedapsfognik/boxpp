@@ -186,6 +186,7 @@ TEST(Validation, RejectsBadTransfers)
             {
               fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
             });
+
   EXPECT_TRUE(catalog->check(crossing, service())) << "transfer must stay in one money config";
 
   const JournalEntrySpec wrongFlow =
@@ -195,6 +196,7 @@ TEST(Validation, RejectsBadTransfers)
               fields.transfers = {
                 operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))};
             });
+
   const std::optional<std::string> error = catalog->check(wrongFlow, service());
   ASSERT_TRUE(error);
   EXPECT_NE(error->find("does not allow"), std::string::npos) << *error;
@@ -204,6 +206,7 @@ TEST(Validation, RejectsBadTransfers)
     .operation_version = version1(),
     .reason_id         = UpdateBalanceReason::TransferMoneyP2P,
   }));
+
   EXPECT_TRUE(catalog->check(empty, service()));
 }
 
@@ -215,6 +218,7 @@ TEST(Validation, ChecksOperationPolicy)
                                             {
                                               fields.operation_version = strong<LedgerOperationVersion>(2);
                                             });
+
   EXPECT_TRUE(catalog->check(version2, service())) << "unknown operation version";
 
   catalog->restrictReasons(version1Of(LedgerOperation::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
@@ -224,6 +228,7 @@ TEST(Validation, ChecksOperationPolicy)
                                                  {
                                                    fields.reason_id = UpdateBalanceReason::CasinoRollback;
                                                  });
+
   EXPECT_FALSE(catalog->check(allowedReason, service()));
 
   // The posting service is the engine's (LedgerOptions), not the journal entry's.
@@ -253,6 +258,7 @@ TEST(Validation, ManualOperationsNeedActorAndComment)
                                                fields.actor   = std::nullopt;
                                                fields.comment = std::nullopt;
                                              });
+
   EXPECT_TRUE(catalog->check(anonymous, service()));
 }
 
@@ -279,6 +285,7 @@ TEST(RequestHash, StableAndSensitive)
                                              {
                                                fields.planner_input = "x";
                                              });
+
   EXPECT_NE(requestHash(first, service()), requestHash(withInput, service()));
   EXPECT_NE(requestHash(first, service()), requestHash(first, strong<ServiceName>("account"))) << "the posting service is part of the request";
   // Links are hashed as a set: order doesn't matter.

@@ -93,6 +93,7 @@ boxpp::ServiceResult<PspAnswer> approveWithdrawal(const BillingService& billing,
 
       return approveLocked(tx, billing, **latest.value, response, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
+
   if (!paid.ok())
   {
     return paid;

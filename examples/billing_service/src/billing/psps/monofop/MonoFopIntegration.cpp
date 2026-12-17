@@ -70,6 +70,7 @@ std::optional<boxpp::ServiceError> baseCurrencyOffered(const BillingService& bil
                                    {
                                      return row.currency_id() == base;
                                    });
+
   return offered ? std::nullopt : std::optional<boxpp::ServiceError>(preparationFailed("no payment provider currency match for player's deposit currency"));
 }
 
@@ -114,6 +115,7 @@ boxpp::ServiceError conversionFailed(const BillingService& billing,
       return recordConversionFailure(
         tx, billing.settings(), *requested.value, moneyType, currency, cents, request ? std::optional<std::string>(request->value()) : std::nullopt, errorText);
     });
+
   return written.ok() ? internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText) : *written.error;
 }
 
@@ -257,6 +259,7 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
     .redirect_url = std::string(settings->result_url().value()) + context.transaction_uuid().value(),
     .webhook_url  = std::string(settings->deposit_webhook_url().value()),
   });
+
   if (!form.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("MonoFop deposit form: " + form.error.value_or("refused")));
@@ -324,6 +327,7 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
 
       return payments::record(tx, billing_.settings(), *row.value);
     });
+
   if (!linked.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*linked.error);

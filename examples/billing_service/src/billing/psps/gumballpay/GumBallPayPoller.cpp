@@ -315,6 +315,7 @@ std::optional<boxpp::ServiceError> applyStatus(BillingService& billing, const st
     {
       return appendStatus(billing, tx, transactionUuid, statusAnswer, *currency, *cents, converted, response);
     });
+
   if (failed)
   {
     return failed;

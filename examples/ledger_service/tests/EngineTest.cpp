@@ -159,7 +159,8 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
                                         {
                                           fields.links = {round};
                                         });
-  const PostingOutcome posted  = memoryLedger.ledger.post(spec);
+
+  const PostingOutcome posted = memoryLedger.ledger.post(spec);
   ASSERT_EQ(posted.result(), PostingResult::Posted) << test::refusalWords(posted);
   EXPECT_EQ(memoryLedger.available(1), 70);
   EXPECT_EQ(memoryLedger.available(2), 30);
@@ -246,12 +247,14 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
                                            {
                                              fields.close_after = {availableAccount(1)};
                                            });
+
   EXPECT_EQ(memoryLedger.ledger.post(closing).result(), PostingResult::PreconditionFailed);
   const JournalEntrySpec emptying = changed(closing,
                                             [](JournalEntryDraft::Fields& fields) noexcept
                                             {
                                               fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(10))};
                                             });
+
   ASSERT_EQ(memoryLedger.ledger.post(emptying).result(), PostingResult::Posted);
   EXPECT_EQ(test::statusOf(memoryLedger.account(availableAccount(1))), AccountStatus::Closed);
 }
@@ -268,6 +271,7 @@ TEST(Engine, PlannerDecidesOnLockedBalances)
       return operations::moves({operations::transferIfAny(availableAccount(1), availableAccount(2), asCents(balances.balance(availableAccount(1)) / 2)),
                                 operations::transferIfAny(availableAccount(2), availableAccount(1), asCents(0))});
     }));
+
   ASSERT_EQ(halved.result(), PostingResult::Posted) << test::refusalWords(halved);
   EXPECT_EQ(memoryLedger.available(1), 20);
   EXPECT_EQ(halved.transfers().size(), 1u);
@@ -282,6 +286,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
                                                                                  {
                                                                                    return rejected("not today");
                                                                                  }));
+
   EXPECT_EQ(rejectedByPlanner.result(), PostingResult::PreconditionFailed);
   EXPECT_EQ(test::refusalWords(rejectedByPlanner), "not today");
   const JournalEntrySpec undeclaredRead = plannedEntry({availableAccount(1)},
@@ -290,6 +295,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
                                                          balances.balance(availableAccount(3)); // not declared → not locked
                                                          return ledger::planned({});
                                                        });
+
   EXPECT_EQ(memoryLedger.ledger.post(undeclaredRead).result(), PostingResult::Invalid);
 
   const JournalEntrySpec undeclaredTarget =
@@ -298,6 +304,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
                  {
                    return ledger::planned({operations::transfer(availableAccount(1), availableAccount(9), strong<PositiveCents>(1))});
                  });
+
   EXPECT_EQ(memoryLedger.ledger.post(undeclaredTarget).result(), PostingResult::Invalid);
 
   const PostingOutcome none = memoryLedger.ledger.post(plannedEntry({availableAccount(1)},
@@ -305,6 +312,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
                                                                     {
                                                                       return ledger::planned({});
                                                                     }));
+
   EXPECT_EQ(none.result(), PostingResult::NothingToPost) << "a planner that moves nothing is not an error";
   EXPECT_FALSE(none.journal_entry_id());
   EXPECT_EQ(memoryLedger.available(1), 40);
@@ -434,10 +442,12 @@ TEST(Engine, WorksOnAnyCatalog)
     .id   = AccountRefType::GameSession,
     .code = strong<ledger_api::CatalogCode>("seat"),
   }));
+
   catalog->addLinkType(test::make<LinkTypeDefValidator>({
     .id   = LinkType::GameRound,
     .code = strong<ledger_api::CatalogCode>("game_round"),
   }));
+
   catalog->addAccountType(accountTypeDef(AccountType::PlayerAvailable, "cash", OwnerType::Player, std::nullopt, false, "Cash"));
   catalog->addAccountType(accountTypeDef(AccountType::PlayerInPlay, "seat", OwnerType::Player, AccountRefType::GameSession, false, "Chips at a seat"));
   catalog->addAccountType(accountTypeDef(AccountType::HouseRake, "dealer_bank", OwnerType::House, std::nullopt, true, "House bank"));

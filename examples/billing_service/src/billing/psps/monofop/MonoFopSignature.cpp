@@ -45,6 +45,7 @@ boxpp::ServiceResult<std::string> fetchPublicKey(const BillingService& billing, 
                                                              {"x-token", settings.secret_key()},
                                                              {"content-type", "application/json"},
                                                            });
+
   const billing_api::MonobankApiApiClient monobank(transport, pspClientSettings(settings.merchant_api_base_url(), settings.timeout()));
   const boxpp::ClientResult<MonoFopPublicKey> answer = monobank.publicKey();
   if (!answer.ok() || !answer.data)

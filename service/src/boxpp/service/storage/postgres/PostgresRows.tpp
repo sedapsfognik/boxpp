@@ -74,6 +74,7 @@ StorageResult<std::vector<ModelOf<Validator>>> modelsFrom(Rows&& result, const s
                                                           models.push_back(model);
                                                           return StorageResult<void>::of();
                                                         });
+
   return read.ok() ? StorageResult<std::vector<ModelOf<Validator>>>::of(std::move(models))
                    : StorageResult<std::vector<ModelOf<Validator>>>::ofError(errorOf(read));
 }

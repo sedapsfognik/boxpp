@@ -76,6 +76,7 @@ std::optional<FourBillFindResponse> FourBillGateway::findTransaction(const boxpp
     .auth                    = *authObject,
     .external_transaction_id = transactionUuid,
   });
+
   if (!answer.ok() || !answer.data)
   {
     spdlog::error("[billing] FourBill transaction finding error - response: {}, uuid: {}, method: {}",

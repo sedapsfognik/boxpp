@@ -82,6 +82,7 @@ boxpp::ServiceResult<PspAnswer> approve(const BillingService& billing, const Wit
 
       return approveLocked(tx, billing, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
+
   return paid;
 }
 
@@ -103,6 +104,7 @@ boxpp::ServiceResult<PspAnswer> reject(const BillingService& billing, const boxp
 
       return recordDecline(tx, billing.settings(), *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
     });
+
   if (!declined.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*declined.error);
@@ -145,6 +147,7 @@ boxpp::ServiceResult<PspAnswer> cancel(const BillingService& billing, const boxp
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
                               envelope);
     });
+
   if (!cancelled.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*cancelled.error);

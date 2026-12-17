@@ -203,6 +203,7 @@ accountLimits(BillingService& billing, const billing_api::PlayerId& player, cons
     .funds         = request.funds(),
     .is_withdrawal = false,
   });
+
   if (!answered.ok())
   {
     return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::ofError(*answered.error);
@@ -228,6 +229,7 @@ void notifyStarted(BillingService& billing, const billing_api::PlayerId& player,
     {
       return events::balanceUpdated(tx, billing.settings(), event);
     });
+
   if (written)
   {
     spdlog::error("[billing] deposit {}: can't write its BalanceUpdated event: {}", uuid.value(), written->message());

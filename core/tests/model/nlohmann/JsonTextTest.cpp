@@ -64,6 +64,7 @@ TEST(JsonTextTest, ArrayOfValuesIsWhatNlohmannWrites)
     Small::Two,
     Signed::Minus,
   });
+
   EXPECT_EQ(arr.str(), expected.dump());
 }
 
@@ -84,6 +85,7 @@ TEST(JsonTextTest, NestedModelIsWhatTheJsonWriterWrites)
     {
       return AddressValidator::write(*model, writer);
     });
+
   ASSERT_TRUE(nested.ok());
   ASSERT_TRUE(nested.data.has_value());
   EXPECT_EQ(*nested.data, expected.data->dump());
@@ -96,6 +98,7 @@ TEST(JsonTextTest, NestedModelIsWhatTheJsonWriterWrites)
       {
         return AddressValidator::write(*model, writer);
       });
+
     EXPECT_FALSE(error.has_value());
   }
 
@@ -108,6 +111,7 @@ TEST(JsonTextTest, AWriteErrorIsReturned)
   {
     return boxpp::WriteResult<>{std::string("[city] broken"), std::nullopt};
   };
+
   const auto nested = boxpp::writeJsonText(failing);
   EXPECT_FALSE(nested.ok());
   EXPECT_EQ(nested.error.value_or(""), "[city] broken");

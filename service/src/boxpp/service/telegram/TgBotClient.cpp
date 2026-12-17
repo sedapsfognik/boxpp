@@ -201,6 +201,7 @@ bool TgBotClient::start() noexcept
     {
       pollLoop();
     });
+
   return true;
 }
 

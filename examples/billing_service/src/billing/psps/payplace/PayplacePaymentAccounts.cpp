@@ -49,6 +49,7 @@ std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId
     .data            = payments::payload(""),
     .payment_account = paymentAccount,
   });
+
   if (!method.model)
   {
     spdlog::error("[payplace] player {}: payment method not saved: {}", player.value(), method.error.value_or(""));

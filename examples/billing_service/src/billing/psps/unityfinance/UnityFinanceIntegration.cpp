@@ -73,6 +73,7 @@ std::map<std::string, std::string> formOf(const UnityFinanceProcessRequest& requ
     {"ik_pm_no", std::string(request.ik_pm_no().value())},
     {"ik_result_url", std::string(request.ik_result_url().value())},
   };
+
   if (request.ik_sign())
   {
     form.insert_or_assign("ik_sign", *request.ik_sign());
@@ -104,6 +105,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
                                   {
                                     return row.currency_id() == depositCurrency;
                                   });
+
   if (!listed)
   {
     return preparationFailed("no payment provider currency match for player's deposit currency");
@@ -179,6 +181,7 @@ boxpp::ServiceError conversionFailed(
                 .psp_response             = payments::payload(errorText),
                 .commentary               = std::nullopt,
               });
+
   if (!recorded.ok())
   {
     return *recorded.error;
@@ -335,6 +338,7 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
                                                                         .psp_response             = payments::payload(redirect.value->answer()),
                                                                         .commentary               = std::nullopt,
                                                                       });
+
   if (!link.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*link.error);

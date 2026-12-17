@@ -140,6 +140,7 @@ boxpp::ServiceResult<PlayerPaymentMethodData> answerAsMethod(BillingTx& tx, cons
     .data            = payments::payload(answer),
     .payment_account = std::nullopt,
   });
+
   if (!method.model)
   {
     return boxpp::ServiceResult<PlayerPaymentMethodData>::ofError(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
@@ -247,6 +248,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
           {
             return ledger::withdrawalReturned(row, row.amount().value(), billing_api::UpdateBalanceReason::WithdrawalCurrencyFromPpCurrencyConversionFail);
           });
+
         return recorded.ok() ? boxpp::ServiceResult<bool>::of(false) : boxpp::ServiceResult<bool>::ofError(*recorded.error);
       }
 
@@ -264,6 +266,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
                                                                                      {
                                                                                        return ledger::withdrawalPaid(row, row.amount().value(), 0, 0);
                                                                                      });
+
       if (!recorded.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(*recorded.error);
@@ -287,8 +290,10 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
                                                       .delta            = funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt,
                                                       .bonuses_updated  = false,
                                           });
+
       return noticed ? boxpp::ServiceResult<bool>::ofError(*noticed) : boxpp::ServiceResult<bool>::of(true);
     });
+
   if (!written.ok())
   {
     return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalApprovalFailed, written.error->message());
@@ -349,6 +354,7 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
                          {
                            return ledger::withdrawalReturned(row, row.amount().value(), billing_api::UpdateBalanceReason::WithdrawalRequestDeclineByPp);
                          });
+
       if (!recorded.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(*recorded.error);
@@ -364,8 +370,10 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
                                             .psp_id           = billing_api::PspId::InterKassa,
                                             .bonuses_updated  = false,
                                           });
+
       return noticed ? boxpp::ServiceResult<bool>::ofError(*noticed) : boxpp::ServiceResult<bool>::of(true);
     });
+
   if (!written.ok())
   {
     return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalDeclinationFailed, written.error->message());
@@ -477,6 +485,7 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
                          billing_api::TransactionType::WithdrawalRequestedByPlayer,
                          billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider,
                        });
+
   if (!pending.ok())
   {
     return *pending.error;
