@@ -22,6 +22,7 @@
 #include "logic/operations/chart/LedgerOperationVersions.hpp"
 #include "logic/operations/other/OtherOperations.hpp"
 #include "logic/operations/poker/PokerOperations.hpp"
+#include "service/LedgerService.hpp"
 #include "service/reconcile/IsClean.hpp"
 #include "service/reconcile/Reconciler.hpp"
 #include "storage/engine/Ledger.hpp"
@@ -221,7 +222,7 @@ TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
   MemoryLedger memoryLedger;
 
   // house_bonus_expense may go negative (it is the source of promo money).
-  const PostingOutcome credited = memoryLedger.ledger.post(operations::promo::credited(test::request<PromoCreditedValidator>(
+  const PostingOutcome credited = memoryLedger.ledger.post(LedgerService::planPromoCredited(test::request<PromoCreditedValidator>(
     R"({"player_id":1,"idempotency_key":"p1","reason_id":19,"campaign_id":"welcome","funds":)" + test::fundsJson(kEur, 50) + "}")));
 
   ASSERT_EQ(credited.result(), PostingResult::Posted) << test::refusalWords(credited);
@@ -424,7 +425,7 @@ TEST(Engine, BalancesOfOwner)
   memoryLedger.fund(1, 100);
   memoryLedger.fund(1, 7, kUsd);
   ASSERT_EQ(memoryLedger.ledger
-              .post(operations::poker::boughtIn(test::request<PokerBoughtInValidator>(
+              .post(LedgerService::planPokerBoughtIn(test::request<PokerBoughtInValidator>(
                 R"({"player_id":1,"idempotency_key":"b","reason_id":12,"table_id":"t1","funds":)" + test::fundsJson(kEur, 40) + "}")))
               .result(),
             PostingResult::Posted);

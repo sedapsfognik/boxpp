@@ -62,8 +62,8 @@ set(LEDGER_POSTGRES_SOURCES
     ${SERVICE_SRC_DIR}/storage/detail/PostgresQueries.cpp
     ${SERVICE_SRC_DIR}/storage/detail/PostgresTx.cpp)
 
-# One .cpp per operation, named like its LedgerOperation, in a folder per module
-# (src/logic/operations/<module>/<LedgerOperation>.cpp, beside the module's helpers).
+# The pure code (logic/: the vocabulary, the chart, what the operations build with), the engine and the
+# storage, the reconciliation. The operations' journal entries are LedgerService's (src/service/<LedgerOperation>.cpp).
 file(GLOB_RECURSE LEDGER_CORE_SOURCES CONFIGURE_DEPENDS
     ${SERVICE_SRC_DIR}/logic/*.cpp
     ${SERVICE_SRC_DIR}/storage/*.cpp
@@ -92,17 +92,24 @@ boxpp_generate_sql_tables(
 # =============================================================================
 # The service
 # =============================================================================
-# The handlers (src/triggers/<Endpoint>.cpp) and the service class they call (src/service/*.cpp)
-file(GLOB LEDGER_SERVICE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/triggers/*.cpp ${SERVICE_SRC_DIR}/service/*.cpp)
-add_library(ledger_service_endpoints OBJECT ${LEDGER_SERVICE_SOURCES})
+# The service class (src/service/*.cpp): LedgerService, every operation and its pure functions. The tests
+# link it too: they call the operations' pure functions (LedgerService::planDepositApproved, …).
+file(GLOB LEDGER_SERVICE_CLASS_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/service/*.cpp)
+add_library(ledger_service_class STATIC ${LEDGER_SERVICE_CLASS_SOURCES})
 # src/ is the include root: #include "service/LedgerService.hpp", "storage/engine/Ledger.hpp"
-target_include_directories(ledger_service_endpoints PUBLIC ${SERVICE_SRC_DIR})
-target_link_libraries(ledger_service_endpoints PUBLIC
+target_include_directories(ledger_service_class PUBLIC ${SERVICE_SRC_DIR})
+target_link_libraries(ledger_service_class PUBLIC
     LedgerService_generated_code
     boxpp::service
     ledger_postgres
 )
-# The runtime's headers, parsed once instead of once per handler
+# The runtime's headers, parsed once instead of once per file
+boxpp_precompile_service_headers(ledger_service_class)
+
+# The handlers (src/triggers/<Endpoint>.cpp), each calling one LedgerService method
+file(GLOB LEDGER_TRIGGER_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/triggers/*.cpp)
+add_library(ledger_service_endpoints OBJECT ${LEDGER_TRIGGER_SOURCES})
+target_link_libraries(ledger_service_endpoints PUBLIC ledger_service_class)
 boxpp_precompile_service_headers(ledger_service_endpoints)
 
 add_executable(ledger_service main.cpp)
@@ -130,7 +137,7 @@ file(GLOB LEDGER_TEST_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/tests/support/*.cpp)
 add_executable(ledger_tests ${LEDGER_TEST_SOURCES})
 target_include_directories(ledger_tests PRIVATE tests)
-target_link_libraries(ledger_tests PRIVATE ledger_postgres GTest::gtest)
+target_link_libraries(ledger_tests PRIVATE ledger_service_class GTest::gtest)
 boxpp_precompile_headers(ledger_tests ${BOXPP_PCH_STD} <gtest/gtest.h>)
 target_compile_definitions(ledger_tests PRIVATE
     LEDGER_MIGRATIONS_DIR="${LEDGER_DB_DIR}/ledger/migrations")

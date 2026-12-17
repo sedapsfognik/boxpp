@@ -22,6 +22,7 @@
 #include "logic/operations/chart/ShardCount.hpp"
 #include "logic/operations/other/OtherOperations.hpp"
 #include "logic/operations/payments/PaymentsOperations.hpp"
+#include "service/LedgerService.hpp"
 #include "service/reconcile/IsClean.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
@@ -169,7 +170,7 @@ DebtWrittenOff writeOffOf(const std::string& idempotencyKey) noexcept
 TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
 {
   MemoryLedger memoryLedger;
-  const PostingOutcome approved = memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, kStateRow)));
+  const PostingOutcome approved = memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(100, kDeposit1, kStateRow)));
   ASSERT_EQ(approved.result(), PostingResult::Posted) << test::refusalWords(approved);
   EXPECT_EQ(memoryLedger.available(1), 100);
   EXPECT_EQ(clearingBalance(memoryLedger), -100);
@@ -181,14 +182,15 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   EXPECT_EQ(memoryLedger.journalEntriesByLink(paymentTransactionStateLink(test::strong<ledger_api::ExternalRefId>("777"))).size(), 1u);
 
   // A repeated webhook can never post twice.
-  EXPECT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, kStateRow))).result(), PostingResult::AlreadyPosted);
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(100, kDeposit1, kStateRow))).result(), PostingResult::AlreadyPosted);
   EXPECT_EQ(memoryLedger.available(1), 100);
 }
 
 TEST(Payments, DepositAbsorbedFeeGoesToPspExpense)
 {
   MemoryLedger memoryLedger;
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, R"(,"house_absorbed_fee":)" + eurJson(3)))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(100, kDeposit1, R"(,"house_absorbed_fee":)" + eurJson(3)))).result(),
+            PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 100);
   EXPECT_EQ(memoryLedger.balance(housePspFeeExpenseAccount(kEur, kProvider, transaction(kDeposit1))), -3);
   EXPECT_EQ(clearingBalance(memoryLedger), -97) << "the provider owes us 97";
@@ -197,27 +199,27 @@ TEST(Payments, DepositAbsorbedFeeGoesToPspExpense)
 TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
 {
   MemoryLedger memoryLedger;
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, kStateRow))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(100, kDeposit1, kStateRow))).result(), PostingResult::Posted);
   // Player spends 70 elsewhere (P2P to player 2), keeps 30.
   ASSERT_EQ(memoryLedger.ledger
-              .post(operations::p2p::transferred(
+              .post(LedgerService::planP2pTransferred(
                 test::request<P2pTransferredValidator>(R"({"from_player_id":1,"to_player_id":2,"funds":)" + eurJson(70) + R"(,"idempotency_key":"p2p"})")))
               .result(),
             PostingResult::Posted);
 
-  const PostingOutcome chargedBack = memoryLedger.ledger.post(deposit::chargedBack(chargebackOf(100, kDeposit1, "chargeback")));
+  const PostingOutcome chargedBack = memoryLedger.ledger.post(LedgerService::planDepositChargedBack(chargebackOf(100, kDeposit1, "chargeback")));
   ASSERT_EQ(chargedBack.result(), PostingResult::Posted) << test::refusalWords(chargedBack);
   EXPECT_EQ(memoryLedger.available(1), 0) << "what the player had is taken back";
   EXPECT_EQ(memoryLedger.balance(debtAccount()), -70) << "the rest is debt";
   EXPECT_EQ(clearingBalance(memoryLedger), 0);
 
   // Next deposit of 50 repays 50 of the debt, nothing reaches available.
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(50, kDeposit2))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(50, kDeposit2))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 0);
   EXPECT_EQ(memoryLedger.balance(debtAccount()), -20);
 
   // Deposit of 30: 20 repays the rest, 10 is available.
-  const PostingOutcome last = memoryLedger.ledger.post(deposit::approved(approvedOf(30, kDeposit3)));
+  const PostingOutcome last = memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(30, kDeposit3)));
   ASSERT_EQ(last.result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 10);
   EXPECT_EQ(memoryLedger.balance(debtAccount()), 0);
@@ -233,24 +235,25 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
 TEST(Payments, DebtWriteOff)
 {
   MemoryLedger memoryLedger;
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::chargedBack(chargebackOf(40, kChargedBackDeposit, "cb"))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositChargedBack(chargebackOf(40, kChargedBackDeposit, "cb"))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(debtAccount()), -40);
   EXPECT_TRUE(test::refused<DebtWrittenOffValidator>(writeOffJson("wo-1", R"(,"comment":"support ticket 42")"))) << "needs actor";
-  ASSERT_EQ(memoryLedger.ledger.post(debt::writtenOff(writeOffOf("wo-1"))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDebtWrittenOff(writeOffOf("wo-1"))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(debtAccount()), 0);
   EXPECT_EQ(memoryLedger.balance(houseBadDebtExpenseAccount(kEur, kPlayer)), -40);
-  EXPECT_EQ(memoryLedger.ledger.post(debt::writtenOff(writeOffOf("wo-2"))).result(), PostingResult::PreconditionFailed);
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planDebtWrittenOff(writeOffOf("wo-2"))).result(), PostingResult::PreconditionFailed);
 }
 
 TEST(Payments, HeldDepositReleasedRepaysDebtAndClosesTheHold)
 {
   MemoryLedger memoryLedger;
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::chargedBack(chargebackOf(15, kOldDeposit, "cb"))).result(), PostingResult::Posted);
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::held(heldOf(100, kHeldDeposit))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositChargedBack(chargebackOf(15, kOldDeposit, "cb"))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositHeld(heldOf(100, kHeldDeposit))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(playerDepositHoldAccount(kPlayer, kEur, transaction(kHeldDeposit))), 100);
   EXPECT_EQ(memoryLedger.available(1), 0);
 
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::released(test::request<DepositReleasedValidator>(holdJson(kHeldDeposit)))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositReleased(test::request<DepositReleasedValidator>(holdJson(kHeldDeposit)))).result(),
+            PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 85);
   EXPECT_EQ(memoryLedger.balance(debtAccount()), 0);
   EXPECT_EQ(test::statusOf(memoryLedger.account(playerDepositHoldAccount(kPlayer, kEur, transaction(kHeldDeposit)))), AccountStatus::Closed);
@@ -261,13 +264,13 @@ TEST(Payments, HeldDepositRefundedToPayer)
   MemoryLedger memoryLedger;
   // reason: DepositRefundedByPrmPersonMismatch (80)
   const DepositRefunded refund = test::request<DepositRefundedValidator>(holdJson(kRefundedDeposit, R"(,"reason_id":80)"));
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::held(heldOf(100, kRefundedDeposit))).result(), PostingResult::Posted);
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::refunded(refund)).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositHeld(heldOf(100, kRefundedDeposit))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositRefunded(refund)).result(), PostingResult::Posted);
   EXPECT_EQ(clearingBalance(memoryLedger), 0);
   EXPECT_EQ(memoryLedger.available(1), 0);
   // The same refund again is the same entry; a release after the refund finds nothing held.
-  EXPECT_EQ(memoryLedger.ledger.post(deposit::refunded(refund)).result(), PostingResult::AlreadyPosted);
-  EXPECT_EQ(memoryLedger.ledger.post(deposit::released(test::request<DepositReleasedValidator>(holdJson(kRefundedDeposit)))).result(),
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planDepositRefunded(refund)).result(), PostingResult::AlreadyPosted);
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planDepositReleased(test::request<DepositReleasedValidator>(holdJson(kRefundedDeposit)))).result(),
             PostingResult::PreconditionFailed);
 }
 
@@ -275,35 +278,37 @@ TEST(Payments, WithdrawalLifecycle)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 500);
-  ASSERT_EQ(memoryLedger.ledger.post(withdrawal::requested(requestedOf(200))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalRequested(requestedOf(200))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 300);
   EXPECT_EQ(memoryLedger.balance(pendingAccount()), 200);
 
   // The provider's success webhook: fee to the house, tax to the authority, rest to the provider.
   const std::string feeAndTax = R"(,"fee_to_house":)" + eurJson(5) + R"(,"tax":)" + eurJson(15) + R"(,"tax_country":"BR")";
-  ASSERT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(200, kWithdrawal1, feeAndTax))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalPaid(paidOf(200, kWithdrawal1, feeAndTax))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(pendingAccount()), 0);
   EXPECT_EQ(clearingBalance(memoryLedger), 180);
   EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur, kPlayer)), 5);
   EXPECT_EQ(memoryLedger.balance(taxPayableAccount(test::strong<ledger_api::CountryCode>("BR"), kEur, kPlayer)), 15);
 
   // Can't pay out more than is pending.
-  EXPECT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(10, kWithdrawal2))).result(), PostingResult::InsufficientFunds);
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalPaid(paidOf(10, kWithdrawal2))).result(), PostingResult::InsufficientFunds);
 }
 
 TEST(Payments, WithdrawalCancelAndPrmDecline)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 500);
-  ASSERT_EQ(memoryLedger.ledger.post(withdrawal::requested(requestedOf(100, kCancelledWithdrawal))).result(), PostingResult::Posted);
-  ASSERT_EQ(memoryLedger.ledger.post(withdrawal::requested(requestedOf(150, kWithheldWithdrawal))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalRequested(requestedOf(100, kCancelledWithdrawal))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalRequested(requestedOf(150, kWithheldWithdrawal))).result(), PostingResult::Posted);
   // reasons: WithdrawalCancelByPlayer (9), WithdrawalDeclineByPrm (8)
   ASSERT_EQ(
-    memoryLedger.ledger.post(withdrawal::returned(test::request<WithdrawalReturnedValidator>(paymentJson(100, kCancelledWithdrawal, R"(,"reason_id":9)"))))
+    memoryLedger.ledger
+      .post(LedgerService::planWithdrawalReturned(test::request<WithdrawalReturnedValidator>(paymentJson(100, kCancelledWithdrawal, R"(,"reason_id":9)"))))
       .result(),
     PostingResult::Posted);
   ASSERT_EQ(
-    memoryLedger.ledger.post(withdrawal::withheld(test::request<WithdrawalWithheldValidator>(paymentJson(150, kWithheldWithdrawal, R"(,"reason_id":8)"))))
+    memoryLedger.ledger
+      .post(LedgerService::planWithdrawalWithheld(test::request<WithdrawalWithheldValidator>(paymentJson(150, kWithheldWithdrawal, R"(,"reason_id":8)"))))
       .result(),
     PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 350);
@@ -316,7 +321,8 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   };
 
   EXPECT_TRUE(test::refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
-  ASSERT_EQ(memoryLedger.ledger.post(funds::confiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planFundsConfiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(),
+            PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(houseConfiscationAccount(kEur, kPlayer)), 150);
   EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
 }
@@ -324,9 +330,9 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
 TEST(Payments, NetDepositIsDepositsMinusWithdrawals)
 {
   MemoryLedger memoryLedger;
-  ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kNetDeposit))).result(), PostingResult::Posted);
-  ASSERT_EQ(memoryLedger.ledger.post(withdrawal::requested(requestedOf(50, kNetWithdrawal))).result(), PostingResult::Posted);
-  ASSERT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(50, kNetWithdrawal))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(100, kNetDeposit))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalRequested(requestedOf(50, kNetWithdrawal))).result(), PostingResult::Posted);
+  ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planWithdrawalPaid(paidOf(50, kNetWithdrawal))).result(), PostingResult::Posted);
   // psp_clearing per player isn't a thing; net deposit comes from the player's transfers with
   // the provider: here simply −clearing balance for a single-player ledger.
   EXPECT_EQ(-clearingBalance(memoryLedger), 50);
@@ -338,14 +344,14 @@ TEST(Payments, ATransactionStaysOnItsShard)
 {
   MemoryLedger memoryLedger;
   const Account shardAccount   = clearingAccountOf(kDeposit1);
-  const PostingOutcome deposit = memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1)));
+  const PostingOutcome deposit = memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(100, kDeposit1)));
   ASSERT_EQ(deposit.result(), PostingResult::Posted);
   const PostedTransfer* const credited = test::modelAt(deposit.transfers(), 0);
   ASSERT_TRUE(credited);
   EXPECT_EQ(credited->from(), shardAccount);
   EXPECT_EQ(memoryLedger.balance(shardAccount), -100);
 
-  const PostingOutcome chargeback = memoryLedger.ledger.post(deposit::chargedBack(chargebackOf(100, kDeposit1, "cb-1")));
+  const PostingOutcome chargeback = memoryLedger.ledger.post(LedgerService::planDepositChargedBack(chargebackOf(100, kDeposit1, "cb-1")));
   ASSERT_EQ(chargeback.result(), PostingResult::Posted);
   const PostedTransfer* const takenBack = test::modelAt(chargeback.transfers(), 0);
   ASSERT_TRUE(takenBack);
@@ -362,7 +368,7 @@ TEST(Payments, PaymentsSpreadOverTheShards)
   for (std::uint64_t number = 1000; number < 1200; ++number)
   {
     const std::string uuid = test::uuid(number);
-    ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(1, uuid))).result(), PostingResult::Posted);
+    ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planDepositApproved(approvedOf(1, uuid))).result(), PostingResult::Posted);
     refs.insert(clearingAccountOf(uuid).ref().value());
   }
 

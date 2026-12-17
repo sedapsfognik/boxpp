@@ -20,6 +20,7 @@
 #include "logic/operations/chart/ShardCount.hpp"
 #include "logic/operations/chart/StandardCatalog.hpp"
 #include "logic/operations/other/OtherOperations.hpp"
+#include "service/LedgerService.hpp"
 #include "storage/engine/Ledger.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryStorage.hpp"
@@ -251,7 +252,7 @@ TEST(Validation, ManualOperationsNeedActorAndComment)
   const std::string withoutActor = R"({"player_id":1,"idempotency_key":"k","reason_id":2,"funds":)" + test::fundsJson(kEur, 10);
   EXPECT_FALSE(BalanceAdjustedValidator::create<boxpp::NlohmannJsonReader>(withoutActor + "}").model);
   const BalanceAdjusted request             = test::request<BalanceAdjustedValidator>(withoutActor + R"(,"actor":"admin:7","comment":"support ticket 42"})");
-  const Result<JournalEntrySpec> adjustment = operations::balance::adjusted(request);
+  const Result<JournalEntrySpec> adjustment = LedgerService::planBalanceAdjusted(request);
   ASSERT_TRUE(adjustment.ok()) << adjustment.error;
   EXPECT_FALSE(catalog->check(*adjustment.value, service()));
 

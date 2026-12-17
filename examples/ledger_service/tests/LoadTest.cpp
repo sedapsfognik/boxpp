@@ -11,6 +11,7 @@
 #include "logic/core/ProtocolTypes.hpp"
 #include "logic/operations/casino/CasinoOperations.hpp"
 #include "logic/operations/poker/PokerOperations.hpp"
+#include "service/LedgerService.hpp"
 #include "storage/engine/Ledger.hpp"
 #include "support/Fund.hpp"
 #include "support/LedgerAnswers.hpp"
@@ -97,7 +98,7 @@ protected:
         const std::uint64_t id     = nextId_++;
         const std::uint64_t player = (id * 2654435761u + thread) % test::kLoadCasinoPlayers + 1;
         return stepOf(
-          ledger_->post(operations::casino::betPlaced(test::request<CasinoBetPlacedValidator>(test::casinoBetJson(player, "agg", std::to_string(id))))));
+          ledger_->post(LedgerService::planCasinoBetPlaced(test::request<CasinoBetPlacedValidator>(test::casinoBetJson(player, "agg", std::to_string(id))))));
       },
     };
   }
@@ -110,7 +111,7 @@ protected:
     {
       for (std::uint64_t seat = 0; seat < test::kLoadSeats; ++seat)
       {
-        const PostingOutcome seated = ledger_->post(operations::poker::boughtIn(test::request<PokerBoughtInValidator>(test::buyInJson(table, seat))));
+        const PostingOutcome seated = ledger_->post(LedgerService::planPokerBoughtIn(test::request<PokerBoughtInValidator>(test::buyInJson(table, seat))));
         ASSERT_EQ(seated.result(), PostingResult::Posted) << test::refusalWords(seated);
       }
     }
@@ -127,7 +128,7 @@ protected:
       {
         const std::string handId = "h" + std::to_string(nextId_++);
         return stepOf(ledger_->post(
-          operations::poker::handNetsSettled(test::request<PokerHandNetsSettledValidator>(test::handJson(thread, handId, n % test::kLoadSeats)))));
+          LedgerService::planPokerHandNetsSettled(test::request<PokerHandNetsSettledValidator>(test::handJson(thread, handId, n % test::kLoadSeats)))));
       },
     };
   }

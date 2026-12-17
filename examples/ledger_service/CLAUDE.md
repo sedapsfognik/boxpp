@@ -106,8 +106,8 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   on other entries (a rollback's targets) declares them in `acts_on`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
 - **Everything the ledger passes is a generated model or strong type** (`logic/core/ProtocolTypes.hpp` names
-  them). An operation takes only its validated request (`deposit::approved(const
-  DepositApproved&)`): the reason, actor and comment come from the request (the operation's own
+  them). An operation's journal entry is a pure static member of LedgerService that takes only its
+  validated request (`LedgerService::planDepositApproved(const DepositApproved&)`, in `src/service/DepositApproved.cpp`): the reason, actor and comment come from the request (the operation's own
   reason where it has none), the posting service from the engine's `LedgerOptions`. The engine
   answers a `PostingOutcome` (a `Receipt`, plus the transfers it posted and the accounts it closed)
   and its reads return `…Data` models by value. A model is built from its fields

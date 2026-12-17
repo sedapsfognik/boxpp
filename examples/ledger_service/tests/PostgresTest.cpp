@@ -24,6 +24,7 @@
 #include "logic/operations/chart/LedgerOperationVersions.hpp"
 #include "logic/operations/other/OtherOperations.hpp"
 #include "logic/operations/poker/PokerOperations.hpp"
+#include "service/LedgerService.hpp"
 #include "service/reconcile/IsClean.hpp"
 #include "service/reconcile/Reconciler.hpp"
 #include "storage/PostgresStorage.hpp"
@@ -230,8 +231,8 @@ TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
   fund(1, 10);
   const Account upperAccount = operations::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("Table"));
   const Account lowerAccount = operations::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("table"));
-  ASSERT_EQ(ledger_->post(operations::poker::boughtIn(buyIn(1, "Table", 4, "x"))).result(), PostingResult::Posted);
-  ASSERT_EQ(ledger_->post(operations::poker::boughtIn(buyIn(1, "table", 5, "X"))).result(), PostingResult::Posted);
+  ASSERT_EQ(ledger_->post(LedgerService::planPokerBoughtIn(buyIn(1, "Table", 4, "x"))).result(), PostingResult::Posted);
+  ASSERT_EQ(ledger_->post(LedgerService::planPokerBoughtIn(buyIn(1, "table", 5, "X"))).result(), PostingResult::Posted);
   EXPECT_EQ(reads().balance(upperAccount), 4);
   EXPECT_EQ(reads().balance(lowerAccount), 5);
 }
@@ -444,7 +445,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
 {
   fund(1, 1000);
 
-  const PostingOutcome bet = ledger_->post(operations::casino::betPlaced(
+  const PostingOutcome bet = ledger_->post(LedgerService::planCasinoBetPlaced(
     test::request<CasinoBetPlacedValidator>(roundJson("agg", "r1", "b1", UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + fundsJson(kEur, 300) + "}")));
 
   ASSERT_EQ(bet.result(), PostingResult::Posted) << test::refusalWords(bet);
@@ -468,7 +469,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
           test::request<CasinoRolledBackValidator>(roundJson("agg", "r1", "rb" + std::to_string(t), UpdateBalanceReason::CasinoRollback) +
                                                    R"(,"money_config":)" + moneyJson(kEur) + R"(,"target_tx_ids":["b1"]})");
 
-        const PostingResult result = ledger_->post(operations::casino::rolledBack(request, {stake}, {betEntry})).result();
+        const PostingResult result = ledger_->post(LedgerService::planCasinoRolledBack(request, {stake}, {betEntry})).result();
         if (result == PostingResult::Posted)
         {
           ++posted;
@@ -510,7 +511,7 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
       {
         for (std::uint32_t i = 0; i < 10; ++i)
         {
-          const Result<JournalEntrySpec> credit = operations::promo::credited(test::request<PromoCreditedValidator>(
+          const Result<JournalEntrySpec> credit = LedgerService::planPromoCredited(test::request<PromoCreditedValidator>(
             R"({"player_id":)" + std::to_string(t + 1) + R"(,"idempotency_key":"c)" + std::to_string(t) + ":" + std::to_string(i) +
             R"(","reason_id":19,"campaign_id":"same-new-campaign","funds":)" + fundsJson(kEur, 1) + "}"));
 
@@ -537,14 +538,14 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
   fund(1, 300);
   const std::string deposit = test::uuid(1);
   ASSERT_EQ(ledger_
-              ->post(depositReserved(
+              ->post(LedgerService::planCasinoDepositReserved(
                 test::request<CasinoDepositReservedValidator>(R"({"player_id":1,"deposit_id":")" + deposit + R"(","funds":)" + fundsJson(kEur, 200) + "}")))
               .result(),
             PostingResult::Posted);
   ASSERT_EQ(ledger_
-              ->post(bonusActivated(test::request<CasinoBonusActivatedValidator>(R"({"player_id":1,"bonus_id":"bonus-x","deposit_id":")" + deposit +
-                                                                                 R"(","money_config":)" + moneyJson(kEur) + R"(,"cashout_cap":)" +
-                                                                                 fundsJson(kEur, 2000) + "}")))
+              ->post(LedgerService::planCasinoBonusActivated(
+                test::request<CasinoBonusActivatedValidator>(R"({"player_id":1,"bonus_id":"bonus-x","deposit_id":")" + deposit + R"(","money_config":)" +
+                                                             moneyJson(kEur) + R"(,"cashout_cap":)" + fundsJson(kEur, 2000) + "}")))
               .result(),
             PostingResult::Posted);
   std::vector<std::thread> threads;
@@ -555,7 +556,7 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
       {
         for (std::uint32_t i = 0; i < 10; ++i)
         {
-          ledger_->post(betPlaced(test::request<CasinoBetPlacedValidator>(
+          ledger_->post(LedgerService::planCasinoBetPlaced(test::request<CasinoBetPlacedValidator>(
             roundJson("slotegrator", "r", "c" + std::to_string(t) + "-" + std::to_string(i), UpdateBalanceReason::CasinoBet, "bonus-x") + R"(,"stake":)" +
             fundsJson(kEur, 5) + "}")));
         }

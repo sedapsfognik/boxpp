@@ -21,6 +21,7 @@
 // Each operation is defined in its own file, src/service/<Operation>.cpp, named after the method
 // (DepositApproved.cpp); LedgerService.cpp holds the lifetime and what the operations share (receipts).
 
+#include "RolledBack.hpp"
 #include "generated/cpp/boxpp/StorageError.hpp"
 #include "generated/cpp/models/Account.hpp"
 #include "generated/cpp/models/HealthResponse.hpp"
@@ -184,6 +185,97 @@ public:
   // Re-checks the ledger's invariants from each account's last verified checkpoint; a violation is
   // logged, never "fixed", and fails the run, as a database that can't be read does.
   boxpp::ServiceResult<void> reconcile() noexcept;
+
+  // --- The operations' journal entries (pure: the validated request in, the entry out) ---
+  /// Stakes come back to where they came from; wins go back to the aggregator. Taking back more than
+  /// available holds makes the rest a debt (player_debt), as today's balance could go negative. With a
+  /// bonus: on a live bonus everything is mirrored (a held win already spent is refused:
+  /// InsufficientFunds); once it settled, the deposit comes back free, the part a stake took from held
+  /// winnings is paid within the allowance (the rest forfeited) after a completion and forfeited after
+  /// a cancel, and a win is taken back from the forfeit after a cancel (refused after a completion: it
+  /// was paid out).
+  /// What the handler looked up before posting: `legs`, of every target (legsOf), and
+  /// `targetEntries`, the targets' entries (each is rolled back at most once).
+  static ledger::Result<ledger::JournalEntrySpec>
+  planCasinoRolledBack(const CasinoRolledBack& request, const std::vector<RolledBack>& legs, const std::vector<ledger::JournalEntryId>& targetEntries) noexcept;
+  /// The journal entry of a CasinoBetPlaced (CasinoBetPlaced.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoBetPlaced(const CasinoBetPlaced& request) noexcept;
+  /// The journal entry of a CasinoBonusActivated (CasinoBonusActivated.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoBonusActivated(const CasinoBonusActivated& request) noexcept;
+  /// The journal entry of a CasinoBonusSettled (CasinoBonusSettled.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoBonusSettled(const CasinoBonusSettled& request) noexcept;
+  /// The journal entry of a CasinoBonusWinHeld (CasinoBonusWinHeld.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoBonusWinHeld(const CasinoBonusWinHeld& request) noexcept;
+  /// The journal entry of a CasinoDepositReleased (CasinoDepositReleased.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoDepositReleased(const CasinoDepositReleased& request) noexcept;
+  /// The journal entry of a CasinoDepositReserved (CasinoDepositReserved.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoDepositReserved(const CasinoDepositReserved& request) noexcept;
+  /// The journal entry of a CasinoWinPaid (CasinoWinPaid.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCasinoWinPaid(const CasinoWinPaid& request) noexcept;
+  /// The journal entry of a BalanceAdjusted (BalanceAdjusted.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planBalanceAdjusted(const BalanceAdjusted& request) noexcept;
+  /// The journal entry of a BalanceOpened (BalanceOpened.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planBalanceOpened(const BalanceOpened& request) noexcept;
+  /// The journal entry of a CompensationPaid (CompensationPaid.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCompensationPaid(const CompensationPaid& request) noexcept;
+  /// The journal entry of a CurrencyConverted (CurrencyConverted.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planCurrencyConverted(const CurrencyConverted& request) noexcept;
+  /// The journal entry of a ManagedFlushed (ManagedFlushed.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planManagedFlushed(const ManagedFlushed& request) noexcept;
+  /// The journal entry of a ManagedToppedUp (ManagedToppedUp.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planManagedToppedUp(const ManagedToppedUp& request) noexcept;
+  /// The journal entry of a P2pTransferred (P2pTransferred.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planP2pTransferred(const P2pTransferred& request) noexcept;
+  /// The journal entry of a PayrollPaid (PayrollPaid.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPayrollPaid(const PayrollPaid& request) noexcept;
+  /// The journal entry of a PromoCredited (PromoCredited.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPromoCredited(const PromoCredited& request) noexcept;
+  /// The journal entry of a TournamentBoughtIn (TournamentBoughtIn.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planTournamentBoughtIn(const TournamentBoughtIn& request) noexcept;
+  /// The journal entry of a TournamentCashedOut (TournamentCashedOut.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planTournamentCashedOut(const TournamentCashedOut& request) noexcept;
+  /// The journal entry of a TournamentClosed (TournamentClosed.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planTournamentClosed(const TournamentClosed& request) noexcept;
+  /// The journal entry of a TournamentPrizeAwarded (TournamentPrizeAwarded.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planTournamentPrizeAwarded(const TournamentPrizeAwarded& request) noexcept;
+  /// The journal entry of a TournamentRefunded (TournamentRefunded.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planTournamentRefunded(const TournamentRefunded& request) noexcept;
+  /// The journal entry of a DebtWrittenOff (DebtWrittenOff.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planDebtWrittenOff(const DebtWrittenOff& request) noexcept;
+  /// The journal entry of a DepositApproved (DepositApproved.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planDepositApproved(const DepositApproved& request) noexcept;
+  /// The journal entry of a DepositChargedBack (DepositChargedBack.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planDepositChargedBack(const DepositChargedBack& request) noexcept;
+  /// The journal entry of a DepositHeld (DepositHeld.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planDepositHeld(const DepositHeld& request) noexcept;
+  /// The journal entry of a DepositRefunded (DepositRefunded.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planDepositRefunded(const DepositRefunded& request) noexcept;
+  /// The journal entry of a DepositReleased (DepositReleased.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planDepositReleased(const DepositReleased& request) noexcept;
+  /// The journal entry of a FundsConfiscated (FundsConfiscated.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planFundsConfiscated(const FundsConfiscated& request) noexcept;
+  /// The journal entry of a WithdrawalPaid (WithdrawalPaid.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planWithdrawalPaid(const WithdrawalPaid& request) noexcept;
+  /// The journal entry of a WithdrawalRequested (WithdrawalRequested.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planWithdrawalRequested(const WithdrawalRequested& request) noexcept;
+  /// The journal entry of a WithdrawalReturned (WithdrawalReturned.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planWithdrawalReturned(const WithdrawalReturned& request) noexcept;
+  /// The journal entry of a WithdrawalWithheld (WithdrawalWithheld.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planWithdrawalWithheld(const WithdrawalWithheld& request) noexcept;
+  /// The journal entry of a PokerBoughtIn (PokerBoughtIn.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerBoughtIn(const PokerBoughtIn& request) noexcept;
+  /// The journal entry of a PokerCashedOut (PokerCashedOut.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerCashedOut(const PokerCashedOut& request) noexcept;
+  /// The journal entry of a PokerHandNetsSettled (PokerHandNetsSettled.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerHandNetsSettled(const PokerHandNetsSettled& request) noexcept;
+  /// The journal entry of a PokerRakebackPaid (PokerRakebackPaid.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerRakebackPaid(const PokerRakebackPaid& request) noexcept;
+  /// The journal entry of a PokerRestored (PokerRestored.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerRestored(const PokerRestored& request) noexcept;
+  /// The journal entry of a PokerWaitlistReserved (PokerWaitlistReserved.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerWaitlistReserved(const PokerWaitlistReserved& request) noexcept;
+  /// The journal entry of a PokerWaitlistReturned (PokerWaitlistReturned.cpp; pure).
+  static ledger::Result<ledger::JournalEntrySpec> planPokerWaitlistReturned(const PokerWaitlistReturned& request) noexcept;
 
 protected:
   // Checks the chart, and refuses (false) when the database's catalog tables differ from it.

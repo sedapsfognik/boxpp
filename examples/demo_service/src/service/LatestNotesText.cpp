@@ -5,7 +5,11 @@
 
 std::string DemoService::latestNotesText(const std::uint32_t limit) noexcept
 {
-  const boxpp::ServiceResult<NoteList> notes = latestNotes(limit);
+  return latestNotesTextOf(latestNotes(limit));
+}
+
+std::string DemoService::latestNotesTextOf(const boxpp::ServiceResult<NoteList>& notes) noexcept
+{
   if (!notes.value)
   {
     return notes.error ? "Could not read the notes: " + notes.error->message() : std::string("Could not read the notes");

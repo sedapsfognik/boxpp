@@ -53,6 +53,7 @@
 #include "logic/operations/payments/PaymentsOperations.hpp"
 #include "logic/operations/poker/PokerOperations.hpp"
 #include "logic/operations/poker/SplitRakePoints.hpp"
+#include "service/LedgerService.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
@@ -128,7 +129,7 @@ void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int
     R"({"player_id":)" + number(player) + R"(,"idempotency_key":)" + quoted("buyin:" + table + ":" + number(player)) + R"(,"reason_id":)" +
     reasonNumber(UpdateBalanceReason::BuyIn) + R"(,"table_id":)" + quoted(table) + R"(,"funds":)" + fundsJson(kEur, chips) + "}");
 
-  expectPosted(memoryLedger.ledger.post(poker::boughtIn(request)));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planPokerBoughtIn(request)));
 }
 
 bool isOpen(const MemoryLedger& memoryLedger, const Account& account) noexcept
@@ -170,7 +171,7 @@ PokerHandNetsSettled handOf(const std::string& table,
 // `player` reserves `amount` of available for waitlist entry `entry`.
 PostingOutcome reserve(MemoryLedger& memoryLedger, const std::uint64_t player, const std::string& entry, const std::int64_t amount) noexcept
 {
-  return memoryLedger.ledger.post(poker::waitlistReserved(
+  return memoryLedger.ledger.post(LedgerService::planPokerWaitlistReserved(
     test::request<PokerWaitlistReservedValidator>(R"({"player_id":)" + number(player) + R"(,"idempotency_key":)" + quoted("reserve:" + entry) +
                                                   R"(,"waitlist_entry_id":)" + quoted(entry) + R"(,"funds":)" + fundsJson(kEur, amount) + "}")));
 }
@@ -179,7 +180,7 @@ PostingOutcome reserve(MemoryLedger& memoryLedger, const std::uint64_t player, c
 PostingOutcome
 seatFrom(MemoryLedger& memoryLedger, const std::uint64_t player, const std::string& entry, const std::string& table, const std::int64_t chips) noexcept
 {
-  return memoryLedger.ledger.post(poker::boughtIn(test::request<PokerBoughtInValidator>(
+  return memoryLedger.ledger.post(LedgerService::planPokerBoughtIn(test::request<PokerBoughtInValidator>(
     R"({"player_id":)" + number(player) + R"(,"idempotency_key":)" + quoted("seat:" + entry) + R"(,"reason_id":)" + reasonNumber(UpdateBalanceReason::BuyIn) +
     R"(,"table_id":)" + quoted(table) + R"(,"funds":)" + fundsJson(kEur, chips) + R"(,"waitlist_entry_id":)" + quoted(entry) + "}")));
 }
@@ -187,7 +188,7 @@ seatFrom(MemoryLedger& memoryLedger, const std::uint64_t player, const std::stri
 // `player` takes `chips` (EUR) off table t1.
 PostingOutcome cashOut(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int64_t chips, const std::string& key) noexcept
 {
-  return memoryLedger.ledger.post(poker::cashedOut(test::request<PokerCashedOutValidator>(
+  return memoryLedger.ledger.post(LedgerService::planPokerCashedOut(test::request<PokerCashedOutValidator>(
     R"({"player_id":)" + number(player) + R"(,"idempotency_key":)" + quoted(key) + R"(,"reason_id":)" + reasonNumber(UpdateBalanceReason::Cashout) +
     R"(,"table_id":"t1","money_config":)" + moneyJson(kEur) + R"(,"funds":)" + fundsJson(kEur, chips) + "}")));
 }
@@ -216,7 +217,7 @@ TEST(HandFromNets, LosersPayRakeToHouseAndChipsToWinners)
                                            {handPlayer(alice, kEur, -50, 1'875'000), handPlayer(bob, kEur, -30, 1'125'000), handPlayer(carol, kEur, 77)},
                                            UpdateBalanceReason::ShowdownWinLoss);
 
-  const Result<JournalEntrySpec> spec = poker::handNetsSettled(hand);
+  const Result<JournalEntrySpec> spec = LedgerService::planPokerHandNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(memoryLedger.ledger.post(*spec.value));
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 50);
@@ -235,7 +236,7 @@ TEST(HandFromNets, FinalizationClosesTheTableAccountItEmpties)
   const PokerHandNetsSettled hand =
     handOf("t1", "h2", kEur, 2, {handPlayer(alice, kEur, -40, 1, true), handPlayer(bob, kEur, 38, 1, true)}, UpdateBalanceReason::ShowdownWinLossFinalization);
 
-  const Result<JournalEntrySpec> spec = poker::handNetsSettled(hand);
+  const Result<JournalEntrySpec> spec = LedgerService::planPokerHandNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(memoryLedger.ledger.post(*spec.value));
   EXPECT_FALSE(isOpen(memoryLedger, inPlayAccount(alice))) << "emptied by the hand";
@@ -252,7 +253,7 @@ TEST(HandFromNets, AShortStackWinnerNeverDipsBelowZero)
   const PokerHandNetsSettled hand =
     handOf("t1", "h3", kEur, 2, {handPlayer(alice, kEur, 48, 1), handPlayer(bob, kEur, -50, 1)}, UpdateBalanceReason::ShowdownWinLoss);
 
-  const Result<JournalEntrySpec> spec = poker::handNetsSettled(hand);
+  const Result<JournalEntrySpec> spec = LedgerService::planPokerHandNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(memoryLedger.ledger.post(*spec.value));
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 49);
@@ -262,11 +263,11 @@ TEST(HandFromNets, AShortStackWinnerNeverDipsBelowZero)
 TEST(HandFromNets, RefusesResultsThatDontBalance)
 {
   const PokerHandNetsSettled unbalanced = handOf("t1", "h", kEur, 0, {handPlayer(alice, kEur, -10), handPlayer(bob, kEur, 9)});
-  EXPECT_FALSE(poker::handNetsSettled(unbalanced).ok());
+  EXPECT_FALSE(LedgerService::planPokerHandNetsSettled(unbalanced).ok());
   const PokerHandNetsSettled twice = handOf("t1", "h", kEur, 0, {handPlayer(alice, kEur, -10), handPlayer(alice, kEur, 10)});
-  EXPECT_FALSE(poker::handNetsSettled(twice).ok());
+  EXPECT_FALSE(LedgerService::planPokerHandNetsSettled(twice).ok());
   const PokerHandNetsSettled nobodyRaked = handOf("t1", "h", kEur, 1, {handPlayer(alice, kEur, -10), handPlayer(bob, kEur, 9)});
-  EXPECT_FALSE(poker::handNetsSettled(nobodyRaked).ok()) << "rake needs participation to attribute it";
+  EXPECT_FALSE(LedgerService::planPokerHandNetsSettled(nobodyRaked).ok()) << "rake needs participation to attribute it";
 }
 
 TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
@@ -286,7 +287,7 @@ TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
                                            {handPlayer(alice, kEur, -10, third), handPlayer(bob, kEur, -10, third), handPlayer(carol, kEur, 19, third)},
                                            UpdateBalanceReason::ShowdownWinLoss);
 
-  const Result<JournalEntrySpec> spec = poker::handNetsSettled(hand);
+  const Result<JournalEntrySpec> spec = LedgerService::planPokerHandNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(memoryLedger.ledger.post(*spec.value));
   const std::optional<MoneyConfig> rakePointsMoneyConfig = chart::rakePointsMoneyConfig(kEur);
@@ -364,9 +365,9 @@ TEST(TableBonuses, RakebackAndPromotionsCanGoToTheChips)
 {
   MemoryLedger memoryLedger;
   seat(memoryLedger, alice, 100);
-  expectPosted(memoryLedger.ledger.post(poker::rakebackPaid(test::request<PokerRakebackPaidValidator>(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planPokerRakebackPaid(test::request<PokerRakebackPaidValidator>(
     R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"rakeback:h1:1","funds":)" + fundsJson(kEur, 5) + R"(,"table_id":"t1"})"))));
-  expectPosted(memoryLedger.ledger.post(promo::credited(test::request<PromoCreditedValidator>(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planPromoCredited(test::request<PromoCreditedValidator>(
     R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"kick:h1:1","reason_id":)" + reasonNumber(UpdateBalanceReason::KickStarterBonus) +
     R"(,"campaign_id":"kickstarter","funds":)" + fundsJson(kEur, 7) + R"(,"table_id":"t1"})"))));
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 112);
@@ -408,9 +409,9 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   MemoryLedger memoryLedger;
   memoryLedger.fund(alice, 110);
   expectPosted(reserve(memoryLedger, alice, "e1", 110));
-  expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(alice, "T1", "tt1", 100, 10, 1500, "e1"))));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentBoughtIn(registration(alice, "T1", "tt1", 100, 10, 1500, "e1"))));
   memoryLedger.fund(bob, 110);
-  expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(bob, "T1", "tt1", 100, 10, 1500))));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentBoughtIn(registration(bob, "T1", "tt1", 100, 10, 1500))));
   const Account poolAccount = tournamentPoolAccount(strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 200);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 20);
@@ -421,24 +422,24 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   const PokerHandNetsSettled hand =
     handOf("tt1", "th1", kChips, 0, {handPlayer(alice, kChips, -1500, 0, true), handPlayer(bob, kChips, 1500)}, UpdateBalanceReason::ShowdownWinLoss);
 
-  const Result<JournalEntrySpec> spec = poker::handNetsSettled(hand);
+  const Result<JournalEntrySpec> spec = LedgerService::planPokerHandNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(memoryLedger.ledger.post(*spec.value));
   EXPECT_FALSE(isOpen(memoryLedger, inPlayAccount(alice, "tt1", kChips)));
 
   // B wins: chips burned, a prize above the pool (the house covers the overlay), the tournament closes.
-  expectPosted(memoryLedger.ledger.post(tournament::cashedOut(test::request<TournamentCashedOutValidator>(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentCashedOut(test::request<TournamentCashedOutValidator>(
     R"({"player_id":)" + number(bob) + R"(,"idempotency_key":"T1:burn:2","tournament_id":"T1","session_id":"tt1","money_config":)" + moneyJson(kChips) +
     "}"))));
-  expectPosted(memoryLedger.ledger.post(tournament::prizeAwarded(test::request<TournamentPrizeAwardedValidator>(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentPrizeAwarded(test::request<TournamentPrizeAwardedValidator>(
     R"({"player_id":)" + number(bob) + R"(,"tournament_id":"T1","prize_id":"1","funds":)" + fundsJson(kEur, 250) + "}"))));
   EXPECT_EQ(memoryLedger.available(bob), 250);
   EXPECT_EQ(memoryLedger.balance(houseOverlayExpenseAccount(kEur, strong<ExternalRefId>("T1"))), -50);
   // The prize emptied the pool: closing moves nothing, but closes the pool and the chip issuer.
-  const PostingOutcome closed = memoryLedger.ledger.post(tournament::closed(closing("T1")));
+  const PostingOutcome closed = memoryLedger.ledger.post(LedgerService::planTournamentClosed(closing("T1")));
   EXPECT_EQ(closed.result(), PostingResult::NothingToPost) << test::refusalWords(closed);
   EXPECT_EQ(closed.closed().size(), 2u);
-  EXPECT_EQ(memoryLedger.ledger.post(tournament::closed(closing("T1"))).result(), PostingResult::NothingToPost) << "repeatable";
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planTournamentClosed(closing("T1"))).result(), PostingResult::NothingToPost) << "repeatable";
   EXPECT_FALSE(isOpen(memoryLedger, poolAccount));
   EXPECT_FALSE(isOpen(memoryLedger, tournamentChipIssuerAccount(strong<ExternalRefId>("T1"), kChips)));
   expectClean(memoryLedger);
@@ -448,14 +449,14 @@ TEST(Tournament, RefundReturnsBuyInAndFeeAndBurnsTheChips)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(carol, 55);
-  expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(carol, "T2", "tt2", 50, 5, 1000))));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentBoughtIn(registration(carol, "T2", "tt2", 50, 5, 1000))));
 
   const TournamentRefunded refund = test::request<TournamentRefundedValidator>(
     R"({"player_id":)" + number(carol) + R"(,"idempotency_key":)" + quoted("tournament:T2:refund:" + number(carol)) +
     R"(,"tournament_id":"T2","session_id":"tt2","buy_in":)" + fundsJson(kEur, 50) + R"(,"fee":)" + fundsJson(kEur, 5) + R"(,"reason_id":)" +
     reasonNumber(UpdateBalanceReason::TournamentLogicErrorRestore) + R"(,"chip_config":)" + moneyJson(kChips) + "}");
 
-  expectPosted(memoryLedger.ledger.post(tournament::refunded(refund)));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentRefunded(refund)));
   EXPECT_EQ(memoryLedger.available(carol), 55);
   EXPECT_FALSE(isOpen(memoryLedger, inPlayAccount(carol, "tt2", kChips)));
   EXPECT_EQ(memoryLedger.balance(tournamentChipIssuerAccount(strong<ExternalRefId>("T2"), kChips)), 0);
@@ -466,8 +467,8 @@ TEST(Tournament, ClosingRefusesChipsStillInPlay)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(carol, 10);
-  expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(carol, "T3", "tt3", 10, 0, 100))));
-  EXPECT_EQ(memoryLedger.ledger.post(tournament::closed(closing("T3"))).result(), PostingResult::PreconditionFailed);
+  expectPosted(memoryLedger.ledger.post(LedgerService::planTournamentBoughtIn(registration(carol, "T3", "tt3", 10, 0, 100))));
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planTournamentClosed(closing("T3"))).result(), PostingResult::PreconditionFailed);
 }
 
 // --- Casino --------------------------------------------------------------------------------------
@@ -509,7 +510,7 @@ PostingOutcome bet(MemoryLedger& memoryLedger,
                    const std::optional<std::string>& bonus) noexcept
 {
   const UpdateBalanceReason why = partial ? UpdateBalanceReason::CasinoWageringBet : UpdateBalanceReason::CasinoBet;
-  return memoryLedger.ledger.post(casino::betPlaced(test::request<CasinoBetPlacedValidator>(
+  return memoryLedger.ledger.post(LedgerService::planCasinoBetPlaced(test::request<CasinoBetPlacedValidator>(
     roundJson(player, roundId, callbackId, why, bonus) + R"(,"stake":)" + fundsJson(kEur, stake) + (partial ? R"(,"partial":true})" : "}"))));
 }
 
@@ -520,7 +521,7 @@ PostingOutcome win(MemoryLedger& memoryLedger,
                    const std::int64_t amount,
                    const std::optional<std::string>& bonus) noexcept
 {
-  return memoryLedger.ledger.post(casino::winPaid(test::request<CasinoWinPaidValidator>(
+  return memoryLedger.ledger.post(LedgerService::planCasinoWinPaid(test::request<CasinoWinPaidValidator>(
     roundJson(player, roundId, callbackId, UpdateBalanceReason::CasinoWin, bonus) + R"(,"funds":)" + fundsJson(kEur, amount) + "}")));
 }
 
@@ -583,7 +584,7 @@ PostingOutcome rollBack(MemoryLedger& memoryLedger,
   const CasinoRolledBack request = test::request<CasinoRolledBackValidator>(roundJson(alice, roundId, callbackId, why, bonus) + R"(,"money_config":)" +
                                                                             moneyJson(kEur) + R"(,"target_tx_ids":[)" + ids + "]}");
 
-  return memoryLedger.ledger.post(casino::rolledBack(request, targets.legs, targets.entries));
+  return memoryLedger.ledger.post(LedgerService::planCasinoRolledBack(request, targets.legs, targets.entries));
 }
 } // namespace
 
@@ -611,8 +612,8 @@ TEST(CasinoCompat, RollbackOfSpentWinningsLeavesADebt)
   expectPosted(realBet(memoryLedger, alice, "b1", 100));
   expectPosted(realWin(memoryLedger, alice, "w1", 500));
   expectPosted(memoryLedger.ledger.post(
-    p2p::transferred(test::request<P2pTransferredValidator>(R"({"from_player_id":)" + number(alice) + R"(,"to_player_id":)" + number(bob) + R"(,"funds":)" +
-                                                            fundsJson(kEur, 450) + R"(,"idempotency_key":"p2p:1"})"))));
+    LedgerService::planP2pTransferred(test::request<P2pTransferredValidator>(R"({"from_player_id":)" + number(alice) + R"(,"to_player_id":)" + number(bob) +
+                                                                             R"(,"funds":)" + fundsJson(kEur, 450) + R"(,"idempotency_key":"p2p:1"})"))));
 
   expectPosted(rollBack(memoryLedger, UpdateBalanceReason::CasinoRollback, "r1", "rb1", {"b1", "w1"}));
   // The win (500) goes back, the stake (100) comes back: -400 for a player holding 50.
@@ -674,7 +675,7 @@ TEST(CasinoCompat, AnAggregatorIdLeavesRoomForTheShard)
   ASSERT_FALSE(test::refused<CasinoBetPlacedValidator>(betAt(std::string(61, 'a'))));
   MemoryLedger memoryLedger;
   memoryLedger.fund(alice, 1);
-  expectPosted(memoryLedger.ledger.post(casino::betPlaced(test::request<CasinoBetPlacedValidator>(betAt(std::string(61, 'a'))))));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planCasinoBetPlaced(test::request<CasinoBetPlacedValidator>(betAt(std::string(61, 'a'))))));
 }
 
 // --- Casino bonus wallet v2 ----------------------------------------------------------------------
@@ -711,7 +712,7 @@ PostingOutcome activate(MemoryLedger& memoryLedger,
                         const std::optional<std::int64_t>& cap,
                         const std::optional<std::string>& deposit = std::nullopt) noexcept
 {
-  return memoryLedger.ledger.post(casino::bonusActivated(test::request<CasinoBonusActivatedValidator>(
+  return memoryLedger.ledger.post(LedgerService::planCasinoBonusActivated(test::request<CasinoBonusActivatedValidator>(
     R"({"player_id":)" + number(alice) + R"(,"bonus_id":)" + quoted(bonus) + (deposit ? R"(,"deposit_id":)" + quoted(*deposit) : std::string()) +
     R"(,"money_config":)" + moneyJson(moneyConfig) + (cap ? R"(,"cashout_cap":)" + fundsJson(moneyConfig, *cap) : std::string()) + "}")));
 }
@@ -719,7 +720,7 @@ PostingOutcome activate(MemoryLedger& memoryLedger,
 void activateWithDeposit(MemoryLedger& memoryLedger, const std::int64_t deposit, const std::int64_t cap) noexcept
 {
   memoryLedger.fund(alice, deposit);
-  expectPosted(memoryLedger.ledger.post(casino::depositReserved(test::request<CasinoDepositReservedValidator>(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planCasinoDepositReserved(test::request<CasinoDepositReservedValidator>(
     R"({"player_id":)" + number(alice) + R"(,"deposit_id":)" + quoted(kDeposit) + R"(,"funds":)" + fundsJson(kEur, deposit) + "}"))));
   expectPosted(activate(memoryLedger, kBonus, kEur, cap, kDeposit));
 }
@@ -733,7 +734,7 @@ PostingOutcome walletWin(MemoryLedger& memoryLedger, const std::string& callback
 // operation's reason: CasinoBonusCompleted or CasinoBonusForfeiture).
 PostingOutcome settle(MemoryLedger& memoryLedger, const std::string& settlementId, const std::int64_t bonusBalance, const bool completed) noexcept
 {
-  return memoryLedger.ledger.post(casino::bonusSettled(test::request<CasinoBonusSettledValidator>(
+  return memoryLedger.ledger.post(LedgerService::planCasinoBonusSettled(test::request<CasinoBonusSettledValidator>(
     R"({"player_id":)" + number(alice) + R"(,"bonus_id":)" + quoted(kBonus) + R"(,"campaign_id":"welcome","settlement_id":)" + quoted(settlementId) +
     R"(,"bonus_balance":)" + fundsJson(kEur, bonusBalance) + R"(,"completed":)" + (completed ? "true" : "false") + "}")));
 }
@@ -747,8 +748,8 @@ TEST(Wallet, DepositReservationBecomesThePrincipal)
   EXPECT_EQ(memoryLedger.balance(principalAccount()), 1000);
   EXPECT_EQ(memoryLedger.balance(allowanceAccount()), 5000);
   EXPECT_EQ(memoryLedger.ledger
-              .post(casino::depositReleased(test::request<CasinoDepositReleasedValidator>(R"({"player_id":)" + number(alice) + R"(,"money_config":)" +
-                                                                                          moneyJson(kEur) + R"(,"deposit_id":)" + quoted(kDeposit) + "}")))
+              .post(LedgerService::planCasinoDepositReleased(test::request<CasinoDepositReleasedValidator>(
+                R"({"player_id":)" + number(alice) + R"(,"money_config":)" + moneyJson(kEur) + R"(,"deposit_id":)" + quoted(kDeposit) + "}")))
               .result(),
             PostingResult::PreconditionFailed)
     << "a bonus took it";
@@ -832,7 +833,7 @@ TEST(Wallet, PokerWinningsAreHeldWhileTheBonusIsLive)
   MemoryLedger memoryLedger;
   activateWithDeposit(memoryLedger, 100, 500);
   memoryLedger.fund(alice, 70);
-  expectPosted(memoryLedger.ledger.post(casino::bonusWinHeld(test::request<CasinoBonusWinHeldValidator>(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planCasinoBonusWinHeld(test::request<CasinoBonusWinHeldValidator>(
     R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"poker/t1/h1/24","reason_id":)" + reasonNumber(UpdateBalanceReason::ShowdownWinLoss) +
     R"(,"bonus_id":)" + quoted(kBonus) + R"(,"funds":)" + fundsJson(kEur, 70) + "}"))));
   EXPECT_EQ(memoryLedger.balance(heldAccount()), 70);
@@ -854,7 +855,8 @@ std::string skrillPayment(const std::uint64_t player, const std::int64_t amount,
 PostingOutcome withdrawalRequest(
   MemoryLedger& memoryLedger, const std::uint64_t player, const std::int64_t amount, const std::string& transactionId, const std::string& more = {}) noexcept
 {
-  return memoryLedger.ledger.post(withdrawal::requested(test::request<WithdrawalRequestedValidator>(skrillPayment(player, amount, transactionId, more))));
+  return memoryLedger.ledger.post(
+    LedgerService::planWithdrawalRequested(test::request<WithdrawalRequestedValidator>(skrillPayment(player, amount, transactionId, more))));
 }
 } // namespace
 
@@ -874,11 +876,11 @@ TEST(ManagedCompat, FlushTakesEverythingUnderTheLock)
 
   const auto flush = [&memoryLedger](const std::string& key) noexcept
   {
-    return memoryLedger.ledger.post(managed::flushed(test::request<ManagedFlushedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":)" +
-                                                                                            quoted(key) + R"(,"money_config":)" + moneyJson(kEur) + "}")));
+    return memoryLedger.ledger.post(LedgerService::planManagedFlushed(test::request<ManagedFlushedValidator>(
+      R"({"player_id":)" + number(alice) + R"(,"idempotency_key":)" + quoted(key) + R"(,"money_config":)" + moneyJson(kEur) + "}")));
   };
 
-  expectPosted(memoryLedger.ledger.post(managed::toppedUp(
+  expectPosted(memoryLedger.ledger.post(LedgerService::planManagedToppedUp(
     test::request<ManagedToppedUpValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"top-up:1","funds":)" + fundsJson(kEur, 70) + "}"))));
   expectPosted(flush("flush:1"));
   EXPECT_EQ(memoryLedger.available(alice), 0);
@@ -889,9 +891,9 @@ TEST(FxCompat, ConversionBooksBothHalves)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(alice, 100);
-  expectPosted(memoryLedger.ledger.post(
-    currency::converted(test::request<CurrencyConvertedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"fx:1","from":)" +
-                                                                  fundsJson(kEur, 100) + R"(,"to":)" + fundsJson(kUsd, 110) + R"(,"rate":"1.1"})"))));
+  expectPosted(memoryLedger.ledger.post(LedgerService::planCurrencyConverted(
+    test::request<CurrencyConvertedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"fx:1","from":)" + fundsJson(kEur, 100) + R"(,"to":)" +
+                                              fundsJson(kUsd, 110) + R"(,"rate":"1.1"})"))));
   EXPECT_EQ(memoryLedger.available(alice, kEur), 0);
   EXPECT_EQ(memoryLedger.available(alice, kUsd), 110);
   expectClean(memoryLedger);
@@ -903,9 +905,9 @@ TEST(OpeningsCompat, AStartingGrantAndAPresavedBalanceOnTheSameAccount)
 
   const auto opening = [&memoryLedger](const UpdateBalanceReason why, const std::int64_t amount, const std::string& key) noexcept
   {
-    return memoryLedger.ledger.post(
-      balance::opened(test::request<BalanceOpenedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":)" + quoted(key) + R"(,"reason_id":)" +
-                                                            reasonNumber(why) + R"(,"funds":)" + fundsJson(test::kPlay, amount) + "}")));
+    return memoryLedger.ledger.post(LedgerService::planBalanceOpened(
+      test::request<BalanceOpenedValidator>(R"({"player_id":)" + number(alice) + R"(,"idempotency_key":)" + quoted(key) + R"(,"reason_id":)" +
+                                            reasonNumber(why) + R"(,"funds":)" + fundsJson(test::kPlay, amount) + "}")));
   };
 
   expectPosted(opening(UpdateBalanceReason::Initial, 1000, "initial:1"));
@@ -942,7 +944,7 @@ TEST(Overflow, ExtremeAmountsAreRefusedNotWrapped)
   MemoryLedger memoryLedger;
 
   EXPECT_EQ(memoryLedger.ledger
-              .post(balance::adjusted(test::request<BalanceAdjustedValidator>(
+              .post(LedgerService::planBalanceAdjusted(test::request<BalanceAdjustedValidator>(
                 R"({"player_id":)" + number(alice) + R"(,"idempotency_key":"adj-min","reason_id":)" + reasonNumber(UpdateBalanceReason::ManualBalanceEdit) +
                 R"(,"funds":)" + fundsJson(kEur, kMin) + R"(,"actor":"admin:7","comment":"support ticket 42"})")))
               .result(),
@@ -950,17 +952,19 @@ TEST(Overflow, ExtremeAmountsAreRefusedNotWrapped)
     << "-INT64_MIN has no value";
 
   const std::string feeAndTax = R"(,"fee_to_house":)" + fundsJson(kEur, kMax) + R"(,"tax":)" + fundsJson(kEur, kMax) + R"(,"tax_country":"BR")";
-  EXPECT_EQ(memoryLedger.ledger.post(withdrawal::paid(test::request<WithdrawalPaidValidator>(skrillPayment(alice, 100, test::uuid(31), feeAndTax)))).result(),
-            PostingResult::Invalid)
+  EXPECT_EQ(
+    memoryLedger.ledger.post(LedgerService::planWithdrawalPaid(test::request<WithdrawalPaidValidator>(skrillPayment(alice, 100, test::uuid(31), feeAndTax))))
+      .result(),
+    PostingResult::Invalid)
     << "fee + tax would overflow";
 
   const PokerHandNetsSettled nets =
     handOf("t9", "h9", kEur, 0, {handPlayer(alice, kEur, kMax, 1), handPlayer(bob, kEur, kMax, 1), handPlayer(carol, kEur, kMin, 1)});
 
-  EXPECT_EQ(memoryLedger.ledger.post(poker::handNetsSettled(nets)).result(), PostingResult::Invalid) << "the nets' sum overflows";
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planPokerHandNetsSettled(nets)).result(), PostingResult::Invalid) << "the nets' sum overflows";
 
   const std::int64_t rake          = kMax / 1'000'000 + 1;
   const PokerHandNetsSettled raked = handOf("t9", "h10", kEur, rake, {handPlayer(alice, kEur, -rake, 1), handPlayer(bob, kEur, 0, 1)});
-  EXPECT_EQ(memoryLedger.ledger.post(poker::handNetsSettled(raked)).result(), PostingResult::Invalid) << "rake x 10^6 overflows";
+  EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planPokerHandNetsSettled(raked)).result(), PostingResult::Invalid) << "rake x 10^6 overflows";
   expectClean(memoryLedger);
 }
