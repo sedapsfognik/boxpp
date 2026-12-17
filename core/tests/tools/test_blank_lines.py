@@ -1,4 +1,5 @@
-"""tools/boxpp_blank_lines.py: one empty line after every control block that a statement follows
+"""tools/boxpp_blank_lines.py: one empty line after every control block, bare scope and multi-line braced
+statement that a statement follows
 (.claude/rules/cpp-code.md, "Formatting is clang-format's")."""
 
 import sys
@@ -180,8 +181,8 @@ class TestBlankLines(unittest.TestCase):
             ),
         )
 
-    def test_a_lambda_body_is_not_a_control_block(self):
-        self.assertKept(
+    def test_a_lambda_body_is_not_a_control_block_but_ends_a_braced_statement(self):
+        self.assertFixed(
             lines(
                 "  const auto f = [&](std::int32_t x)",
                 "  {",
@@ -197,7 +198,25 @@ class TestBlankLines(unittest.TestCase):
                 "      work();",
                 "    }",
                 "  };",
-            )
+            ),
+            lines(
+                "  const auto f = [&](std::int32_t x)",
+                "  {",
+                "    return x;",
+                "  };",
+                "",
+                "  run([&]",
+                "      {",
+                "        work();",
+                "      });",
+                "",
+                "  Handlers handlers{",
+                "    [&]",
+                "    {",
+                "      work();",
+                "    }",
+                "  };",
+            ),
         )
 
     def test_a_lambda_inside_a_condition(self):
@@ -227,8 +246,8 @@ class TestBlankLines(unittest.TestCase):
             ),
         )
 
-    def test_a_braced_initialiser_is_not_a_control_block(self):
-        self.assertKept(
+    def test_a_braced_initialiser_then_a_statement(self):
+        self.assertFixed(
             lines(
                 "  const Unit unit{",
                 "    .moneyType = MoneyType::RealMoney,",
@@ -239,6 +258,80 @@ class TestBlankLines(unittest.TestCase):
                 "    1, 2",
                 "  }",
                 "  use(unit);",
+            ),
+            lines(
+                "  const Unit unit{",
+                "    .moneyType = MoneyType::RealMoney,",
+                "    .currency  = Currency::EUR,",
+                "  };",
+                "",
+                "  const std::vector<std::int32_t> values",
+                "  {",
+                "    1, 2",
+                "  }",
+                "  use(unit);",
+            ),
+        )
+
+    def test_a_call_taking_a_braced_list_then_a_statement(self):
+        self.assertFixed(
+            lines("  const CreateResult<Call> call = CallValidator::create({", "    .id = id,", "    .name = name,", "  });", "  if (!call.model)"),
+            lines("  const CreateResult<Call> call = CallValidator::create({", "    .id = id,", "    .name = name,", "  });", "", "  if (!call.model)"),
+        )
+
+    def test_a_call_taking_a_lambda_then_a_statement(self):
+        self.assertFixed(
+            lines(
+                "  std::sort(calls.begin(),",
+                "            calls.end(),",
+                "            [](const Call& left, const Call& right)",
+                "            {",
+                "              return left.id() < right.id();",
+                "            });",
+                "  return calls;",
+            ),
+            lines(
+                "  std::sort(calls.begin(),",
+                "            calls.end(),",
+                "            [](const Call& left, const Call& right)",
+                "            {",
+                "              return left.id() < right.id();",
+                "            });",
+                "",
+                "  return calls;",
+            ),
+        )
+
+    def test_a_lambda_assigned_then_a_statement(self):
+        self.assertFixed(
+            lines("  const auto lend = [&]()", "  {", "    return pool.acquire();", "  };", "  run(lend);"),
+            lines("  const auto lend = [&]()", "  {", "    return pool.acquire();", "  };", "", "  run(lend);"),
+        )
+
+    def test_a_braced_statement_ending_a_block_or_before_a_label(self):
+        self.assertKept(lines("  {", "    use({", "      1,", "    });", "  }", "  case 2:", "    f({", "      2,", "    });", "  default:"))
+
+    def test_type_definitions_are_not_braced_statements(self):
+        self.assertKept(
+            lines(
+                "struct Local",
+                "{",
+                "  std::int32_t x;",
+                "};",
+                "enum class Kind",
+                "{",
+                "  A,",
+                "};",
+                "template <typename T>",
+                "class Box",
+                "{",
+                "  T value_;",
+                "};",
+                "union Raw",
+                "{",
+                "  std::int32_t number;",
+                "};",
+                "std::int32_t x = 0;",
             )
         )
 
