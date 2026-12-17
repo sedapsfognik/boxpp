@@ -1,7 +1,7 @@
 #include "billing/accounts/CardMasks.hpp"
 
-#include "billing/accounts/CardMaskOrder.hpp"
 #include "generated/cpp/models/CardMasksValidator.hpp"
+#include "logic/accounts/CardMaskOrder.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"

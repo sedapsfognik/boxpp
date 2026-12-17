@@ -1,4 +1,4 @@
-#include "billing/transactions/ReportCsv.hpp"
+#include "logic/transactions/ReportCsv.hpp"
 
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"

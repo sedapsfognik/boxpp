@@ -1,12 +1,12 @@
 #include "billing/cashier/Cashier.hpp"
 
-#include "billing/cashier/CashierHints.hpp"
-#include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/CashierPspsValidator.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
+#include "logic/cashier/CashierHints.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/deposits/CentsValues.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"
 

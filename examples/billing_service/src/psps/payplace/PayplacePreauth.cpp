@@ -1,6 +1,5 @@
 #include "psps/payplace/PayplacePreauth.hpp"
 
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/PayplaceApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceTrxTypeConversions.hpp"
@@ -9,6 +8,7 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/payplace/PayplaceAmounts.hpp"
 #include "psps/payplace/PayplaceClients.hpp"
 #include "psps/payplace/PayplaceCodes.hpp"

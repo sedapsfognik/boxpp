@@ -2,11 +2,11 @@
 
 #include "billing/payments/Recorder.hpp"
 #include "billing/withdrawals/FinalizeApproval.hpp"
-#include "billing/withdrawals/RealIpRule.hpp"
-#include "billing/withdrawals/StoredRequest.hpp"
-#include "billing/withdrawals/Transitions.hpp"
-#include "billing/withdrawals/WithdrawalRows.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/RealIpRule.hpp"
+#include "logic/withdrawals/StoredRequest.hpp"
+#include "logic/withdrawals/Transitions.hpp"
+#include "logic/withdrawals/WithdrawalRows.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 

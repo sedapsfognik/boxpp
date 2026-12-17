@@ -1,7 +1,7 @@
 // The arithmetic of today's withdrawal limits (BalanceController.cpp:2782-2866, 3211-3440;
 // PlayerData.cpp:1175-1195; WithdrawalAPI.cpp:2567-2599).
 
-#include "billing/withdrawals/LimitRules.hpp"
+#include "logic/withdrawals/LimitRules.hpp"
 
 #include "generated/cpp/models/withdrawals/GlobalWindowUsageValidator.hpp"
 #include "logic/core/ExpectValid.hpp"

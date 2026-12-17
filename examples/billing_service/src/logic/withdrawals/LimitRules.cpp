@@ -1,4 +1,4 @@
-#include "billing/withdrawals/LimitRules.hpp"
+#include "logic/withdrawals/LimitRules.hpp"
 
 #include "generated/cpp/models/withdrawals/GlobalAllowanceValidator.hpp"
 #include "generated/cpp/models/withdrawals/WithdrawalLimitVerdictValidator.hpp"

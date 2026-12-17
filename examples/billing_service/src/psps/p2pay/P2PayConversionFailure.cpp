@@ -1,8 +1,8 @@
 #include "psps/p2pay/P2PayConversionFailure.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 
 namespace billing::psps::p2pay
 {

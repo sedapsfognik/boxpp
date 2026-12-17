@@ -1,14 +1,14 @@
 // The cashier's numbers (today's getAdaptedTrafficStrategyHints and getHintsData, PPM:92-144, and the bounds of
 // requestPspsInfo, GE:200-262).
 
-#include "billing/cashier/CashierHints.hpp"
+#include "logic/cashier/CashierHints.hpp"
 
-#include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/storage/PspDataValidator.hpp"
 #include "generated/cpp/models/storage/PspHintsDataValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/deposits/CentsValues.hpp"
 
 #include <chrono>
 #include <cstdint>

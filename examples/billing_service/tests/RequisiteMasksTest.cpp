@@ -1,6 +1,6 @@
 // Card and IBAN masks of the Payplace requisite check (today's engine/game/utils/Util.cpp:130-211).
 
-#include "billing/withdrawals/RequisiteMasks.hpp"
+#include "logic/withdrawals/RequisiteMasks.hpp"
 
 #include <gtest/gtest.h>
 

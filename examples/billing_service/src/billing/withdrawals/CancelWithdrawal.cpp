@@ -2,10 +2,10 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/withdrawals/Transitions.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
-#include "billing/withdrawals/WithdrawalRows.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/Transitions.hpp"
+#include "logic/withdrawals/WithdrawalRows.hpp"
 #include "storage/BillingTx.hpp"
 
 namespace billing::withdrawals

@@ -1,7 +1,7 @@
 // The withdrawal state machine's gate (today's isTransitionAllowed and isPrmFinalApprovalAllowedFromPrevious,
 // WithdrawalAPI.cpp:300-330, 2859-2950).
 
-#include "billing/withdrawals/Transitions.hpp"
+#include "logic/withdrawals/Transitions.hpp"
 
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
 #include "logic/core/ExpectValid.hpp"

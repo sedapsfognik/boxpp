@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/TestDepositWebhookStatusConversions.hpp"
 #include "generated/cpp/enums/TestWithdrawalWebhookStatusConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -14,6 +13,7 @@
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/test/TestRows.hpp"
 #include "psps/test/TestTransitions.hpp"
 #include "psps/test/TestWebhookStatuses.hpp"

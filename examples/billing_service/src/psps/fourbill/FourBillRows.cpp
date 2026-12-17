@@ -1,7 +1,7 @@
 #include "psps/fourbill/FourBillRows.hpp"
 
-#include "billing/payments/Rows.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 
 namespace billing::psps::fourbill
 {

@@ -2,10 +2,10 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/enums/MoneyTypeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 #include "service/BillingService.hpp"
 
 #include <boxpp/types/UuidGeneration.hpp>

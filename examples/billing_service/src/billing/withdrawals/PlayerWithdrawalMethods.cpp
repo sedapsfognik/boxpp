@@ -1,9 +1,9 @@
 #include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
 
-#include "billing/withdrawals/MandatoryMethods.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/MandatoryMethods.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <algorithm>

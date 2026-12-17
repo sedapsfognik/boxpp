@@ -1,7 +1,6 @@
 #include "psps/insideex/InsideExIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/InsideExApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
@@ -23,6 +22,7 @@
 #include "logic/crypto/Hashing.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/insideex/InsideExCardMask.hpp"
 #include "psps/insideex/InsideExErrorJson.hpp"
 #include "psps/insideex/InsideExSignature.hpp"

@@ -8,7 +8,7 @@ The code is written as if each request below were merged, unless it says otherwi
 
 Today's refusal text is `request failed due to deposit limit[<result> -> <crossed limit as Funds>], requested: N,
 allowed: M` (DA:351-354). `LimitCheckAnswer` has only `result` and `allowed`, so for a player-limit or Ludoman refusal
-the allowed amount stands in for the crossed limit (`billing/deposits/DepositLimits.hpp`, `accountLimit`). Add
+the allowed amount stands in for the crossed limit (`logic/deposits/DepositLimits.hpp`, `accountLimit`). Add
 `crossed_limit: optional<CentsOrZero>` to `LimitCheckAnswer`; then `accountLimit` takes it (one line).
 
 ## 3. Today's other error codes (enums + logic/core/ServiceErrors)
@@ -56,4 +56,4 @@ TODO(billing)); fine for today's volumes, worth a query each later:
 ## 6. Spec: one new model
 
 `protocol/spec/models/core/DepositLimitVerdict.yaml` (result, crossed_limit, allowed): one limit check's verdict
-(today's `LimitsCheckResult` for a deposit), used by `billing/deposits/DepositLimits`. `check-spec.sh` passes with it.
+(today's `LimitsCheckResult` for a deposit), used by `logic/deposits/DepositLimits`. `check-spec.sh` passes with it.

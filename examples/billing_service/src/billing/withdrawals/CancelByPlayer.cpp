@@ -1,9 +1,9 @@
 #include "billing/withdrawals/CancelByPlayer.hpp"
 
 #include "billing/withdrawals/CancelWithdrawal.hpp"
-#include "billing/withdrawals/WithdrawalTypes.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/WithdrawalTypes.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 

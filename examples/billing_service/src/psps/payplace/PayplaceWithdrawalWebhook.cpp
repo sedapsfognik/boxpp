@@ -1,7 +1,6 @@
 #include "psps/payplace/PayplaceWithdrawalWebhook.hpp"
 
 #include "billing/ledger/LedgerRequests.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
 #include "generated/cpp/enums/PayplacePaymentNetworkConversions.hpp"
@@ -12,6 +11,7 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/payplace/PayplaceAmounts.hpp"
 #include "psps/payplace/PayplaceCallbackFields.hpp"
 #include "psps/payplace/PayplaceCodes.hpp"

@@ -1,7 +1,6 @@
 #include "psps/payplace/PayplaceGateway.hpp"
 
 #include "billing/ledger/LedgerRequests.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/PayplaceApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
@@ -32,6 +31,7 @@
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/payplace/PayplaceAmounts.hpp"
 #include "psps/payplace/PayplaceCallbackFields.hpp"
 #include "psps/payplace/PayplaceCardMasks.hpp"

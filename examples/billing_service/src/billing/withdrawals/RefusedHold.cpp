@@ -1,8 +1,8 @@
 #include "billing/withdrawals/RefusedHold.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
+#include "logic/payments/Rows.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <boxpp/service/ServiceErrors.hpp>

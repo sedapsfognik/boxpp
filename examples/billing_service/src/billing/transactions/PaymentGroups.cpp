@@ -1,7 +1,7 @@
 #include "billing/transactions/PaymentGroups.hpp"
 
-#include "billing/transactions/TransactionTypeSets.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
+#include "logic/transactions/TransactionTypeSets.hpp"
 
 #include <algorithm>
 #include <map>

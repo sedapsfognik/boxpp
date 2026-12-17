@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhookDataValidator.hpp"
@@ -11,6 +10,7 @@
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/p2pay/P2PayStatuses.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"

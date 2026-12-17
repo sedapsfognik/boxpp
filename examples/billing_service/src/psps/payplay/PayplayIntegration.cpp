@@ -1,7 +1,6 @@
 #include "psps/payplay/PayplayIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/PayplayApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
@@ -22,6 +21,7 @@
 #include "logic/crypto/Hashing.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/payplay/PayplayErrorJson.hpp"
 #include "psps/payplay/PayplaySignature.hpp"
 #include "psps/payplay/PayplayWebhooks.hpp"

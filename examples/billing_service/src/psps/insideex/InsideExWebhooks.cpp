@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/InsideExStatusConversions.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
@@ -17,6 +16,7 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/insideex/InsideExStatuses.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"

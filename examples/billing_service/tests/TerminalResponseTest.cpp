@@ -1,6 +1,6 @@
 // The "terminal" flag of a stored Risk Manager review (today's TransactionResponseUtils.cpp:12-101).
 
-#include "billing/withdrawals/TerminalResponse.hpp"
+#include "logic/withdrawals/TerminalResponse.hpp"
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>

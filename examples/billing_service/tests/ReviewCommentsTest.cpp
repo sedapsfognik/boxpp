@@ -1,11 +1,11 @@
 // The Risk Manager's review: actor ids, comment parsing and the stored envelope (today's
 // WithdrawalAPI.cpp:63-283).
 
-#include "billing/withdrawals/ReviewComments.hpp"
+#include "logic/withdrawals/ReviewComments.hpp"
 
-#include "billing/withdrawals/TerminalResponse.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/withdrawals/TerminalResponse.hpp"
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>

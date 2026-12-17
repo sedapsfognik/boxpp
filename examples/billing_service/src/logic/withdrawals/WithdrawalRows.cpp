@@ -1,7 +1,7 @@
-#include "billing/withdrawals/WithdrawalRows.hpp"
+#include "logic/withdrawals/WithdrawalRows.hpp"
 
-#include "billing/payments/Rows.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 
 namespace billing::withdrawals
 {

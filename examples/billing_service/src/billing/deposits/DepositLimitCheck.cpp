@@ -1,10 +1,10 @@
 #include "billing/deposits/DepositLimitCheck.hpp"
 
-#include "billing/deposits/DepositLimits.hpp"
-#include "billing/deposits/GlobalLimitUsage.hpp"
-#include "billing/transactions/TransactionTypeSets.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/deposits/DepositLimits.hpp"
+#include "logic/deposits/GlobalLimitUsage.hpp"
+#include "logic/transactions/TransactionTypeSets.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <cstdint>

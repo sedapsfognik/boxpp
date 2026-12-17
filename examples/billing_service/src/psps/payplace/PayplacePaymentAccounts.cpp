@@ -1,8 +1,8 @@
 #include "psps/payplace/PayplacePaymentAccounts.hpp"
 
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 #include "generated/cpp/types/PaymentAccount.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/payplace/PayplaceCardMasks.hpp"
 #include "psps/payplace/PayplacePurposeText.hpp"
 #include "storage/BillingTx.hpp"
