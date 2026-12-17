@@ -1,9 +1,8 @@
-#include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
-
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/MandatoryMethods.hpp"
+#include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <algorithm>
@@ -14,11 +13,8 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
-namespace billing::withdrawals
-{
-
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
-loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
+BillingService::loadMandatoryMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
     player,
@@ -60,11 +56,11 @@ loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const M
     }
   }
 
-  return mandatoryMethods(rows, dataByMethod, moneyConfig);
+  return billing::withdrawals::mandatoryMethods(rows, dataByMethod, moneyConfig);
 }
 
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
-loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
+BillingService::loadDepositMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> deposits =
     tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
@@ -94,7 +90,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
 
   if (!funds.model)
   {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("withdrawal funds: " + funds.error.value_or("")));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(billing::internal("withdrawal funds: " + funds.error.value_or("")));
   }
 
   // TODO(billing): today the deposits are filtered by the method's owner, not the row's player; the two
@@ -131,7 +127,8 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
 
     if (!made.model)
     {
-      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(internal("a withdrawal method breaks its model: " + made.error.value_or("")));
+      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(
+        billing::internal("a withdrawal method breaks its model: " + made.error.value_or("")));
     }
 
     offered.push_back(*made.model);
@@ -139,5 +136,3 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
 
   return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::of(std::move(offered));
 }
-
-} // namespace billing::withdrawals

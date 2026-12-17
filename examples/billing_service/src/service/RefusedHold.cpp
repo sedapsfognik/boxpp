@@ -1,19 +1,17 @@
-#include "billing/withdrawals/RefusedHold.hpp"
-
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 #include "logic/payments/Rows.hpp"
+#include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 
-namespace billing::withdrawals
-{
-
-std::optional<boxpp::ServiceError>
-closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept
+std::optional<boxpp::ServiceError> BillingService::closeRefusedHold(billing::BillingTx& tx,
+                                                                    const BillingSettings& settings,
+                                                                    const boxpp::OutboxCallData& call,
+                                                                    const boxpp::Delivery& refusal) noexcept
 {
   // The hold: the ledger's withdrawal request, ordered by the payment's uuid (billing/ledger/LedgerRequests).
   if (call.client() != billing_api::LedgerServiceAdminClient::kName || call.endpoint() != "httpAdminPostWithdrawalRequest" || !call.ordering_key())
@@ -40,15 +38,13 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::Ou
     return std::nullopt;
   }
 
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.psp_response                      = payments::payload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields = billing::payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
+  fields.psp_response                      = billing::payments::payload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::payments::newRow(fields);
   if (!row.ok())
   {
     return row.error;
   }
 
-  return payments::record(tx, settings, *row.value).error;
+  return billing::payments::record(tx, settings, *row.value).error;
 }
-
-} // namespace billing::withdrawals

@@ -43,183 +43,6 @@
 // player's apps their balance changed (BalanceUpdated, DepositLinkGenerationByPp) when an external provider
 // started the deposit. A refusal answers 400, a database or a service that failed 503.
 
-namespace
-{
-
-// The steps of the shell: each takes what it works with, never the service.
-
-bool isCode(const boxpp::ServiceError& failure, const billing_api::DepositErrorCode code) noexcept
-{
-  return failure.code() && *failure.code() == billing_api::toStringStd(code);
-}
-
-// One status row of the deposit in its own transaction (today's failure rows after the request was committed,
-// DA:512-538, 540-573). No balance effect.
-std::optional<boxpp::ServiceError>
-recordAlone(const billing::BillingStorage& storage, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept
-{
-  return storage.writeStatus(
-    [&settings, &row](billing::BillingTx& tx) -> std::optional<boxpp::ServiceError>
-    {
-      return billing::payments::record(tx, settings, row).error;
-    });
-}
-
-// Records a failure row after the request was committed; `answer` is what the request answers either way (a
-// row that can't be written is logged: the answer is the provider's failure, as today's).
-boxpp::ServiceError failedAfterRequest(const billing::BillingStorage& storage,
-                                       const BillingSettings& settings,
-                                       const boxpp::ServiceResult<NewPaymentTransactionData>& row,
-                                       const boxpp::Uuid& uuid,
-                                       const billing_api::TransactionType type,
-                                       const boxpp::ServiceError& answer) noexcept
-{
-  const std::optional<boxpp::ServiceError> written = row.ok() ? recordAlone(storage, settings, *row.value) : row.error;
-  if (written)
-  {
-    spdlog::error("[billing] deposit {}: can't record its {} row: {}", uuid.value(), billing_api::toStringStd(type), written->message());
-  }
-
-  return answer;
-}
-
-// Today's checkLimits for a deposit request (BC:2708-2775), inside the deposit's transaction: the traffic minimum
-// from the player's profile, the provider's bounds from its hints row, account_service's answer and the global
-// limits over the player's deposit rows; the verdict that decides (DepositLimits).
-boxpp::ServiceResult<DepositLimitVerdict> depositLimitVerdict(billing::BillingTx& tx,
-                                                              const BillingSettings& settings,
-                                                              const billing_api::PlayerId& player,
-                                                              const DepositRequest& request,
-                                                              const BillingPlayerProfile& profile,
-                                                              const LimitCheckAnswer& account,
-                                                              const std::chrono::system_clock::time_point now) noexcept
-{
-  const Funds& requested                                        = request.funds();
-  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
-  if (!hints.ok())
-  {
-    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));
-  }
-
-  // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, billing::transactions::depositTypes(), std::nullopt);
-  if (!rows.ok())
-  {
-    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(rows)));
-  }
-
-  return boxpp::ServiceResult<DepositLimitVerdict>::of(
-    BillingService::depositLimitVerdictOf(settings, request, profile, account, *hints.value, *rows.value, now));
-}
-
-// The request row, or the limit refusal's row (committed either way, as today, DA:351-391).
-boxpp::ServiceResult<PaymentTransactionData> recordRequest(const billing::BillingStorage& storage,
-                                                           const BillingSettings& settings,
-                                                           const billing_api::PlayerId& player,
-                                                           const DepositRequest& request,
-                                                           const BillingPlayerProfile& profile,
-                                                           const std::optional<LimitCheckAnswer>& account,
-                                                           const boxpp::Uuid& uuid,
-                                                           const std::string& kept) noexcept
-{
-  return storage.write<PaymentTransactionData>(
-    [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
-    {
-      if (const boxpp::StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(locked)));
-      }
-
-      // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
-      // LackOfRequestedBalance, but answering 500 without a row, bug B3, DA:326-342). Billing holds no balance;
-      // the ledger opens one on the first deposit, so there is no such check here.
-      if (account)
-      {
-        const boxpp::ServiceResult<DepositLimitVerdict> verdict =
-          depositLimitVerdict(tx, settings, player, request, profile, *account, std::chrono::system_clock::now());
-
-        if (!verdict.ok())
-        {
-          return boxpp::ServiceResult<PaymentTransactionData>::ofError(*verdict.error);
-        }
-
-        const boxpp::ServiceResult<std::optional<std::string>> refused = billing::deposits::refusalText(*verdict.value, request.funds());
-        if (!refused.ok())
-        {
-          return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused.error);
-        }
-
-        if (*refused.value)
-        {
-          const boxpp::ServiceResult<NewPaymentTransactionData> row =
-            BillingService::depositRowOf(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayerFailed, kept, **refused.value);
-
-          return row.ok() ? billing::payments::record(tx, settings, *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-        }
-      }
-
-      const boxpp::ServiceResult<NewPaymentTransactionData> row =
-        BillingService::depositRowOf(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayer, kept, std::nullopt);
-
-      return row.ok() ? billing::payments::record(tx, settings, *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-    });
-}
-
-// account_service's part of the limits (Ludoman, the player's own limits), asked before the transaction: it is
-// an HTTP call. Nothing for a bot (is_bot skips every limit, DA:344-381).
-boxpp::ServiceResult<std::optional<LimitCheckAnswer>>
-accountLimits(const billing::PlayerDirectory& players, const billing_api::PlayerId& player, const DepositRequest& request, const bool isBot) noexcept
-{
-  if (isBot)
-  {
-    return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(std::nullopt);
-  }
-
-  const boxpp::ServiceResult<LimitCheckAnswer> answered = players.checkLimits({
-    .player_id     = player,
-    .funds         = request.funds(),
-    .is_withdrawal = false,
-  });
-
-  if (!answered.ok())
-  {
-    return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::ofError(*answered.error);
-  }
-
-  return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(*answered.value);
-}
-
-void notifyStarted(const billing::BillingStorage& storage,
-                   const BillingSettings& settings,
-                   const billing_api::PlayerId& player,
-                   const DepositRequest& request,
-                   const boxpp::Uuid& uuid) noexcept
-{
-  const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
-                                                      .player_id        = player,
-                                                      .reason           = billing_api::UpdateBalanceReason::DepositLinkGenerationByPp,
-                                                      .transaction_uuid = uuid,
-                                                      .psp_id           = request.psp_id(),
-                                                      .bonuses_updated  = false,
-                                                    }),
-                                                    "BalanceUpdated");
-
-  // TODO(billing): today's notification is in memory and can't fail (DA:220-230); here a failed write of the
-  // event is logged and the deposit still answers its link.
-  const std::optional<boxpp::ServiceError> written = storage.writeStatus(
-    [&settings, &event](billing::BillingTx& tx) -> std::optional<boxpp::ServiceError>
-    {
-      return billing::events::balanceUpdated(tx, settings, event);
-    });
-
-  if (written)
-  {
-    spdlog::error("[billing] deposit {}: can't write its BalanceUpdated event: {}", uuid.value(), written->message());
-  }
-}
-
-} // namespace
-
 boxpp::ServiceResult<DepositStarted> BillingService::requestDeposit(const billing_api::PlayerId& player, const DepositRequest& request) noexcept
 {
   // TODO(billing): review — changed from today: today any player may send is_bot and skip every limit (bug B7);
@@ -245,7 +68,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
     return boxpp::ServiceResult<DepositStarted>::ofError(*profile.error);
   }
 
-  const boxpp::ServiceResult<std::optional<LimitCheckAnswer>> account = accountLimits(players(), player, request, isBot);
+  const boxpp::ServiceResult<std::optional<LimitCheckAnswer>> account = accountDepositLimits(players(), player, request, isBot);
   if (!account.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*account.error);
@@ -253,9 +76,12 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
 
   // TODO(billing): today's deposits don't check the provider's row at all: active, archived_at, the per-country and
   // per-player visibility the cashier applies (bug B4); kept, nothing is checked here either.
-  const boxpp::Uuid uuid                                   = boxpp::generateUuid();
-  const std::string kept                                   = keptRequest(request);
-  const boxpp::ServiceResult<PaymentTransactionData> first = recordRequest(storage(), settings(), player, request, *profile.value, *account.value, uuid, kept);
+  const boxpp::Uuid uuid = boxpp::generateUuid();
+  const std::string kept = keptRequest(request);
+
+  const boxpp::ServiceResult<PaymentTransactionData> first =
+    recordDepositRequest(storage(), settings(), player, request, *profile.value, *account.value, uuid, kept);
+
   if (!first.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*first.error);
@@ -274,12 +100,13 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
     // below and a 500 DepositPreparationFailed instead of 400 DepositInsufficientData; kept.
     const std::string text                     = "missing KYC personal data for playerId: " + std::to_string(player.value());
     const billing_api::TransactionType failure = billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed;
-    return boxpp::ServiceResult<DepositStarted>::ofError(failedAfterRequest(storage(),
-                                                                            settings(),
-                                                                            depositRowOf(player, request, uuid, failure, kept, text),
-                                                                            uuid,
-                                                                            failure,
-                                                                            billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
+    return boxpp::ServiceResult<DepositStarted>::ofError(
+      depositFailedAfterRequest(storage(),
+                                settings(),
+                                depositRowOf(player, request, uuid, failure, kept, text),
+                                uuid,
+                                failure,
+                                billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
   }
 
   billing::PspIntegration* const pspIntegration = integration(psp);
@@ -305,12 +132,12 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
   if (!started.ok())
   {
     const boxpp::ServiceError& failure = *started.error;
-    if (isCode(failure, billing_api::DepositErrorCode::DepositPreparationFailed))
+    if (hasDepositErrorCode(failure, billing_api::DepositErrorCode::DepositPreparationFailed))
     {
       // Where today's provider threw (DA:512-538): the core's failure row with the exception's text.
       const billing_api::TransactionType failed = billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed;
       return boxpp::ServiceResult<DepositStarted>::ofError(
-        failedAfterRequest(storage(), settings(), depositRowOf(player, request, uuid, failed, kept, failure.message()), uuid, failed, failure));
+        depositFailedAfterRequest(storage(), settings(), depositRowOf(player, request, uuid, failed, kept, failure.message()), uuid, failed, failure));
     }
 
     // TODO(billing): today a provider answering NotSupportedPaymentProvider got the core's
@@ -321,7 +148,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
 
   if (notifiesStart(psp))
   {
-    notifyStarted(storage(), settings(), player, request, uuid);
+    notifyDepositStarted(storage(), settings(), player, request, uuid);
   }
 
   return started;
@@ -421,4 +248,166 @@ DepositLimitVerdict BillingService::depositLimitVerdictOf(const BillingSettings&
                                                 billing::deposits::trafficMinimumLimit(profile.min_deposit(), requested),
                                                 billing::deposits::pspLimit(hints, amount),
                                                 billing::deposits::globalDepositLimit(settings.global_deposit_limits(), daily, weekly, monthly, amount));
+}
+
+bool BillingService::hasDepositErrorCode(const boxpp::ServiceError& failure, const billing_api::DepositErrorCode code) noexcept
+{
+  return failure.code() && *failure.code() == billing_api::toStringStd(code);
+}
+
+std::optional<boxpp::ServiceError>
+BillingService::recordDepositRowAlone(const billing::BillingStorage& storage, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept
+{
+  return storage.writeStatus(
+    [&settings, &row](billing::BillingTx& tx) -> std::optional<boxpp::ServiceError>
+    {
+      return billing::payments::record(tx, settings, row).error;
+    });
+}
+
+boxpp::ServiceError BillingService::depositFailedAfterRequest(const billing::BillingStorage& storage,
+                                                              const BillingSettings& settings,
+                                                              const boxpp::ServiceResult<NewPaymentTransactionData>& row,
+                                                              const boxpp::Uuid& uuid,
+                                                              const billing_api::TransactionType type,
+                                                              const boxpp::ServiceError& answer) noexcept
+{
+  const std::optional<boxpp::ServiceError> written = row.ok() ? recordDepositRowAlone(storage, settings, *row.value) : row.error;
+  if (written)
+  {
+    spdlog::error("[billing] deposit {}: can't billing::payments::record its {} row: {}", uuid.value(), billing_api::toStringStd(type), written->message());
+  }
+
+  return answer;
+}
+
+boxpp::ServiceResult<DepositLimitVerdict> BillingService::depositLimitVerdictIn(billing::BillingTx& tx,
+                                                                                const BillingSettings& settings,
+                                                                                const billing_api::PlayerId& player,
+                                                                                const DepositRequest& request,
+                                                                                const BillingPlayerProfile& profile,
+                                                                                const LimitCheckAnswer& account,
+                                                                                const std::chrono::system_clock::time_point now) noexcept
+{
+  const Funds& requested                                        = request.funds();
+  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
+  if (!hints.ok())
+  {
+    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));
+  }
+
+  // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, billing::transactions::depositTypes(), std::nullopt);
+  if (!rows.ok())
+  {
+    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(rows)));
+  }
+
+  return boxpp::ServiceResult<DepositLimitVerdict>::of(
+    BillingService::depositLimitVerdictOf(settings, request, profile, account, *hints.value, *rows.value, now));
+}
+
+boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDepositRequest(const billing::BillingStorage& storage,
+                                                                                  const BillingSettings& settings,
+                                                                                  const billing_api::PlayerId& player,
+                                                                                  const DepositRequest& request,
+                                                                                  const BillingPlayerProfile& profile,
+                                                                                  const std::optional<LimitCheckAnswer>& account,
+                                                                                  const boxpp::Uuid& uuid,
+                                                                                  const std::string& kept) noexcept
+{
+  return storage.write<PaymentTransactionData>(
+    [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
+    {
+      if (const boxpp::StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())
+      {
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(locked)));
+      }
+
+      // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
+      // LackOfRequestedBalance, but answering 500 without a row, bug B3, DA:326-342). Billing holds no balance;
+      // the ledger opens one on the first deposit, so there is no such check here.
+      if (account)
+      {
+        const boxpp::ServiceResult<DepositLimitVerdict> verdict =
+          depositLimitVerdictIn(tx, settings, player, request, profile, *account, std::chrono::system_clock::now());
+
+        if (!verdict.ok())
+        {
+          return boxpp::ServiceResult<PaymentTransactionData>::ofError(*verdict.error);
+        }
+
+        const boxpp::ServiceResult<std::optional<std::string>> refused = billing::deposits::refusalText(*verdict.value, request.funds());
+        if (!refused.ok())
+        {
+          return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused.error);
+        }
+
+        if (*refused.value)
+        {
+          const boxpp::ServiceResult<NewPaymentTransactionData> row =
+            BillingService::depositRowOf(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayerFailed, kept, **refused.value);
+
+          return row.ok() ? billing::payments::record(tx, settings, *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
+        }
+      }
+
+      const boxpp::ServiceResult<NewPaymentTransactionData> row =
+        BillingService::depositRowOf(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayer, kept, std::nullopt);
+
+      return row.ok() ? billing::payments::record(tx, settings, *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
+    });
+}
+
+boxpp::ServiceResult<std::optional<LimitCheckAnswer>> BillingService::accountDepositLimits(const billing::PlayerDirectory& players,
+                                                                                           const billing_api::PlayerId& player,
+                                                                                           const DepositRequest& request,
+                                                                                           const bool isBot) noexcept
+{
+  if (isBot)
+  {
+    return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(std::nullopt);
+  }
+
+  const boxpp::ServiceResult<LimitCheckAnswer> answered = players.checkLimits({
+    .player_id     = player,
+    .funds         = request.funds(),
+    .is_withdrawal = false,
+  });
+
+  if (!answered.ok())
+  {
+    return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::ofError(*answered.error);
+  }
+
+  return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(*answered.value);
+}
+
+void BillingService::notifyDepositStarted(const billing::BillingStorage& storage,
+                                          const BillingSettings& settings,
+                                          const billing_api::PlayerId& player,
+                                          const DepositRequest& request,
+                                          const boxpp::Uuid& uuid) noexcept
+{
+  const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
+                                                      .player_id        = player,
+                                                      .reason           = billing_api::UpdateBalanceReason::DepositLinkGenerationByPp,
+                                                      .transaction_uuid = uuid,
+                                                      .psp_id           = request.psp_id(),
+                                                      .bonuses_updated  = false,
+                                                    }),
+                                                    "BalanceUpdated");
+
+  // TODO(billing): today's notification is in memory and can't fail (DA:220-230); here a failed write of the
+  // event is logged and the deposit still answers its link.
+  const std::optional<boxpp::ServiceError> written = storage.writeStatus(
+    [&settings, &event](billing::BillingTx& tx) -> std::optional<boxpp::ServiceError>
+    {
+      return billing::events::balanceUpdated(tx, settings, event);
+    });
+
+  if (written)
+  {
+    spdlog::error("[billing] deposit {}: can't write its BalanceUpdated event: {}", uuid.value(), written->message());
+  }
 }

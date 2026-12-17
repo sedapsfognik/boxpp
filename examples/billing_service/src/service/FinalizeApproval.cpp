@@ -1,11 +1,10 @@
-#include "billing/withdrawals/FinalizeApproval.hpp"
-
 #include "billing/players/PlayerDirectory.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
 
 namespace billing::withdrawals
 {
@@ -76,28 +75,30 @@ BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const Wi
 
 } // namespace
 
-boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                                           const PlayerDirectory& players,
-                                                           const BillingSettings& settings,
-                                                           const PspIntegrations& integrations,
-                                                           const PaymentTransactionData& approval,
-                                                           const PaymentTransactionData& original,
-                                                           const WithdrawalRequest& request,
-                                                           const std::optional<bool>& failFundsConversion,
-                                                           const std::optional<bool>& failWithdrawalPreparation) noexcept
+} // namespace billing::withdrawals
+
+boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billing::BillingTx& tx,
+                                                                           const billing::PlayerDirectory& players,
+                                                                           const BillingSettings& settings,
+                                                                           const billing::PspIntegrations& integrations,
+                                                                           const PaymentTransactionData& approval,
+                                                                           const PaymentTransactionData& original,
+                                                                           const WithdrawalRequest& request,
+                                                                           const std::optional<bool>& failFundsConversion,
+                                                                           const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
   const billing_api::PspId psp = original.psp_id();
 
   const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
-                          psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || isPayplacePayout(psp) ||
+                          psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || billing::withdrawals::isPayplacePayout(psp) ||
                           psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto || psp == billing_api::PspId::Test;
 
-  PspIntegration* const integration = dispatched ? PspIntegration::find(integrations, psp) : nullptr;
+  billing::PspIntegration* const integration = dispatched ? billing::PspIntegration::find(integrations, psp) : nullptr;
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return boxpp::ServiceResult<PspAnswer>::ofError(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
-                                                             "] available for transaction id: " + std::to_string(original.id().value())));
+    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+                                                                      "] available for transaction id: " + std::to_string(original.id().value())));
   }
 
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
@@ -109,7 +110,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
-  const boxpp::ServiceResult<WithdrawalRequest> payout = payoutRequest(request, *profile.value, psp);
+  const boxpp::ServiceResult<WithdrawalRequest> payout = billing::withdrawals::payoutRequest(request, *profile.value, psp);
   if (!payout.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*payout.error);
@@ -129,7 +130,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
 
   if (!context.model)
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
+    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
   }
 
   // TODO(billing): today the provider classes are called inside the database transaction; so are they here,
@@ -156,12 +157,11 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
     return answer;
   }
 
-  if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, settings, noticeOf(original, *payout.value, psp)))
+  if (const std::optional<boxpp::ServiceError> noticed =
+        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::noticeOf(original, *payout.value, psp)))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*noticed);
   }
 
   return answer;
 }
-
-} // namespace billing::withdrawals

@@ -22,61 +22,6 @@
 // review; the provider captures it and the credit is posted and announced in the same transaction. A refusal
 // answers 400, a database or the provider that failed 503.
 
-namespace
-{
-
-// The approval's notifications, in its transaction (today's handler, DA:1974-1996): the player's balance and
-// bonuses, and the fiscal receipt but for IBAN. The credited funds are the approved row's (today: the provider's
-// `delta`, the same funds). TODO(billing): review — changed from today: today they were sent before the commit,
-// so a rolled-back approval was still announced (bug B11); here they are outbox events, published after it.
-std::optional<boxpp::ServiceError> announce(
-  billing::BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept
-{
-  const FundsOrZero delta = billing::expectValid(FundsOrZeroValidator::create({
-                                                   .money_type_id = approved.money_type_id(),
-                                                   .currency_id   = approved.currency_id(),
-                                                   .amount        = billing::deposits::nonNegativeCents(approved.amount().value()),
-                                                 }),
-                                                 "FundsOrZero");
-
-  const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
-                                                      .player_id        = approved.player_id(),
-                                                      .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
-                                                      .transaction_uuid = approved.uuid(),
-                                                      .psp_id           = psp,
-                                                      .delta            = delta,
-                                                      .bonuses_updated  = true,
-                                                    }),
-                                                    "BalanceUpdated");
-
-  if (const std::optional<boxpp::ServiceError> written = billing::events::balanceUpdated(tx, settings, event))
-  {
-    return written;
-  }
-
-  // Fiscal receipts are not issued for IBAN (DA:1981-1982).
-  if (psp == billing_api::PspId::PayplaceIban)
-  {
-    return std::nullopt;
-  }
-
-  const nlohmann::json parsed = nlohmann::json::parse(answer.answer(), nullptr, false);
-  const bool hasFiscalRequest = !parsed.is_discarded() && parsed.is_object() && parsed.contains("fiscal_request") && parsed.at("fiscal_request").is_object();
-  if (!hasFiscalRequest)
-  {
-    // TODO(billing): review — changed from today: today a missing fiscal_request was read with [] on a const json
-    // (undefined behaviour, bug B30); here no receipt is requested and the approval stands.
-    spdlog::error("[billing] deposit {}: the PRM approval's answer has no fiscal_request; no receipt requested", approved.uuid().value());
-    return std::nullopt;
-  }
-
-  // TODO(billing): today a failed push to the fiscal queue was only logged (DA:1983-1996); here the request is
-  // an outbox event in the approval's transaction, so it can't be lost.
-  return billing::events::fiscalReceiptRequested(tx, settings, parsed.at("fiscal_request").dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
-}
-
-} // namespace
-
 boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositApproveByPrm& approval) noexcept
 {
   const boxpp::Uuid& uuid   = approval.transaction_uuid();
@@ -122,7 +67,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
         return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("deposit " + uuid.value() + " has no row after its approval"));
       }
 
-      if (const std::optional<boxpp::ServiceError> announced = announce(tx, settings(), psp, **credited.value, *answer.value))
+      if (const std::optional<boxpp::ServiceError> announced = announceDepositApproval(tx, settings(), psp, **credited.value, *answer.value))
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*announced);
       }
@@ -160,4 +105,50 @@ std::optional<boxpp::ServiceError> BillingService::prmApprovalRefusal(const boxp
   }
 
   return std::nullopt;
+}
+
+std::optional<boxpp::ServiceError> BillingService::announceDepositApproval(
+  billing::BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept
+{
+  const FundsOrZero delta = billing::expectValid(FundsOrZeroValidator::create({
+                                                   .money_type_id = approved.money_type_id(),
+                                                   .currency_id   = approved.currency_id(),
+                                                   .amount        = billing::deposits::nonNegativeCents(approved.amount().value()),
+                                                 }),
+                                                 "FundsOrZero");
+
+  const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
+                                                      .player_id        = approved.player_id(),
+                                                      .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
+                                                      .transaction_uuid = approved.uuid(),
+                                                      .psp_id           = psp,
+                                                      .delta            = delta,
+                                                      .bonuses_updated  = true,
+                                                    }),
+                                                    "BalanceUpdated");
+
+  if (const std::optional<boxpp::ServiceError> written = billing::events::balanceUpdated(tx, settings, event))
+  {
+    return written;
+  }
+
+  // Fiscal receipts are not issued for IBAN (DA:1981-1982).
+  if (psp == billing_api::PspId::PayplaceIban)
+  {
+    return std::nullopt;
+  }
+
+  const nlohmann::json parsed = nlohmann::json::parse(answer.answer(), nullptr, false);
+  const bool hasFiscalRequest = !parsed.is_discarded() && parsed.is_object() && parsed.contains("fiscal_request") && parsed.at("fiscal_request").is_object();
+  if (!hasFiscalRequest)
+  {
+    // TODO(billing): review — changed from today: today a missing fiscal_request was read with [] on a const json
+    // (undefined behaviour, bug B30); here no receipt is requested and the approval stands.
+    spdlog::error("[billing] deposit {}: the PRM approval's answer has no fiscal_request; no receipt requested", approved.uuid().value());
+    return std::nullopt;
+  }
+
+  // TODO(billing): today a failed push to the fiscal queue was only logged (DA:1983-1996); here the request is
+  // an outbox event in the approval's transaction, so it can't be lost.
+  return billing::events::fiscalReceiptRequested(tx, settings, parsed.at("fiscal_request").dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
 }

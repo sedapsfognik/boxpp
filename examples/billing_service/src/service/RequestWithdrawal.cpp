@@ -1,5 +1,3 @@
-#include "billing/withdrawals/RequestRows.hpp"
-#include "billing/withdrawals/WithdrawalLimits.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/WithdrawalStartedValidator.hpp"
@@ -21,54 +19,6 @@
 // Today's POST /public/withdrawal (V2, WithdrawalAPI.cpp:620-830): one withdrawal to the requisite the request
 // names (or the saved method's), after the limits; its hold goes to the ledger at least once with the request's
 // row. A refusal answers 400, a database or a service that failed 503.
-
-namespace
-{
-
-// The saved method's requisite when the request names one (WithdrawalAPI.cpp:659-699).
-boxpp::ServiceResult<std::optional<std::string>>
-methodRequisite(const billing::BillingStorage& storage, const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
-{
-  if (!request.payment_method_id())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::of(std::nullopt);
-  }
-
-  const billing_api::PlayerPaymentMethodId& id                              = *request.payment_method_id();
-  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> method = storage.paymentMethod(id);
-  if (!method.ok())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::asServiceError(boxpp::errorOf(method)));
-  }
-
-  const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
-  if (!*method.value || (*method.value)->player_id() != player)
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method not found for this player"));
-  }
-
-  const PlayerPaymentMethodData& found = **method.value;
-  if (found.psp_id() != request.psp_id())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method's provider does not match \"psp_id\""));
-  }
-
-  if (!found.payment_account() || found.payment_account()->value().empty())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method has no stored requisite"));
-  }
-
-  // The stored requisite goes to the provider as is, so it must be a full account, not a "prefix+suffix" mask.
-  if (found.payment_account()->value().find('+') != std::string::npos)
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(
-      billing::badRequest(code, "payment method has no full stored requisite, please provide it explicitly"));
-  }
-
-  return boxpp::ServiceResult<std::optional<std::string>>::of(std::string(found.payment_account()->value()));
-}
-
-} // namespace
 
 boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
 {
@@ -130,7 +80,7 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
   const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict = storage().read<WithdrawalLimitVerdict>(
     [this, &profile, availableCents, &moneyConfig, amount, psp, &externalId](billing::BillingTx& tx)
     {
-      return billing::withdrawals::checkWithdrawalLimits(players(), settings(), tx, *profile.value, availableCents, moneyConfig, amount, psp, externalId);
+      return checkWithdrawalLimits(players(), settings(), tx, *profile.value, availableCents, moneyConfig, amount, psp, externalId);
     });
 
   if (!verdict.ok())
@@ -157,7 +107,7 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
       "request failed due to limit[" + codeName + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
 
     const boxpp::ServiceResult<PaymentTransactionData> failed =
-      billing::withdrawals::recordLimitFailure(storage(), settings(), player, moneyConfig, amount, psp, std::nullopt, storedRequest, description);
+      recordWithdrawalLimitFailure(storage(), settings(), player, moneyConfig, amount, psp, std::nullopt, storedRequest, description);
 
     if (!failed.ok())
     {
@@ -183,14 +133,14 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
   // TODO(billing): the request row names no payment method even when payment_method_id chose one; kept.
   // Today: WithdrawalAPI.cpp:779-783.
   const boxpp::ServiceResult<PaymentTransactionData> requested =
-    billing::withdrawals::recordRequest(storage(), settings(), uuid, player, moneyConfig, amount, psp, std::nullopt, storedRequest, notice);
+    recordWithdrawalRequest(storage(), settings(), uuid, player, moneyConfig, amount, psp, std::nullopt, storedRequest, notice);
 
   if (!requested.ok())
   {
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*requested.error));
   }
 
-  if (const std::optional<boxpp::ServiceError> refused = billing::withdrawals::settleRequest(storage(), *requested.value, availableCents))
+  if (const std::optional<boxpp::ServiceError> refused = settleWithdrawalRequest(storage(), *requested.value, availableCents))
   {
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*refused));
   }
@@ -225,4 +175,46 @@ BillingService::withdrawalRequestToKeep(const WithdrawalRequest& request, const 
   }
 
   return boxpp::ServiceResult<WithdrawalRequest>::of(*made.model);
+}
+
+boxpp::ServiceResult<std::optional<std::string>>
+BillingService::methodRequisite(const billing::BillingStorage& storage, const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
+{
+  if (!request.payment_method_id())
+  {
+    return boxpp::ServiceResult<std::optional<std::string>>::of(std::nullopt);
+  }
+
+  const billing_api::PlayerPaymentMethodId& id                              = *request.payment_method_id();
+  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> method = storage.paymentMethod(id);
+  if (!method.ok())
+  {
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::asServiceError(boxpp::errorOf(method)));
+  }
+
+  const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
+  if (!*method.value || (*method.value)->player_id() != player)
+  {
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method not found for this player"));
+  }
+
+  const PlayerPaymentMethodData& found = **method.value;
+  if (found.psp_id() != request.psp_id())
+  {
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method's provider does not match \"psp_id\""));
+  }
+
+  if (!found.payment_account() || found.payment_account()->value().empty())
+  {
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method has no stored requisite"));
+  }
+
+  // The stored requisite goes to the provider as is, so it must be a full account, not a "prefix+suffix" mask.
+  if (found.payment_account()->value().find('+') != std::string::npos)
+  {
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(
+      billing::badRequest(code, "payment method has no full stored requisite, please provide it explicitly"));
+  }
+
+  return boxpp::ServiceResult<std::optional<std::string>>::of(std::string(found.payment_account()->value()));
 }

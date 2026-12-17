@@ -1,6 +1,5 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/withdrawals/RecordDecline.hpp"
 #include "generated/cpp/models/TerminalDecisionValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
@@ -45,7 +44,7 @@ boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const W
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
       }
 
-      return billing::withdrawals::recordDecline(tx, settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
+      return recordDecline(tx, settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
     });
 
   if (!declined.ok())

@@ -24,13 +24,18 @@
 #include "billing/ledger/LedgerVerdicts.hpp"
 #include "billing/money/Exchange.hpp"
 #include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/boxpp/Delivery.hpp"
+#include "generated/cpp/boxpp/OutboxCallData.hpp"
 #include "generated/cpp/boxpp/ServiceError.hpp"
 #include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminSender.hpp"
 #include "generated/cpp/clients/LedgerServicePublicClient.hpp"
+#include "generated/cpp/enums/DepositErrorCode.hpp"
 #include "generated/cpp/enums/PspId.hpp"
+#include "generated/cpp/enums/TransactionType.hpp"
+#include "generated/cpp/enums/UpdateBalanceReason.hpp"
 #include "generated/cpp/models/BillingHealth.hpp"
 #include "generated/cpp/models/CardMasks.hpp"
 #include "generated/cpp/models/CardValidated.hpp"
@@ -39,6 +44,8 @@
 #include "generated/cpp/models/ExchangeRateAnswer.hpp"
 #include "generated/cpp/models/FundsOrZero.hpp"
 #include "generated/cpp/models/GlobalLimits.hpp"
+#include "generated/cpp/models/InadmissibleMethod.hpp"
+#include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/NetDeposit.hpp"
 #include "generated/cpp/models/PaymentAccounts.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
@@ -50,11 +57,13 @@
 #include "generated/cpp/models/TransactionReport.hpp"
 #include "generated/cpp/models/TransactionView.hpp"
 #include "generated/cpp/models/WithdrawalHints.hpp"
+#include "generated/cpp/models/WithdrawalMethod.hpp"
 #include "generated/cpp/models/WithdrawalStarted.hpp"
 #include "generated/cpp/models/WithdrawalsStarted.hpp"
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
 #include "generated/cpp/models/account/LimitCheckAnswer.hpp"
 #include "generated/cpp/models/core/DepositLimitVerdict.hpp"
+#include "generated/cpp/models/events/BalanceUpdated.hpp"
 #include "generated/cpp/models/requests/CardValidation.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrm.hpp"
 #include "generated/cpp/models/requests/DepositRequest.hpp"
@@ -70,15 +79,21 @@
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
 #include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
+#include "generated/cpp/models/settings/BillingSettings.hpp"
 #include "generated/cpp/models/storage/KycCardData.hpp"
 #include "generated/cpp/models/storage/NewPaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PlayerPaymentMethodData.hpp"
 #include "generated/cpp/models/storage/PspData.hpp"
 #include "generated/cpp/models/storage/PspHintsData.hpp"
+#include "generated/cpp/models/withdrawals/GlobalWindowUsage.hpp"
+#include "generated/cpp/models/withdrawals/ReviewComment.hpp"
+#include "generated/cpp/models/withdrawals/WithdrawalLimitVerdict.hpp"
 #include "generated/cpp/service/BillingService/BillingServiceBase.hpp"
 #include "generated/cpp/types/FiscalReceiptId.hpp"
+#include "generated/cpp/types/PaymentTransactionRowId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
+#include "generated/cpp/types/PlayerPaymentMethodId.hpp"
 #include "psps/PspIntegration.hpp"
 #include "storage/BillingStorage.hpp"
 
@@ -94,6 +109,8 @@
 #include <boxpp/service/http/HttpRequest.hpp>
 #include <boxpp/service/outbox/Outbox.hpp>
 #include <boxpp/types/Uuid.hpp>
+
+#include <string_view>
 
 class BillingService final : public BillingServiceBase
 {
@@ -285,6 +302,25 @@ protected:
   bool onInit() noexcept override;
   void onShutdown() noexcept override;
 
+  // --- Small pure helpers of the operations ---
+  // ApproveWithdrawalLegacy.cpp
+  /// Today's getWithdrawalParameters (WithdrawalAPI.cpp:2502-2528): the original row's player, provider,
+  /// method and money; no requisites (account ""). The IP is the approver's.
+  static boxpp::ServiceResult<WithdrawalRequest> legacyRequestOfRow(const PaymentTransactionData& original,
+                                                                    const std::optional<billing_api::IpAddress>& approverIp) noexcept;
+  /// Whether a provider's answer is empty (json_t::empty(): null, {} or []).
+  static bool isEmptyPspAnswer(const PspAnswer& answer) noexcept;
+  // RequestDeposit.cpp
+  static bool hasDepositErrorCode(const boxpp::ServiceError& failure, billing_api::DepositErrorCode code) noexcept;
+  // RiskReview.cpp
+  static PspAnswer terminalReviewAnswer() noexcept;
+  static ReviewComment noReviewComment() noexcept;
+  // ValidateCard.cpp
+  static bool allDigits(std::string_view text) noexcept;
+  static std::int64_t microsecondsSinceEpoch(std::chrono::system_clock::time_point time) noexcept;
+  // WithdrawalHints.cpp
+  static InadmissibleMethod inadmissibleMethodOf(const WithdrawalMethod& method, const WithdrawalLimitVerdict& verdict) noexcept;
+
 private:
   /// How an endpoint answers a failure today (account_service's statuses, which the port keeps): a fold
   /// turns the failure's kind into the kind boxpp answers with that status (boxpp::errorStatus), its
@@ -304,6 +340,228 @@ private:
   boxpp::ServiceResult<DepositStarted> startDeposit(const billing_api::PlayerId& player, const DepositRequest& request, bool isBot) noexcept;
   /// A provider's reference, the answer of AddPsp and UpdatePsp.
   static PspRef pspRefOf(billing_api::PspId id) noexcept;
+  // --- The steps of the operations: each takes what it works with, never the service ---
+  // ApproveLocked.cpp
+  /// The approval after the payment's latest row `latest` (locked by the caller): the transition to
+  /// WithdrawalApprovedByPrm, the original request row and the request it keeps, the approval row (the
+  /// latest row's amount and fee, `response` as its response), then finalizeWithdrawalApproval. The caller
+  /// delivers the postings after its commit.
+  static boxpp::ServiceResult<PspAnswer> approveLocked(billing::BillingTx& tx,
+                                                       const billing::PlayerDirectory& players,
+                                                       const BillingSettings& settings,
+                                                       const billing::PspIntegrations& integrations,
+                                                       const PaymentTransactionData& latest,
+                                                       const std::string& response,
+                                                       const std::optional<bool>& failFundsConversion,
+                                                       const std::optional<bool>& failWithdrawalPreparation) noexcept;
+  // CancelWithdrawal.cpp
+  /// Today's cancelWithdrawalImpl (WithdrawalAPI.cpp:2310-2397), shared by the player's, the PRM's and the
+  /// Risk Manager's cancel, inside the caller's transaction: reads the withdrawal's original request row
+  /// `requestRowId`, locks the payment, checks the transition to `type`, appends the `type` row (the
+  /// original's amount and fee, `comment` as its response) with the money back to available (WithdrawalReturned
+  /// of the original's amount + fee + country tax, under `reason`) and the BalanceUpdated notice. The
+  /// caller delivers the posting after its commit. BadRequest NoRequestedTransactionsToApproveWithdrawalByPrm
+  /// when there is no such row; IncorrectPreviousTransactionTypeId when the payment has moved on.
+  static boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(billing::BillingTx& tx,
+                                                                       const BillingSettings& settings,
+                                                                       const billing_api::PaymentTransactionRowId& requestRowId,
+                                                                       billing_api::TransactionType type,
+                                                                       billing_api::UpdateBalanceReason reason,
+                                                                       const std::string& comment) noexcept;
+  // FinalizeApproval.cpp
+  /// Today's finalizeWithdrawalApproval (WithdrawalAPI.cpp:1236-1686): pays an approved withdrawal out,
+  /// inside the approval's transaction (the WithdrawalApprovedByPrm row `approval` is written, the payment
+  /// locked). Builds the WithdrawalContext from the original request row, the request it keeps (`request`)
+  /// and the player's profile (Payplace needs the player's KYC name and document), dispatches on the
+  /// original row's provider (requestWithdrawal; approveWithdrawalByPrm for Internal and InternalCrypto)
+  /// and writes the BalanceUpdated notice with today's reason for that provider. A failure rolls the whole
+  /// approval back, the provider's rows included, as today; the caller delivers the postings after its
+  /// commit. The Test provider's flags come from the approval's body.
+  static boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(billing::BillingTx& tx,
+                                                                    const billing::PlayerDirectory& players,
+                                                                    const BillingSettings& settings,
+                                                                    const billing::PspIntegrations& integrations,
+                                                                    const PaymentTransactionData& approval,
+                                                                    const PaymentTransactionData& original,
+                                                                    const WithdrawalRequest& request,
+                                                                    const std::optional<bool>& failFundsConversion,
+                                                                    const std::optional<bool>& failWithdrawalPreparation) noexcept;
+  // PlayerWithdrawalMethods.cpp
+  /// The deposits a withdrawal of the money config must go back to (MandatoryMethods::mandatoryMethods
+  /// over the player's approved deposits and paid-out withdrawals joined to their payment methods).
+  /// TODO(billing): today's query has no ORDER BY although the FIFO depends on it (bug B17); here the rows
+  /// go oldest first. Today: WithdrawalAPI.cpp:2614-2620.
+  static boxpp::ServiceResult<std::vector<WithdrawalMethod>>
+  loadMandatoryMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept;
+  /// Every approved deposit of the player joined to its payment method, each offered for `remaining` of
+  /// the money config (the hints' optional methods; duplicates and other money configs included, as
+  /// today: bug B18).
+  static boxpp::ServiceResult<std::vector<WithdrawalMethod>>
+  loadDepositMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept;
+  // RecordDecline.cpp
+  /// Today's finalizeWithdrawalDecline (WithdrawalAPI.cpp:1218-1234), inside the caller's transaction, which
+  /// locked the payment and checked the transition: the WithdrawalDeclinedByPrm row after `latest` (its
+  /// amount, no fee, `response` as its response) and the WithdrawalWithheld posting of that amount under
+  /// `reason`. No BalanceUpdated notice, as today.
+  static boxpp::ServiceResult<PaymentTransactionData> recordDecline(billing::BillingTx& tx,
+                                                                    const BillingSettings& settings,
+                                                                    const PaymentTransactionData& latest,
+                                                                    billing_api::UpdateBalanceReason reason,
+                                                                    const std::string& response) noexcept;
+  // RefusedHold.cpp
+  static std::optional<boxpp::ServiceError>
+  closeRefusedHold(billing::BillingTx& tx, const BillingSettings& settings, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept;
+  // RequestRows.cpp
+  static boxpp::ServiceResult<PaymentTransactionData> recordWithdrawalLimitFailure(const billing::BillingStorage& storage,
+                                                                                   const BillingSettings& settings,
+                                                                                   const billing_api::PlayerId& player,
+                                                                                   const MoneyConfig& moneyConfig,
+                                                                                   std::int64_t amount,
+                                                                                   billing_api::PspId psp,
+                                                                                   const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                                                   const std::string& storedRequest,
+                                                                                   const std::string& description) noexcept;
+  /// A request: the WithdrawalRequestedByPlayer row under `uuid`, its WithdrawalRequested posting (the
+  /// amount from available to pending; the ledger refuses it when the player hasn't the money) and the
+  /// notice when there is one, in one transaction (today's WithdrawalAPI.cpp:774-798).
+  static boxpp::ServiceResult<PaymentTransactionData> recordWithdrawalRequest(const billing::BillingStorage& storage,
+                                                                              const BillingSettings& settings,
+                                                                              const boxpp::Uuid& uuid,
+                                                                              const billing_api::PlayerId& player,
+                                                                              const MoneyConfig& moneyConfig,
+                                                                              std::int64_t amount,
+                                                                              billing_api::PspId psp,
+                                                                              const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                                              const std::string& storedRequest,
+                                                                              const std::optional<BalanceUpdated::Fields>& notice) noexcept;
+  /// After a committed request, whose hold boxpp delivered with the commit: when the ledger refused it (not
+  /// enough money) the request is closed already (WithdrawalRequestedByPlayerFailed on its uuid, written by
+  /// BillingService::onRefused) and the answer is today's for "not enough money" (Internal; today a 500 from
+  /// BalanceController::withdrawalRequestByPlayer, thrown before any row was written). Nothing when the
+  /// ledger took it or is unavailable.
+  static std::optional<boxpp::ServiceError>
+  settleWithdrawalRequest(const billing::BillingStorage& storage, const PaymentTransactionData& requested, std::int64_t available) noexcept;
+  // WithdrawalLimits.cpp
+  /// The verdict on withdrawing `delta` of `moneyConfig` to `provider` for the player of `profile`, whose
+  /// available balance is `available` (the ledger's): Ludoman (account_service), the Mastercard BIN of a
+  /// PayplaceCard card, the requisite match of the Payplace payouts, the provider's bounds, the mandatory
+  /// remainder of bonus players, the low balance and the global limits, in today's order. `externalId` is
+  /// the card or IBAN the payout goes to ("" when the caller has none: the legacy request and the hints).
+  static boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const billing::PlayerDirectory& players,
+                                                                            const BillingSettings& settings,
+                                                                            billing::BillingTx& tx,
+                                                                            const BillingPlayerProfile& profile,
+                                                                            std::int64_t available,
+                                                                            const MoneyConfig& moneyConfig,
+                                                                            std::int64_t delta,
+                                                                            billing_api::PspId psp,
+                                                                            const std::string& externalId) noexcept;
+  /// Each configured global withdrawal limit (daily 1 day, weekly 7, monthly 31, in that order) with what
+  /// the player was paid out in its window: WithdrawalWebhookApprovedByPaymentProvider rows of the money
+  /// config since now − the window.
+  static boxpp::ServiceResult<std::vector<GlobalWindowUsage>>
+  globalWithdrawalUsage(const BillingSettings& settings, billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept;
+  // ApproveDepositByPrm.cpp
+  /// The approval's notifications, in its transaction (today's handler, DA:1974-1996): the player's balance and
+  /// bonuses, and the fiscal receipt but for IBAN. The credited funds are the approved row's (today: the provider's
+  /// `delta`, the same funds). TODO(billing): review — changed from today: today they were sent before the commit,
+  /// so a rolled-back approval was still announced (bug B11); here they are outbox events, published after it.
+  static std::optional<boxpp::ServiceError> announceDepositApproval(
+    billing::BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept;
+  // ApproveWithdrawalLegacy.cpp
+  static boxpp::ServiceResult<PspAnswer> payOutLegacy(billing::BillingTx& tx,
+                                                      const billing::PlayerDirectory& players,
+                                                      const billing::PspIntegrations& integrations,
+                                                      const PaymentTransactionData& approval,
+                                                      const PaymentTransactionData& original,
+                                                      const WithdrawalApprove& request) noexcept;
+  // RequestDeposit.cpp
+  static std::optional<boxpp::ServiceError>
+  recordDepositRowAlone(const billing::BillingStorage& storage, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept;
+  /// Records a failure row after the request was committed; `answer` is what the request answers either way (a
+  /// row that can't be written is logged: the answer is the provider's failure, as today's).
+  static boxpp::ServiceError depositFailedAfterRequest(const billing::BillingStorage& storage,
+                                                       const BillingSettings& settings,
+                                                       const boxpp::ServiceResult<NewPaymentTransactionData>& row,
+                                                       const boxpp::Uuid& uuid,
+                                                       billing_api::TransactionType type,
+                                                       const boxpp::ServiceError& answer) noexcept;
+  /// Today's checkLimits for a deposit request (BC:2708-2775), inside the deposit's transaction: the traffic minimum
+  /// from the player's profile, the provider's bounds from its hints row, account_service's answer and the global
+  /// limits over the player's deposit rows; the verdict that decides (DepositLimits).
+  static boxpp::ServiceResult<DepositLimitVerdict> depositLimitVerdictIn(billing::BillingTx& tx,
+                                                                         const BillingSettings& settings,
+                                                                         const billing_api::PlayerId& player,
+                                                                         const DepositRequest& request,
+                                                                         const BillingPlayerProfile& profile,
+                                                                         const LimitCheckAnswer& account,
+                                                                         std::chrono::system_clock::time_point now) noexcept;
+  /// The request row, or the limit refusal's row (committed either way, as today, DA:351-391).
+  static boxpp::ServiceResult<PaymentTransactionData> recordDepositRequest(const billing::BillingStorage& storage,
+                                                                           const BillingSettings& settings,
+                                                                           const billing_api::PlayerId& player,
+                                                                           const DepositRequest& request,
+                                                                           const BillingPlayerProfile& profile,
+                                                                           const std::optional<LimitCheckAnswer>& account,
+                                                                           const boxpp::Uuid& uuid,
+                                                                           const std::string& kept) noexcept;
+  static boxpp::ServiceResult<std::optional<LimitCheckAnswer>>
+  accountDepositLimits(const billing::PlayerDirectory& players, const billing_api::PlayerId& player, const DepositRequest& request, bool isBot) noexcept;
+  static void notifyDepositStarted(const billing::BillingStorage& storage,
+                                   const BillingSettings& settings,
+                                   const billing_api::PlayerId& player,
+                                   const DepositRequest& request,
+                                   const boxpp::Uuid& uuid) noexcept;
+  // RequestWithdrawal.cpp
+  static boxpp::ServiceResult<std::optional<std::string>>
+  methodRequisite(const billing::BillingStorage& storage, const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept;
+  // RequestWithdrawalLegacy.cpp
+  /// The method the player named for the rest (WithdrawalAPI.cpp:454-474), as a WithdrawalMethod of
+  /// `remaining`.
+  static boxpp::ServiceResult<WithdrawalMethod> chosenWithdrawalMethod(const billing::BillingStorage& storage,
+                                                                       const billing_api::PlayerId& player,
+                                                                       const WithdrawalRequestV1& request,
+                                                                       const MoneyConfig& moneyConfig,
+                                                                       std::int64_t remaining) noexcept;
+  /// The methods the request goes to (WithdrawalAPI.cpp:449-517).
+  static boxpp::ServiceResult<std::vector<WithdrawalMethod>> withdrawalMethodsFor(const billing::BillingStorage& storage,
+                                                                                  const billing_api::PlayerId& player,
+                                                                                  const WithdrawalRequestV1& request,
+                                                                                  const MoneyConfig& moneyConfig,
+                                                                                  std::int64_t amount) noexcept;
+  // RiskReview.cpp
+  /// The locked latest row of the uuid, or 400 "transaction not found".
+  static boxpp::ServiceResult<PaymentTransactionData> lockedLatestRow(billing::BillingTx& tx, const boxpp::Uuid& uuid) noexcept;
+  static boxpp::ServiceResult<PspAnswer> approveReviewed(const billing::BillingStorage& storage,
+                                                         const billing::PlayerDirectory& players,
+                                                         const BillingSettings& settings,
+                                                         const billing::PspIntegrations& integrations,
+                                                         const WithdrawalRiskReview& request,
+                                                         const std::string& envelope) noexcept;
+  static boxpp::ServiceResult<PspAnswer>
+  rejectReviewed(const billing::BillingStorage& storage, const BillingSettings& settings, const boxpp::Uuid& uuid, const std::string& envelope) noexcept;
+  static boxpp::ServiceResult<PspAnswer>
+  cancelReviewed(const billing::BillingStorage& storage, const BillingSettings& settings, const boxpp::Uuid& uuid, const std::string& envelope) noexcept;
+  // WithdrawalHints.cpp
+  /// Splits `methods` into those the limits allow (returned) and those they refuse (appended to
+  /// `inadmissible`); a method with the method id `kept` is always allowed.
+  static boxpp::ServiceResult<std::vector<WithdrawalMethod>> admissibleMethods(const billing::PlayerDirectory& players,
+                                                                               const BillingSettings& settings,
+                                                                               billing::BillingTx& tx,
+                                                                               const BillingPlayerProfile& profile,
+                                                                               std::int64_t available,
+                                                                               const MoneyConfig& moneyConfig,
+                                                                               const std::vector<WithdrawalMethod>& methods,
+                                                                               const std::optional<billing_api::PlayerPaymentMethodId>& kept,
+                                                                               std::vector<InadmissibleMethod>& inadmissible) noexcept;
+  static boxpp::ServiceResult<WithdrawalHints> withdrawalHintsIn(const billing::PlayerDirectory& players,
+                                                                 const BillingSettings& settings,
+                                                                 billing::BillingTx& tx,
+                                                                 const BillingPlayerProfile& profile,
+                                                                 std::int64_t available,
+                                                                 const MoneyConfig& moneyConfig,
+                                                                 std::int64_t amount) noexcept;
+
   /// Logs the statuses a transaction search asks for that aren't reportable (Transactions, FormattedTransactions).
   static void logDroppedStatuses(const TransactionSearch& search) noexcept;
   /// Every kind answers 400.

@@ -1,6 +1,4 @@
 #include "billing/payments/Recorder.hpp"
-#include "billing/withdrawals/ApproveLocked.hpp"
-#include "billing/withdrawals/FinalizeApproval.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/RealIpRule.hpp"
 #include "logic/withdrawals/StoredRequest.hpp"
@@ -46,7 +44,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
-      return billing::withdrawals::approveLocked(
+      return approveLocked(
         tx, players(), settings(), integrations(), **latest.value, response, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
 

@@ -1,7 +1,4 @@
 #include "billing/players/PlayerDirectory.hpp"
-#include "billing/withdrawals/ApproveLocked.hpp"
-#include "billing/withdrawals/CancelWithdrawal.hpp"
-#include "billing/withdrawals/RecordDecline.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
@@ -24,157 +21,6 @@
 // The Risk Manager's review (today's riskManagerReview, WithdrawalAPI.cpp:833-1058): APPROVED pays out (as PRM's
 // approval), REJECTED declines, CANCELLED cancels, each with the review's envelope as the row's response. A refusal
 // answers 400, a failed payout 502, a database or a service that failed 503.
-
-namespace billing::withdrawals
-{
-
-namespace
-{
-
-PspAnswer terminalAnswer() noexcept
-{
-  // TODO(billing): today the body is {"terminal":true} itself; the endpoint's PspAnswer carries it
-  // as its `answer`. Today: WithdrawalAPI.cpp:1226, 1014.
-  return expectValid(PspAnswerValidator::create(std::string(R"({"terminal":true})")), "PspAnswer");
-}
-
-ReviewComment noComment() noexcept
-{
-  return expectValid(ReviewCommentValidator::create({
-                       .tg_manager_id = std::nullopt,
-                       .text          = std::string(),
-                       .canonical     = std::string(R"({"entries":[]})"),
-                     }),
-                     "ReviewComment");
-}
-
-// The locked latest row of the uuid, or 400 "transaction not found".
-boxpp::ServiceResult<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
-{
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
-  if (!latest.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
-  }
-
-  if (!*latest.value)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-  }
-
-  return boxpp::ServiceResult<PaymentTransactionData>::of(**latest.value);
-}
-
-boxpp::ServiceResult<PspAnswer> approve(const BillingStorage& storage,
-                                        const PlayerDirectory& players,
-                                        const BillingSettings& settings,
-                                        const PspIntegrations& integrations,
-                                        const WithdrawalRiskReview& request,
-                                        const std::string& envelope) noexcept
-{
-  if (const std::optional<boxpp::ServiceError> noIp = checkRealIp(settings, request.customer_ip()))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
-  }
-
-  const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
-
-  // TODO(billing): review — changed from today: the original request and its stored data were checked
-  // before the payment was locked and the transition checked; here after (only which 400 comes first
-  // differs). Today: WithdrawalAPI.cpp:914-934.
-  const boxpp::ServiceResult<PspAnswer> paid = storage.write<PspAnswer>(
-    [&players, &settings, &integrations, &request, &uuid, &envelope](BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
-    {
-      const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatest(tx, uuid);
-      if (!latest.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*latest.error);
-      }
-
-      return approveLocked(
-        tx, players, settings, integrations, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
-    });
-
-  return paid;
-}
-
-boxpp::ServiceResult<PspAnswer>
-reject(const BillingStorage& storage, const BillingSettings& settings, const boxpp::Uuid& uuid, const std::string& envelope) noexcept
-{
-  const boxpp::ServiceResult<PaymentTransactionData> declined = storage.write<PaymentTransactionData>(
-    [&settings, &uuid, &envelope](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
-    {
-      const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatest(tx, uuid);
-      if (!latest.ok())
-      {
-        return latest;
-      }
-
-      if (const std::optional<boxpp::ServiceError> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
-      }
-
-      return recordDecline(tx, settings, *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
-    });
-
-  if (!declined.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*declined.error);
-  }
-
-  // TODO(account_service): today the reject e-mails the player (template WithdrawalDecline, the comment's
-  // text as `comment`); account_service must send it on the WithdrawalDeclinedByPrm row's event. Today:
-  // WithdrawalAPI.cpp:1233, 3017-3043.
-  return boxpp::ServiceResult<PspAnswer>::of(terminalAnswer());
-}
-
-boxpp::ServiceResult<PspAnswer>
-cancel(const BillingStorage& storage, const BillingSettings& settings, const boxpp::Uuid& uuid, const std::string& envelope) noexcept
-{
-  const boxpp::ServiceResult<PaymentTransactionData> cancelled = storage.write<PaymentTransactionData>(
-    [&settings, &uuid, &envelope](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
-    {
-      const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatest(tx, uuid);
-      if (!latest.ok())
-      {
-        return latest;
-      }
-
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
-
-      if (!original.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
-      }
-
-      if (!*original.value)
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-          badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
-
-      return cancelWithdrawal(tx,
-                              settings,
-                              (*original.value)->id(),
-                              billing_api::TransactionType::WithdrawalCancelledByPrm,
-                              billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
-                              envelope);
-    });
-
-  if (!cancelled.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*cancelled.error);
-  }
-
-  return boxpp::ServiceResult<PspAnswer>::of(terminalAnswer());
-}
-
-} // namespace
-
-} // namespace billing::withdrawals
 
 boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskReview& request) noexcept
 {
@@ -203,7 +49,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskR
 
   // The comment's manager stands in for an actor the body doesn't name.
   const std::optional<std::uint64_t> actorTgId = actorOfBody ? actorOfBody : *parsed.value ? (*parsed.value)->tg_manager_id() : std::nullopt;
-  const ReviewComment comment                  = *parsed.value ? **parsed.value : billing::withdrawals::noComment();
+  const ReviewComment comment                  = *parsed.value ? **parsed.value : noReviewComment();
   if (billing::withdrawals::reviewNeedsComment(action) && comment.text().empty())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
@@ -217,13 +63,158 @@ boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskR
   switch (action)
   {
     case billing_api::RiskManagerReviewAction::Approved:
-      return answered(billing::withdrawals::approve(storage(), players(), settings(), integrations(), request, envelope), as400Or502Or503);
+      return answered(approveReviewed(storage(), players(), settings(), integrations(), request, envelope), as400Or502Or503);
     case billing_api::RiskManagerReviewAction::Rejected:
-      return answered(billing::withdrawals::reject(storage(), settings(), request.withdrawal_request_uuid(), envelope), as400Or502Or503);
+      return answered(rejectReviewed(storage(), settings(), request.withdrawal_request_uuid(), envelope), as400Or502Or503);
     case billing_api::RiskManagerReviewAction::Cancelled:
-      return answered(billing::withdrawals::cancel(storage(), settings(), request.withdrawal_request_uuid(), envelope), as400Or502Or503);
+      return answered(cancelReviewed(storage(), settings(), request.withdrawal_request_uuid(), envelope), as400Or502Or503);
   }
 
   return boxpp::ServiceResult<PspAnswer>::ofError(
     as400Or502Or503(billing::badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action")));
+}
+
+PspAnswer BillingService::terminalReviewAnswer() noexcept
+{
+  // TODO(billing): today the body is {"terminal":true} itself; the endpoint's PspAnswer carries it
+  // as its `answer`. Today: WithdrawalAPI.cpp:1226, 1014.
+  return billing::expectValid(PspAnswerValidator::create(std::string(R"({"terminal":true})")), "PspAnswer");
+}
+
+ReviewComment BillingService::noReviewComment() noexcept
+{
+  return billing::expectValid(ReviewCommentValidator::create({
+                                .tg_manager_id = std::nullopt,
+                                .text          = std::string(),
+                                .canonical     = std::string(R"({"entries":[]})"),
+                              }),
+                              "ReviewComment");
+}
+
+boxpp::ServiceResult<PaymentTransactionData> BillingService::lockedLatestRow(billing::BillingTx& tx, const boxpp::Uuid& uuid) noexcept
+{
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
+  if (!latest.ok())
+  {
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
+  }
+
+  if (!*latest.value)
+  {
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
+      billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
+  }
+
+  return boxpp::ServiceResult<PaymentTransactionData>::of(**latest.value);
+}
+
+boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::BillingStorage& storage,
+                                                                const billing::PlayerDirectory& players,
+                                                                const BillingSettings& settings,
+                                                                const billing::PspIntegrations& integrations,
+                                                                const WithdrawalRiskReview& request,
+                                                                const std::string& envelope) noexcept
+{
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings, request.customer_ip()))
+  {
+    return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
+  }
+
+  const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
+
+  // TODO(billing): review — changed from today: the original request and its stored data were checked
+  // before the payment was locked and the transition checked; here after (only which 400 comes first
+  // differs). Today: WithdrawalAPI.cpp:914-934.
+  const boxpp::ServiceResult<PspAnswer> paid = storage.write<PspAnswer>(
+    [&players, &settings, &integrations, &request, &uuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+    {
+      const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatestRow(tx, uuid);
+      if (!latest.ok())
+      {
+        return boxpp::ServiceResult<PspAnswer>::ofError(*latest.error);
+      }
+
+      return approveLocked(
+        tx, players, settings, integrations, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
+    });
+
+  return paid;
+}
+
+boxpp::ServiceResult<PspAnswer> BillingService::rejectReviewed(const billing::BillingStorage& storage,
+                                                               const BillingSettings& settings,
+                                                               const boxpp::Uuid& uuid,
+                                                               const std::string& envelope) noexcept
+{
+  const boxpp::ServiceResult<PaymentTransactionData> declined = storage.write<PaymentTransactionData>(
+    [&settings, &uuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
+    {
+      const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatestRow(tx, uuid);
+      if (!latest.ok())
+      {
+        return latest;
+      }
+
+      if (const std::optional<boxpp::ServiceError> refused =
+            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+      {
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
+      }
+
+      return recordDecline(tx, settings, *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
+    });
+
+  if (!declined.ok())
+  {
+    return boxpp::ServiceResult<PspAnswer>::ofError(*declined.error);
+  }
+
+  // TODO(account_service): today the reject e-mails the player (template WithdrawalDecline, the comment's
+  // text as `comment`); account_service must send it on the WithdrawalDeclinedByPrm row's event. Today:
+  // WithdrawalAPI.cpp:1233, 3017-3043.
+  return boxpp::ServiceResult<PspAnswer>::of(terminalReviewAnswer());
+}
+
+boxpp::ServiceResult<PspAnswer> BillingService::cancelReviewed(const billing::BillingStorage& storage,
+                                                               const BillingSettings& settings,
+                                                               const boxpp::Uuid& uuid,
+                                                               const std::string& envelope) noexcept
+{
+  const boxpp::ServiceResult<PaymentTransactionData> cancelled = storage.write<PaymentTransactionData>(
+    [&settings, &uuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
+    {
+      const boxpp::ServiceResult<PaymentTransactionData> latest = lockedLatestRow(tx, uuid);
+      if (!latest.ok())
+      {
+        return latest;
+      }
+
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
+        tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+
+      if (!original.ok())
+      {
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
+      }
+
+      if (!*original.value)
+      {
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
+          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
+      }
+
+      return cancelWithdrawal(tx,
+                              settings,
+                              (*original.value)->id(),
+                              billing_api::TransactionType::WithdrawalCancelledByPrm,
+                              billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
+                              envelope);
+    });
+
+  if (!cancelled.ok())
+  {
+    return boxpp::ServiceResult<PspAnswer>::ofError(*cancelled.error);
+  }
+
+  return boxpp::ServiceResult<PspAnswer>::of(terminalReviewAnswer());
 }
