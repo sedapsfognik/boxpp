@@ -301,7 +301,7 @@ def base_class_name(spec: Dict) -> str:
 
 def generate_header(spec: Dict) -> str:
     """<Name>Base.hpp: the generated service class, the base of the one the team writes
-    (`class <Name> final : public <Name>Base`, src/<Name>.hpp): the declared resources and their
+    (`class <Name> final : public <Name>Base`, src/service/<Name>.hpp): the declared resources and their
     accessors, the service's own settings, the setup*Routes() that bind the handlers. onInit() and
     onShutdown() stay BaseService's pure virtuals, so only the written class can be built."""
     service_name = spec.get("name")
@@ -344,7 +344,7 @@ def generate_header(spec: Dict) -> str:
 #include <string>
 
 // What the spec generates for {service_name}: its resources, settings and routes. The team
-// writes `class {service_name} final : public {base}` (src/{service_name}.hpp), the one entry point to
+// writes `class {service_name} final : public {base}` (src/service/{service_name}.hpp), the one entry point to
 // the business logic, with onInit() and onShutdown(); main() (boxpp::runService) reads the settings
 // JSON into a {model} and constructs that one from it.
 class {base} : public boxpp::BaseService {{

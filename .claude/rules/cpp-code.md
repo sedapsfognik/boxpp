@@ -24,6 +24,9 @@ code the generators emit. They are decided; don't propose the alternatives again
   for `class Catalog`, `DataReader.hpp` for `class DataReader`. A set of functions is named after
   its subject: `CheckedArithmetic.hpp`, `CheckedAccess.hpp`. Folders are lower-case words
   (`adapters/json`, `templates/casino`). A test file is `<Subject>Test.cpp`.
+- A service's operation file, `src/service/<Operation>.cpp`, is named after its operation: it defines
+  one method of the service class and that operation's pure `static` members (`service-runtime.md`,
+  "Shape").
 - **An interface has no `I` prefix**, in its name or its file's: `DataReader`, `Model`,
   `HttpTransport`. That it is abstract is what its pure virtual functions say.
 - **Three extensions**: `.hpp` declares, `.cpp` defines, `.tpp` defines a template's members.

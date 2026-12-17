@@ -14,16 +14,43 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
 ## Shape (`examples/demo_service` is the reference)
 
 A service is three layers: the triggers (one handler file per endpoint), the business logic (one
-class the team writes) and the storage (one class, below).
+class the team writes) and the storage (one class, below). Each has its folder under `src/`, and the
+logic's pure code one more:
+
+| Folder | Holds |
+| --- | --- |
+| `src/service/` | `<Name>.hpp`, the one service header; `<Name>.cpp` (construction, `onInit()`, `onShutdown()`, what every operation shares); one `<Operation>.cpp` per method a trigger calls |
+| `src/triggers/` | one handler per endpoint (`Http*`, `Ws*`, `Rmq*`, `Tg*`, `Chron*`), each calling one service method |
+| `src/storage/` | the one door to the data (below) |
+| `src/logic/` | pure code several operations share: a domain's vocabulary, money arithmetic, the ledger's chart. No I/O |
+
+A service may add a folder for an integration it holds (billing's `src/psps/`, one per payment provider).
+
+**An operation is one file, the shell around pure functions** ("functional core, imperative shell", Gary
+Bernhardt; Mark Seemann's "impureim sandwich"). `src/service/<Operation>.cpp` holds the method a trigger
+calls and, below it, that operation's pure functions, so a reviewer reads the request, the storage and
+the calls to other services, and the decision, in one place:
+
+- The method is the shell: it takes the request apart, reads the storage, calls the services it needs,
+  hands what it got to the pure functions, writes what they decided and answers. It has few branches of
+  its own.
+- The pure functions are `static` members of the service class, declared in its header (so tests call
+  them, `LedgerService::planDepositApproved(request)`) and defined in the operation's file. Being static,
+  they can't reach `this`: they take values only (models, strong types, rows already read, another
+  service's answer, the time as a value) and return a value (a decision, rows to write, a journal entry).
+  Never the service, the storage, a client or a clock. Each is unit-tested as a black box.
+- An operation with no decision (a read that answers what the storage gave) has no pure function: a
+  forwarder adds nothing. One that decides more than once is several shell steps, each around its own
+  pure function; when the I/O is a loop, the pure function returns the plan and the shell carries it out.
 
 - The spec `name: <Name>` generates `<Name>Base : public boxpp::BaseService`
   (`<Name>Base.hpp` / `.cpp`): `using SettingsModel` (the settings model, below), `settings()`, a
   typed accessor per declared resource, the `setup*Routes()` functions and
   `using GeneratedBase = <Name>Base`. Its constructor is protected and takes the settings model, and
   it leaves `onInit()` / `onShutdown()` pure, so it is never constructed on its own.
-- The team writes `class <Name> final : public <Name>Base` (`src/<Name>.hpp`, its methods in
-  `src/<Name>.cpp` and, by area, `src/<Name><Area>.cpp`): the one entry point to the business
-  logic. It holds what the logic needs as members (its storage, its domain objects), built in its
+- The team writes `class <Name> final : public <Name>Base` (`src/service/<Name>.hpp`, its methods in
+  `src/service/<Name>.cpp` and one `src/service/<Operation>.cpp` per operation, above): the one entry
+  point to the business logic. It holds what the logic needs as members (its storage, its domain objects), built in its
   constructor, where `settings()` and every resource's settings are already
   there (a member keeps the base and takes a resource per call, since the connections exist only
   after `start()`); there is no member that is only valid after `onInit()`. It overrides `onInit()`
@@ -114,7 +141,7 @@ Every handler macro's first parameter is the service, `<Name>& service` (the wri
 written like the others; the handler is a plain function that calls one method of it and answers
 the result: no storage, no SQL, no logic in it.
 
-| Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
+| Transport | Handler macro (in `src/triggers/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
 | HTTP | `BOXPP_HTTP(S, S& service[, Model kind]…)`, up to four after the service, each written like a C++ parameter; kinds `request` (the request as received, first after the service), `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | `Result`, the endpoint's generated result: `Result::of(outcome)`, or one constructor per declared status (`Result::ok(…)`, `Result::notFound("…")`) |
 | WebSocket | `BOXPP_WS(S, S& service, Model body)` | `Result`, `boxpp::WsResult<T>` (`of(outcome)`, `makeError(msg, code)`) |
