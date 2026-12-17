@@ -1,5 +1,6 @@
 #pragma once
 
+#include "billing/players/PlayerDirectory.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
@@ -15,8 +16,6 @@
 
 #include <boxpp/service/ServiceResult.hpp>
 
-class BillingService;
-
 namespace billing::withdrawals
 {
 
@@ -29,7 +28,8 @@ namespace billing::withdrawals
 /// PayplaceCard card, the requisite match of the Payplace payouts, the provider's bounds, the mandatory
 /// remainder of bonus players, the low balance and the global limits, in today's order. `externalId` is
 /// the card or IBAN the payout goes to ("" when the caller has none: the legacy request and the hints).
-boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingService& billing,
+boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const PlayerDirectory& players,
+                                                                   const BillingSettings& settings,
                                                                    BillingTx& tx,
                                                                    const BillingPlayerProfile& profile,
                                                                    std::int64_t available,

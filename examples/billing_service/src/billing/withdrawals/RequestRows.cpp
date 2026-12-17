@@ -6,7 +6,7 @@
 #include "generated/cpp/enums/MoneyTypeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/payments/Rows.hpp"
-#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <boxpp/types/UuidGeneration.hpp>
 #include <spdlog/spdlog.h>
@@ -62,7 +62,8 @@ boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uu
 
 } // namespace
 
-boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingService& billing,
+boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingStorage& storage,
+                                                                const BillingSettings& settings,
                                                                 const billing_api::PlayerId& player,
                                                                 const MoneyConfig& moneyConfig,
                                                                 std::int64_t amount,
@@ -86,14 +87,15 @@ boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingSer
   }
 
   // WithdrawalRequestedByPlayerFail (reason 42) moves no money.
-  return billing.storage().write<PaymentTransactionData>(
-    [&billing, &row](BillingTx& tx)
+  return storage.write<PaymentTransactionData>(
+    [&settings, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.settings(), *row.value);
+      return payments::record(tx, settings, *row.value);
     });
 }
 
-boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService& billing,
+boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingStorage& storage,
+                                                           const BillingSettings& settings,
                                                            const boxpp::Uuid& uuid,
                                                            const billing_api::PlayerId& player,
                                                            const MoneyConfig& moneyConfig,
@@ -110,12 +112,12 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
-  return billing.storage().write<PaymentTransactionData>(
-    [&billing, &row, &notice](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
+  return storage.write<PaymentTransactionData>(
+    [&settings, &row, &notice](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       const boxpp::ServiceResult<PaymentTransactionData> requested =
         payments::record(tx,
-                         billing.settings(),
+                         settings,
                          *row.value,
                          [](const PaymentTransactionData& stored)
                          {
@@ -129,7 +131,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
 
       // TODO(billing): the notice goes with the request's row, so a request the ledger then refuses was
       // announced too (today the notice followed the balance move); the apps re-read the balances.
-      if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
+      if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, settings, *notice))
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(*noticed);
       }
@@ -138,12 +140,12 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingService&
     });
 }
 
-std::optional<boxpp::ServiceError> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept
+std::optional<boxpp::ServiceError> settleRequest(const BillingStorage& storage, const PaymentTransactionData& requested, std::int64_t available) noexcept
 {
   // The hold was delivered right after the request's row committed (an at-least-once posting, written with
   // the row by recordRequest); a hold the ledger refused then has closed the request already, in the
   // refusal's transaction (BillingService::onRefused: withdrawals/RefusedHold).
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = billing.storage().latestRow(requested.uuid());
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = storage.latestRow(requested.uuid());
   const bool refused = latest.ok() && *latest.value && (*latest.value)->type_id() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
   if (!refused)
   {
