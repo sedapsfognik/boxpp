@@ -129,6 +129,10 @@ public:
   /// How many withdrawals finished per real-money currency (pure; PD:1175-1193).
   static std::map<billing_api::Currency, std::uint64_t> finishedWithdrawalsByCurrency(const std::vector<PaymentTransactionData>& rows) noexcept;
   boxpp::ServiceResult<NetDeposit> netDeposit(const NetDepositQuery& query) noexcept;
+  /// The sum of a player's approved deposits and paid withdrawals in a money config, and the first and last of
+  /// their times, absent without any (NetDeposit.cpp; pure). TODO(billing): withdrawals are added, not
+  /// subtracted: the value is the volume, not the net (bug B24, GE:1300-1310); kept.
+  static NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept;
   boxpp::ServiceResult<TransactionView> transaction(const boxpp::Uuid& uuid) noexcept;
   boxpp::ServiceResult<TransactionPage> transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
   boxpp::ServiceResult<TransactionReport> formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
@@ -137,6 +141,11 @@ public:
   boxpp::ServiceResult<PaymentAccounts> paymentAccounts(const billing_api::PlayerId& player) noexcept;
   boxpp::ServiceResult<CardValidated> validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept;
   boxpp::ServiceResult<ExchangeRateAnswer> exchangeRate(const ExchangeRateQuery& query) noexcept;
+  /// Why a rate isn't asked for (ExchangeRate.cpp; pure): the same currency twice is a BadRequest.
+  static std::optional<boxpp::ServiceError> exchangeRefusal(const ExchangeRateQuery& query) noexcept;
+  /// The answer from the rate the exchange gave (ExchangeRate.cpp; pure): a rate that failed or isn't a rate is a
+  /// BadRequest naming both currencies.
+  static boxpp::ServiceResult<ExchangeRateAnswer> exchangeRateAnswerOf(const ExchangeRateQuery& query, const boxpp::ServiceResult<double>& rate) noexcept;
   boxpp::ServiceResult<GlobalLimits> globalLimits() noexcept;
   boxpp::ServiceResult<WithdrawalStarted> requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept;
   boxpp::ServiceResult<WithdrawalsStarted> requestWithdrawalLegacy(const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept;
@@ -148,8 +157,16 @@ public:
   boxpp::ServiceResult<void> approveDepositByPrm(const DepositApproveByPrm& approval) noexcept;
   boxpp::ServiceResult<DepositStarted> requestDepositByStaff(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
   boxpp::ServiceResult<PspRef> addPsp(const PspCreate& psp) noexcept;
+  /// Why a provider isn't added (AddPsp.cpp; pure): one with its id exists, a BadRequest.
+  static std::optional<boxpp::ServiceError> addPspRefusal(const PspCreate& psp, const std::optional<PspData>& existing) noexcept;
   boxpp::ServiceResult<PspRef> updatePsp(const PspUpdate& update) noexcept;
+  /// Why a provider isn't updated (UpdatePsp.cpp; pure): none, or none with a hints row, is a BadRequest ("no such
+  /// payment provider"); an archived one Internal.
+  static std::optional<boxpp::ServiceError> updatePspRefusal(const std::optional<PspData>& existing, const std::vector<PspHintsData>& hints) noexcept;
   boxpp::ServiceResult<PspsInfo> pspsInfo() noexcept;
+  /// Every provider the exposure rule applies to, one item per hints row, archived ones included (PspsInfo.cpp;
+  /// pure). `hintsByPsp` holds the hints rows of those providers.
+  static PspsInfo pspsInfoOf(const std::vector<PspData>& catalog, const std::map<billing_api::PspId, std::vector<PspHintsData>>& hintsByPsp) noexcept;
   boxpp::ServiceResult<void> setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept;
   boxpp::ServiceResult<PspAnswer> riskReview(const WithdrawalRiskReview& review) noexcept;
   boxpp::ServiceResult<PspAnswer> approveWithdrawal(const WithdrawalApprove& approval) noexcept;
@@ -194,6 +211,8 @@ private:
   static boxpp::ServiceError as404Or503(const boxpp::ServiceError& failure) noexcept;
   /// Every kind answers 503.
   static boxpp::ServiceError as503(const boxpp::ServiceError& failure) noexcept;
+  /// A provider's reference, the answer of AddPsp and UpdatePsp.
+  static PspRef pspRefOf(billing_api::PspId id) noexcept;
   /// Every kind answers 400.
   static boxpp::ServiceError as400(const boxpp::ServiceError& failure) noexcept;
 
