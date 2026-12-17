@@ -19,7 +19,7 @@ client; what billing books there, and its events, are at-least-once calls (boxpp
 - `protocol/spec/` — billing's spec; `clients/` holds the services billing calls as specs (each provider's
   API, account_service's, the exchange-rate API); the ledger's spec is imported at configure time
   (`cmake/BillingProtocol.cmake`).
-- `src/service/BillingService.hpp` (+ `BillingService*.cpp` by area) — the service class over the generated
+- `src/service/BillingService.hpp` (+ one `<Operation>.cpp` per method) — the service class over the generated
   `BillingServiceBase`: the one entry point to the business logic and the owner of everything billing works
   with (the storage, the ledger, account_service, the exchange rates, the providers' integrations), built
   in its constructor from the `BillingSettings` `main.cpp` (`boxpp::runService<BillingService>`) read (`settings: BillingSettings`, derived from the

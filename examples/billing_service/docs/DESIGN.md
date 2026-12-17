@@ -144,7 +144,7 @@ examples/billing_service/
     models/{requests,storage,core,psps/<p>}/   enums/   types/
     clients/<Provider>Api.yaml    one per provider
   src/
-    BillingService.hpp, BillingService*.cpp
+    service/BillingService.hpp, service/<Operation>.cpp
                                   the service class over the generated BillingServiceBase: the one
                                   entry point to the business logic, owner of everything below
     Http*.cpp, Chron*.cpp         one handler per endpoint (boxpp's rule): `BillingService& service`,

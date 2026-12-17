@@ -18,10 +18,8 @@
 // row the API can't show), the RabbitMQ events a ServiceResult<EntryPosted> (Unavailable is requeued, a
 // refusal nacked), the reconciliation a ServiceResult<void>.
 //
-// The methods are defined by area: LedgerService.cpp (lifetime, health, receipts),
-// LedgerServiceReads.cpp, LedgerServiceCasino.cpp, LedgerServicePoker.cpp,
-// LedgerServicePayments.cpp (deposits, withdrawals and their RabbitMQ events), LedgerServiceOther.cpp
-// (balances, tournaments, transfers, reversals), LedgerServiceReconcile.cpp (the chron job).
+// Each operation is defined in its own file, src/service/<Operation>.cpp, named after the method
+// (DepositApproved.cpp); LedgerService.cpp holds the lifetime and what the operations share (receipts).
 
 #include "generated/cpp/boxpp/StorageError.hpp"
 #include "generated/cpp/models/Account.hpp"
@@ -102,14 +100,14 @@ public:
   // borrowed per call, once start() connected them) and the engine, posting as "ledger_service".
   explicit LedgerService(const LedgerSettings& settings) noexcept;
 
-  // --- Batches (LedgerService.cpp) ---------------------------------------------------------------
+  // --- Batches -----------------------------------------------------------------------------------
 
   // What an empty item of a batch answers (boxpp::eachOf, which posts every item of a batch on its
   // own through the operation's method; the handler answers the list as 207 Multi-Status): refused as
   // Invalid.
   Receipt emptyItemAnswer() noexcept;
 
-  // --- Health and reads (LedgerService.cpp, LedgerServiceReads.cpp) ------------------------------
+  // --- Health and reads --------------------------------------------------------------------------
 
   // The service is up.
   boxpp::ServiceResult<HealthResponse> health() noexcept;
@@ -121,7 +119,7 @@ public:
   // NotFound when there is none.
   boxpp::ServiceResult<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
 
-  // --- Casino (LedgerServiceCasino.cpp) ----------------------------------------------------------
+  // --- Casino ------------------------------------------------------------------------------------
 
   Receipt casinoBetPlaced(const CasinoBetPlaced& request) noexcept;
   Receipt casinoBonusActivated(const CasinoBonusActivated& request) noexcept;
@@ -134,7 +132,7 @@ public:
   Receipt casinoRolledBack(const CasinoRolledBack& request) noexcept;
   Receipt casinoWinPaid(const CasinoWinPaid& request) noexcept;
 
-  // --- Poker (LedgerServicePoker.cpp) ------------------------------------------------------------
+  // --- Poker -------------------------------------------------------------------------------------
 
   Receipt pokerBoughtIn(const PokerBoughtIn& request) noexcept;
   Receipt pokerCashedOut(const PokerCashedOut& request) noexcept;
@@ -144,7 +142,7 @@ public:
   Receipt pokerWaitlistReserved(const PokerWaitlistReserved& request) noexcept;
   Receipt pokerWaitlistReturned(const PokerWaitlistReturned& request) noexcept;
 
-  // --- Payments (LedgerServicePayments.cpp) ------------------------------------------------------
+  // --- Payments ----------------------------------------------------------------------------------
 
   Receipt debtWrittenOff(const DebtWrittenOff& request) noexcept;
   Receipt depositApproved(const DepositApproved& request) noexcept;
@@ -162,7 +160,7 @@ public:
   boxpp::ServiceResult<EntryPosted> depositApprovedEvent(const DepositApproved& event) noexcept;
   boxpp::ServiceResult<EntryPosted> withdrawalPaidEvent(const WithdrawalPaid& event) noexcept;
 
-  // --- Everything else (LedgerServiceOther.cpp) -------------------------------------------------
+  // --- Everything else --------------------------------------------------------------------------
 
   Receipt balanceAdjusted(const BalanceAdjusted& request) noexcept;
   Receipt balanceOpened(const BalanceOpened& request) noexcept;
@@ -181,7 +179,7 @@ public:
   Receipt tournamentPrizeAwarded(const TournamentPrizeAwarded& request) noexcept;
   Receipt tournamentRefunded(const TournamentRefunded& request) noexcept;
 
-  // --- The chron job (LedgerServiceReconcile.cpp) ------------------------------------------------
+  // --- The chron job -----------------------------------------------------------------------------
 
   // Re-checks the ledger's invariants from each account's last verified checkpoint; a violation is
   // logged, never "fixed", and fails the run, as a database that can't be read does.
@@ -221,6 +219,8 @@ private:
   static std::string refusalText(const PostingOutcome& outcome) noexcept;
   // A storage failure in words, for a log line or an answer: "<type>: <message>".
   static std::string storageErrorText(const boxpp::StorageError& failure) noexcept;
+  // A stored row the API can't show, logged; the words of the answer.
+  static std::string logCorrupt(const std::string& what) noexcept;
 
   // The chart (src/logic/operations/chart/), checked against the database by onInit().
   std::shared_ptr<const ledger::Catalog> catalog_;

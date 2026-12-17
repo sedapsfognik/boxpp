@@ -16,10 +16,9 @@
 // method and answers the result (`return Result::of(service.requestDeposit(query->player_id(), *body));`).
 // The methods hand the request to billing's code (src/billing/: deposits/, withdrawals/, psps/, …), which
 // takes this service for what it needs, and answer a boxpp::ServiceResult whose failure kind is the status the
-// endpoint answers with today (answered(), below). They are defined by area: BillingService.cpp (the
-// members, the lifetime, health), BillingServiceDeposits.cpp, BillingServiceWithdrawals.cpp,
-// BillingServiceTransactions.cpp, BillingServiceCatalog.cpp, BillingServiceWebhooks.cpp,
-// BillingServiceJobs.cpp (the chron jobs).
+// endpoint answers with today (answered(), below). Each operation is defined in its own file,
+// src/service/<Operation>.cpp, named after the method (RequestDeposit.cpp); BillingService.cpp holds the
+// members, the lifetime and what the operations share.
 
 #include "billing/ledger/LedgerPort.hpp"
 #include "billing/ledger/LedgerVerdicts.hpp"
@@ -103,11 +102,9 @@ public:
   // --- The player's (public server) --------------------------------------------------------------
 
   boxpp::ServiceResult<BillingHealth> health() noexcept;
-  /// BillingServiceDeposits.cpp
   boxpp::ServiceResult<DepositStarted> requestDeposit(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
   boxpp::ServiceResult<CashierPsps> cashierPsps(const billing_api::PlayerId& player) noexcept;
   boxpp::ServiceResult<NetDeposit> netDeposit(const NetDepositQuery& query) noexcept;
-  /// BillingServiceTransactions.cpp
   boxpp::ServiceResult<TransactionView> transaction(const boxpp::Uuid& uuid) noexcept;
   boxpp::ServiceResult<TransactionPage> transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
   boxpp::ServiceResult<TransactionReport> formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
@@ -115,10 +112,8 @@ public:
   boxpp::ServiceResult<CardMasks> cardMasks(const billing_api::PlayerId& player) noexcept;
   boxpp::ServiceResult<PaymentAccounts> paymentAccounts(const billing_api::PlayerId& player) noexcept;
   boxpp::ServiceResult<CardValidated> validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept;
-  /// BillingServiceCatalog.cpp
   boxpp::ServiceResult<ExchangeRateAnswer> exchangeRate(const ExchangeRateQuery& query) noexcept;
   boxpp::ServiceResult<GlobalLimits> globalLimits() noexcept;
-  /// BillingServiceWithdrawals.cpp
   boxpp::ServiceResult<WithdrawalStarted> requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept;
   boxpp::ServiceResult<WithdrawalsStarted> requestWithdrawalLegacy(const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept;
   boxpp::ServiceResult<WithdrawalHints> withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept;
@@ -126,16 +121,12 @@ public:
 
   // --- Staff and services (admin server) ---------------------------------------------------------
 
-  /// BillingServiceDeposits.cpp
   boxpp::ServiceResult<void> approveDepositByPrm(const DepositApproveByPrm& approval) noexcept;
   boxpp::ServiceResult<DepositStarted> requestDepositByStaff(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
-  /// BillingServiceCatalog.cpp
   boxpp::ServiceResult<PspRef> addPsp(const PspCreate& psp) noexcept;
   boxpp::ServiceResult<PspRef> updatePsp(const PspUpdate& update) noexcept;
   boxpp::ServiceResult<PspsInfo> pspsInfo() noexcept;
-  /// BillingServiceTransactions.cpp
   boxpp::ServiceResult<void> setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept;
-  /// BillingServiceWithdrawals.cpp
   boxpp::ServiceResult<PspAnswer> riskReview(const WithdrawalRiskReview& review) noexcept;
   boxpp::ServiceResult<PspAnswer> approveWithdrawal(const WithdrawalApprove& approval) noexcept;
   boxpp::ServiceResult<PspAnswer> approveWithdrawalLegacy(const WithdrawalApprove& approval) noexcept;
@@ -144,12 +135,12 @@ public:
 
   // --- The providers' webhooks (callbacks server; Test's and Internal's on admin) ----------------
 
-  /// BillingServiceWebhooks.cpp: the integration of `psp` receives the request as received (its signature
+  /// The integration of `psp` receives the request as received (its signature
   /// first, then the webhook). No integration for `psp` is a bug in the handler (503).
   boxpp::ServiceResult<void> depositWebhook(billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept;
   boxpp::ServiceResult<void> withdrawalWebhook(billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept;
 
-  // --- The chron jobs and the at-least-once calls (BillingServiceJobs.cpp) ------------------------
+  // --- The chron jobs and the at-least-once calls -------------------------------------------------
 
   /// chron/payplace_preauth: Payplace's card holds.
   boxpp::ServiceResult<void> payplacePreauth() noexcept;

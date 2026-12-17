@@ -1639,8 +1639,8 @@ private:
 };
 ```
 
-- Its methods may be defined in several `.cpp` files by area (`DemoService.cpp`,
-  `DemoServiceNotes.cpp`, …); the header is one.
+- Each method is defined in its own file, `src/service/<Operation>.cpp` (`CreateNote.cpp`), with the
+  operation's pure functions beside it; the header is one.
 - `main()` is boxpp's: `int main(int argc, char** argv) { return boxpp::runService<DemoService>(argc, argv); }`
   (`<boxpp/service/RunService.hpp>`). `demo_service <settings.json>` reads the settings JSON into the
   service's settings model, initialises libcurl, constructs `DemoService` from the model and calls

@@ -5,7 +5,7 @@
 # tree as examples/demo_service):
 #   cmake -S examples/ledger_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 #
-#   src/               the include root (src/README.md): service/ (LedgerService*.cpp, reconcile/),
+#   src/               the include root (src/README.md): service/ (LedgerService, one <Operation>.cpp each, reconcile/),
 #                      triggers/ (one handler per endpoint), storage/ (engine/, PostgreSQL), logic/ (core/,
 #                      operations/)
 #   tests/             the ledger's tests (ledger_tests), their helpers in tests/support/
@@ -92,7 +92,7 @@ boxpp_generate_sql_tables(
 # =============================================================================
 # The service
 # =============================================================================
-# The handlers (src/triggers/<Endpoint>.cpp) and the service class they call (src/service/LedgerService*.cpp)
+# The handlers (src/triggers/<Endpoint>.cpp) and the service class they call (src/service/*.cpp)
 file(GLOB LEDGER_SERVICE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/triggers/*.cpp ${SERVICE_SRC_DIR}/service/*.cpp)
 add_library(ledger_service_endpoints OBJECT ${LEDGER_SERVICE_SOURCES})
 # src/ is the include root: #include "service/LedgerService.hpp", "storage/engine/Ledger.hpp"

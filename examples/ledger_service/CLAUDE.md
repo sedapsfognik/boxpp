@@ -7,7 +7,7 @@ is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeader
 point to the business logic: it holds the engine as members (built in its constructor from the `LedgerSettings` `main()` read — `boxpp::runService<LedgerService>`:
 the settings JSON is that one model, flat, its resources' keys `<name>_<kind>` from the generated `LedgerServiceSettingsBase`;
 `onInit()` only checks the chart against the database; no globals), has
-one method per operation (defined by area in `src/service/LedgerService<Area>.cpp`) and turns outcomes into
+one method per operation (each in its own `src/service/<Operation>.cpp`) and turns outcomes into
 Receipts and `boxpp::ServiceResult`s. The code is under `src/` (`src/README.md`): `service/`, `triggers/`, `storage/` (the engine among it) and `logic/`; its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
