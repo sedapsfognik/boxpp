@@ -68,7 +68,9 @@
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
 #include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
+#include "generated/cpp/models/storage/KycCardData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
+#include "generated/cpp/models/storage/PlayerPaymentMethodData.hpp"
 #include "generated/cpp/models/storage/PspData.hpp"
 #include "generated/cpp/models/storage/PspHintsData.hpp"
 #include "generated/cpp/service/BillingService/BillingServiceBase.hpp"
@@ -77,10 +79,12 @@
 #include "psps/PspIntegration.hpp"
 #include "storage/BillingStorage.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <boxpp/service/ServiceResult.hpp>
@@ -138,8 +142,25 @@ public:
   boxpp::ServiceResult<TransactionReport> formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
   boxpp::ServiceResult<ReceiptRef> receiptId(const boxpp::Uuid& uuid) noexcept;
   boxpp::ServiceResult<CardMasks> cardMasks(const billing_api::PlayerId& player) noexcept;
+  /// The player's KYC card masks, the one of their latest approved deposit (the first of
+  /// `approvedNewestFirst`) first (CardMasks.cpp; pure).
+  static CardMasks cardMasksOf(const std::vector<KycCardData>& cards, const std::vector<PaymentTransactionData>& approvedNewestFirst) noexcept;
   boxpp::ServiceResult<PaymentAccounts> paymentAccounts(const billing_api::PlayerId& player) noexcept;
+  /// The saved methods as the player sees them (PaymentAccounts.cpp; pure; PPM:223-246, DA:1009-1040): those with
+  /// an account, oldest first; PayplaceIban's under `ibans`, masked (it stores the full IBAN), every other
+  /// provider's under `cards` as stored.
+  static PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& methods) noexcept;
   boxpp::ServiceResult<CardValidated> validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept;
+  /// A 16-digit card number's mask, first 6 + "+" + last 4; std::nullopt for any other card number
+  /// (ValidateCard.cpp; pure; DA:911-922).
+  static std::optional<std::string> cardMaskOf(const std::string& cardNumber) noexcept;
+  /// Why a card isn't validated (ValidateCard.cpp; pure): another provider than GumBallPay, or a card number
+  /// without a mask, a BadRequest with the DepositErrorCode.
+  static std::optional<boxpp::ServiceError> cardValidationRefusal(const CardValidation& validation) noexcept;
+  /// When the card was verified: the oldest KYC card with its mask, else `now`, in microseconds since the epoch
+  /// as today (ValidateCard.cpp; pure).
+  static CardValidated
+  cardValidatedOf(const CardValidation& validation, const std::vector<KycCardData>& cardsOldestFirst, std::chrono::system_clock::time_point now) noexcept;
   boxpp::ServiceResult<ExchangeRateAnswer> exchangeRate(const ExchangeRateQuery& query) noexcept;
   /// Why a rate isn't asked for (ExchangeRate.cpp; pure): the same currency twice is a BadRequest.
   static std::optional<boxpp::ServiceError> exchangeRefusal(const ExchangeRateQuery& query) noexcept;
