@@ -43,7 +43,7 @@ StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const st
     const NewOutboxCallData& call          = calls.at(index);
     const bool held                        = heldBack.at(index);
     const std::int64_t id                  = nextId_++;
-    const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
+    const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create({
       id,
       call.client(),
       call.endpoint(),
@@ -52,6 +52,7 @@ StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const st
       0,
       std::nullopt,
     });
+
     if (!row.model)
     {
       return StorageResult<std::vector<Written>>::ofError(StorageErrorType::Corrupt, row.error.value_or("refused"));
@@ -182,7 +183,7 @@ std::uint32_t MemoryOutboxStore::rollbacks() const noexcept
 
 OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std::uint32_t attempts, const std::optional<std::string>& error) noexcept
 {
-  const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
+  const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create({
     call.id(),
     call.client(),
     call.endpoint(),
@@ -190,6 +191,7 @@ OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std:
     call.ordering_key(),
     attempts,
     error,
+
   });
   return row.model ? *row.model : call;
 }

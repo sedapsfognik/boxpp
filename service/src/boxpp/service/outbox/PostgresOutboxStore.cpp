@@ -86,7 +86,7 @@ StorageResult<OutboxCallData> callFrom(const std::vector<std::optional<std::stri
     return StorageResult<OutboxCallData>::ofError(StorageErrorType::Corrupt, database + ": a boxpp_outbox row breaks its columns");
   }
 
-  const CreateResult<OutboxCallData> call = OutboxCallDataValidator::create(OutboxCallData::Fields{
+  const CreateResult<OutboxCallData> call = OutboxCallDataValidator::create({
     .id           = *idNumber,
     .client       = *client,
     .endpoint     = *endpoint,
@@ -95,6 +95,7 @@ StorageResult<OutboxCallData> callFrom(const std::vector<std::optional<std::stri
     .attempts     = *attemptsNumber,
     .last_error   = columnAt(row, 6),
   });
+
   if (!call.model)
   {
     return StorageResult<OutboxCallData>::ofError(StorageErrorType::Corrupt,
@@ -192,6 +193,7 @@ StorageResult<std::vector<OutboxStore::Written>> PostgresOutboxStore::add(const 
             {
               return left.call.id() < right.call.id();
             });
+
   return StorageResult<std::vector<Written>>::of(std::move(written));
 }
 
@@ -231,6 +233,7 @@ StorageResult<std::vector<OutboxCallData>> PostgresOutboxStore::claimDue(const s
             {
               return left.id() < right.id();
             });
+
   return StorageResult<std::vector<OutboxCallData>>::of(std::move(calls));
 }
 

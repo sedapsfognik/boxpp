@@ -13,10 +13,11 @@ namespace boxpp
 
 StorageError storageError(const StorageErrorType type, const std::string& message) noexcept
 {
-  const CreateResult<StorageError> made = StorageErrorValidator::create(StorageError::Fields{
+  const CreateResult<StorageError> made = StorageErrorValidator::create({
     .type    = type,
     .message = message.empty() ? std::string("storage failure") : message,
   });
+
   if (!made.model)
   {
     // StorageError's fields have no constraints: every type and message is valid.

@@ -17,10 +17,11 @@ namespace
 
 Delivery deliveryOfType(const DeliveryType type, const std::optional<std::string>& reason) noexcept
 {
-  const CreateResult<Delivery> made = DeliveryValidator::create(Delivery::Fields{
+  const CreateResult<Delivery> made = DeliveryValidator::create({
     .type   = type,
     .reason = reason,
   });
+
   if (!made.model)
   {
     // Delivery's fields have no constraints: every type and reason is valid.

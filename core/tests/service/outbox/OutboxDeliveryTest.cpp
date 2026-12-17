@@ -29,7 +29,7 @@ OutboxSettings settings() noexcept
 {
   // interval, batch, first_backoff, max_backoff, loud_after, lock_timeout, lease
   const boxpp::CreateResult<OutboxSettings> made =
-    OutboxSettingsValidator::create(OutboxSettings::Fields{milliseconds(1000), 10, milliseconds(100), milliseconds(1000), 3, milliseconds(2000), kLease});
+    OutboxSettingsValidator::create({milliseconds(1000), 10, milliseconds(100), milliseconds(1000), 3, milliseconds(2000), kLease});
   EXPECT_TRUE(made.model);
   return *made.model;
 }
@@ -42,7 +42,7 @@ writtenTogether(boxpp::test::MemoryOutboxStore& store, const std::string& client
   for (const std::optional<std::string>& key : keys)
   {
     const boxpp::CreateResult<boxpp::NewOutboxCallData> call =
-      boxpp::NewOutboxCallDataValidator::create(boxpp::NewOutboxCallData::Fields{client, "httpAdminPostDepositApprove", "{\"body\":[]}", key});
+      boxpp::NewOutboxCallDataValidator::create({client, "httpAdminPostDepositApprove", "{\"body\":[]}", key});
     EXPECT_TRUE(call.model);
     calls.push_back(*call.model);
   }

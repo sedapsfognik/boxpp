@@ -23,12 +23,13 @@ std::optional<ServiceError> RmqAtLeastOnce::publish(const std::string& exchange,
     {"routing_key", routingKey},
     {"message", message},
   };
-  const CreateResult<NewOutboxCallData> call = NewOutboxCallDataValidator::create(NewOutboxCallData::Fields{
+  const CreateResult<NewOutboxCallData> call = NewOutboxCallDataValidator::create({
     .client       = clientOf(connection_),
     .endpoint     = "publish",
     .request      = request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
     .ordering_key = orderingKey_,
   });
+
   if (!call.model)
   {
     return internal("a publish on " + connection_ + " isn't a call: " + call.error.value_or("refused"));
