@@ -59,15 +59,16 @@ variable "database_version" {
   default = "18"
 }
 
-# Pods connect directly (PgBouncer on the database's own node slowed the ledger fourfold): every pod's
-# instance_pool_size connections count against the plan's ~97 (4 GiB), during a rollout too: 3 pods
-# (the HPA's max) + the one a rolling update adds, x 22, + the chron pod's 4 = 92. At 28 a rollout's new pod
-# was refused ("remaining connection slots are reserved") until an old one stopped.
-# A connection stays taken while the request delivers its at-least-once calls after the commit.
+# Pods connect directly (PgBouncer on the database's own node slowed the ledger fourfold). Each pod's pool is
+# sized for the database, not for its threads (the usual rule: about 2 x the database's cores of active
+# connections): billing's requests hold a connection only for their statements, never while the outbox sends
+# (docs/proposals/OUTBOX.md), so a request waits in billing for one rather than in PostgreSQL for a lock. At
+# 22 a pod (66 for 3 pods, against 2 vCPUs) up to 44 sessions queued on LWLock:BufferContent at 70 flows/s, and
+# a rollout's new pod was refused ("remaining connection slots are reserved").
 variable "instance_pool_size" {
   description = "Each billing pod's database connections"
   type        = number
-  default     = 22
+  default     = 4
 }
 
 module "environment_state" {
@@ -96,6 +97,8 @@ module "postgres" {
   client_pool_size      = var.instance_pool_size
   connect_through_pool  = false
   engine_version        = var.database_version
+  # boxpp_outbox is a queue table: autovacuum looks every 10 s, not every minute.
+  autovacuum_naptime = 10
 }
 
 output "cluster_name" {

@@ -80,17 +80,39 @@ Outbox::Outbox(BaseService& service,
                                      });
 }
 
-void Outbox::deliverAfterCommit(SqlTransaction& sql, const std::vector<std::int64_t>& ids) const noexcept
+StorageResult<std::vector<OutboxStore::Written>> Outbox::write(SqlTransaction& sql, const std::vector<NewOutboxCallData>& calls) const noexcept
 {
   PostgresOutboxStore store(sql);
-  const OutboxDelivery::RefusalHook onRefused = refusalHookIn(sql);
-  for (const std::int64_t id : ids)
-  {
-    delivery_.deliver(store, id, onRefused);
-  }
+  return store.add(calls, delivery_.settings().lease());
+}
+
+void Outbox::deliverAfterCommit(SqlTransaction& sql, const std::vector<OutboxCallData>& calls) const noexcept
+{
+  sql.release();
+  deliverCalls(calls);
 }
 
 ServiceResult<std::uint32_t> Outbox::deliverDue() const noexcept
+{
+  std::uint32_t delivered = 0;
+  while (true)
+  {
+    const ServiceResult<std::uint32_t> run = deliverDueOnce();
+    if (!run.ok() || !run.value)
+    {
+      return delivered > 0 ? ServiceResult<std::uint32_t>::of(delivered) : run;
+    }
+
+    if (*run.value == 0)
+    {
+      return ServiceResult<std::uint32_t>::of(delivered);
+    }
+
+    delivered += *run.value;
+  }
+}
+
+ServiceResult<std::uint32_t> Outbox::deliverDueOnce() const noexcept
 {
   StorageResult<PostgresConnectionGuard> lent = lentConnection(database_, lend_);
   if (!lent.value)
@@ -98,9 +120,61 @@ ServiceResult<std::uint32_t> Outbox::deliverDue() const noexcept
     return ServiceResult<std::uint32_t>::ofError(asServiceError(errorOf(lent)));
   }
 
-  SqlTransaction sql(std::move(*lent.value), database_, *this);
+  SqlTransaction sql(std::move(*lent.value), database_);
   PostgresOutboxStore store(sql);
-  return delivery_.deliverDue(store, refusalHookIn(sql));
+  const StorageResult<std::vector<OutboxCallData>> claimed = delivery_.claimDue(store);
+  const std::vector<OutboxCallData>* const calls           = valueOf(claimed);
+  if (!calls)
+  {
+    return ServiceResult<std::uint32_t>::ofError(asServiceError(errorOf(claimed)));
+  }
+
+  sql.release();
+  return ServiceResult<std::uint32_t>::of(deliverCalls(*calls));
+}
+
+std::uint32_t Outbox::deliverCalls(const std::vector<OutboxCallData>& calls) const noexcept
+{
+  if (calls.empty())
+  {
+    return 0;
+  }
+
+  // No connection is held while the calls are sent: the next one is borrowed for their verdicts.
+  const std::vector<OutboxDelivery::Attempt> attempts = delivery_.send(calls);
+  const std::vector<OutboxDelivery::Attempt> refusals = recordVerdicts(attempts);
+
+  // Each refusal in a transaction of its own, begun with the outbox: the service's onRefused may write
+  // calls, which its commit delivers.
+  for (const OutboxDelivery::Attempt& refusal : refusals)
+  {
+    StorageResult<PostgresConnectionGuard> lent = lentConnection(database_, lend_);
+    if (!lent.value)
+    {
+      spdlog::error("[outbox] call {}'s refusal wasn't recorded (sent again after its lease): {}", refusal.call.id(), errorOf(lent).message());
+      continue;
+    }
+
+    SqlTransaction sql(std::move(*lent.value), database_, *this);
+    PostgresOutboxStore store(sql);
+    delivery_.recordRefusal(store, refusal, refusalHookIn(sql));
+  }
+
+  return OutboxDelivery::deliveredIn(attempts);
+}
+
+std::vector<OutboxDelivery::Attempt> Outbox::recordVerdicts(const std::vector<OutboxDelivery::Attempt>& attempts) const noexcept
+{
+  StorageResult<PostgresConnectionGuard> lent = lentConnection(database_, lend_);
+  if (!lent.value)
+  {
+    spdlog::error("[outbox] the verdicts of {} call(s) weren't recorded (sent again after their lease): {}", attempts.size(), errorOf(lent).message());
+    return {};
+  }
+
+  SqlTransaction sql(std::move(*lent.value), database_);
+  PostgresOutboxStore store(sql);
+  return delivery_.recordVerdicts(store, attempts);
 }
 
 OutboxDelivery::RefusalHook Outbox::refusalHookIn(SqlTransaction& sql) const noexcept

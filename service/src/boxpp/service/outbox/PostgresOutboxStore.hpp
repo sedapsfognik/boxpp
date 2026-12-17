@@ -28,10 +28,10 @@ public:
   StorageResult<void> commit() noexcept override;
   void rollback() noexcept override;
 
-  StorageResult<std::int64_t> add(const NewOutboxCallData& call) noexcept override;
-  StorageResult<std::vector<std::int64_t>> dueCalls(std::uint32_t limit) noexcept override;
-  StorageResult<std::optional<OutboxCallData>> lockDeliverable(std::int64_t id) noexcept override;
-  StorageResult<void> markDelivered(std::int64_t id) noexcept override;
+  StorageResult<std::vector<Written>> add(const std::vector<NewOutboxCallData>& calls, std::chrono::milliseconds lease) noexcept override;
+  StorageResult<std::vector<OutboxCallData>> claimDue(std::uint32_t limit, std::chrono::milliseconds lease) noexcept override;
+  StorageResult<void> removeDelivered(const std::vector<std::int64_t>& ids) noexcept override;
+  StorageResult<void> markDue(const std::vector<std::int64_t>& ids) noexcept override;
   StorageResult<void> markRefused(std::int64_t id, const std::string& reason) noexcept override;
   StorageResult<void> markRetry(std::int64_t id, const std::string& error, std::chrono::milliseconds after) noexcept override;
 
@@ -43,7 +43,7 @@ private:
   /// as guardedPostgres names one, by its SQLSTATE: a broken connection or a lock timeout Unavailable, a
   /// deadlock or a serialization failure Retryable, a unique violation Duplicate, any other Rejected.
   StorageResult<std::vector<Row>> query(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept;
-  /// The same for a statement whose rows aren't read (an UPDATE).
+  /// The same for a statement whose rows aren't read (an UPDATE, a DELETE).
   StorageResult<void> execute(const std::string& statement, const std::vector<std::optional<std::string>>& parameters) noexcept;
 
   SqlTransaction& sql_;

@@ -2255,7 +2255,8 @@ tx.atLeastOnce(eventsRmq()).publish(exchange, routingKey, message);
 - **Delivery**: the service builds one `boxpp::Outbox` in its constructor (where its calls are, its
   `OutboxSettings`, a `<Service><Server>Sender` per client it calls at least once; RabbitMQ needs none),
   and its storage begins every transaction with it. A commit delivers what the transaction wrote, on the
-  request's thread; boxpp's own retry job (no `chron/` key; every `interval`, `batch` at a time, oldest
+  request's thread, with no connection held while it sends (a written call is its writer's for `lease`);
+  boxpp's own retry job, a polling relay (no `chron/` key; every `interval`, `batch` at a time, oldest
   first, `FOR UPDATE SKIP LOCKED`, a backoff doubling up to `max_backoff`) sends again what that didn't.
   A call never gives up on its own; past `loud_after` attempts each retry is logged as an error.
 - **Verdicts**: a 2xx is delivered; no answer, a 5xx, a 401/403 (a key being rotated), a 408 or a 429

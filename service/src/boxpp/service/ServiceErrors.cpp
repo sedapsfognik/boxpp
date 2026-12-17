@@ -15,11 +15,12 @@ namespace boxpp
 
 ServiceError serviceError(const ServiceErrorType type, const std::string& message, const std::optional<std::string>& code) noexcept
 {
-  const CreateResult<ServiceError> made = ServiceErrorValidator::create(ServiceError::Fields{
+  const CreateResult<ServiceError> made = ServiceErrorValidator::create({
     .type    = type,
     .code    = code,
     .message = message,
   });
+
   if (!made.model)
   {
     // ServiceError's fields have no constraints: every type, message and code is valid.

@@ -44,3 +44,13 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - Run `boxpp-tidy` in CI
 - A unit test for `debug_data` (its key was renamed silently once)
 - Split the heavy sqlpp11 test files (8–17 s each)
+- One shared RabbitMQ per environment (the usual bus): today the k8s `service-environment`
+  module makes a broker per `rabbitmq:` name a spec declares, in the service's namespace (the
+  ledger's `payments`, billing's `events`), so services can't reach each other's exchanges
+  without connecting to another service's broker. Instead: one broker in the environment stack,
+  each service owning its exchanges (`ledger.events`, `billing.events`), maybe a vhost per
+  service; the specs stay as they are (they name a connection, not a broker)
+- Flaky ledger test `PostgresLedgerTest.ConcurrentTransfersConserveMoneyUnderDeadlocks`
+  (`examples/ledger_service/tests/PostgresTest.cpp:397`, `gaveUp == 0`): on a busy CI runner some
+  transfers run out of deadlock retries (12 gave up in the ledger image build for 7d8cc722, Dec 16;
+  the rerun passed), which fails the image build

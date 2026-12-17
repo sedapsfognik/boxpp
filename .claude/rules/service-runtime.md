@@ -268,14 +268,24 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   client it calls at least once; every RabbitMQ connection has its `RmqOutboxSender` already), and its
   storage begins every transaction with it (`SqlTransaction(guard, database, outbox)`). Writing a call on a
   transaction without it is `boxpp::fatal`.
-- **Delivery is a commit hook**: `SqlTransaction::commit()` delivers the calls the transaction wrote,
-  right after COMMIT, on the request's thread and connection, one transaction per call
-  (`Outbox::deliverAfterCommit`). The retry job is boxpp's own (`boxpp_outbox` on the chron scheduler,
-  registered by the Outbox's constructor; so `base.chron_enabled` governs it too): due calls, oldest
-  first, `FOR UPDATE SKIP LOCKED`, one ordering key's calls in order, the backoff doubling up to
-  `max_backoff`. A call never gives up on its own; past `loud_after` attempts each retry logs an error.
-  `OutboxDelivery` holds that logic over an `OutboxStore` (tested in memory), a storage like any other:
-  every call answers a `StorageResult` (a failed statement by its SQLSTATE, `postgresErrorType`, the faults `guardedPostgres` gives).
+- **Delivery is the standard transactional outbox: dispatch after the commit, a polling relay for the
+  rest**, holding no connection while it sends. A transaction's calls are written in one multi-row INSERT just
+  before its COMMIT (`SqlTransaction::commit`, `Outbox::write`), each its writer's for `OutboxSettings.lease`
+  (a call written behind a pending one of its ordering key, from another transaction, is due now and left to
+  the relay).
+  `SqlTransaction::commit()` gives its connection back (`SqlTransaction::release`: nothing runs on that
+  SqlTransaction after a commit that delivered calls) and sends the calls it holds in memory, right after
+  COMMIT, on the request's thread (`Outbox::deliverAfterCommit`): no claim, no read. The verdicts go on a
+  borrowed connection, one statement each: a delivered call is removed (DELETE by id), a refusal is its own
+  transaction with `onRefused`. Never hold a transaction or a connection across a send: that is what
+  exhausted billing's pool. The relay is boxpp's retry job (`boxpp_outbox` on the chron scheduler,
+  registered by the Outbox's constructor; so `base.chron_enabled` governs it too): one statement claims the
+  due calls, oldest first, `FOR UPDATE SKIP LOCKED`, only the oldest pending call of each key, a lease ahead;
+  then the same send and record, again while a claim delivers some. A key's calls go in order (a batch stops
+  a key at its first undelivered call), the backoff doubling up to `max_backoff`. A call never gives up on its
+  own; past `loud_after` attempts each retry logs an error. `OutboxDelivery` holds that logic over an
+  `OutboxStore` (tested in memory), a storage like any other: every call answers a `StorageResult` (a failed
+  statement by its SQLSTATE, `postgresErrorType`, the faults `guardedPostgres` gives).
 - **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
   none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
   `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,

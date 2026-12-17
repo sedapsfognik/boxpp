@@ -5,7 +5,6 @@
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/Outbox.hpp>
-#include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/rmq/RmqClient.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -50,17 +49,36 @@ StorageResult<void> SqlTransaction::begin(const std::chrono::milliseconds lockTi
 
 StorageResult<void> SqlTransaction::commit() noexcept
 {
+  // The at-least-once calls, in one statement before COMMIT: they commit with the business rows or not at all.
+  const std::vector<NewOutboxCallData> calls = std::exchange(toWrite_, {});
+  const StorageResult<std::vector<OutboxStore::Written>> written =
+    outbox_ && !calls.empty() ? outbox_->write(*this, calls) : StorageResult<std::vector<OutboxStore::Written>>::of({});
+  const std::vector<OutboxStore::Written>* const stored = valueOf(written);
+  if (!stored)
+  {
+    rollback();
+    return StorageResult<void>::ofError(errorOf(written));
+  }
+
   if (const StorageResult<void> committed = execute("COMMIT"); !committed.ok())
   {
     rollback();
     return committed;
   }
 
-  open_                                   = false;
-  const std::vector<std::int64_t> written = std::exchange(written_, {});
-  if (outbox_ && !written.empty())
+  open_ = false;
+  std::vector<OutboxCallData> due;
+  for (const OutboxStore::Written& call : *stored)
   {
-    outbox_->deliverAfterCommit(*this, written);
+    if (!call.held)
+    {
+      due.push_back(call.call);
+    }
+  }
+
+  if (outbox_ && !due.empty())
+  {
+    outbox_->deliverAfterCommit(*this, due);
   }
 
   return StorageResult<void>::of();
@@ -69,7 +87,7 @@ StorageResult<void> SqlTransaction::commit() noexcept
 void SqlTransaction::rollback() noexcept
 {
   open_ = false;
-  written_.clear();
+  toWrite_.clear();
   execute("ROLLBACK");
 }
 
@@ -86,14 +104,7 @@ std::optional<ServiceError> SqlTransaction::writeCall(const NewOutboxCallData& c
           ")");
   }
 
-  const StorageResult<std::int64_t> written = PostgresOutboxStore(*this).add(call);
-  const std::int64_t* const id              = valueOf(written);
-  if (!id)
-  {
-    return asServiceError(errorOf(written));
-  }
-
-  written_.push_back(*id);
+  toWrite_.push_back(call);
   return std::nullopt;
 }
 
@@ -114,7 +125,22 @@ StorageResult<void> SqlTransaction::guarded(const std::function<StorageResult<vo
 
 sqlpp::postgresql::connection& SqlTransaction::connection() noexcept
 {
-  return *guard_;
+  if (!guard_)
+  {
+    fatal(database_ + ": a statement after the connection went back to its pool (SqlTransaction::release)");
+  }
+
+  return **guard_;
+}
+
+void SqlTransaction::release() noexcept
+{
+  if (open_)
+  {
+    fatal(database_ + ": the connection of an open transaction given back (SqlTransaction::release)");
+  }
+
+  guard_.reset();
 }
 
 const std::string& SqlTransaction::database() const noexcept

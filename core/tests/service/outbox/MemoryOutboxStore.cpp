@@ -27,64 +27,87 @@ void MemoryOutboxStore::rollback() noexcept
   ++rollbacks_;
 }
 
-StorageResult<std::int64_t> MemoryOutboxStore::add(const NewOutboxCallData& call) noexcept
+StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const std::vector<NewOutboxCallData>& calls,
+                                                                        const std::chrono::milliseconds lease) noexcept
 {
-  const std::int64_t id                  = nextId_++;
-  const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
-    id,
-    call.client(),
-    call.endpoint(),
-    call.request(),
-    call.ordering_key(),
-    0,
-    std::nullopt,
-  });
-  if (!row.model)
+  // What the statement sees: the calls stored before it, not its own.
+  std::vector<bool> heldBack;
+  for (const NewOutboxCallData& call : calls)
   {
-    return StorageResult<std::int64_t>::ofError(StorageErrorType::Corrupt, row.error.value_or("refused"));
+    heldBack.push_back(call.ordering_key() && pendingOf(*call.ordering_key()));
   }
 
-  calls_.insert_or_assign(id, *row.model);
-  statuses_.insert_or_assign(id, OutboxStatus::Pending);
-  due_.insert_or_assign(id, now_);
-  return StorageResult<std::int64_t>::of(id);
+  std::vector<Written> written;
+  for (std::uint64_t index = 0; index < calls.size(); ++index)
+  {
+    const NewOutboxCallData& call          = calls.at(index);
+    const bool held                        = heldBack.at(index);
+    const std::int64_t id                  = nextId_++;
+    const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create({
+      id,
+      call.client(),
+      call.endpoint(),
+      call.request(),
+      call.ordering_key(),
+      0,
+      std::nullopt,
+    });
+
+    if (!row.model)
+    {
+      return StorageResult<std::vector<Written>>::ofError(StorageErrorType::Corrupt, row.error.value_or("refused"));
+    }
+
+    calls_.insert_or_assign(id, *row.model);
+    statuses_.insert_or_assign(id, OutboxStatus::Pending);
+    due_.insert_or_assign(id, held ? now_ : now_ + lease);
+    written.push_back(Written{*row.model, held});
+  }
+
+  return StorageResult<std::vector<Written>>::of(std::move(written));
 }
 
-StorageResult<std::vector<std::int64_t>> MemoryOutboxStore::dueCalls(const std::uint32_t limit) noexcept
+StorageResult<std::vector<OutboxCallData>> MemoryOutboxStore::claimDue(const std::uint32_t limit, const std::chrono::milliseconds lease) noexcept
 {
-  std::vector<std::int64_t> ids;
+  std::vector<OutboxCallData> claimed;
   for (const auto& [id, call] : calls_)
   {
-    if (ids.size() < limit && statusOf(id) == OutboxStatus::Pending && dueAt(id) <= now_ && firstOfItsKey(call))
+    if (claimed.size() < limit && statusOf(id) == OutboxStatus::Pending && dueAt(id) <= now_ && heldElsewhere_.count(id) == 0 && firstOfItsKey(call))
     {
-      ids.push_back(id);
+      claimed.push_back(call);
     }
   }
 
-  return StorageResult<std::vector<std::int64_t>>::of(std::move(ids));
-}
-
-StorageResult<std::optional<OutboxCallData>> MemoryOutboxStore::lockDeliverable(const std::int64_t id) noexcept
-{
-  const auto found = calls_.find(id);
-  if (found == calls_.end() || statusOf(id) != OutboxStatus::Pending || heldElsewhere_.count(id) != 0 || !firstOfItsKey(found->second))
+  for (const OutboxCallData& call : claimed)
   {
-    return StorageResult<std::optional<OutboxCallData>>::of(std::nullopt);
+    due_.insert_or_assign(call.id(), now_ + lease);
   }
 
-  return StorageResult<std::optional<OutboxCallData>>::of(std::optional<OutboxCallData>(found->second));
+  return StorageResult<std::vector<OutboxCallData>>::of(std::move(claimed));
 }
 
-StorageResult<void> MemoryOutboxStore::markDelivered(const std::int64_t id) noexcept
+StorageResult<void> MemoryOutboxStore::removeDelivered(const std::vector<std::int64_t>& ids) noexcept
 {
-  const auto found = calls_.find(id);
-  if (found == calls_.end())
+  for (const std::int64_t id : ids)
   {
-    return StorageResult<void>::ofError(StorageErrorType::Unavailable, "no call " + std::to_string(id));
+    calls_.erase(id);
+    statuses_.erase(id);
+    due_.erase(id);
   }
 
-  calls_.insert_or_assign(id, changed(found->second, found->second.attempts() + 1, std::nullopt));
-  statuses_.insert_or_assign(id, OutboxStatus::Delivered);
+  return StorageResult<void>::of();
+}
+
+StorageResult<void> MemoryOutboxStore::markDue(const std::vector<std::int64_t>& ids) noexcept
+{
+  for (const std::int64_t id : ids)
+  {
+    if (calls_.count(id) != 0)
+    {
+      due_.insert_or_assign(id, now_);
+    }
+  }
+
   return StorageResult<void>::of();
 }
 
@@ -160,7 +183,7 @@ std::uint32_t MemoryOutboxStore::rollbacks() const noexcept
 
 OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std::uint32_t attempts, const std::optional<std::string>& error) noexcept
 {
-  const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
+  const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create({
     call.id(),
     call.client(),
     call.endpoint(),
@@ -168,6 +191,7 @@ OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std:
     call.ordering_key(),
     attempts,
     error,
+
   });
   return row.model ? *row.model : call;
 }
@@ -188,6 +212,19 @@ bool MemoryOutboxStore::firstOfItsKey(const OutboxCallData& call) const noexcept
   }
 
   return true;
+}
+
+bool MemoryOutboxStore::pendingOf(const std::string& key) const noexcept
+{
+  for (const auto& [id, call] : calls_)
+  {
+    if (call.ordering_key() == std::optional<std::string>(key) && statusOf(id) == OutboxStatus::Pending)
+    {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 } // namespace boxpp::test
