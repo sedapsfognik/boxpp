@@ -37,6 +37,7 @@
 #include "generated/cpp/models/CashierPsps.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/ExchangeRateAnswer.hpp"
+#include "generated/cpp/models/FundsOrZero.hpp"
 #include "generated/cpp/models/GlobalLimits.hpp"
 #include "generated/cpp/models/NetDeposit.hpp"
 #include "generated/cpp/models/PaymentAccounts.hpp"
@@ -51,6 +52,7 @@
 #include "generated/cpp/models/WithdrawalHints.hpp"
 #include "generated/cpp/models/WithdrawalStarted.hpp"
 #include "generated/cpp/models/WithdrawalsStarted.hpp"
+#include "generated/cpp/models/account/BillingPlayerProfile.hpp"
 #include "generated/cpp/models/requests/CardValidation.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrm.hpp"
 #include "generated/cpp/models/requests/DepositRequest.hpp"
@@ -66,15 +68,20 @@
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
 #include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
+#include "generated/cpp/models/storage/PaymentTransactionData.hpp"
+#include "generated/cpp/models/storage/PspData.hpp"
+#include "generated/cpp/models/storage/PspHintsData.hpp"
 #include "generated/cpp/service/BillingService/BillingServiceBase.hpp"
 #include "generated/cpp/types/FiscalReceiptId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "psps/PspIntegration.hpp"
 #include "storage/BillingStorage.hpp"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
@@ -104,6 +111,23 @@ public:
   boxpp::ServiceResult<BillingHealth> health() noexcept;
   boxpp::ServiceResult<DepositStarted> requestDeposit(const billing_api::PlayerId& player, const DepositRequest& request) noexcept;
   boxpp::ServiceResult<CashierPsps> cashierPsps(const billing_api::PlayerId& player) noexcept;
+  /// The cashier's decision (CashierPsps.cpp; pure): one entry per visible hints row of a provider in the
+  /// catalog, none for a player without a deposit limit; a hints row of an unknown provider is Internal.
+  /// `feesInBase` holds the providers' deposit fees converted to the base currency (a missing one is shown
+  /// unconverted); `finishedWithdrawals` the player's approved withdrawals, counted per real-money currency.
+  static boxpp::ServiceResult<CashierPsps> cashierEntries(const BillingPlayerProfile& profile,
+                                                          const std::vector<PspHintsData>& visible,
+                                                          const std::vector<PspData>& catalog,
+                                                          const std::vector<PaymentTransactionData>& finishedWithdrawals,
+                                                          billing_api::Currency base,
+                                                          const std::map<billing_api::PspId, std::int64_t>& feesInBase,
+                                                          std::uint32_t maxDepositHints) noexcept;
+  /// A provider's fixed deposit fee as the cashier shows it (pure): converted to the base currency when the
+  /// entry's currency is the base one and the conversion worked (`feeInBase`), else in the provider's currency.
+  static FundsOrZero
+  depositFeeOf(const PspData& psp, billing_api::Currency entryCurrency, billing_api::Currency base, const std::optional<std::int64_t>& feeInBase) noexcept;
+  /// How many withdrawals finished per real-money currency (pure; PD:1175-1193).
+  static std::map<billing_api::Currency, std::uint64_t> finishedWithdrawalsByCurrency(const std::vector<PaymentTransactionData>& rows) noexcept;
   boxpp::ServiceResult<NetDeposit> netDeposit(const NetDepositQuery& query) noexcept;
   boxpp::ServiceResult<TransactionView> transaction(const boxpp::Uuid& uuid) noexcept;
   boxpp::ServiceResult<TransactionPage> transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
