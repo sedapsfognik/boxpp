@@ -2,8 +2,6 @@
 // PPM:223-246, validateCardNumber's mask, DA:911-922), the PRM approval's comment (DA:1932-1934) and the net
 // deposit (GE:1282-1326).
 
-#include "billing/accounts/CardValidations.hpp"
-#include "billing/accounts/PaymentAccountList.hpp"
 #include "billing/deposits/DepositApprovals.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrmValidator.hpp"
 #include "generated/cpp/models/requests/NetDepositQueryValidator.hpp"
@@ -107,7 +105,7 @@ TEST(CardMaskOrder, LatestDepositCardFirst)
 
 TEST(PaymentAccountList, IbansMaskedApart)
 {
-  const PaymentAccounts accounts = billing::accounts::paymentAccountsOf({
+  const PaymentAccounts accounts = BillingService::paymentAccountsOf({
     method(1, billing_api::PspId::PayplaceCard, std::string("512381+0000")),
     method(2, billing_api::PspId::PayplaceIban, std::string("UA21 3223 1300 0002 6007 2335 6600 1")),
     method(3, billing_api::PspId::P2Pay, std::nullopt),
@@ -122,9 +120,9 @@ TEST(PaymentAccountList, IbansMaskedApart)
 
 TEST(CardValidations, Mask)
 {
-  EXPECT_EQ(billing::accounts::cardMaskOf("4111111111111111"), std::optional<std::string>("411111+1111"));
-  EXPECT_FALSE(billing::accounts::cardMaskOf("411111111111111").has_value());
-  EXPECT_FALSE(billing::accounts::cardMaskOf("41111a1111111111").has_value());
+  EXPECT_EQ(BillingService::cardMaskOf("4111111111111111"), std::optional<std::string>("411111+1111"));
+  EXPECT_FALSE(BillingService::cardMaskOf("411111111111111").has_value());
+  EXPECT_FALSE(BillingService::cardMaskOf("41111a1111111111").has_value());
 }
 
 TEST(DepositApprovals, Comment)
