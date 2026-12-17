@@ -40,6 +40,37 @@ std::string idArray(const std::vector<std::int64_t>& ids) noexcept
   return text + "}";
 }
 
+// The values as a PostgreSQL array literal, a text[] parameter: each element quoted with its backslashes and
+// quotes escaped, std::nullopt as NULL.
+std::string textArray(const std::vector<std::optional<std::string>>& values) noexcept
+{
+  std::string text;
+  for (const std::optional<std::string>& value : values)
+  {
+    text += text.empty() ? "{" : ",";
+    if (!value)
+    {
+      text += "NULL";
+      continue;
+    }
+
+    text += '"';
+    for (const char character : *value)
+    {
+      if (character == '"' || character == '\\')
+      {
+        text += '\\';
+      }
+
+      text += character;
+    }
+
+    text += '"';
+  }
+
+  return (text.empty() ? "{" : text) + "}";
+}
+
 // A call from its row: id, client, endpoint, request, ordering_key, attempts, last_error.
 StorageResult<OutboxCallData> callFrom(const std::vector<std::optional<std::string>>& row, const std::string& database) noexcept
 {
@@ -94,41 +125,74 @@ void PostgresOutboxStore::rollback() noexcept
   sql_.rollback();
 }
 
-StorageResult<OutboxStore::Written>
-PostgresOutboxStore::add(const NewOutboxCallData& call, const std::chrono::milliseconds lease, const std::optional<bool> held) noexcept
+StorageResult<std::vector<OutboxStore::Written>> PostgresOutboxStore::add(const std::vector<NewOutboxCallData>& calls,
+                                                                          const std::chrono::milliseconds lease) noexcept
 {
-  // One statement: held back when the transaction says so, or (std::nullopt) when a pending call of its
-  // key is stored (the partial index boxpp_outbox_ordering); due now if held, else after the lease.
-  const std::optional<std::string> heldText      = held ? std::optional<std::string>(*held ? "true" : "false") : std::nullopt;
+  if (calls.empty())
+  {
+    return StorageResult<std::vector<Written>>::of({});
+  }
+
+  std::vector<std::optional<std::string>> clients;
+  std::vector<std::optional<std::string>> endpoints;
+  std::vector<std::optional<std::string>> requests;
+  std::vector<std::optional<std::string>> keys;
+  for (const NewOutboxCallData& call : calls)
+  {
+    clients.push_back(call.client());
+    endpoints.push_back(call.endpoint());
+    requests.push_back(call.request());
+    keys.push_back(call.ordering_key());
+  }
+
+  // One statement for the transaction's calls, in their order (ids follow it): each held back when a pending call
+  // of its key is stored (the partial index boxpp_outbox_ordering; the statement doesn't see its own rows, so a
+  // transaction's calls never hold each other back), due now if held, else after the lease.
   const StorageResult<std::vector<Row>> inserted = query(
     "INSERT INTO boxpp_outbox (client, endpoint, request, ordering_key, next_attempt_at) "
-    "SELECT $1::text, $2::text, $3::text, $4::text, CASE WHEN h.held THEN now() ELSE now() + $5::bigint * interval '1 millisecond' END "
-    "FROM (SELECT COALESCE($6::boolean, $4::text IS NOT NULL AND EXISTS (SELECT 1 FROM boxpp_outbox e WHERE e.ordering_key = $4::text "
-    "AND e.status = 'Pending')) AS held) h RETURNING id, client, endpoint, request, ordering_key, attempts, last_error, next_attempt_at <= now()",
-    {call.client(), call.endpoint(), call.request(), call.ordering_key(), std::to_string(lease.count()), heldText});
+    "SELECT c.client, c.endpoint, c.request, c.ordering_key, CASE WHEN c.ordering_key IS NOT NULL AND EXISTS "
+    "(SELECT 1 FROM boxpp_outbox e WHERE e.ordering_key = c.ordering_key AND e.status = 'Pending') THEN now() "
+    "ELSE now() + $5::bigint * interval '1 millisecond' END "
+    "FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS c(client, endpoint, request, ordering_key, position) "
+    "ORDER BY c.position RETURNING id, client, endpoint, request, ordering_key, attempts, last_error, next_attempt_at <= now()",
+    {textArray(clients), textArray(endpoints), textArray(requests), textArray(keys), std::to_string(lease.count())});
   const std::vector<Row>* const rows = valueOf(inserted);
   if (!rows)
   {
-    return StorageResult<Written>::ofError(errorOf(inserted));
+    return StorageResult<std::vector<Written>>::ofError(errorOf(inserted));
   }
 
-  const Row* const row = firstOf(*rows);
-  if (!row)
+  if (rows->size() != calls.size())
   {
-    return StorageResult<Written>::ofError(StorageErrorType::Corrupt, sql_.database() + ": boxpp_outbox insert returned no row");
+    return StorageResult<std::vector<Written>>::ofError(StorageErrorType::Corrupt,
+                                                        sql_.database() + ": boxpp_outbox insert returned " + std::to_string(rows->size()) + " rows for " +
+                                                          std::to_string(calls.size()) + " calls");
   }
 
-  const StorageResult<OutboxCallData> written = callFrom(*row, sql_.database());
-  const OutboxCallData* const call            = valueOf(written);
-  if (!call)
+  std::vector<Written> written;
+  for (const Row& row : *rows)
   {
-    return StorageResult<Written>::ofError(errorOf(written));
+    const StorageResult<OutboxCallData> read = callFrom(row, sql_.database());
+    const OutboxCallData* const call         = valueOf(read);
+    if (!call)
+    {
+      return StorageResult<std::vector<Written>>::ofError(errorOf(read));
+    }
+
+    written.push_back(Written{
+      .call = *call,
+      .held = columnAt(row, 7) == std::optional<std::string>("t"),
+    });
   }
 
-  return StorageResult<Written>::of(Written{
-    .call = *call,
-    .held = columnAt(*row, 7) == std::optional<std::string>("t"),
-  });
+  // RETURNING's order isn't the insert's: by id, which is.
+  std::sort(written.begin(),
+            written.end(),
+            [](const Written& left, const Written& right)
+            {
+              return left.call.id() < right.call.id();
+            });
+  return StorageResult<std::vector<Written>>::of(std::move(written));
 }
 
 StorageResult<std::vector<OutboxCallData>> PostgresOutboxStore::claimDue(const std::uint32_t limit, const std::chrono::milliseconds lease) noexcept

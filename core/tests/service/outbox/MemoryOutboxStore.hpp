@@ -27,7 +27,7 @@ public:
   StorageResult<void> commit() noexcept override;
   void rollback() noexcept override;
 
-  StorageResult<Written> add(const NewOutboxCallData& call, std::chrono::milliseconds lease, std::optional<bool> held) noexcept override;
+  StorageResult<std::vector<Written>> add(const std::vector<NewOutboxCallData>& calls, std::chrono::milliseconds lease) noexcept override;
   StorageResult<std::vector<OutboxCallData>> claimDue(std::uint32_t limit, std::chrono::milliseconds lease) noexcept override;
   StorageResult<void> removeDelivered(const std::vector<std::int64_t>& ids) noexcept override;
   StorageResult<void> markDue(const std::vector<std::int64_t>& ids) noexcept override;

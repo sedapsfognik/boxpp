@@ -27,29 +27,43 @@ void MemoryOutboxStore::rollback() noexcept
   ++rollbacks_;
 }
 
-StorageResult<OutboxStore::Written>
-MemoryOutboxStore::add(const NewOutboxCallData& call, const std::chrono::milliseconds lease, const std::optional<bool> held) noexcept
+StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const std::vector<NewOutboxCallData>& calls,
+                                                                        const std::chrono::milliseconds lease) noexcept
 {
-  const bool heldBack                    = held.value_or(call.ordering_key() && pendingOf(*call.ordering_key()));
-  const std::int64_t id                  = nextId_++;
-  const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
-    id,
-    call.client(),
-    call.endpoint(),
-    call.request(),
-    call.ordering_key(),
-    0,
-    std::nullopt,
-  });
-  if (!row.model)
+  // What the statement sees: the calls stored before it, not its own.
+  std::vector<bool> heldBack;
+  for (const NewOutboxCallData& call : calls)
   {
-    return StorageResult<Written>::ofError(StorageErrorType::Corrupt, row.error.value_or("refused"));
+    heldBack.push_back(call.ordering_key() && pendingOf(*call.ordering_key()));
   }
 
-  calls_.insert_or_assign(id, *row.model);
-  statuses_.insert_or_assign(id, OutboxStatus::Pending);
-  due_.insert_or_assign(id, heldBack ? now_ : now_ + lease);
-  return StorageResult<Written>::of(Written{*row.model, heldBack});
+  std::vector<Written> written;
+  for (std::uint64_t index = 0; index < calls.size(); ++index)
+  {
+    const NewOutboxCallData& call          = calls.at(index);
+    const bool held                        = heldBack.at(index);
+    const std::int64_t id                  = nextId_++;
+    const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create(OutboxCallData::Fields{
+      id,
+      call.client(),
+      call.endpoint(),
+      call.request(),
+      call.ordering_key(),
+      0,
+      std::nullopt,
+    });
+    if (!row.model)
+    {
+      return StorageResult<std::vector<Written>>::ofError(StorageErrorType::Corrupt, row.error.value_or("refused"));
+    }
+
+    calls_.insert_or_assign(id, *row.model);
+    statuses_.insert_or_assign(id, OutboxStatus::Pending);
+    due_.insert_or_assign(id, held ? now_ : now_ + lease);
+    written.push_back(Written{*row.model, held});
+  }
+
+  return StorageResult<std::vector<Written>>::of(std::move(written));
 }
 
 StorageResult<std::vector<OutboxCallData>> MemoryOutboxStore::claimDue(const std::uint32_t limit, const std::chrono::milliseconds lease) noexcept

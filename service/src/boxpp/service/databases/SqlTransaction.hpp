@@ -23,7 +23,8 @@
 //
 // At-least-once calls (docs/proposals/OUTBOX.md) are written in the transaction, in boxpp_outbox:
 // `sql.atLeastOnce(client).<endpoint>(…)`, the same call as the client's, writes instead of sending, and
-// commits or rolls back with the business rows. A SqlTransaction begun with the service's Outbox
+// commits or rolls back with the business rows. The calls are kept until commit(), which writes them all in
+// one statement just before COMMIT (one round trip, however many calls). A SqlTransaction begun with the service's Outbox
 // delivers the calls it wrote right after its commit, on this thread, as it holds them (they are its own
 // for the outbox's lease: no claim, no read): it gives the connection back to its pool while it sends
 // them (a commit that delivered calls leaves the SqlTransaction without a connection: nothing runs on it
@@ -32,13 +33,11 @@
 // again what this didn't deliver.
 
 #include "generated/cpp/boxpp/NewOutboxCallData.hpp"
-#include "generated/cpp/boxpp/OutboxCallData.hpp"
 #include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <chrono>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -80,7 +79,8 @@ public:
   /// for a lock, and a request that can't get its row answers Unavailable instead of queueing. Rolled
   /// back when the second fails.
   StorageResult<void> begin(std::chrono::milliseconds lockTimeout) noexcept;
-  /// COMMIT; rolled back when it fails. Once committed, the at-least-once calls the transaction wrote are
+  /// The at-least-once calls made since BEGIN written in one statement (Outbox::write), then COMMIT; rolled
+  /// back when either fails, the write's failure its own. Once committed, the at-least-once calls are
   /// delivered (Outbox::deliverAfterCommit) before it returns, but those held back behind an older call of
   /// their key, the connection given back meanwhile (release()); their verdicts aren't its failure.
   StorageResult<void> commit() noexcept;
@@ -101,8 +101,9 @@ public:
   /// The same for a RabbitMQ connection: its publishes, written in this transaction.
   RmqAtLeastOnce atLeastOnce(const RmqClient& rmq, std::optional<std::string> orderingKey = std::nullopt) noexcept;
 
-  /// Writes an at-least-once call in boxpp_outbox, delivered after the commit. Only inside a transaction
-  /// begun with the service's Outbox: anything else is a programming error (boxpp::fatal).
+  /// Keeps an at-least-once call for commit(), which writes it in boxpp_outbox with the transaction's other
+  /// calls and delivers it after COMMIT; never fails (a failed write fails the commit). Only inside a
+  /// transaction begun with the service's Outbox: anything else is a programming error (boxpp::fatal).
   std::optional<ServiceError> writeCall(const NewOutboxCallData& call) noexcept override;
 
   /// One raw statement with no result (an advisory lock), guarded.
@@ -125,10 +126,9 @@ public:
 private:
   std::optional<PostgresConnectionGuard> guard_; // std::nullopt once release() gave it back
   std::string database_;
-  const Outbox* outbox_ = nullptr;       // delivers the calls written after the commit; none: no at-least-once calls
-  bool open_            = false;         // BEGIN ran, COMMIT or ROLLBACK not yet
-  std::vector<OutboxCallData> toSend_;   // the at-least-once calls written since BEGIN that its commit sends
-  std::map<std::string, bool> keysHeld_; // each ordering key written since BEGIN: whether its calls are held back
+  const Outbox* outbox_ = nullptr;         // delivers the calls written after the commit; none: no at-least-once calls
+  bool open_            = false;           // BEGIN ran, COMMIT or ROLLBACK not yet
+  std::vector<NewOutboxCallData> toWrite_; // the at-least-once calls made since BEGIN, written just before COMMIT
 };
 
 } // namespace boxpp

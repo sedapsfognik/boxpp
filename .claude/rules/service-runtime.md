@@ -269,8 +269,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   storage begins every transaction with it (`SqlTransaction(guard, database, outbox)`). Writing a call on a
   transaction without it is `boxpp::fatal`.
 - **Delivery is the standard transactional outbox: dispatch after the commit, a polling relay for the
-  rest**, holding no connection while it sends. A written call is its writer's for `OutboxSettings.lease`
-  (one INSERT; a call written behind a pending one of its ordering key is due now and left to the relay).
+  rest**, holding no connection while it sends. A transaction's calls are written in one multi-row INSERT just
+  before its COMMIT (`SqlTransaction::commit`, `Outbox::write`), each its writer's for `OutboxSettings.lease`
+  (a call written behind a pending one of its ordering key, from another transaction, is due now and left to
+  the relay).
   `SqlTransaction::commit()` gives its connection back (`SqlTransaction::release`: nothing runs on that
   SqlTransaction after a commit that delivered calls) and sends the calls it holds in memory, right after
   COMMIT, on the request's thread (`Outbox::deliverAfterCommit`): no claim, no read. The verdicts go on a

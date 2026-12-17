@@ -82,6 +82,18 @@ class TestNormalize(unittest.TestCase):
         self.assertEqual(table_names(out), ["account"])
 
 
+    def test_postgres_storage_parameters_are_dropped(self):
+        ddl = ("CREATE TABLE public.boxpp_outbox (\n"
+               "    id bigint NOT NULL,\n"
+               "    request text NOT NULL\n"
+               ")\n"
+               "WITH (autovacuum_vacuum_scale_factor='0', autovacuum_vacuum_threshold='500');\n")
+        out = normalize(ddl, "postgres")
+        self.assertNotIn("autovacuum", out)
+        self.assertTrue(out.endswith("    request text NOT NULL\n);\n"))
+        self.assertEqual(table_names(out), ["boxpp_outbox"])
+
+
 class TestCleanDump(unittest.TestCase):
     def test_run_specific_lines_are_dropped(self):
         out = boxpp_db._clean_dump("postgres", _PG_DUMP)
@@ -144,6 +156,8 @@ class TestService(unittest.TestCase):
             with self.subTest(column=column):
                 self.assertIn(column, text)
         self.assertIn("WHERE status = 'Pending'", text)
+        # A queue table: vacuumed after a few hundred dead rows, at full speed.
+        self.assertIn("autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 500", text)
         self.assertIn("-- migrate:down\nDROP TABLE boxpp_outbox;", text)
         # Once per database.
         with self.assertRaisesRegex(boxpp_db.DbError, "already creates boxpp_outbox"):

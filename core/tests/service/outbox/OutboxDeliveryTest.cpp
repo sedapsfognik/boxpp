@@ -34,19 +34,29 @@ OutboxSettings settings() noexcept
   return *made.model;
 }
 
-// A call as a transaction writes it: `held` is what an earlier call of its key in the same transaction
-// answered (std::nullopt: none, so the store looks it up).
-boxpp::OutboxStore::Written written(boxpp::test::MemoryOutboxStore& store,
-                                    const std::string& client,
-                                    const std::optional<std::string>& key,
-                                    const std::optional<bool> held = std::nullopt) noexcept
+// The calls one transaction writes: one per ordering key given (std::nullopt: none), in that order.
+std::vector<boxpp::OutboxStore::Written>
+writtenTogether(boxpp::test::MemoryOutboxStore& store, const std::string& client, const std::vector<std::optional<std::string>>& keys) noexcept
 {
-  const boxpp::CreateResult<boxpp::NewOutboxCallData> call =
-    boxpp::NewOutboxCallDataValidator::create(boxpp::NewOutboxCallData::Fields{client, "httpAdminPostDepositApprove", "{\"body\":[]}", key});
-  EXPECT_TRUE(call.model);
-  const boxpp::StorageResult<boxpp::OutboxStore::Written> added = store.add(*call.model, kLease, held);
+  std::vector<boxpp::NewOutboxCallData> calls;
+  for (const std::optional<std::string>& key : keys)
+  {
+    const boxpp::CreateResult<boxpp::NewOutboxCallData> call =
+      boxpp::NewOutboxCallDataValidator::create(boxpp::NewOutboxCallData::Fields{client, "httpAdminPostDepositApprove", "{\"body\":[]}", key});
+    EXPECT_TRUE(call.model);
+    calls.push_back(*call.model);
+  }
+
+  const boxpp::StorageResult<std::vector<boxpp::OutboxStore::Written>> added = store.add(calls, kLease);
   EXPECT_TRUE(added.value);
+  EXPECT_EQ(added.value->size(), keys.size());
   return *added.value;
+}
+
+// A transaction that writes one call.
+boxpp::OutboxStore::Written written(boxpp::test::MemoryOutboxStore& store, const std::string& client, const std::optional<std::string>& key) noexcept
+{
+  return writtenTogether(store, client, {key}).at(0);
 }
 
 // An onRefused that records the calls it got and their reasons, and answers `answer`.
@@ -200,10 +210,12 @@ TEST(OutboxDeliveryTest, OneOrderingKeysCallsGoInOrder)
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
   // One transaction: the second call of the key follows the first, whose row doesn't hold it back.
-  const boxpp::OutboxStore::Written first  = written(store, kLedger, "payment-1");
-  const boxpp::OutboxStore::Written second = written(store, kLedger, "payment-1", first.held);
-  const boxpp::OutboxStore::Written other  = written(store, kLedger, "payment-2");
+  const std::vector<boxpp::OutboxStore::Written> calls = writtenTogether(store, kLedger, {"payment-1", "payment-1", "payment-2"});
+  const boxpp::OutboxStore::Written& first             = calls.at(0);
+  const boxpp::OutboxStore::Written& second            = calls.at(1);
+  const boxpp::OutboxStore::Written& other             = calls.at(2);
   EXPECT_FALSE(second.held);
+  EXPECT_LT(first.call.id(), second.call.id());
 
   // The commit's batch, in order: the first isn't delivered, so the second isn't sent; another key goes on.
   EXPECT_EQ(delivery.deliver(store, {first.call, second.call, other.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 1u);
@@ -240,6 +252,27 @@ TEST(OutboxDeliveryTest, ACallWrittenBehindAPendingOneOfItsKeyIsTheRetryJobs)
   EXPECT_EQ(delivery.deliver(store, {first.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 1u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
   EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{first.call.id(), second.call.id()}));
+}
+
+TEST(OutboxDeliveryTest, ATransactionsCallsBehindAPendingOneOfTheirKeyAllWait)
+{
+  boxpp::test::MemoryOutboxStore store;
+  const boxpp::test::ScriptedSender ledger(kLedger, {boxpp::delivered()});
+  const boxpp::OutboxDelivery delivery(settings(), {&ledger});
+  std::vector<std::int64_t> refusedCalls;
+  std::vector<std::string> refusedReasons;
+  std::optional<boxpp::ServiceError> refusalAnswer;
+  const boxpp::OutboxStore::Written older              = written(store, kLedger, "payment-1");
+  const std::vector<boxpp::OutboxStore::Written> later = writtenTogether(store, kLedger, {"payment-1", "payment-1", "payment-2"});
+
+  // Both of the key's calls wait for the older one; the other key's is its writer's.
+  EXPECT_TRUE(later.at(0).held);
+  EXPECT_TRUE(later.at(1).held);
+  EXPECT_FALSE(later.at(2).held);
+  EXPECT_EQ(delivery.deliver(store, {older.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 1u);
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
+  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{older.call.id(), later.at(0).call.id(), later.at(1).call.id()}));
 }
 
 TEST(OutboxDeliveryTest, ACallAnotherWorkerHoldsIsSkipped)
@@ -349,9 +382,10 @@ TEST(OutboxDeliveryTest, ACommitsCallsGoInOneBatch)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const boxpp::OutboxStore::Written posting = written(store, kLedger, "payment-1");
-  const boxpp::OutboxStore::Written event   = written(store, kLedger, "payment-1", posting.held);
-  const boxpp::OutboxStore::Written balance = written(store, kLedger, std::nullopt);
+  const std::vector<boxpp::OutboxStore::Written> calls = writtenTogether(store, kLedger, {"payment-1", "payment-1", std::nullopt});
+  const boxpp::OutboxStore::Written& posting           = calls.at(0);
+  const boxpp::OutboxStore::Written& event             = calls.at(1);
+  const boxpp::OutboxStore::Written& balance           = calls.at(2);
 
   // One key's calls in the order written, and every one delivered and removed, with no transaction.
   EXPECT_EQ(delivery.deliver(store, {posting.call, event.call, balance.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 3u);

@@ -49,15 +49,33 @@ StorageResult<void> SqlTransaction::begin(const std::chrono::milliseconds lockTi
 
 StorageResult<void> SqlTransaction::commit() noexcept
 {
+  // The at-least-once calls, in one statement before COMMIT: they commit with the business rows or not at all.
+  const std::vector<NewOutboxCallData> calls = std::exchange(toWrite_, {});
+  const StorageResult<std::vector<OutboxStore::Written>> written =
+    outbox_ && !calls.empty() ? outbox_->write(*this, calls) : StorageResult<std::vector<OutboxStore::Written>>::of({});
+  const std::vector<OutboxStore::Written>* const stored = valueOf(written);
+  if (!stored)
+  {
+    rollback();
+    return StorageResult<void>::ofError(errorOf(written));
+  }
+
   if (const StorageResult<void> committed = execute("COMMIT"); !committed.ok())
   {
     rollback();
     return committed;
   }
 
-  open_                                 = false;
-  const std::vector<OutboxCallData> due = std::exchange(toSend_, {});
-  keysHeld_.clear();
+  open_ = false;
+  std::vector<OutboxCallData> due;
+  for (const OutboxStore::Written& call : *stored)
+  {
+    if (!call.held)
+    {
+      due.push_back(call.call);
+    }
+  }
+
   if (outbox_ && !due.empty())
   {
     outbox_->deliverAfterCommit(*this, due);
@@ -69,8 +87,7 @@ StorageResult<void> SqlTransaction::commit() noexcept
 void SqlTransaction::rollback() noexcept
 {
   open_ = false;
-  toSend_.clear();
-  keysHeld_.clear();
+  toWrite_.clear();
   execute("ROLLBACK");
 }
 
@@ -87,28 +104,7 @@ std::optional<ServiceError> SqlTransaction::writeCall(const NewOutboxCallData& c
           ")");
   }
 
-  // A key this transaction wrote a call of already: held back as that one was (its own row mustn't hold
-  // the later ones back; they go after it, in the same batch).
-  const std::optional<std::string>& key             = call.ordering_key();
-  const auto earlier                                = key ? keysHeld_.find(*key) : keysHeld_.end();
-  const std::optional<bool> held                    = earlier != keysHeld_.end() ? std::optional<bool>(earlier->second) : std::nullopt;
-  const StorageResult<OutboxStore::Written> written = outbox_->write(*this, call, held);
-  const OutboxStore::Written* const stored          = valueOf(written);
-  if (!stored)
-  {
-    return asServiceError(errorOf(written));
-  }
-
-  if (key)
-  {
-    keysHeld_.insert_or_assign(*key, stored->held);
-  }
-
-  if (!stored->held)
-  {
-    toSend_.push_back(stored->call);
-  }
-
+  toWrite_.push_back(call);
   return std::nullopt;
 }
 

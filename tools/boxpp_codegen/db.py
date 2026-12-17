@@ -56,8 +56,11 @@ _MIGRATION_TEMPLATE = """-- migrate:up
 
 
 # boxpp_outbox: boxpp's table, the same columns in every service (boxpp::PostgresOutboxStore reads and
-# writes it; the service never does). A call is pending until delivered or refused; the retry job takes
-# the due ones oldest first, and one ordering key's calls in order (the two partial indexes).
+# writes it; the service never does). A call is pending until delivered (then deleted) or refused; the
+# retry job takes the due ones oldest first, and one ordering key's calls in order (the two partial
+# indexes). It is a queue table: rows live milliseconds, so autovacuum cleans it after a few hundred dead
+# rows, at full speed, and keeps its statistics current (the database's autovacuum_naptime bounds how
+# soon; docs/proposals/OUTBOX.md).
 _OUTBOX_MIGRATION = """-- migrate:up
 -- boxpp's at-least-once calls (docs/proposals/OUTBOX.md), written by `tools/boxpp db new … --outbox`:
 -- boxpp writes them with the transaction that causes them and delivers them; the service never reads
@@ -74,6 +77,9 @@ CREATE TABLE boxpp_outbox (
     last_error      TEXT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     delivered_at    TIMESTAMPTZ
+) WITH (
+    autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 500, autovacuum_vacuum_cost_delay = 0,
+    autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 500
 );
 CREATE INDEX boxpp_outbox_due ON boxpp_outbox (next_attempt_at, id) WHERE status = 'Pending';
 CREATE INDEX boxpp_outbox_ordering ON boxpp_outbox (ordering_key, id) WHERE status = 'Pending';

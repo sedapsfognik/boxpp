@@ -96,6 +96,8 @@ module "postgres" {
   client_pool_size      = var.instance_pool_size
   connect_through_pool  = false
   engine_version        = var.database_version
+  # boxpp_outbox is a queue table: autovacuum looks every 10 s, not every minute.
+  autovacuum_naptime = 10
 }
 
 output "cluster_name" {

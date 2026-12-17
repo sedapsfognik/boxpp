@@ -108,6 +108,12 @@ variable "client_pool_size" {
   default     = 8
 }
 
+variable "autovacuum_naptime" {
+  description = "Seconds between autovacuum's looks at each database (PostgreSQL's default: 60). A service with an outbox sets it lower: boxpp_outbox is a queue table, cleaned after a few hundred dead rows, and autovacuum only sees those thresholds this often. null keeps the default."
+  type        = number
+  default     = null
+}
+
 resource "digitalocean_database_cluster" "this" {
   name                 = var.cluster_name
   engine               = "pg"
@@ -122,6 +128,13 @@ resource "digitalocean_database_cluster" "this" {
     day  = "sunday"
     hour = "03:00:00"
   }
+}
+
+# The cluster's PostgreSQL settings, only when one is changed.
+resource "digitalocean_database_postgresql_config" "this" {
+  count              = var.autovacuum_naptime == null ? 0 : 1
+  cluster_id         = digitalocean_database_cluster.this.id
+  autovacuum_naptime = var.autovacuum_naptime
 }
 
 resource "digitalocean_database_db" "this" {

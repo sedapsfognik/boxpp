@@ -82,21 +82,26 @@ tx.atLeastOnce(ledgerAdmin_).httpAdminPostDepositApprove({…});
   (2026-12-16, after billing's load test: the first version held a transaction open across every send and
   exhausted the pool; a claim-per-commit redesign then churned an index and was slower still). It is the
   shape NServiceBus, MassTransit and Wolverine use:
-  - **Write**: one INSERT in the business transaction. The row is its writer's for `OutboxSettings.lease`
-    (`next_attempt_at` set that far ahead), so the relay leaves it alone. A call written while an older
-    call of its ordering key is pending (a lookup on the partial index `boxpp_outbox_ordering`, in the same
-    statement) is due now instead, and only the relay sends it, in its key's order. Later calls of the same
-    key in the same transaction follow the first (`SqlTransaction` remembers the answer per key).
+  - **Write**: the calls a transaction makes are kept in memory and written in one multi-row INSERT
+    (`unnest` of arrays) just before its COMMIT: one round trip per transaction, however many calls. Each row
+    is its writer's for `OutboxSettings.lease` (`next_attempt_at` set that far ahead), so the relay leaves it
+    alone. A call whose ordering key already has a pending call from another transaction (a lookup on the
+    partial index `boxpp_outbox_ordering`, in the same statement, which doesn't see its own rows) is due now
+    instead, and only the relay sends it, in its key's order.
   - **Dispatch**: right after COMMIT, the committing thread gives its connection back, sends the calls it
     holds in memory (no claim, no read), then records the verdicts on a borrowed connection: delivered
     calls are **removed** in one DELETE by primary key (the table holds only what is still to do, or
     refused); a retry, or a call not sent behind an undelivered one of its key, is one UPDATE. The hot path
-    is one INSERT and one DELETE per call.
+    is one INSERT and one DELETE per transaction.
   - **Relay**: the retry job claims due calls in one statement (`UPDATE … FROM (SELECT … ORDER BY id LIMIT
     batch FOR UPDATE SKIP LOCKED)`, the queue claim), taking only the oldest pending call of each key,
     pushes them a lease ahead, gives the connection back, sends and records as above, and claims again
     while a claim delivers something. It recovers a writer that died after its commit (after the lease),
     retries, and held calls.
+  - **A queue table**: rows live milliseconds, inserted then deleted, so `boxpp_outbox` is created with
+    autovacuum storage parameters (vacuumed after 500 dead rows, at full speed, its statistics kept current),
+    and a service's database looks for work every 10 s instead of 60 (`autovacuum_naptime`, the DigitalOcean
+    postgres module's `autovacuum_naptime`): the thresholds are only checked that often.
   - **The lease** must exceed the longest send (the client's timeout): a send that outlasts it may be made
     twice, which at least once allows. **Ordering** assumes what every outbox assumes: transactions that
     write calls of one key are serialized (billing locks the payment first), so a key's calls commit in id

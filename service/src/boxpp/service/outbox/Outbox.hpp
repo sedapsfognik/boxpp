@@ -49,10 +49,10 @@ public:
   Outbox& operator=(const Outbox&) = delete;
   ~Outbox() noexcept               = default;
 
-  /// Writes `call` in `sql`'s open transaction (OutboxStore::add, the settings' lease): the call, and
-  /// whether an older pending call of its ordering key holds it back (`held`, when the transaction already
-  /// knows it). SqlTransaction::writeCall calls it.
-  StorageResult<OutboxStore::Written> write(SqlTransaction& sql, const NewOutboxCallData& call, std::optional<bool> held) const noexcept;
+  /// Writes a transaction's `calls` in `sql`'s open transaction, in one statement, just before its COMMIT
+  /// (OutboxStore::add, the settings' lease): each call, and whether an older pending call of its ordering key
+  /// holds it back. SqlTransaction::commit calls it.
+  StorageResult<std::vector<OutboxStore::Written>> write(SqlTransaction& sql, const std::vector<NewOutboxCallData>& calls) const noexcept;
 
   /// Right after `sql` committed, on its thread: gives its connection back to its pool
   /// (SqlTransaction::release), then sends `calls`, the ones it wrote that nothing holds back, as they are

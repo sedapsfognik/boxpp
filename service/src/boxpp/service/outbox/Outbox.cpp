@@ -80,10 +80,10 @@ Outbox::Outbox(BaseService& service,
                                      });
 }
 
-StorageResult<OutboxStore::Written> Outbox::write(SqlTransaction& sql, const NewOutboxCallData& call, const std::optional<bool> held) const noexcept
+StorageResult<std::vector<OutboxStore::Written>> Outbox::write(SqlTransaction& sql, const std::vector<NewOutboxCallData>& calls) const noexcept
 {
   PostgresOutboxStore store(sql);
-  return store.add(call, delivery_.settings().lease(), held);
+  return store.add(calls, delivery_.settings().lease());
 }
 
 void Outbox::deliverAfterCommit(SqlTransaction& sql, const std::vector<OutboxCallData>& calls) const noexcept
