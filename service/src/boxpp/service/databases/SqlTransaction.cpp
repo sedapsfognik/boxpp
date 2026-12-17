@@ -5,7 +5,6 @@
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/service/outbox/Outbox.hpp>
-#include <boxpp/service/outbox/PostgresOutboxStore.hpp>
 #include <boxpp/service/rmq/RmqClient.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -56,11 +55,12 @@ StorageResult<void> SqlTransaction::commit() noexcept
     return committed;
   }
 
-  open_                                   = false;
-  const std::vector<std::int64_t> written = std::exchange(written_, {});
-  if (outbox_ && !written.empty())
+  open_                                 = false;
+  const std::vector<OutboxCallData> due = std::exchange(toSend_, {});
+  keysHeld_.clear();
+  if (outbox_ && !due.empty())
   {
-    outbox_->deliverAfterCommit(*this, written);
+    outbox_->deliverAfterCommit(*this, due);
   }
 
   return StorageResult<void>::of();
@@ -69,7 +69,8 @@ StorageResult<void> SqlTransaction::commit() noexcept
 void SqlTransaction::rollback() noexcept
 {
   open_ = false;
-  written_.clear();
+  toSend_.clear();
+  keysHeld_.clear();
   execute("ROLLBACK");
 }
 
@@ -86,14 +87,28 @@ std::optional<ServiceError> SqlTransaction::writeCall(const NewOutboxCallData& c
           ")");
   }
 
-  const StorageResult<std::int64_t> written = PostgresOutboxStore(*this).add(call);
-  const std::int64_t* const id              = valueOf(written);
-  if (!id)
+  // A key this transaction wrote a call of already: held back as that one was (its own row mustn't hold
+  // the later ones back; they go after it, in the same batch).
+  const std::optional<std::string>& key             = call.ordering_key();
+  const auto earlier                                = key ? keysHeld_.find(*key) : keysHeld_.end();
+  const std::optional<bool> held                    = earlier != keysHeld_.end() ? std::optional<bool>(earlier->second) : std::nullopt;
+  const StorageResult<OutboxStore::Written> written = outbox_->write(*this, call, held);
+  const OutboxStore::Written* const stored          = valueOf(written);
+  if (!stored)
   {
     return asServiceError(errorOf(written));
   }
 
-  written_.push_back(*id);
+  if (key)
+  {
+    keysHeld_.insert_or_assign(*key, stored->held);
+  }
+
+  if (!stored->held)
+  {
+    toSend_.push_back(stored->call);
+  }
+
   return std::nullopt;
 }
 
@@ -114,7 +129,22 @@ StorageResult<void> SqlTransaction::guarded(const std::function<StorageResult<vo
 
 sqlpp::postgresql::connection& SqlTransaction::connection() noexcept
 {
-  return *guard_;
+  if (!guard_)
+  {
+    fatal(database_ + ": a statement after the connection went back to its pool (SqlTransaction::release)");
+  }
+
+  return **guard_;
+}
+
+void SqlTransaction::release() noexcept
+{
+  if (open_)
+  {
+    fatal(database_ + ": the connection of an open transaction given back (SqlTransaction::release)");
+  }
+
+  guard_.reset();
 }
 
 const std::string& SqlTransaction::database() const noexcept

@@ -3,9 +3,9 @@ type: object
 description: >
   How boxpp delivers a service's at-least-once calls (docs/proposals/OUTBOX.md): a service that makes
   them has an `outbox: OutboxSettings` field in its settings model and hands it to
-  BaseService::deliverAtLeastOnce. Each call is sent right after the transaction that wrote it commits;
-  what that doesn't deliver, the retry job (boxpp's own, no `chron/` key) sends again, oldest first, with
-  a backoff that doubles from first_backoff up to max_backoff. A call never gives up on its own.
+  boxpp::Outbox. Each call is sent right after the transaction that wrote it commits; what that doesn't
+  deliver, the retry job (boxpp's own, no `chron/` key) sends again, oldest first, with a backoff that
+  doubles from first_backoff up to max_backoff. A call never gives up on its own.
 
 properties:
   interval:
@@ -35,3 +35,11 @@ properties:
     type: ms
     minimum: 1
     description: How long a delivery's transaction waits for a lock (onRefused's rows), in milliseconds
+  lease:
+    type: ms
+    minimum: 1
+    description: >
+      How long a call belongs to the worker that sends it, in milliseconds: the transaction that wrote it
+      (it sends it right after its commit), or the run of the retry job that claimed it. The retry job
+      leaves it alone until then, and takes it over after: a worker that died mid-send. Longer than a send
+      can take (the client's timeout), or a slow send is made twice.

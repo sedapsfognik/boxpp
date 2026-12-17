@@ -23,24 +23,30 @@ namespace
 using std::chrono::milliseconds;
 
 const std::string kLedger = "LedgerService/admin";
+const milliseconds kLease(5000);
 
 OutboxSettings settings() noexcept
 {
-  // interval, batch, first_backoff, max_backoff, loud_after, lock_timeout
+  // interval, batch, first_backoff, max_backoff, loud_after, lock_timeout, lease
   const boxpp::CreateResult<OutboxSettings> made =
-    OutboxSettingsValidator::create(OutboxSettings::Fields{milliseconds(1000), 10, milliseconds(100), milliseconds(1000), 3, milliseconds(2000)});
+    OutboxSettingsValidator::create(OutboxSettings::Fields{milliseconds(1000), 10, milliseconds(100), milliseconds(1000), 3, milliseconds(2000), kLease});
   EXPECT_TRUE(made.model);
   return *made.model;
 }
 
-std::int64_t written(boxpp::test::MemoryOutboxStore& store, const std::string& client, const std::optional<std::string>& key) noexcept
+// A call as a transaction writes it: `held` is what an earlier call of its key in the same transaction
+// answered (std::nullopt: none, so the store looks it up).
+boxpp::OutboxStore::Written written(boxpp::test::MemoryOutboxStore& store,
+                                    const std::string& client,
+                                    const std::optional<std::string>& key,
+                                    const std::optional<bool> held = std::nullopt) noexcept
 {
   const boxpp::CreateResult<boxpp::NewOutboxCallData> call =
     boxpp::NewOutboxCallDataValidator::create(boxpp::NewOutboxCallData::Fields{client, "httpAdminPostDepositApprove", "{\"body\":[]}", key});
   EXPECT_TRUE(call.model);
-  const boxpp::StorageResult<std::int64_t> id = store.add(*call.model);
-  EXPECT_TRUE(id.value);
-  return id.value.value_or(0);
+  const boxpp::StorageResult<boxpp::OutboxStore::Written> added = store.add(*call.model, kLease, held);
+  EXPECT_TRUE(added.value);
+  return *added.value;
 }
 
 // An onRefused that records the calls it got and their reasons, and answers `answer`.
@@ -65,15 +71,16 @@ TEST(OutboxDeliveryTest, ADeliveredCallIsDone)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t id = written(store, kLedger, std::nullopt);
+  const boxpp::OutboxStore::Written call = written(store, kLedger, std::nullopt);
 
-  EXPECT_TRUE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
-  EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Delivered));
-  EXPECT_EQ(store.attemptsOf(id), 1u);
-  EXPECT_EQ(ledger.sent(), std::vector<std::int64_t>{id});
-  EXPECT_EQ(store.commits(), 1u);
-  // Never sent again: not due, not deliverable.
-  EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
+  // The commit's worker sends it as it holds it: no claim, no transaction; delivered, it is removed.
+  EXPECT_FALSE(call.held);
+  EXPECT_EQ(delivery.deliver(store, {call.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 1u);
+  EXPECT_EQ(store.statusOf(call.call.id()), std::nullopt);
+  EXPECT_EQ(ledger.sent(), std::vector<std::int64_t>{call.call.id()});
+  EXPECT_EQ(store.commits(), 0u);
+  // Never sent again.
+  store.advance(kLease);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
   EXPECT_EQ(ledger.sent().size(), 1u);
   EXPECT_TRUE(refusedCalls.empty());
@@ -87,9 +94,10 @@ TEST(OutboxDeliveryTest, ARetryWaitsItsBackoffWhichDoublesUpToTheLongest)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t id = written(store, kLedger, std::nullopt);
+  const boxpp::OutboxStore::Written call = written(store, kLedger, std::nullopt);
+  const std::int64_t id                  = call.call.id();
 
-  EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
+  EXPECT_EQ(delivery.deliver(store, {call.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 0u);
   EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
   EXPECT_EQ(store.attemptsOf(id), 1u);
   EXPECT_EQ(store.lastErrorOf(id), std::optional<std::string>("HTTP 503"));
@@ -119,16 +127,17 @@ TEST(OutboxDeliveryTest, ACallNeverGivesUpOnItsOwn)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t id = written(store, kLedger, std::nullopt);
+  const boxpp::OutboxStore::Written call = written(store, kLedger, std::nullopt);
 
-  for (std::uint32_t run = 0; run < 25; ++run)
+  delivery.deliver(store, {call.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer));
+  for (std::uint32_t run = 1; run < 25; ++run)
   {
     store.advance(milliseconds(1000));
     delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer));
   }
 
-  EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
-  EXPECT_EQ(store.attemptsOf(id), 25u);
+  EXPECT_EQ(store.statusOf(call.call.id()), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
+  EXPECT_EQ(store.attemptsOf(call.call.id()), 25u);
   EXPECT_TRUE(refusedCalls.empty());
 }
 
@@ -140,18 +149,21 @@ TEST(OutboxDeliveryTest, ARefusalEndsTheCallAndRunsOnRefusedInItsTransaction)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t id = written(store, kLedger, "payment-1");
+  const boxpp::OutboxStore::Written call = written(store, kLedger, "payment-1");
+  const std::int64_t id                  = call.call.id();
 
-  EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
+  EXPECT_EQ(delivery.deliver(store, {call.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 0u);
   EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Refused));
   EXPECT_EQ(store.lastErrorOf(id), std::optional<std::string>("InsufficientFunds"));
   EXPECT_EQ(refusedCalls, std::vector<std::int64_t>{id});
   EXPECT_EQ(refusedReasons, std::vector<std::string>{"InsufficientFunds"});
   EXPECT_EQ(store.commits(), 1u);
 
-  store.advance(milliseconds(5000));
+  // Never sent again, and it holds no later call of its key back.
+  store.advance(kLease);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
   EXPECT_EQ(ledger.sent().size(), 1u);
+  EXPECT_FALSE(written(store, kLedger, "payment-1").held);
 }
 
 TEST(OutboxDeliveryTest, AFailingOnRefusedRollsTheRefusalBack)
@@ -162,16 +174,17 @@ TEST(OutboxDeliveryTest, AFailingOnRefusedRollsTheRefusalBack)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  refusalAnswer         = boxpp::unavailable("postgres 'billing' busy");
-  const std::int64_t id = written(store, kLedger, std::nullopt);
+  refusalAnswer                          = boxpp::unavailable("postgres 'billing' busy");
+  const boxpp::OutboxStore::Written call = written(store, kLedger, std::nullopt);
+  const std::int64_t id                  = call.call.id();
 
-  EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
+  EXPECT_EQ(delivery.deliver(store, {call.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 0u);
   EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
   EXPECT_EQ(store.attemptsOf(id), 0u);
   EXPECT_EQ(store.commits(), 0u);
   EXPECT_EQ(store.rollbacks(), 1u);
 
-  // Sent again: refused again, and this time onRefused holds.
+  // Due again at once (not after its lease): sent again, refused again, and this time onRefused holds.
   refusalAnswer = std::nullopt;
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
   EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Refused));
@@ -186,23 +199,47 @@ TEST(OutboxDeliveryTest, OneOrderingKeysCallsGoInOrder)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t first  = written(store, kLedger, "payment-1");
-  const std::int64_t second = written(store, kLedger, "payment-1");
-  const std::int64_t other  = written(store, kLedger, "payment-2");
+  // One transaction: the second call of the key follows the first, whose row doesn't hold it back.
+  const boxpp::OutboxStore::Written first  = written(store, kLedger, "payment-1");
+  const boxpp::OutboxStore::Written second = written(store, kLedger, "payment-1", first.held);
+  const boxpp::OutboxStore::Written other  = written(store, kLedger, "payment-2");
+  EXPECT_FALSE(second.held);
 
-  // The commit's deliveries, in order: the first isn't delivered, so the second waits behind it.
-  EXPECT_FALSE(delivery.deliver(store, first, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
-  EXPECT_FALSE(delivery.deliver(store, second, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
-  EXPECT_TRUE(delivery.deliver(store, other, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
-  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{first, other}));
-  EXPECT_EQ(store.attemptsOf(second), 0u);
+  // The commit's batch, in order: the first isn't delivered, so the second isn't sent; another key goes on.
+  EXPECT_EQ(delivery.deliver(store, {first.call, second.call, other.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 1u);
+  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{first.call.id(), other.call.id()}));
+  EXPECT_EQ(store.attemptsOf(second.call.id()), 0u);
+  EXPECT_EQ(store.dueAt(second.call.id()), milliseconds(0));
 
-  // The retry job sends the head of the key first; the second follows on the next run.
+  // Due, the second still waits behind the first: the retry job sends the first, then the second.
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
   store.advance(milliseconds(100));
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
-  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{first, other, first, second}));
-  EXPECT_EQ(store.statusOf(second), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Delivered));
+  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{first.call.id(), other.call.id(), first.call.id(), second.call.id()}));
+  EXPECT_EQ(store.statusOf(second.call.id()), std::nullopt);
+}
+
+TEST(OutboxDeliveryTest, ACallWrittenBehindAPendingOneOfItsKeyIsTheRetryJobs)
+{
+  boxpp::test::MemoryOutboxStore store;
+  const boxpp::test::ScriptedSender ledger(kLedger, {boxpp::delivered()});
+  const boxpp::OutboxDelivery delivery(settings(), {&ledger});
+  std::vector<std::int64_t> refusedCalls;
+  std::vector<std::string> refusedReasons;
+  std::optional<boxpp::ServiceError> refusalAnswer;
+  // Two transactions: the second writes while the first's call is still being sent.
+  const boxpp::OutboxStore::Written first  = written(store, kLedger, "payment-1");
+  const boxpp::OutboxStore::Written second = written(store, kLedger, "payment-1");
+  EXPECT_FALSE(first.held);
+  EXPECT_TRUE(second.held);
+  EXPECT_EQ(store.dueAt(second.call.id()), milliseconds(0));
+
+  // Due at once, but not before the first: the retry job leaves it while the first is pending.
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
+  EXPECT_EQ(delivery.deliver(store, {first.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 1u);
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
+  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{first.call.id(), second.call.id()}));
 }
 
 TEST(OutboxDeliveryTest, ACallAnotherWorkerHoldsIsSkipped)
@@ -213,8 +250,9 @@ TEST(OutboxDeliveryTest, ACallAnotherWorkerHoldsIsSkipped)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t held = written(store, kLedger, std::nullopt);
-  const std::int64_t free = written(store, kLedger, std::nullopt);
+  const std::int64_t held = written(store, kLedger, std::nullopt).call.id();
+  const std::int64_t free = written(store, kLedger, std::nullopt).call.id();
+  store.advance(kLease);
   store.holdElsewhere(held);
 
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
@@ -230,11 +268,11 @@ TEST(OutboxDeliveryTest, ACallOfAClientWithoutASenderIsRetried)
   std::vector<std::int64_t> refusedCalls;
   std::vector<std::string> refusedReasons;
   std::optional<boxpp::ServiceError> refusalAnswer;
-  const std::int64_t id = written(store, "AccountService/private", std::nullopt);
+  const boxpp::OutboxStore::Written call = written(store, "AccountService/private", std::nullopt);
 
-  EXPECT_FALSE(delivery.deliver(store, id, recordingInto(refusedCalls, refusedReasons, refusalAnswer)));
-  EXPECT_EQ(store.statusOf(id), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
-  EXPECT_EQ(store.lastErrorOf(id), std::optional<std::string>("no sender for the client AccountService/private"));
+  EXPECT_EQ(delivery.deliver(store, {call.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 0u);
+  EXPECT_EQ(store.statusOf(call.call.id()), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
+  EXPECT_EQ(store.lastErrorOf(call.call.id()), std::optional<std::string>("no sender for the client AccountService/private"));
   EXPECT_TRUE(ledger.sent().empty());
 }
 
@@ -251,10 +289,76 @@ TEST(OutboxDeliveryTest, TheRetryJobTakesAtMostItsBatch)
     written(store, kLedger, std::nullopt);
   }
 
+  store.advance(kLease);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 10u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 10u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 5u);
   EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
+}
+
+TEST(OutboxDeliveryTest, AWorkerThatDiesLeavesItsCallsToTheRetryJobAfterTheLease)
+{
+  boxpp::test::MemoryOutboxStore store;
+  const boxpp::test::ScriptedSender ledger(kLedger, {boxpp::delivered()});
+  const boxpp::OutboxDelivery delivery(settings(), {&ledger});
+  std::vector<std::int64_t> refusedCalls;
+  std::vector<std::string> refusedReasons;
+  std::optional<boxpp::ServiceError> refusalAnswer;
+  const std::int64_t id = written(store, kLedger, std::nullopt).call.id();
+
+  // Its writer committed and died before sending it: the retry job leaves it alone for the lease.
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
+  store.advance(kLease - milliseconds(1));
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
+  store.advance(milliseconds(1));
+
+  // A run claims it and dies too: the next run waits another lease, then sends it.
+  EXPECT_EQ(delivery.claimDue(store).value->size(), 1u);
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 0u);
+  EXPECT_TRUE(ledger.sent().empty());
+  store.advance(kLease);
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
+  EXPECT_EQ(ledger.sent(), std::vector<std::int64_t>{id});
+}
+
+TEST(OutboxDeliveryTest, AnOlderCallAnotherWorkerHoldsHoldsItsKeyBack)
+{
+  boxpp::test::MemoryOutboxStore store;
+  const boxpp::test::ScriptedSender ledger(kLedger, {boxpp::delivered()});
+  const boxpp::OutboxDelivery delivery(settings(), {&ledger});
+  std::vector<std::int64_t> refusedCalls;
+  std::vector<std::string> refusedReasons;
+  std::optional<boxpp::ServiceError> refusalAnswer;
+  const std::int64_t first  = written(store, kLedger, "payment-1").call.id();
+  const std::int64_t second = written(store, kLedger, "payment-1").call.id();
+  const std::int64_t other  = written(store, kLedger, "payment-2").call.id();
+  store.advance(kLease);
+  store.holdElsewhere(first);
+
+  // The key's second call doesn't pass the first, which another worker has: only the other key goes.
+  EXPECT_EQ(*delivery.deliverDue(store, recordingInto(refusedCalls, refusedReasons, refusalAnswer)).value, 1u);
+  EXPECT_EQ(ledger.sent(), std::vector<std::int64_t>{other});
+  EXPECT_EQ(store.statusOf(second), std::optional<boxpp::OutboxStatus>(boxpp::OutboxStatus::Pending));
+}
+
+TEST(OutboxDeliveryTest, ACommitsCallsGoInOneBatch)
+{
+  boxpp::test::MemoryOutboxStore store;
+  const boxpp::test::ScriptedSender ledger(kLedger, {boxpp::delivered()});
+  const boxpp::OutboxDelivery delivery(settings(), {&ledger});
+  std::vector<std::int64_t> refusedCalls;
+  std::vector<std::string> refusedReasons;
+  std::optional<boxpp::ServiceError> refusalAnswer;
+  const boxpp::OutboxStore::Written posting = written(store, kLedger, "payment-1");
+  const boxpp::OutboxStore::Written event   = written(store, kLedger, "payment-1", posting.held);
+  const boxpp::OutboxStore::Written balance = written(store, kLedger, std::nullopt);
+
+  // One key's calls in the order written, and every one delivered and removed, with no transaction.
+  EXPECT_EQ(delivery.deliver(store, {posting.call, event.call, balance.call}, recordingInto(refusedCalls, refusedReasons, refusalAnswer)), 3u);
+  EXPECT_EQ(ledger.sent(), (std::vector<std::int64_t>{posting.call.id(), event.call.id(), balance.call.id()}));
+  EXPECT_EQ(store.statusOf(posting.call.id()), std::nullopt);
+  EXPECT_EQ(store.statusOf(event.call.id()), std::nullopt);
+  EXPECT_EQ(store.commits(), 0u);
 }
 
 TEST(DeliveriesTest, TheDefaultVerdictComesFromTheStatus)

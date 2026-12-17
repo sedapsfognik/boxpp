@@ -114,11 +114,12 @@
   "allow_test_mode": true,
   "psps": {},
   "outbox": {
-    "interval": 2000,
+    "interval": 500,
     "batch": 100,
     "first_backoff": 1000,
     "max_backoff": 300000,
     "loud_after": 10,
-    "lock_timeout": 2000
+    "lock_timeout": 2000,
+    "lease": 30000
   }
 }

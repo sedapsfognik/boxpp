@@ -24,15 +24,21 @@
 // At-least-once calls (docs/proposals/OUTBOX.md) are written in the transaction, in boxpp_outbox:
 // `sql.atLeastOnce(client).<endpoint>(…)`, the same call as the client's, writes instead of sending, and
 // commits or rolls back with the business rows. A SqlTransaction begun with the service's Outbox
-// delivers the calls it wrote right after its commit, on this thread and this connection; the Outbox's
-// retry job sends again what that didn't deliver.
+// delivers the calls it wrote right after its commit, on this thread, as it holds them (they are its own
+// for the outbox's lease: no claim, no read): it gives the connection back to its pool while it sends
+// them (a commit that delivered calls leaves the SqlTransaction without a connection: nothing runs on it
+// after that), and records their verdicts on a connection it borrows for that. A call written behind a
+// pending one of its ordering key isn't sent here: the Outbox's retry job sends it in order, and sends
+// again what this didn't deliver.
 
 #include "generated/cpp/boxpp/NewOutboxCallData.hpp"
+#include "generated/cpp/boxpp/OutboxCallData.hpp"
 #include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -75,8 +81,13 @@ public:
   /// back when the second fails.
   StorageResult<void> begin(std::chrono::milliseconds lockTimeout) noexcept;
   /// COMMIT; rolled back when it fails. Once committed, the at-least-once calls the transaction wrote are
-  /// delivered (Outbox::deliverAfterCommit) before it returns; their verdicts aren't its failure.
+  /// delivered (Outbox::deliverAfterCommit) before it returns, but those held back behind an older call of
+  /// their key, the connection given back meanwhile (release()); their verdicts aren't its failure.
   StorageResult<void> commit() noexcept;
+
+  /// Gives the connection back to its pool now, outside a transaction: anything that would run on it
+  /// afterwards is a programming error (boxpp::fatal).
+  void release() noexcept;
   /// ROLLBACK (its own failure aside: the transaction is over either way), the calls it wrote with it.
   void rollback() noexcept;
 
@@ -104,18 +115,20 @@ public:
   template<typename T, typename Work>
   StorageResult<T> run(const Work& work) const noexcept;
 
-  /// The borrowed connection. Statements on it run inside run() or guarded().
+  /// The borrowed connection. Statements on it run inside run() or guarded(). After release(), a
+  /// programming error (boxpp::fatal).
   sqlpp::postgresql::connection& connection() noexcept;
 
   /// The database, as failures name it ("postgres 'billing'").
   const std::string& database() const noexcept;
 
 private:
-  PostgresConnectionGuard guard_;
+  std::optional<PostgresConnectionGuard> guard_; // std::nullopt once release() gave it back
   std::string database_;
-  const Outbox* outbox_ = nullptr;    // delivers the calls written after the commit; none: no at-least-once calls
-  bool open_            = false;      // BEGIN ran, COMMIT or ROLLBACK not yet
-  std::vector<std::int64_t> written_; // the at-least-once calls written since BEGIN
+  const Outbox* outbox_ = nullptr;       // delivers the calls written after the commit; none: no at-least-once calls
+  bool open_            = false;         // BEGIN ran, COMMIT or ROLLBACK not yet
+  std::vector<OutboxCallData> toSend_;   // the at-least-once calls written since BEGIN that its commit sends
+  std::map<std::string, bool> keysHeld_; // each ordering key written since BEGIN: whether its calls are held back
 };
 
 } // namespace boxpp

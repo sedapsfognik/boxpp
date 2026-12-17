@@ -76,8 +76,31 @@ tx.atLeastOnce(ledgerAdmin_).httpAdminPostDepositApprove({…});
   with libpq (`PostgresOutboxStore`), never through the service's sqlpp11 table.
 - **Delivery**: a commit hook. The service builds one `boxpp::Outbox` (its database, `OutboxSettings`,
   a generated `<Service><Server>Sender` per client); its storage begins each `SqlTransaction` with it, and
-  `commit()` delivers what the transaction wrote, on its thread and connection. The retry job is
-  registered by the Outbox on the service's chron scheduler (`boxpp_outbox`, `runOnStart`).
+  `commit()` delivers what the transaction wrote, on its thread. The retry job is registered by the
+  Outbox on the service's chron scheduler (`boxpp_outbox`, `runOnStart`).
+- **The standard pattern: transactional outbox, dispatched after the commit, with a polling relay**
+  (2026-12-16, after billing's load test: the first version held a transaction open across every send and
+  exhausted the pool; a claim-per-commit redesign then churned an index and was slower still). It is the
+  shape NServiceBus, MassTransit and Wolverine use:
+  - **Write**: one INSERT in the business transaction. The row is its writer's for `OutboxSettings.lease`
+    (`next_attempt_at` set that far ahead), so the relay leaves it alone. A call written while an older
+    call of its ordering key is pending (a lookup on the partial index `boxpp_outbox_ordering`, in the same
+    statement) is due now instead, and only the relay sends it, in its key's order. Later calls of the same
+    key in the same transaction follow the first (`SqlTransaction` remembers the answer per key).
+  - **Dispatch**: right after COMMIT, the committing thread gives its connection back, sends the calls it
+    holds in memory (no claim, no read), then records the verdicts on a borrowed connection: delivered
+    calls are **removed** in one DELETE by primary key (the table holds only what is still to do, or
+    refused); a retry, or a call not sent behind an undelivered one of its key, is one UPDATE. The hot path
+    is one INSERT and one DELETE per call.
+  - **Relay**: the retry job claims due calls in one statement (`UPDATE … FROM (SELECT … ORDER BY id LIMIT
+    batch FOR UPDATE SKIP LOCKED)`, the queue claim), taking only the oldest pending call of each key,
+    pushes them a lease ahead, gives the connection back, sends and records as above, and claims again
+    while a claim delivers something. It recovers a writer that died after its commit (after the lease),
+    retries, and held calls.
+  - **The lease** must exceed the longest send (the client's timeout): a send that outlasts it may be made
+    twice, which at least once allows. **Ordering** assumes what every outbox assumes: transactions that
+    write calls of one key are serialized (billing locks the payment first), so a key's calls commit in id
+    order.
 - **Verdicts**: `boxpp::Delivery` (`Delivered`, `Retry`, `Refused`, a reason). The default
   (`boxpp::deliveryOf`) retries a 401 and a 403 too, beside no answer, a 5xx, a 408 and a 429: the key is
   the client's settings', applied at send time, so a call made while a key is wrong or being rotated
