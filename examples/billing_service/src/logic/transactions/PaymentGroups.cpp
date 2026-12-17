@@ -1,14 +1,11 @@
-#include "billing/transactions/PaymentGroups.hpp"
+#include "logic/transactions/PaymentGroups.hpp"
 
-#include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "logic/transactions/TransactionTypeSets.hpp"
 
 #include <algorithm>
 #include <map>
 #include <string>
 #include <utility>
-
-#include <spdlog/spdlog.h>
 
 namespace billing::transactions
 {
@@ -66,24 +63,30 @@ std::vector<billing_api::TransactionType> searchedStatuses(const std::vector<bil
 {
   const std::vector<billing_api::TransactionType> reportable = reportableTypes();
   std::vector<billing_api::TransactionType> kept;
-  std::string dropped;
   for (const billing_api::TransactionType type : asked)
   {
     if (isOneOf(type, reportable))
     {
       kept.push_back(type);
-      continue;
     }
-
-    dropped += billing_api::toStringStd(type) + " ";
-  }
-
-  if (!dropped.empty())
-  {
-    spdlog::warn("[billing] unknown transaction statuses, skipping: {}", dropped);
   }
 
   return kept.empty() ? reportable : kept;
+}
+
+std::vector<billing_api::TransactionType> droppedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept
+{
+  const std::vector<billing_api::TransactionType> reportable = reportableTypes();
+  std::vector<billing_api::TransactionType> dropped;
+  for (const billing_api::TransactionType type : asked)
+  {
+    if (!isOneOf(type, reportable))
+    {
+      dropped.push_back(type);
+    }
+  }
+
+  return dropped;
 }
 
 } // namespace billing::transactions

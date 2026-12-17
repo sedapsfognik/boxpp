@@ -138,9 +138,30 @@ public:
   /// subtracted: the value is the volume, not the net (bug B24, GE:1300-1310); kept.
   static NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept;
   boxpp::ServiceResult<TransactionView> transaction(const boxpp::Uuid& uuid) noexcept;
+  /// The payment at its latest row that isn't an InstantFixedDepositBonus, with the Payplace failure reason
+  /// (Transaction.cpp; pure); NotFound when it has none.
+  static boxpp::ServiceResult<TransactionView> transactionOf(const boxpp::Uuid& uuid, const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept;
   boxpp::ServiceResult<TransactionPage> transactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
+  /// A page of the player's payments at their latest status, newest first (10 by default, at most `limitMax`),
+  /// the time bounds on each payment's first row, the statuses on its latest (Transactions.cpp; pure).
+  static TransactionPage transactionPageOf(const std::vector<PaymentTransactionData>& rows,
+                                           const TransactionSearch& search,
+                                           const std::optional<std::chrono::system_clock::time_point>& from,
+                                           const std::optional<std::chrono::system_clock::time_point>& to,
+                                           std::uint32_t limitMax) noexcept;
   boxpp::ServiceResult<TransactionReport> formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
+  /// A report asked for more than `limitMax` rows is a BadRequest (FormattedTransactions.cpp; pure).
+  static std::optional<boxpp::ServiceError> reportLimitRefusal(const TransactionSearch& search, std::uint32_t limitMax) noexcept;
+  /// The same page as transactionPageOf, as CSV (FormattedTransactions.cpp; pure).
+  static TransactionReport transactionReportOf(const std::vector<PaymentTransactionData>& rows,
+                                               const TransactionSearch& search,
+                                               const std::optional<std::chrono::system_clock::time_point>& from,
+                                               const std::optional<std::chrono::system_clock::time_point>& to,
+                                               std::uint32_t limitMax) noexcept;
   boxpp::ServiceResult<ReceiptRef> receiptId(const boxpp::Uuid& uuid) noexcept;
+  /// The payment's fiscal receipt id (ReceiptId.cpp; pure): NotFound "Resource not found" for no row, "Receipt
+  /// not found" for a payment without a receipt.
+  static boxpp::ServiceResult<ReceiptRef> receiptRefOf(const std::vector<PaymentTransactionData>& history) noexcept;
   boxpp::ServiceResult<CardMasks> cardMasks(const billing_api::PlayerId& player) noexcept;
   /// The player's KYC card masks, the one of their latest approved deposit (the first of
   /// `approvedNewestFirst`) first (CardMasks.cpp; pure).
@@ -234,6 +255,8 @@ private:
   static boxpp::ServiceError as503(const boxpp::ServiceError& failure) noexcept;
   /// A provider's reference, the answer of AddPsp and UpdatePsp.
   static PspRef pspRefOf(billing_api::PspId id) noexcept;
+  /// Logs the statuses a transaction search asks for that aren't reportable (Transactions, FormattedTransactions).
+  static void logDroppedStatuses(const TransactionSearch& search) noexcept;
   /// Every kind answers 400.
   static boxpp::ServiceError as400(const boxpp::ServiceError& failure) noexcept;
 

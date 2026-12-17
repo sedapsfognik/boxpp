@@ -1,7 +1,41 @@
-#include "billing/transactions/TransactionReads.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "logic/transactions/TransactionViews.hpp"
 #include "service/BillingService.hpp"
+#include "storage/BillingStorage.hpp"
+
+#include <vector>
+
+#include <boxpp/service/ServiceErrors.hpp>
+#include <boxpp/service/storage/StorageResultAccess.hpp>
+
+// Today's POST /public/transaction (requestTransaction, GE:530-648; §1.8). No such payment answers 404, a database
+// that failed 503. TODO(billing): today anyone may read any payment by its uuid, with no authentication (bug B14);
+// the public server's API key is the only check here, the path names no player to compare with.
 
 boxpp::ServiceResult<TransactionView> BillingService::transaction(const boxpp::Uuid& uuid) noexcept
 {
-  return answered(billing::transactions::transaction(*this, uuid), as404Or503);
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = storage().history(uuid);
+  if (!rows.ok())
+  {
+    return boxpp::ServiceResult<TransactionView>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(rows))));
+  }
+
+  const boxpp::ServiceResult<TransactionView> view = transactionOf(uuid, *rows.value);
+  return view.ok() ? view : boxpp::ServiceResult<TransactionView>::ofError(as404Or503(*view.error));
+}
+
+boxpp::ServiceResult<TransactionView> BillingService::transactionOf(const boxpp::Uuid& uuid,
+                                                                    const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept
+{
+  // The last row that isn't a bonus (GE:543-558).
+  for (auto row = historyOldestFirst.rbegin(); row != historyOldestFirst.rend(); ++row)
+  {
+    if (row->type_id() != billing_api::TransactionType::InstantFixedDepositBonus)
+    {
+      return boxpp::ServiceResult<TransactionView>::of(billing::transactions::transactionView(*row, true));
+    }
+  }
+
+  // TODO(billing): today a 400 with code 0 (GE:560-563); here the endpoint's 404.
+  return boxpp::ServiceResult<TransactionView>::ofError(billing::notFound("could not find transaction for transactionUuid: " + uuid.value()));
 }

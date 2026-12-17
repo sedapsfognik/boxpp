@@ -19,7 +19,10 @@ std::vector<PaymentTransactionData> latestOfPayments(const std::vector<PaymentTr
                                                      const std::vector<billing_api::TransactionType>& statuses) noexcept;
 
 /// The statuses a search asks for, as today's list takes them (GE:369-399): only reportable types count (the
-/// rest are dropped, with a warning); none left means every reportable type.
+/// rest are dropped, droppedStatuses, which today's code logs as a warning); none left means every reportable type.
 std::vector<billing_api::TransactionType> searchedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept;
+
+/// The statuses of a search that aren't reportable, which searchedStatuses drops.
+std::vector<billing_api::TransactionType> droppedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept;
 
 } // namespace billing::transactions
