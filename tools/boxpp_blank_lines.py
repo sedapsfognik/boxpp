@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""An empty line after every control block, bare scope and multi-line braced statement: the step of
-tools/boxpp-format that clang-format 21 has no option for (.claude/rules/cpp-code.md, "Formatting is clang-format's").
+"""An empty line after every control block, bare scope and multi-line braced statement, and around every
+multi-line declaration or assignment: the step of tools/boxpp-format that clang-format 21 has no option for (.claude/rules/cpp-code.md, "Formatting is clang-format's").
 
     tools/boxpp_blank_lines.py <file>...          insert the missing empty lines in place
     tools/boxpp_blank_lines.py --check <file>...  list the files that would change, exit 1
@@ -19,6 +19,11 @@ block (`case X:` then `{`) are neither. A do-while closes with `} while (...);`.
 A multi-line braced statement is one whose last line starts with `}` and ends the statement with `;`
 (`});`, `};`, `}, flags);`): a braced initialiser, a call taking a braced list or a lambda. A class,
 struct, union or enum definition (its `{` alone under a head that starts with one of them) is not.
+
+A multi-line declaration or assignment is a statement whose first line has an `=` outside brackets (not a
+comparison or a compound assignment, not an if, for, while, return…) and doesn't end it: it gets an empty
+line before it (above the comments that lead to it) unless the line there is empty, opens a block or is a
+label, and one after it as below, so clang-format never aligns its `=` with its neighbours'.
 
 After such a block or statement one empty line goes in, unless the next line is already empty, closes a block
 (`}`), continues the statement (`else`, `catch`, the `while` of a do-while), is a `case` or
@@ -43,6 +48,8 @@ BRACED_STATEMENT_END = re.compile(r"\}.*;$")
 TYPE_HEAD = re.compile(r"(template\b.*>\s*)?(class|struct|union|enum)\b")
 ACCESS_SPECIFIER = re.compile(r"(public|protected|private)\s*:$")
 STATEMENT = "statement"  # a statement whose braces span lines
+NOT_AN_ASSIGNMENT = re.compile(r"(if|else|for|while|switch|do|try|catch|return|case|default|throw)\b")
+LABEL = re.compile(r"(case\b.*|default\s*|public|protected|private)\s*:$")
 PREPROCESSOR_CONTINUING = re.compile(r"#\s*(else|elif|elifdef|elifndef|endif)\b")
 RAW_STRING = re.compile(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(')
 
@@ -197,6 +204,59 @@ def _ends_braced_statement(lines: list[Line], close: int) -> bool:
     return head is None or not TYPE_HEAD.match(lines[head].code)
 
 
+def _assigns_at_top_level(code: str) -> bool:
+    """Whether `code` has an `=` outside parentheses, brackets and braces that isn't part of `==`, `!=`,
+    `<=`, `>=` or a compound assignment."""
+    depth = 0
+    for i, character in enumerate(code):
+        if character in "([{":
+            depth += 1
+        elif character in ")]}":
+            depth -= 1
+        elif character == "=" and depth == 0:
+            before = code[i - 1] if i > 0 else ""
+            after = code[i + 1] if i + 1 < len(code) else ""
+            if before not in "=!<>+-*/%&|^" and after != "=":
+                return True
+    return False
+
+
+def _multi_line_assignment_end(lines: list[Line], start: int) -> int | None:
+    """The last line of the declaration or assignment that line `start` begins, when it spans several
+    lines; None when `start` begins no such statement."""
+    line = lines[start]
+    if line.kind != CODE or line.code.endswith(";") or NOT_AN_ASSIGNMENT.match(line.code) or not _assigns_at_top_level(line.code):
+        return None
+    previous = next((k for k in range(start - 1, -1, -1) if lines[k].kind == CODE), None)
+    if previous is not None and not (STATEMENT_END.search(lines[previous].code) or LABEL.match(lines[previous].code)):
+        return None  # line `start` continues another statement
+    depth = 0
+    for k in range(start, min(len(lines), start + 400)):
+        if lines[k].kind != CODE:
+            continue
+        code = lines[k].code
+        depth += sum(code.count(c) for c in "([{") - sum(code.count(c) for c in ")]}")
+        if depth <= 0 and code.endswith(";"):
+            return k if k > start else None
+    return None
+
+
+def _wants_empty_line_before(lines: list[Line], start: int) -> int | None:
+    """Where an empty line goes before the statement at `start`: above the comments that lead to it, unless
+    the line there is empty, opens a block or is a label."""
+    top = start
+    while top > 0 and lines[top - 1].kind == COMMENT:
+        top -= 1
+    if top == 0:
+        return None
+    above = lines[top - 1]
+    if above.kind == BLANK or above.code.endswith("{") or LABEL.match(above.code):
+        return None
+    if above.kind == PREPROCESSOR:
+        return None
+    return top
+
+
 def _wants_empty_line(lines: list[Line], close: int, head: str) -> bool:
     following = close + 1
     if following >= len(lines) or lines[following].kind == BLANK:
@@ -219,12 +279,28 @@ def _wants_empty_line(lines: list[Line], close: int, head: str) -> bool:
 
 def fix_text(text: str) -> str:
     """`text` with one empty line after every control block, bare scope and multi-line braced statement
-    that another statement follows."""
+    that another statement follows, and around every multi-line declaration or assignment."""
     raw = text.split("\n")
     lines = _mask(raw)
+    before = set()
+    after = set()
+    for k in range(len(lines)):
+        end = _multi_line_assignment_end(lines, k)
+        if end is None:
+            continue
+        top = _wants_empty_line_before(lines, k)
+        if top is not None:
+            before.add(top)
+        if _wants_empty_line(lines, end, STATEMENT):
+            after.add(end)
     out = []
     for k, line in enumerate(lines):
+        if k in before and out and out[-1] != "":
+            out.append("")
         out.append(line.text)
+        if k in after:
+            out.append("")
+            continue
         if line.kind != CODE:
             continue
         if _ends_braced_statement(lines, k):

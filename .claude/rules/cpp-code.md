@@ -154,8 +154,13 @@ Code is read far more than it is written; a construct the reader has to decode i
   last line starts with `}` and ends it with `;`: a braced initialiser, `create({ … });`, a call
   taking a lambda; not a class, struct, union or enum definition) that another statement follows;
   none before a `}`, an `else`, a `catch`, a `case`/`default:` label or a do-while's `while`.
-  clang-format has no option for it, so `tools/boxpp-format` adds it afterwards
-  (`tools/boxpp_blank_lines.py`) and `--check` checks it.
+- **A multi-line declaration or assignment stands apart**: an empty line before it (above the comments
+  that lead to it, unless the line there opens a block or is a label) and after it. clang-format aligns
+  the `=` of consecutive assignments and has no option to leave a multi-line one out, which pushed its `=`
+  (and its whole initialiser) to the column of its neighbours; an empty line ends that alignment.
+  Single-line assignments and a designated initialiser's members still align.
+- clang-format has no option for these empty lines, so `tools/boxpp-format` adds them afterwards
+  (`tools/boxpp_blank_lines.py`) and `--check` checks them.
 - No `// clang-format off/on`: the handler macros (`BOXPP_HTTP`, `BOXPP_RMQ`, …) are declared in
   `.clang-format` (`Macros`), so a handler formats like any function. A new macro goes there too.
 

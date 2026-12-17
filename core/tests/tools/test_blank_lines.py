@@ -1,5 +1,5 @@
 """tools/boxpp_blank_lines.py: one empty line after every control block, bare scope and multi-line braced
-statement that a statement follows
+statement that a statement follows, and around every multi-line declaration or assignment
 (.claude/rules/cpp-code.md, "Formatting is clang-format's")."""
 
 import sys
@@ -311,6 +311,59 @@ class TestBlankLines(unittest.TestCase):
     def test_a_braced_statement_ending_a_block_or_before_a_label(self):
         self.assertKept(lines("  {", "    use({", "      1,", "    });", "  }", "  case 2:", "    f({", "      2,", "    });", "  default:"))
 
+    def test_a_multi_line_initialisation_stands_apart(self):
+        # So clang-format never aligns its `=` with the single-line ones around it.
+        self.assertFixed(
+            lines(
+                "  const std::int64_t amount = 1;",
+                "  const Funds funds = expectValid(FundsValidator::create({",
+                "                                   .amount = amount,",
+                "                                 }),",
+                "                                 \"Funds\");",
+                "  const std::string text = funds.toJson();",
+            ),
+            lines(
+                "  const std::int64_t amount = 1;",
+                "",
+                "  const Funds funds = expectValid(FundsValidator::create({",
+                "                                   .amount = amount,",
+                "                                 }),",
+                "                                 \"Funds\");",
+                "",
+                "  const std::string text = funds.toJson();",
+            ),
+        )
+
+    def test_a_multi_line_assignment_with_its_comment(self):
+        self.assertFixed(
+            lines("  use(a);", "  // the total", "  total = first +", "          second;", "  use(total);"),
+            lines("  use(a);", "", "  // the total", "  total = first +", "          second;", "", "  use(total);"),
+        )
+
+    def test_a_multi_line_initialisation_first_or_last_in_its_block(self):
+        self.assertKept(lines("  {", "    const Funds funds = make(1,", "                             2);", "  }"))
+        self.assertFixed(
+            lines("  case 1:", "    value = make(1,", "                 2);", "    break;"),
+            lines("  case 1:", "    value = make(1,", "                 2);", "", "    break;"),
+        )
+
+    def test_single_line_assignments_and_other_statements_are_not_apart(self):
+        self.assertKept(
+            lines(
+                "  const std::int64_t a = 1;",
+                "  const std::int64_t b = 2;",
+                "  if (a == b)",
+                "  {",
+                "    use(a,",
+                "        b);",
+                "  }",
+                "",
+                "  return make(a,",
+                "              b);",
+            )
+        )
+        self.assertKept(lines("  const Funds funds{", "    .amount = 1,", "    .fee    = 2,", "  };"))
+
     def test_type_definitions_are_not_braced_statements(self):
         self.assertKept(
             lines(
@@ -489,6 +542,7 @@ class TestBlankLines(unittest.TestCase):
                 "  }",
                 "  done();",
                 ")\";",
+                "",
                 "  const char brace = '}';",
                 "  const std::int64_t big = 1'000'000;",
             )
