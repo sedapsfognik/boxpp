@@ -1,6 +1,8 @@
 #include "service/BillingService.hpp"
 
 #include "generated/cpp/models/BillingHealthValidator.hpp"
+#include "generated/cpp/models/PspRefValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 #include "psps/Registry.hpp"
 #include "storage/BillingDatabase.hpp"
 
@@ -141,4 +143,9 @@ boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::S
   }
 
   return boxpp::ServiceResult<void>::of();
+}
+
+PspRef BillingService::pspRefOf(const billing_api::PspId id) noexcept
+{
+  return billing::expectValid(PspRefValidator::create({.id = id}), "PspRef");
 }

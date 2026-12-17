@@ -4,7 +4,6 @@
 
 #include "billing/accounts/CardValidations.hpp"
 #include "billing/accounts/PaymentAccountList.hpp"
-#include "billing/catalog/NetDeposits.hpp"
 #include "billing/deposits/DepositApprovals.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrmValidator.hpp"
 #include "generated/cpp/models/requests/NetDepositQueryValidator.hpp"
@@ -13,6 +12,7 @@
 #include "logic/accounts/CardMaskOrder.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/deposits/CentsValues.hpp"
+#include "service/BillingService.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -153,7 +153,7 @@ TEST(NetDeposits, DepositsPlusWithdrawals)
                                                        .currency_id   = billing_api::Currency::USD,
                                                      }),
                                                      "NetDepositQuery");
-  const NetDeposit net        = billing::catalog::netDepositOf(
+  const NetDeposit net        = BillingService::netDepositOf(
     {
       approvedRow(1, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::Currency::USD, 1000, 300),
       approvedRow(2, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider, billing_api::Currency::USD, 400, 100),
@@ -166,7 +166,7 @@ TEST(NetDeposits, DepositsPlusWithdrawals)
   ASSERT_TRUE(net.to().has_value());
   EXPECT_EQ(*net.from(), std::chrono::system_clock::time_point(std::chrono::seconds(100)));
   EXPECT_EQ(*net.to(), std::chrono::system_clock::time_point(std::chrono::seconds(300)));
-  EXPECT_FALSE(billing::catalog::netDepositOf({}, query).from().has_value());
+  EXPECT_FALSE(BillingService::netDepositOf({}, query).from().has_value());
 }
 
 } // namespace
