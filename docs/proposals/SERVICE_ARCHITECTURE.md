@@ -145,11 +145,12 @@ Each of these is written today in two services, differently:
 <service>/
   protocol/spec/…                 the contract (unchanged)
   db/<resource>/…                 migrations, schema.sql (unchanged)
-  src/<Name>.hpp / .cpp           the service class: the business logic's entry point
+  src/service/<Name>.hpp / .cpp   the service class: the business logic's entry point
+  src/service/<Operation>.cpp     one per operation: the method (the shell) and its pure static functions
   src/storage/<Name>Storage…      the storage (+ Tx; + Memory where tested against an oracle)
-  src/<domain>/…                  domain objects the service holds (the ledger's chart and operations,
-                                  billing's PSP integrations): members, never globals
-  src/<Endpoint>.cpp              one trigger per endpoint, a few lines each
+  src/logic/…                     pure code operations share (the ledger's core and chart)
+  src/psps/…                      an integration the service holds (billing's providers)
+  src/triggers/<Endpoint>.cpp     one trigger per endpoint, a few lines each
   main.cpp                        constructs the service, start()
 ```
 

@@ -71,6 +71,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   mustn't get a call twice says `idempotent: false`. The retry job's settings are an
   `outbox: OutboxSettings` field of the service's settings model; a call never gives up on its own (only
   a refusal stops it); the first delivery runs on the request's thread, right after the commit.
+- **A service is `src/service/`, `src/triggers/`, `src/storage/` and `src/logic/`, and an operation is
+  one file** (decided 2026-12-17): `src/service/<Operation>.cpp` holds the method its trigger calls (the
+  shell: storage, other services) and that operation's pure functions, `static` members of the service
+  declared in its one header, taking and returning values only, unit-tested directly. Never a free
+  function that takes the service (`service-runtime.md`, "Shape").
 - **Header names are lowercase, everywhere** (decided 2026-12-15): the spec's `headers:` and
   `auth:`, `models/http_headers/<name>.yaml`, the generated clients, every lookup in code. An
   uppercase letter in a spec header is refused with the lowercase form.
@@ -193,8 +198,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `spec/service/<name>/<Name>.yaml` (nested, with service-local models and
   `*Settings.yaml` beside it). Don't convert one to the other as a drive-by.
 - Hand-written C++ files are PascalCase (`HttpAdminGetNotes.cpp`). A handler lives
-  in `src/<EndpointHeaderName>.cpp`; the service class the spec's `name: <Name>` leaves to the team
-  (over the generated `<Name>Base`) in `src/<Name>.hpp` / `.cpp`.
+  in `src/triggers/<EndpointHeaderName>.cpp`; the service class the spec's `name: <Name>` leaves to the
+  team (over the generated `<Name>Base`) in `src/service/<Name>.hpp`, with one `src/service/<Operation>.cpp`
+  per operation (`service-runtime.md`, "Shape").
 - HTTP header models live in `models/http_headers/<header-name>.yaml`, lowercase, named as the header
   (`x-request-id.yaml`: `name: x-request-id`, `type: uuid`). A file or `name:` with an uppercase letter
   is refused (`emit/service_headers.py`).
