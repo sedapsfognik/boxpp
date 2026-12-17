@@ -43,7 +43,7 @@ std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, co
 
 // The postings of a stored journal entry, their accounts named by what they are, added to
 // `postings`. Every posting's account is one of its transfers' (`accounts`); why the entry can't be
-// shown when one isn't, or nullopt.
+// shown when one isn't (the caller logs it: only a corrupt database makes one), or nullopt.
 std::optional<std::string> addPostingLines(const JournalEntryData& stored,
                                            const std::string& named,
                                            const std::map<ledger::AccountId, Account>& accounts,
@@ -54,7 +54,7 @@ std::optional<std::string> addPostingLines(const JournalEntryData& stored,
     const auto account = accounts.find(posting.account_id());
     if (account == accounts.end())
     {
-      return logCorrupt(named + " posts to account " + posting.account_id().toString() + " outside its transfers");
+      return named + " posts to account " + posting.account_id().toString() + " outside its transfers";
     }
 
     postings.push_back(ledger::expectValid(PostingLineValidator::create({
@@ -115,9 +115,9 @@ boxpp::ServiceResult<JournalEntry> LedgerService::journalEntry(const ledger_api:
   }
 
   std::vector<PostingLine> postings;
-  if (const std::optional<std::string> unavailable = addPostingLines(stored, named, accounts, postings))
+  if (const std::optional<std::string> corrupt = addPostingLines(stored, named, accounts, postings))
   {
-    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(*unavailable));
+    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(logCorrupt(*corrupt)));
   }
 
   return boxpp::ServiceResult<JournalEntry>::of(journalEntryAnswer(stored, accounts, postings));
