@@ -1,7 +1,7 @@
 #include "billing/players/PlayerDirectory.hpp"
 #include "billing/withdrawals/ApproveLocked.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
-#include "billing/withdrawals/DeclineWithdrawal.hpp"
+#include "billing/withdrawals/RecordDecline.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
