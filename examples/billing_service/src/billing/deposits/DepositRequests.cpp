@@ -1,10 +1,7 @@
 #include "billing/deposits/DepositRequests.hpp"
 
-#include "billing/deposits/CentsValues.hpp"
 #include "billing/deposits/DepositLimitCheck.hpp"
-#include "billing/deposits/DepositLimits.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
@@ -15,7 +12,10 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/deposits/CentsValues.hpp"
+#include "logic/deposits/DepositLimits.hpp"
 #include "logic/events/Events.hpp"
+#include "logic/payments/Rows.hpp"
 #include "service/BillingService.hpp"
 
 #include <chrono>

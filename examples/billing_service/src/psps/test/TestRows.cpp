@@ -1,8 +1,8 @@
 #include "psps/test/TestRows.hpp"
 
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 
 namespace billing::psps::test
 {

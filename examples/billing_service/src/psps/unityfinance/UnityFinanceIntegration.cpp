@@ -1,7 +1,6 @@
 #include "psps/unityfinance/UnityFinanceIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/UnityFinancePaymentMethodConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
@@ -15,6 +14,7 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/interkassa/DecodedBodyForm.hpp"
 #include "psps/unityfinance/UnityFinanceProcessCall.hpp"
 #include "psps/unityfinance/UnityFinanceSignature.hpp"

@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
@@ -19,6 +18,7 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/payplay/PayplayErrorJson.hpp"
 #include "psps/payplay/PayplayStatuses.hpp"
 #include "service/BillingService.hpp"

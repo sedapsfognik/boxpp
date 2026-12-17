@@ -1,7 +1,7 @@
 // The legacy "mandatory methods" split (today's getMandatoryWithdrawalMethods and the V1 request,
 // WithdrawalAPI.cpp:402-517, 2601-2658).
 
-#include "billing/withdrawals/MandatoryMethods.hpp"
+#include "logic/withdrawals/MandatoryMethods.hpp"
 
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"

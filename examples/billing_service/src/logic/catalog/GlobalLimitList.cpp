@@ -1,4 +1,4 @@
-#include "billing/catalog/GlobalLimitList.hpp"
+#include "logic/catalog/GlobalLimitList.hpp"
 
 #include "generated/cpp/models/GlobalLimitValidator.hpp"
 #include "generated/cpp/models/GlobalLimitsValidator.hpp"

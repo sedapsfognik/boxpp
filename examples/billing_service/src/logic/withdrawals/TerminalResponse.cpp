@@ -1,4 +1,4 @@
-#include "billing/withdrawals/TerminalResponse.hpp"
+#include "logic/withdrawals/TerminalResponse.hpp"
 
 #include <cctype>
 #include <cstdint>

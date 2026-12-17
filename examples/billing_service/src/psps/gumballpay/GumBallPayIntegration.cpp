@@ -1,7 +1,6 @@
 #include "psps/gumballpay/GumBallPayIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/GumBallPayAnswerTypeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/GumBallPaySaleFormAnswerValidator.hpp"
@@ -10,6 +9,7 @@
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/money/Amounts.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/gumballpay/GumBallPayCards.hpp"
 #include "psps/gumballpay/GumBallPayPaynet.hpp"
 #include "psps/gumballpay/GumBallPayRows.hpp"

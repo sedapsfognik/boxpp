@@ -1,4 +1,4 @@
-#include "billing/transactions/RiskComment.hpp"
+#include "logic/transactions/RiskComment.hpp"
 
 #include <nlohmann/json.hpp>
 

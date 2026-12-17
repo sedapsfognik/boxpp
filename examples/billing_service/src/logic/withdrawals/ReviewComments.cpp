@@ -1,4 +1,4 @@
-#include "billing/withdrawals/ReviewComments.hpp"
+#include "logic/withdrawals/ReviewComments.hpp"
 
 #include "generated/cpp/enums/RiskManagerReviewActionConversions.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"

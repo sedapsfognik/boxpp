@@ -1,7 +1,6 @@
 #include "psps/interkassa/InterkassaIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
@@ -20,6 +19,7 @@
 #include "logic/crypto/Hashing.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/interkassa/DecodedBodyForm.hpp"
 #include "psps/interkassa/InterkassaCalls.hpp"
 #include "psps/interkassa/InterkassaCheckouts.hpp"

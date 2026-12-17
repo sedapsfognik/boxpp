@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/InterkassaInvoiceState.hpp"
 #include "generated/cpp/enums/InterkassaInvoiceStateConversions.hpp"
@@ -12,6 +11,7 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/interkassa/InterkassaCheckouts.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"

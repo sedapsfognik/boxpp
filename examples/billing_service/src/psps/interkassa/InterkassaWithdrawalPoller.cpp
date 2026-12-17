@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/InterkassaApiStatus.hpp"
@@ -14,6 +13,7 @@
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/interkassa/InterkassaCheckouts.hpp"
 #include "psps/interkassa/InterkassaClients.hpp"
 #include "service/BillingService.hpp"

@@ -1,10 +1,10 @@
-#include "billing/deposits/DepositLimits.hpp"
+#include "logic/deposits/DepositLimits.hpp"
 
-#include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/enums/LimitCheckResultConversions.hpp"
 #include "generated/cpp/models/core/DepositLimitVerdictValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/deposits/CentsValues.hpp"
 #include "logic/money/Amounts.hpp"
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-#include "billing/withdrawals/WithdrawalTypes.hpp"
+#include "logic/withdrawals/WithdrawalTypes.hpp"
 
 namespace billing::withdrawals
 {

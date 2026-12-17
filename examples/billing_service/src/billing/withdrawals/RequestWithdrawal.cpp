@@ -1,7 +1,6 @@
 #include "billing/withdrawals/RequestWithdrawal.hpp"
 
 #include "billing/withdrawals/RequestRows.hpp"
-#include "billing/withdrawals/StoredRequest.hpp"
 #include "billing/withdrawals/WithdrawalLimits.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
@@ -9,6 +8,7 @@
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/StoredRequest.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 

@@ -1,9 +1,9 @@
-#include "billing/cashier/CashierHints.hpp"
+#include "logic/cashier/CashierHints.hpp"
 
-#include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/CashierPspValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/deposits/CentsValues.hpp"
 
 #include <algorithm>
 

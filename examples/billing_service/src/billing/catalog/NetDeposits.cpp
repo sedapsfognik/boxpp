@@ -1,8 +1,8 @@
 #include "billing/catalog/NetDeposits.hpp"
 
-#include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/models/NetDepositValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/deposits/CentsValues.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"
 

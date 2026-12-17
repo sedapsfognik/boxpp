@@ -1,10 +1,8 @@
 // The deposit limit arithmetic of today's checkLimits for DepositRequestByPlayer (BC:2708-2775, 3276-3394;
 // docs/source-notes/00-core-deposit-flow.md §5.4) and the global limits' usage (BS:252-285).
 
-#include "billing/deposits/DepositLimits.hpp"
+#include "logic/deposits/DepositLimits.hpp"
 
-#include "billing/deposits/CentsValues.hpp"
-#include "billing/deposits/GlobalLimitUsage.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/account/LimitCheckAnswerValidator.hpp"
@@ -13,6 +11,8 @@
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
 #include "generated/cpp/models/storage/PspHintsDataValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
+#include "logic/deposits/CentsValues.hpp"
+#include "logic/deposits/GlobalLimitUsage.hpp"
 
 #include <chrono>
 #include <cstdint>

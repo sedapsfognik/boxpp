@@ -1,7 +1,5 @@
 #include "billing/withdrawals/WithdrawalHintsFlow.hpp"
 
-#include "billing/withdrawals/LimitRules.hpp"
-#include "billing/withdrawals/MandatoryMethods.hpp"
 #include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
 #include "billing/withdrawals/WithdrawalLimits.hpp"
 #include "generated/cpp/models/ClearedMethodValidator.hpp"
@@ -10,6 +8,8 @@
 #include "generated/cpp/models/WithdrawalHintsValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/LimitRules.hpp"
+#include "logic/withdrawals/MandatoryMethods.hpp"
 #include "service/BillingService.hpp"
 
 #include <string>

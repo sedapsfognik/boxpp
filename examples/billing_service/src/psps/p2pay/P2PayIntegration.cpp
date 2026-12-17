@@ -1,7 +1,6 @@
 #include "psps/p2pay/P2PayIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/clients/P2PayApiApiClient.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/P2PaySearchRequestCreatedValidator.hpp"
@@ -11,6 +10,7 @@
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/p2pay/P2PayAmounts.hpp"
 #include "psps/p2pay/P2PayConversionFailure.hpp"
 #include "psps/p2pay/P2PaySignature.hpp"

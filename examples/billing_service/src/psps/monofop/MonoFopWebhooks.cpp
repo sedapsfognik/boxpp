@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
@@ -12,6 +11,7 @@
 #include "logic/core/ModelJson.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/monofop/MonoFopRows.hpp"
 #include "psps/monofop/MonoFopStatusMap.hpp"
 #include "service/BillingService.hpp"

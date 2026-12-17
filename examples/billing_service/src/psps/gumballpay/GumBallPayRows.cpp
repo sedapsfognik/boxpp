@@ -1,8 +1,8 @@
 #include "psps/gumballpay/GumBallPayRows.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/payments/Rows.hpp"
 
 namespace billing::psps::gumballpay
 {

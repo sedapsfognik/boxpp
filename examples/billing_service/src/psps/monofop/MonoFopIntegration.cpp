@@ -1,7 +1,6 @@
 #include "psps/monofop/MonoFopIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/MonoFopCastaPayAnswerValidator.hpp"
 #include "generated/cpp/models/psps/MonoFopCastaPayDepositValidator.hpp"
@@ -11,6 +10,7 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/money/Amounts.hpp"
 #include "logic/money/Fees.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/monofop/MonoFopDestination.hpp"
 #include "psps/monofop/MonoFopRows.hpp"
 #include "psps/monofop/MonoFopSignature.hpp"

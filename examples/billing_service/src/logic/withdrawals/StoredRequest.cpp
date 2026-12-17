@@ -1,4 +1,4 @@
-#include "billing/withdrawals/StoredRequest.hpp"
+#include "logic/withdrawals/StoredRequest.hpp"
 
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"

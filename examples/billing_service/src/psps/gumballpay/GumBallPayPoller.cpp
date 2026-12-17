@@ -2,7 +2,6 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/GumBallPayAnswerTypeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -13,6 +12,7 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/events/Events.hpp"
 #include "logic/money/Amounts.hpp"
+#include "logic/payments/Rows.hpp"
 #include "psps/gumballpay/GumBallPayCards.hpp"
 #include "psps/gumballpay/GumBallPayOrders.hpp"
 #include "psps/gumballpay/GumBallPayPaynet.hpp"

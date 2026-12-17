@@ -1,4 +1,4 @@
-#include "billing/withdrawals/MandatoryMethods.hpp"
+#include "logic/withdrawals/MandatoryMethods.hpp"
 
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"

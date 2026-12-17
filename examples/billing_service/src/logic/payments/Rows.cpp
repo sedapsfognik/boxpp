@@ -1,4 +1,4 @@
-#include "billing/payments/Rows.hpp"
+#include "logic/payments/Rows.hpp"
 
 #include "generated/cpp/models/storage/NewPaymentTransactionDataValidator.hpp"
 #include "logic/core/ServiceErrors.hpp"
