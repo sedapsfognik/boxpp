@@ -93,5 +93,5 @@ processor must accept (or a bridge must undo): the envelope, and the numbers of 
 
 ## 8. Nice to have: `crypto::sha1Base64`
 
-`billing/crypto/Hashing` has `sha256Base64` and `md5Base64` but no SHA1 one; the signature decodes
+`logic/crypto/Hashing` has `sha256Base64` and `md5Base64` but no SHA1 one; the signature decodes
 `sha1Hex` back to bytes (`PayplaceSignature.cpp`). A `sha1Base64(text)` beside the others would remove that.

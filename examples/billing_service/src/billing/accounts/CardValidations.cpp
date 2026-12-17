@@ -1,10 +1,10 @@
 #include "billing/accounts/CardValidations.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
-#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/CardValidatedValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingStorage.hpp"
 
 #include <algorithm>
 #include <chrono>

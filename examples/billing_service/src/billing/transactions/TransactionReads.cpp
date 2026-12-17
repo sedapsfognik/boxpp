@@ -1,9 +1,9 @@
 #include "billing/transactions/TransactionReads.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ServiceErrors.hpp"
-#include "billing/storage/BillingStorage.hpp"
 #include "billing/transactions/TransactionViews.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingStorage.hpp"
 
 #include <vector>
 

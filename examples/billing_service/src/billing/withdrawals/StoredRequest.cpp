@@ -1,9 +1,9 @@
 #include "billing/withdrawals/StoredRequest.hpp"
 
-#include "billing/core/ModelJson.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
+#include "logic/core/ModelJson.hpp"
+#include "logic/core/ServiceErrors.hpp"
 
 #include <optional>
 

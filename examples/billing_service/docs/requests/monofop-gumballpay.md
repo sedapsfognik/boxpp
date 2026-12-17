@@ -1,7 +1,7 @@
 # Requests from the MonoFop (CastaPay) and GumBallPay port
 
-Shared changes the two providers need (src/billing/psps/monofop/, src/billing/psps/gumballpay/,
-src/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written as if 1 were merged.
+Shared changes the two providers need (src/psps/monofop/, src/psps/gumballpay/,
+src/triggers/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written as if 1 were merged.
 
 ## 1. `BillingPlayerProfile` carries GumBallPay's personal data (needed: the code uses it)
 

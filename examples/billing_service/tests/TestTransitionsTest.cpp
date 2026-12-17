@@ -1,7 +1,7 @@
 // The Test provider's transition rule (today's isTransitionAllowed, WithdrawalAPI.cpp:2859-2950, for the
 // statuses its callbacks write) and its refusal text.
 
-#include "billing/psps/test/TestTransitions.hpp"
+#include "psps/test/TestTransitions.hpp"
 
 #include <gtest/gtest.h>
 

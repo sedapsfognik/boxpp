@@ -1,9 +1,9 @@
 #include "billing/deposits/GlobalLimitUsage.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/transactions/TransactionTypeSets.hpp"
 #include "generated/cpp/models/storage/GlobalLimitUsageDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <cstdint>
 #include <map>

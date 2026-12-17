@@ -6,8 +6,9 @@
 #   cmake -S examples/billing_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 #
 #   protocol/          billing's spec + the ledger's, imported → models, the service, the clients
-#   src/               the service: BillingService (src/BillingService*.cpp, the business logic's entry
-#                      point), one handler per endpoint calling it; src/billing/ what it holds
+#   src/               service/ (BillingService, the business logic's entry point), triggers/ (one handler
+#                      per endpoint calling it), storage/, psps/ (the providers), logic/ (pure), billing/
+#                      (what the service still delegates to)
 #   db/billing/        dbmate migrations → schema.sql → the storage's sqlpp11 tables
 # Spec: protocol/spec/service/BillingService.yaml
 # Run:  ./billing_service config/settings.example.json
@@ -43,13 +44,17 @@ find_package(PostgreSQL REQUIRED)
 find_package(OpenSSL REQUIRED)
 
 # =============================================================================
-# The business logic: the service class (src/BillingService*.cpp, over the generated BillingServiceBase)
-# and what it holds (src/billing/: providers, deposits, withdrawals, the storage)
+# The business logic: the service class (src/service/, over the generated BillingServiceBase) and what it
+# holds (src/billing/, src/logic/, src/psps/, src/storage/)
 # =============================================================================
 # One library, since billing's code takes the service for what it needs (BillingService&): the tests link
 # it too.
-file(GLOB_RECURSE BILLING_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/billing/*.cpp")
-file(GLOB BILLING_SERVICE_CLASS_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/BillingService*.cpp")
+file(GLOB_RECURSE BILLING_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/billing/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/logic/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/psps/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp")
+file(GLOB BILLING_SERVICE_CLASS_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/service/*.cpp")
 add_library(billing STATIC ${BILLING_SOURCES} ${BILLING_SERVICE_CLASS_SOURCES})
 target_include_directories(billing PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/protocol ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(billing PUBLIC
@@ -71,9 +76,9 @@ boxpp_generate_sql_tables(
 )
 
 # =============================================================================
-# The triggers: one handler per endpoint (src/Http*.cpp, src/Chron*.cpp), each calling the service
+# The triggers: one handler per endpoint (src/triggers/Http*.cpp, Chron*.cpp), each calling the service
 # =============================================================================
-file(GLOB BILLING_HANDLER_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/Http*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/src/Chron*.cpp")
+file(GLOB BILLING_HANDLER_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/triggers/*.cpp")
 add_library(billing_service_endpoints OBJECT ${BILLING_HANDLER_SOURCES})
 target_include_directories(billing_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(billing_service_endpoints PUBLIC

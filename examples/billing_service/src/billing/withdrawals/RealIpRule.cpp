@@ -1,6 +1,6 @@
 #include "billing/withdrawals/RealIpRule.hpp"
 
-#include "billing/core/ServiceErrors.hpp"
+#include "logic/core/ServiceErrors.hpp"
 
 namespace billing::withdrawals
 {

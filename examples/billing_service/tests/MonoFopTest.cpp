@@ -1,7 +1,7 @@
-#include "billing/psps/monofop/MonoFopDestination.hpp"
-#include "billing/psps/monofop/MonoFopSignature.hpp"
-#include "billing/psps/monofop/MonoFopStatusMap.hpp"
-#include "billing/transport/FormEncoding.hpp"
+#include "psps/monofop/MonoFopDestination.hpp"
+#include "psps/monofop/MonoFopSignature.hpp"
+#include "psps/monofop/MonoFopStatusMap.hpp"
+#include "psps/transport/FormEncoding.hpp"
 
 #include <map>
 #include <string>

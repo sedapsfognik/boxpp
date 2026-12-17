@@ -1,6 +1,6 @@
 # Requests from the Test / Internal / InternalCrypto port
 
-Shared changes the providers that call no one need (src/billing/psps/test/, src/billing/psps/house/,
+Shared changes the providers that call no one need (src/psps/test/, src/psps/house/,
 the three admin handlers). The code is written as if 1 were merged; 2 and 3 are for the owners of the flows.
 
 ## 1. `WithdrawalContext` carries the Test provider's two flags (needed: the code uses them)
@@ -43,11 +43,11 @@ writes its own row and answers `internal(DepositCurrencyConversionFailed, …)`:
 - **Where it touches**: `InternalWebhooks::depositWebhook` reads `webhook.body()` (the inner JSON) for the uuid and
   stores it as the row's response; with the flat model it would read `webhook.transaction_uuid()` and store the
   model's JSON. A five-line change; the code is written against the spec as it is, marked `TODO(billing)` in
-  `src/HttpAdminPostInternalDepositWebhook.cpp`.
+  `src/triggers/HttpAdminPostInternalDepositWebhook.cpp`.
 
 ## 4. Card masking (optional)
 
-`billing/psps/house/InternalPayoutRequest` has `maskedCard()` (first 6 + `+` + last 4, CardMask's form) for
+`psps/house/InternalPayoutRequest` has `maskedCard()` (first 6 + `+` + last 4, CardMask's form) for
 the Internal payout's stored request. If other providers need to mask a PAN where today's code stores or logs one,
 it belongs in the foundation (e.g. `billing/money/` or a `billing/cards/CardMasking`); move it there and the
 Internal code calls it from there.

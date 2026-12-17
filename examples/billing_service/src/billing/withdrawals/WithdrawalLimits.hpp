@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
@@ -8,6 +7,7 @@
 #include "generated/cpp/models/withdrawals/GlobalWindowUsage.hpp"
 #include "generated/cpp/models/withdrawals/WithdrawalLimitVerdict.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <cstdint>
 #include <string>

@@ -1,10 +1,10 @@
-#include "billing/psps/kvitum/KvitumAmounts.hpp"
-#include "billing/psps/kvitum/KvitumCurrencies.hpp"
-#include "billing/psps/kvitum/KvitumForm.hpp"
-#include "billing/psps/kvitum/KvitumPaymentPage.hpp"
-#include "billing/psps/kvitum/KvitumSignature.hpp"
-#include "billing/psps/kvitum/KvitumStatuses.hpp"
 #include "generated/cpp/models/psps/KvitumPaymentPageQueryValidator.hpp"
+#include "psps/kvitum/KvitumAmounts.hpp"
+#include "psps/kvitum/KvitumCurrencies.hpp"
+#include "psps/kvitum/KvitumForm.hpp"
+#include "psps/kvitum/KvitumPaymentPage.hpp"
+#include "psps/kvitum/KvitumSignature.hpp"
+#include "psps/kvitum/KvitumStatuses.hpp"
 
 #include <cstdint>
 #include <map>

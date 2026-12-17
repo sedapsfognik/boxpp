@@ -1,8 +1,8 @@
 # Requests from the UnityFinance / Interkassa port
 
-Shared changes UnityFinance (14) and Interkassa (5) need (src/billing/psps/unityfinance/,
-src/billing/psps/interkassa/, src/HttpCallbacksPostUnityfinanceDepositWebhook.cpp,
-src/HttpCallbacksPostInterkassaDepositWebhook.cpp). The code is written as if 1 and 2 were merged; it does not
+Shared changes UnityFinance (14) and Interkassa (5) need (src/psps/unityfinance/,
+src/psps/interkassa/, src/triggers/HttpCallbacksPostUnityfinanceDepositWebhook.cpp,
+src/triggers/HttpCallbacksPostInterkassaDepositWebhook.cpp). The code is written as if 1 and 2 were merged; it does not
 compile without them. 3 is needed for any deposit to work at run time; 4-6 are clean-ups or heads-ups that
 change nothing today.
 
@@ -59,8 +59,8 @@ change nothing today.
 
 ## 4. One form reader for the decode-then-split webhooks (clean-up)
 
-- **What**: move `billing::providers::interkassa::decodedBodyForm` (src/billing/psps/interkassa/
-  DecodedBodyForm) into `billing/transport/FormEncoding` (Kvitum's request 3 names it
+- **What**: move `billing::providers::interkassa::decodedBodyForm` (src/psps/interkassa/
+  DecodedBodyForm) into `psps/transport/FormEncoding` (Kvitum's request 3 names it
   `decodeThenSplitForm(body)`); UnityFinance, Interkassa and Kvitum call it.
 - **Why**: today's `split_query(uri::decode(body))` (DepositAPI.cpp:1121, 1251, 1490) is one quirk; UnityFinance
   already includes Interkassa's copy, Kvitum has its own.

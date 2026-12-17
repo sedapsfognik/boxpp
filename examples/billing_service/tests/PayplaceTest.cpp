@@ -1,10 +1,10 @@
-#include "billing/psps/payplace/PayplaceAmounts.hpp"
-#include "billing/psps/payplace/PayplaceCardMasks.hpp"
-#include "billing/psps/payplace/PayplaceCodes.hpp"
-#include "billing/psps/payplace/PayplacePaymentAccounts.hpp"
-#include "billing/psps/payplace/PayplacePurposeText.hpp"
-#include "billing/psps/payplace/PayplaceSignature.hpp"
-#include "billing/psps/payplace/PayplaceVariants.hpp"
+#include "psps/payplace/PayplaceAmounts.hpp"
+#include "psps/payplace/PayplaceCardMasks.hpp"
+#include "psps/payplace/PayplaceCodes.hpp"
+#include "psps/payplace/PayplacePaymentAccounts.hpp"
+#include "psps/payplace/PayplacePurposeText.hpp"
+#include "psps/payplace/PayplaceSignature.hpp"
+#include "psps/payplace/PayplaceVariants.hpp"
 
 #include <optional>
 #include <string>

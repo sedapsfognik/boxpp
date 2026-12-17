@@ -7,11 +7,11 @@ info:
   description: >
     Three JSON POSTs on <payments.fourbill.base_url>, no authentication header: every body carries the `auth`
     object (key, point, hash), which billing computes into the request model before the call
-    (billing/psps/fourbill/FourBillAuthentication). A refusal is an `error` object with a code other
+    (psps/fourbill/FourBillAuthentication). A refusal is an `error` object with a code other
     than 0, in a 200 or with another status. 4bill's webhooks are GETs on billing's `callbacks` server with
     our uuid in the path and nothing else: billing asks /transaction/find for the truth.
     The payer's data is the key `fields` on the wire, which a model can't name: the models call it `payer`
-    and billing/psps/fourbill/FourBillTransport renames it both ways (TODO(boxpp): wire names).
+    and psps/fourbill/FourBillTransport renames it both ways (TODO(boxpp): wire names).
     TODO(billing): today TLS verification is off for these calls (bug 10); boxpp's transport verifies.
     TODO(boxpp): ClientResult keeps the raw body of an undeclared status: today a refusal's body is kept in
     the failure row and the error text; here only the status and boxpp's error survive a non-200.

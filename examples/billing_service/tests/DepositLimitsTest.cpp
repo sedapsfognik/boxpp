@@ -3,7 +3,6 @@
 
 #include "billing/deposits/DepositLimits.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/deposits/GlobalLimitUsage.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
@@ -13,6 +12,7 @@
 #include "generated/cpp/models/storage/GlobalLimitUsageDataValidator.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
 #include "generated/cpp/models/storage/PspHintsDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <chrono>
 #include <cstdint>

@@ -1,8 +1,8 @@
 #include "billing/transactions/ReportCsv.hpp"
 
-#include "billing/money/Amounts.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
+#include "logic/money/Amounts.hpp"
 
 #include <cstdint>
 #include <map>

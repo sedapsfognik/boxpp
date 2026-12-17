@@ -1,9 +1,5 @@
 #include "billing/withdrawals/RiskReview.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/ApproveWithdrawal.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "billing/withdrawals/DeclineWithdrawal.hpp"
@@ -12,6 +8,10 @@
 #include "billing/withdrawals/Transitions.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <cstdint>
 #include <optional>

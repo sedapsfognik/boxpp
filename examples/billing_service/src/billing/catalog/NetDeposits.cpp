@@ -1,10 +1,10 @@
 #include "billing/catalog/NetDeposits.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
-#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/NetDepositValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingStorage.hpp"
 
 #include <chrono>
 #include <cstdint>

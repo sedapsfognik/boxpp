@@ -1,9 +1,9 @@
 #include "billing/withdrawals/ReviewComments.hpp"
 
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/RiskManagerReviewActionConversions.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
 
 #include <cctype>
 #include <charconv>

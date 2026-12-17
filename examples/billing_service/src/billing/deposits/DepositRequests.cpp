@@ -1,13 +1,8 @@
 #include "billing/deposits/DepositRequests.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ModelJson.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/deposits/DepositLimitCheck.hpp"
 #include "billing/deposits/DepositLimits.hpp"
-#include "billing/events/Events.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
@@ -17,6 +12,11 @@
 #include "generated/cpp/models/core/DepositContextValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/requests/DepositRequestValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ModelJson.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "logic/events/Events.hpp"
+#include "service/BillingService.hpp"
 
 #include <chrono>
 #include <cstdint>

@@ -130,7 +130,7 @@ What the providers do that a boxpp service doesn't, and where it goes:
 | A 200 with an error inside (`{"status": "error"}`) | The response model has the error fields as `optional<…>`; business code checks them. |
 | Errors with the provider's own body on 4xx/5xx | The generated client keeps only the status and boxpp's `Error.error`; the provider's text is lost. `TODO(boxpp): ClientResult keeps the raw body of an undeclared status.` |
 | Webhooks signed over the **raw body**, or over every form field received (known or not) | **New in boxpp (this change): the `request` parameter kind.** `BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)` gives the handler the request as received, so the signature is checked over the exact bytes. Five lines in `HttpRouteMacros.hpp`; no generator or dialect change. The handler passes it to the service (`depositWebhook(psp, request)`), which hands it to the provider's integration (`PspIntegration::receiveDepositWebhook` / `receiveWithdrawalWebhook`), whose signature check runs before its webhook reads anything. |
-| Webhooks as form posts (`x-www-form-urlencoded`) | boxpp's `multipart::` reads `key=value&…` without percent-decoding, so it can't validate them. The endpoint declares no body; the handler decodes the form the way the provider encodes it (each provider differs, see its notes) and validates the fields into the provider's model with boxpp's form reader (`billing/transport/FormModel`). `TODO(boxpp): form:: encoding` would make that generated. |
+| Webhooks as form posts (`x-www-form-urlencoded`) | boxpp's `multipart::` reads `key=value&…` without percent-decoding, so it can't validate them. The endpoint declares no body; the handler decodes the form the way the provider encodes it (each provider differs, see its notes) and validates the fields into the provider's model with boxpp's form reader (`psps/transport/FormModel`). `TODO(boxpp): form:: encoding` would make that generated. |
 
 One transport (one `CurlTransport`, its connection pool) is shared by every client; each provider's
 signing transport wraps it.
@@ -151,11 +151,11 @@ examples/billing_service/
                                   one method call, Result::of
     billing/                      what the service holds and calls: deposits, withdrawals, state
                                   machine, fees (taking BillingService& for what they need)
-    billing/psps/<provider>/ one folder per provider: its PspId implementation,
+    psps/<provider>/ one folder per provider: its PspId implementation,
                                   its transport, its status mapping
     billing/ledger/               the ledger: its balances (LedgerPort), the postings billing owes
                                   (LedgerRequests, at least once), the verdict on its 207s
-    billing/storage/              the storage: BillingStorage (every read) + BillingTx (a transaction),
+    storage/              the storage: BillingStorage (every read) + BillingTx (a transaction),
                                   the only door to the data, returning …Data models
   db/billing/migrations/          dbmate; schema.sql snapshot → sqlpp11 tables at build time
   docs/source-notes/              the old code, described provider by provider (the port's source)
@@ -177,7 +177,7 @@ examples/billing_service/
   (`{transaction_id}:{operation}`) makes a repeat harmless. Today's code books the balance in
   the same MySQL transaction as the state change; this is the one deliberate change of behaviour,
   forced by the split, and it is what keeps it safe.
-- **A provider is an implementation of one interface** (`billing/psps/PspId.hpp`),
+- **A provider is an implementation of one interface** (`psps/PspId.hpp`),
   the same shape as today's `IPsp`, chosen by the `PspId` enum (the ledger's,
   same numbers as today's `engine::api::PaymentProvider`).
 

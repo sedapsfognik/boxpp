@@ -56,7 +56,7 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
   `operator[]`: mark that line `// safe: <why>`.
 - **The storage is the only door to the data.** Billing's storage is one class, `BillingStorage` (every
   read), and its transaction, `BillingTx` (everything done inside `storage().write(...)`: the locks, the
-  appends, the at-least-once calls and the reads that must see the transaction), in `src/billing/storage/`. It
+  appends, the at-least-once calls and the reads that must see the transaction), in `src/storage/`. It
   is written by AI and performance-tested, so its size doesn't matter: one header and one `.cpp` each,
   their helpers in `storage/detail/`, which nothing outside `storage/` includes. It takes and returns
   only generated models of the spec (`…Data` in `models/storage/`, the requests), strong types and
@@ -84,10 +84,10 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
 | Its request/response/webhook models | `protocol/spec/models/psps/<dir>/<Name>….yaml` (every model name starts with the provider's name: model names are global) |
 | Its enums (statuses, methods) | `protocol/spec/enums/psps/<dir>/<Name>….yaml` |
 | Its settings | `protocol/spec/models/psps/<dir>/<Name>Settings.yaml` (the exact name `PspSettings.yaml` expects) |
-| Its integration (the flows dispatch to it) | `src/billing/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::psps::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(BillingService& billing) noexcept` |
-| Its webhooks and their signature checks | members of its integration (see "Webhooks" below); the steps they call (recording the row, parsing) in `src/billing/psps/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
-| Its signing transport | `src/billing/psps/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
-| Its status mapping, signature, amount helpers | one file each under `src/billing/psps/<dir>/` |
+| Its integration (the flows dispatch to it) | `src/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::psps::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(BillingService& billing) noexcept` |
+| Its webhooks and their signature checks | members of its integration (see "Webhooks" below); the steps they call (recording the row, parsing) in `src/psps/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
+| Its signing transport | `src/psps/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
+| Its status mapping, signature, amount helpers | one file each under `src/psps/<dir>/` |
 | Its webhook handlers | `src/HttpCallbacks<Method><Path>.cpp` (the names below), one line each |
 | Its tests | `tests/<Name>Test.cpp` (gtest; pure functions: signatures with the old tests' vectors, status maps, amounts) |
 
@@ -100,7 +100,7 @@ anything:
 ```cpp
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostKvitumDepositWebhook.hpp"
 
-#include "BillingService.hpp"
+#include "service/BillingService.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 
 // POST /kvitum/deposit_webhook on `callbacks` (today's POST /public/kvitum/deposit_webhook): …
@@ -125,23 +125,23 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | Need | Use |
 | --- | --- |
 | Return a value or a failure | `boxpp::ServiceResult<T>` (`<boxpp/service/ServiceResult.hpp>`); `std::optional<boxpp::ServiceError>` when there is no value (the service's method answers it as an `ServiceResult<void>`) |
-| Make a `boxpp::ServiceError` | `billing/core/ServiceErrors.hpp`: boxpp's builders (`badRequest(text)`, `notFound`, `unavailable`, `badGateway` for a provider's failed payout, `internal(text)`) and billing's with today's error code, `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `internal(code, text)` |
-| Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`billing/core/ExpectValid.hpp`) |
-| A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
-| The service | `BillingService& billing` (`src/BillingService.hpp`), the one object that holds everything: `settings()` (the settings model: every resource's and billing's own, `BillingSettings`), `storage()`, `ledger()`, `players()`, `exchange()`, `clientTransport()` (the one HTTP transport a provider's client wraps), `integration(provider)`. A handler gets it as `service` and calls one of its methods; there is no global |
-| Read data | `billing.storage()` (`billing/storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.kycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
-| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::ServiceResult<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`billing/storage/BillingTx.hpp`), answering a `boxpp::StorageResult` that business code takes as `boxpp::ServiceResult<T>::of(tx.…)`: the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the at-least-once calls (`tx.ledgerAtLeastOnce(payment)`, `tx.eventsAtLeastOnce()`) and the catalog's writes |
+| Make a `boxpp::ServiceError` | `logic/core/ServiceErrors.hpp`: boxpp's builders (`badRequest(text)`, `notFound`, `unavailable`, `badGateway` for a provider's failed payout, `internal(text)`) and billing's with today's error code, `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `internal(code, text)` |
+| Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`logic/core/ExpectValid.hpp`) |
+| A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`logic/core/ModelJson.hpp`) |
+| The service | `BillingService& billing` (`src/service/BillingService.hpp`), the one object that holds everything: `settings()` (the settings model: every resource's and billing's own, `BillingSettings`), `storage()`, `ledger()`, `players()`, `exchange()`, `clientTransport()` (the one HTTP transport a provider's client wraps), `integration(provider)`. A handler gets it as `service` and calls one of its methods; there is no global |
+| Read data | `billing.storage()` (`storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.kycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
+| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::ServiceResult<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`storage/BillingTx.hpp`), answering a `boxpp::StorageResult` that business code takes as `boxpp::ServiceResult<T>::of(tx.…)`: the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the at-least-once calls (`tx.ledgerAtLeastOnce(payment)`, `tx.eventsAtLeastOnce()`) and the catalog's writes |
 | Append a status row | `billing/payments/Recorder.hpp`: `payments::record(tx, billing.settings(), newRow, effect)`: the row, its event and its ledger posting, all in `tx` |
 | Build a row | `billing/payments/Rows.hpp`: `nextRowFields(previous, type)` then change fields, `newRow(fields)`; `cents()`, `centsOrZero()`, `payload(text)`, `pspTxId(text)` |
 | The balance effect of a row | `billing/ledger/LedgerRequests.hpp`: `depositApproved(row, cents)`, `withdrawalRequested(row, total)`, `withdrawalPaid(row, total, fee, tax)`, `withdrawalReturned(row, total, reason)`, `withdrawalWithheld(row, cents, reason)`, passed to `record()` as the effect: `[](const PaymentTransactionData& row) { return billing::ledger::depositApproved(row, row.amount().value()); }` |
 | Post it after the commit | Nothing to call: the posting is an at-least-once call, delivered by boxpp right after the `write` commits and retried until the ledger takes or refuses it (a refused hold: `BillingService::onRefused`) |
 | The player's balance | `billing.ledger().availableBalance(player, moneyConfig)` |
-| Notify the player's apps | `billing/events/Events.hpp`: `events::balanceUpdated(tx, settings, BalanceUpdated)`; fiscal receipts `events::fiscalReceiptRequested(tx, settings, json)` |
+| Notify the player's apps | `logic/events/Events.hpp`: `events::balanceUpdated(tx, settings, BalanceUpdated)`; fiscal receipts `events::fiscalReceiptRequested(tx, settings, json)` |
 | Player data (e-mail, language, country, KYC) | `billing.players().profile(player)` (account_service) |
-| Exchange and fees | `billing.exchange()` (`rate`, `convert`, `fromBaseToPsp`, `toBase`), `billing/money/Fees.hpp` (`pspFee`, `countryTax`), `billing/money/Amounts.hpp` (`decimalText`, `wholeUnitsRoundedUp`, `centsTruncated`, `centsRounded`, `centsOfMajor`) |
-| Hashes and MACs | `billing/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
-| Forms | `billing/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `billing/transport/FormModel.hpp` (`formModel<M, MValidator>(fields)`) |
-| Provider authentication | `billing/transport/SigningTransport.hpp` (derive), `HeaderTransport.hpp` (static headers) |
+| Exchange and fees | `billing.exchange()` (`rate`, `convert`, `fromBaseToPsp`, `toBase`), `logic/money/Fees.hpp` (`pspFee`, `countryTax`), `logic/money/Amounts.hpp` (`decimalText`, `wholeUnitsRoundedUp`, `centsTruncated`, `centsRounded`, `centsOfMajor`) |
+| Hashes and MACs | `logic/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
+| Forms | `psps/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `psps/transport/FormModel.hpp` (`formModel<M, MValidator>(fields)`) |
+| Provider authentication | `psps/transport/SigningTransport.hpp` (derive), `HeaderTransport.hpp` (static headers) |
 | Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor. Its methods take the request's `Fields` (`client_->findTransaction({.auth = …, .external_transaction_id = …})`) and build the model themselves: never build a request model only to pass it to a client; a refused value is the call's error |
 
 Generated code: models are in the global namespace (`#include "generated/cpp/models/<folder>/<Model>.hpp"`,

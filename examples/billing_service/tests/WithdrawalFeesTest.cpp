@@ -1,10 +1,10 @@
 // The withdrawal fee and the country tax (today's BasePp::calculateFee with isDeposit false and
 // calculateCountryTax, BasePp.cpp:16-104), with the providers' values of today's migrations.
 
-#include "billing/core/ExpectValid.hpp"
-#include "billing/money/Fees.hpp"
 #include "generated/cpp/models/storage/CountryTaxDataValidator.hpp"
 #include "generated/cpp/models/storage/PspDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/money/Fees.hpp"
 
 #include <chrono>
 

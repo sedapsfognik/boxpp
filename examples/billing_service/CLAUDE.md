@@ -19,7 +19,7 @@ client; what billing books there, and its events, are at-least-once calls (boxpp
 - `protocol/spec/` — billing's spec; `clients/` holds the services billing calls as specs (each provider's
   API, account_service's, the exchange-rate API); the ledger's spec is imported at configure time
   (`cmake/BillingProtocol.cmake`).
-- `src/BillingService.hpp` (+ `BillingService*.cpp` by area) — the service class over the generated
+- `src/service/BillingService.hpp` (+ `BillingService*.cpp` by area) — the service class over the generated
   `BillingServiceBase`: the one entry point to the business logic and the owner of everything billing works
   with (the storage, the ledger, account_service, the exchange rates, the providers' integrations), built
   in its constructor from the `BillingSettings` `main.cpp` (`boxpp::runService<BillingService>`) read (`settings: BillingSettings`, derived from the
@@ -30,13 +30,17 @@ client; what billing books there, and its events, are at-least-once calls (boxpp
   members built from those settings. One method per operation, answering
   a `boxpp::ServiceResult` whose failure kind is the status the endpoint answers today (`answered()` and the
   `as400Or503`… folds). No globals.
-- `src/Http*.cpp`, `src/Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,
+- `src/triggers/Http*.cpp`, `Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,
   `return Result::of(…)`. BillingService also holds boxpp's `Outbox` (built from `BillingSettings.outbox`,
   with the ledger's `LedgerServiceAdminSender` and billing's verdict on its 207s, `ledger/LedgerVerdicts`)
   and overrides `onRefused` (a refused withdrawal hold is closed: `withdrawals/RefusedHold`).
-- `src/billing/` — what the service holds and calls (taking `BillingService&` for what it needs): `core/`,
-  `storage/` (the storage: `BillingStorage` + `BillingTx`), `payments/`, `ledger/`, `events/`, `money/`,
-  `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
+- `src/storage/` — the storage: `BillingStorage` + `BillingTx`.
+- `src/psps/<provider>/` — the providers' integrations, and `psps/transport/` (their signing transports).
+- `src/logic/` — pure code: `core/`, `crypto/`, `events/`, `money/` (amounts, fees).
+- `src/billing/` — what the service still delegates to (taking `BillingService&` for what it needs):
+  `payments/`, `ledger/`, `money/Exchange`, `players/`, `accounts/`, `cashier/`, `catalog/`, `deposits/`,
+  `transactions/`, `withdrawals/`. Each moves into the service's own files, one per operation, with its
+  pure parts in `src/logic/`.
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
 
 ## Building
@@ -65,7 +69,7 @@ composed spec).
 - **A payment is a uuid with append-only status rows** (`payment_transaction`, a trigger refuses updates
   but the receipt id). Its status is its latest row. Anything that acts on a status locks the payment
   first (`tx.latestRowLocked` inside `storage().write`).
-- **The storage is the only door to the data**: one class, `BillingStorage` (`src/billing/storage/`), whose
+- **The storage is the only door to the data**: one class, `BillingStorage` (`src/storage/`), whose
   members are every read, and its transaction, `BillingTx`, whose members are everything done inside
   `storage().write(...)` (locks, appends, at-least-once calls, the reads that must see the transaction). It is
   written by AI and performance-tested (one header and one `.cpp` each, however large; helpers in

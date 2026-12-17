@@ -1,8 +1,8 @@
 #include "billing/withdrawals/MandatoryMethods.hpp"
 
-#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
+#include "logic/core/ServiceErrors.hpp"
 
 #include <utility>
 

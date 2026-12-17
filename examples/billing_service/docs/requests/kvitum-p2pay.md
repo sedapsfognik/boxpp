@@ -1,13 +1,13 @@
 # Requests from the Kvitum / P2Pay port
 
-Shared changes Kvitum (10) and P2Pay (9) need (src/billing/psps/kvitum/, src/billing/psps/p2pay/,
-src/HttpCallbacksPostKvitumDepositWebhook.cpp, src/HttpCallbacksPostP2payDepositWebhook.cpp). The code is
+Shared changes Kvitum (10) and P2Pay (9) need (src/psps/kvitum/, src/psps/p2pay/,
+src/triggers/HttpCallbacksPostKvitumDepositWebhook.cpp, src/HttpCallbacksPostP2payDepositWebhook.cpp). The code is
 written as if 1 were merged; it does not compile without it. 2 is needed for any deposit to work at run
 time; 3-5 are clean-ups that change nothing today.
 
 ## 1. `storage::latestRowByPspTxId` (needed: P2PayWebhooks.cpp calls it)
 
-- **What**: in `src/billing/storage/PaymentRows.hpp/.cpp`:
+- **What**: in `src/storage/PaymentRows.hpp/.cpp`:
   ```cpp
   /// The latest row (any payment, any provider) whose psp_transaction_id is `id`,
   /// std::nullopt when none has it (ORDER BY id DESC LIMIT 1). Not locked: the caller locks the payment
@@ -39,9 +39,9 @@ time; 3-5 are clean-ups that change nothing today.
 
 ## 3. One form reader for the decode-then-split webhooks (clean-up)
 
-- **What**: `KvitumForm::callbackFields` (src/billing/psps/kvitum/KvitumForm) is the same function as
-  Interkassa's `decodedBodyForm` (src/billing/psps/interkassa/DecodedBodyForm, which already asks for
-  this): cpprest's `split_query(uri::decode(body))`. One copy in `billing/transport/FormEncoding`
+- **What**: `KvitumForm::callbackFields` (src/psps/kvitum/KvitumForm) is the same function as
+  Interkassa's `decodedBodyForm` (src/psps/interkassa/DecodedBodyForm, which already asks for
+  this): cpprest's `split_query(uri::decode(body))`. One copy in `psps/transport/FormEncoding`
   (`decodeThenSplitForm(body)`), and both providers (and UnityFinance) call it.
 - **Why**: one implementation of today's quirk (bug 6 in the Kvitum notes), instead of three.
 

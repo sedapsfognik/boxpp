@@ -1,10 +1,5 @@
 #include "billing/withdrawals/RequestWithdrawalLegacy.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ModelJson.hpp"
-#include "billing/core/ServiceErrors.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/MandatoryMethods.hpp"
 #include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
 #include "billing/withdrawals/RequestRows.hpp"
@@ -15,6 +10,11 @@
 #include "generated/cpp/models/WithdrawalStartedValidator.hpp"
 #include "generated/cpp/models/WithdrawalsStartedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestV1Validator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ModelJson.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <optional>
 #include <string>

@@ -1,13 +1,13 @@
 #include "billing/catalog/PspAdmin.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/PspInfoValidator.hpp"
 #include "generated/cpp/models/PspRefValidator.hpp"
 #include "generated/cpp/models/PspsInfoValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <optional>
 #include <vector>

@@ -1,11 +1,11 @@
 #include "billing/accounts/PaymentAccountList.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/psps/payplace/PayplaceCardMasks.hpp"
-#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/PaymentAccountViewValidator.hpp"
 #include "generated/cpp/models/PaymentAccountsValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "psps/payplace/PayplaceCardMasks.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingStorage.hpp"
 
 #include <string>
 

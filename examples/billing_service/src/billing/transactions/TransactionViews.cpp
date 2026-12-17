@@ -1,11 +1,11 @@
 #include "billing/transactions/TransactionViews.hpp"
 
-#include "billing/core/ExpectValid.hpp"
-#include "billing/psps/payplace/PayplaceCodes.hpp"
 #include "billing/transactions/RiskComment.hpp"
 #include "generated/cpp/enums/PayplaceFailureReasonConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/TransactionViewValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "psps/payplace/PayplaceCodes.hpp"
 
 #include <nlohmann/json.hpp>
 

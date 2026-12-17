@@ -1,8 +1,8 @@
 #include "billing/withdrawals/LimitRules.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "generated/cpp/models/withdrawals/GlobalAllowanceValidator.hpp"
 #include "generated/cpp/models/withdrawals/WithdrawalLimitVerdictValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <algorithm>
 #include <limits>

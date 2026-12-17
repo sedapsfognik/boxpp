@@ -1,7 +1,7 @@
-#include "billing/psps/gumballpay/GumBallPayCards.hpp"
-#include "billing/psps/gumballpay/GumBallPayPaynet.hpp"
-#include "billing/psps/gumballpay/GumBallPaySignature.hpp"
-#include "billing/psps/gumballpay/GumBallPayStatusMap.hpp"
+#include "psps/gumballpay/GumBallPayCards.hpp"
+#include "psps/gumballpay/GumBallPayPaynet.hpp"
+#include "psps/gumballpay/GumBallPaySignature.hpp"
+#include "psps/gumballpay/GumBallPayStatusMap.hpp"
 
 #include <map>
 #include <optional>

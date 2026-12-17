@@ -1,9 +1,9 @@
 #pragma once
 
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/WithdrawalMethod.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <cstdint>
 #include <vector>

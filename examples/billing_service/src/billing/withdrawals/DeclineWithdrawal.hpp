@@ -1,11 +1,11 @@
 #pragma once
 
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
 #include "generated/cpp/models/TerminalDecision.hpp"
 #include "generated/cpp/models/requests/WithdrawalDecision.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <string>
 

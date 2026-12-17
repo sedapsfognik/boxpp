@@ -1,8 +1,8 @@
 #include "billing/withdrawals/Transitions.hpp"
 
-#include "billing/core/ServiceErrors.hpp"
 #include "billing/withdrawals/TerminalResponse.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
+#include "logic/core/ServiceErrors.hpp"
 
 namespace billing::withdrawals
 {
