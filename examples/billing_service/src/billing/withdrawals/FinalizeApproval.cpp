@@ -1,11 +1,11 @@
 #include "billing/withdrawals/FinalizeApproval.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
 
 namespace billing::withdrawals
 {

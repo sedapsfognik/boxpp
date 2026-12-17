@@ -1,6 +1,6 @@
 # Requests from the InsideEx / Payplay port
 
-Shared changes InsideEx (15) and Payplay (16) need (src/billing/psps/insideex/, src/billing/psps/payplay/,
+Shared changes InsideEx (15) and Payplay (16) need (src/psps/insideex/, src/psps/payplay/,
 src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing here is needed to compile; 1 and
 2 are contracts the core flows must keep, 3 is needed for any payment to work at run time, 4-6 are clean-ups.
 
@@ -52,7 +52,7 @@ src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing
 ## 4. Shared helpers now copied per provider (clean-up)
 
 - `errorJson(code, description)` — today's `{"error":{"code","description"}}` text — is in
-  `insideex/InsideExErrorJson` and `payplay/PayplayErrorJson`; one copy in `billing/core/` would serve every
+  `insideex/InsideExErrorJson` and `payplay/PayplayErrorJson`; one copy in `logic/core/` would serve every
   provider that keeps today's exception texts.
 - `maskedPocketAddress` (`insideex/InsideExCardMask`) is Internal's `maskedCard`
   (`internal/InternalPayoutRequest`): one `billing/payments/CardMask` (first 6 + `+` + last 4).

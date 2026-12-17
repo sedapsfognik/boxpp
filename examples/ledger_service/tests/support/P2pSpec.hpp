@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/JournalEntrySpec.hpp"
+#include "logic/core/JournalEntrySpec.hpp"
 
 #include <cstdint>
 #include <optional>

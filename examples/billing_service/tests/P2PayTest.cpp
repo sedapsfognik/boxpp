@@ -1,7 +1,7 @@
-#include "billing/psps/p2pay/P2PayAmounts.hpp"
-#include "billing/psps/p2pay/P2PaySignature.hpp"
-#include "billing/psps/p2pay/P2PayStatuses.hpp"
-#include "billing/psps/p2pay/P2PayWidget.hpp"
+#include "psps/p2pay/P2PayAmounts.hpp"
+#include "psps/p2pay/P2PaySignature.hpp"
+#include "psps/p2pay/P2PayStatuses.hpp"
+#include "psps/p2pay/P2PayWidget.hpp"
 
 #include <optional>
 #include <string>

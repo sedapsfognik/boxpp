@@ -251,7 +251,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   `guardedRedis<T>(store, work)` (`storage/redis/`, `boxpp_storage_redis`: a reply error Rejected, an
   aborted WATCH Retryable, the rest Unavailable). A storage has no `try` of its own.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
-  base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
+  base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/storage/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
   oracle of its differential tests.
 

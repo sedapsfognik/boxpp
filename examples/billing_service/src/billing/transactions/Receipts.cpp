@@ -1,10 +1,10 @@
 #include "billing/transactions/Receipts.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/ReceiptRefValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <cstdint>
 #include <vector>

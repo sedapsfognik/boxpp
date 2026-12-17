@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/engine/Storage.hpp"
+#include "logic/core/ProtocolTypes.hpp"
+#include "storage/engine/Storage.hpp"
 #include "support/MemoryStorage.hpp"
 
 #include <cstdint>

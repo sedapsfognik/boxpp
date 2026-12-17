@@ -3,11 +3,11 @@
 
 #include "billing/withdrawals/MandatoryMethods.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <chrono>
 #include <map>

@@ -1,9 +1,9 @@
 #include "billing/catalog/ExchangeRates.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/ExchangeRateAnswerValidator.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
 
 #include <cstdint>
 #include <optional>

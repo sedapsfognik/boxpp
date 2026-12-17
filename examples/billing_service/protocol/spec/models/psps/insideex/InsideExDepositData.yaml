@@ -2,7 +2,7 @@ name: InsideExDepositData
 type: object
 description: >
   A pay link's `data` (InsideExPp.cpp:859-875), without its `fields` object: a field can't be named `fields`
-  in the dialect, so billing/psps/insideex/InsideExIntegration adds it to this model's JSON. Fields in
+  in the dialect, so psps/insideex/InsideExIntegration adds it to this model's JSON. Fields in
   alphabetical order, the order today's std::map-backed JSON writes them in.
 properties:
   amount: string # "%.2f" of the ARS cents to pay (converted amount + fee) / 100

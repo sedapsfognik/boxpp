@@ -1,14 +1,14 @@
 #include "billing/deposits/DepositApprovals.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "billing/deposits/CentsValues.hpp"
-#include "billing/events/Events.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "logic/events/Events.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>

@@ -3,7 +3,7 @@ type: object
 description: >
   The `auth` object of every 4bill call (FourBillPp.cpp:273-286): a session key chosen by us (the Unix time
   in seconds), the method's point id, and hash = lower-case hex MD5 of point + secret + key, as decimal text
-  without separators. billing/psps/fourbill/FourBillAuthentication computes it.
+  without separators. psps/fourbill/FourBillAuthentication computes it.
 properties:
   key: u64 # TODO(billing): seconds, so two calls in one second share a key (bug 21); kept
   point: u64

@@ -1,8 +1,8 @@
 #include "support/P2pSpec.hpp"
 
-#include "ledger/operations/JournalEntries.hpp"
-#include "ledger/operations/Transfers.hpp"
-#include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "logic/operations/JournalEntries.hpp"
+#include "logic/operations/Transfers.hpp"
+#include "logic/operations/chart/LedgerOperationVersions.hpp"
 #include "support/TestAccounts.hpp"
 #include "support/TestValues.hpp"
 

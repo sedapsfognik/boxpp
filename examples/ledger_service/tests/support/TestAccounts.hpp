@@ -1,11 +1,11 @@
 #pragma once
 
 // Accounts the tests name that no account builder makes as such. A test names any other account
-// through ledger/operations/Accounts.hpp (operations::playerInPlayAccount(…)).
+// through logic/operations/Accounts.hpp (operations::playerInPlayAccount(…)).
 
 #include "Account.hpp"
 #include "MoneyConfig.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 #include "support/TestMoney.hpp"
 
 #include <cstdint>

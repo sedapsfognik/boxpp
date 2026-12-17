@@ -1,7 +1,6 @@
 // The transaction list and its CSV report (today's getTransactionsJson and transactionsJsonToString,
 // GE:358-528), the Risk Manager's comment on a row (RiskReviewUtils.h) and the report's days.
 
-#include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "billing/transactions/PaymentGroups.hpp"
 #include "billing/transactions/ReportCsv.hpp"
@@ -10,6 +9,7 @@
 #include "billing/transactions/TransactionTypeSets.hpp"
 #include "billing/transactions/TransactionViews.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <chrono>
 #include <cstdint>

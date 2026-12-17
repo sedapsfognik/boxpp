@@ -3,10 +3,10 @@
 // decode of ik_sign), the status map (UnityFinancePp.cpp:326-388), the payment method of a platform
 // (UnityFinancePp.cpp:124-134) and the multipart body (UnityFinancePp.cpp:472-478).
 
-#include "billing/psps/unityfinance/UnityFinanceProcessCall.hpp"
-#include "billing/psps/unityfinance/UnityFinanceSignature.hpp"
-#include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
-#include "billing/transport/FormEncoding.hpp"
+#include "psps/transport/FormEncoding.hpp"
+#include "psps/unityfinance/UnityFinanceProcessCall.hpp"
+#include "psps/unityfinance/UnityFinanceSignature.hpp"
+#include "psps/unityfinance/UnityFinanceStatuses.hpp"
 
 #include <map>
 #include <optional>

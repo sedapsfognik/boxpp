@@ -1,7 +1,7 @@
 // The order of an Internal deposit's statuses (today's InternalPp::isTrueDepositStatusOrder,
 // InternalPp.cpp:346-359) and its refusal text.
 
-#include "billing/psps/house/InternalDepositOrder.hpp"
+#include "psps/house/InternalDepositOrder.hpp"
 
 #include <gtest/gtest.h>
 

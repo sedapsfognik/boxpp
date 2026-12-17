@@ -1,7 +1,7 @@
 #include "support/MemoryLedger.hpp"
 
-#include "ledger/operations/chart/ShardCount.hpp"
-#include "ledger/reconcile/Reconciler.hpp"
+#include "logic/operations/chart/ShardCount.hpp"
+#include "service/reconcile/Reconciler.hpp"
 #include "support/Fund.hpp"
 #include "support/TestAccounts.hpp"
 #include "support/TestReconcileOptions.hpp"

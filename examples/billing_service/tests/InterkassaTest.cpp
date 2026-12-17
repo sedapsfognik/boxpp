@@ -5,18 +5,18 @@
 // vectors here are the fields of today's deposit test (InterkassaPpTests.cpp:63-77), signed by an
 // independent implementation of the algorithm (Python's hashlib) with today's test key.
 
-#include "billing/core/ExpectValid.hpp"
-#include "billing/psps/interkassa/DecodedBodyForm.hpp"
-#include "billing/psps/interkassa/InterkassaCheckouts.hpp"
-#include "billing/psps/interkassa/InterkassaPayoutDecision.hpp"
-#include "billing/psps/interkassa/InterkassaSignature.hpp"
-#include "billing/transport/FormEncoding.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/psps/InterkassaCheckoutValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaPurseValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaSettingsValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaWithdrawAnswerValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaWithdrawalListValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "psps/interkassa/DecodedBodyForm.hpp"
+#include "psps/interkassa/InterkassaCheckouts.hpp"
+#include "psps/interkassa/InterkassaPayoutDecision.hpp"
+#include "psps/interkassa/InterkassaSignature.hpp"
+#include "psps/transport/FormEncoding.hpp"
 
 #include <chrono>
 #include <map>

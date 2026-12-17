@@ -1,13 +1,13 @@
 #include "billing/ledger/LedgerRequests.hpp"
 
-#include "billing/core/ExpectValid.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalReturnedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalWithheldValidator.hpp"
 #include "generated/cpp/models/rmq/DepositApprovedValidator.hpp"
 #include "generated/cpp/models/rmq/WithdrawalPaidValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <string>
 #include <vector>

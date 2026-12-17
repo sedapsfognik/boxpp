@@ -1,7 +1,7 @@
 #include "support/TestOptions.hpp"
 
 #include "LedgerOptionsValidator.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 #include "support/TestValues.hpp"
 
 namespace ledger::test

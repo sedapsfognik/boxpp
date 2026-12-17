@@ -29,17 +29,17 @@ Then read one path end to end, top to bottom:
    `PositiveCents`, `IdempotencyKey` 1–128 characters). boxpp rejects anything else with 400 before any
    code of ours runs.
 3. `src/HttpAdminPostP2pTransfer.cpp` — the whole handler: one operation call.
-4. `src/ledger/operations/other/P2pTransferred.cpp` (`p2p::transferred`) — the posting rule:
+4. `src/logic/operations/other/P2pTransferred.cpp` (`p2p::transferred`) — the posting rule:
    which accounts, which amounts.
-5. `src/ledger/engine/Ledger.cpp` (`post`, `postCore`) and `engine/detail/PostingRun.cpp`
+5. `src/storage/engine/Ledger.cpp` (`post`, `postCore`) and `engine/detail/PostingRun.cpp`
    (`run()`, one step per stage) — locks, idempotency, planner, postings, the `seq` guard.
-6. `src/ledger/storage/PostgresStorage.cpp` and `storage/detail/` (`PostgresTx.cpp`,
+6. `src/storage/PostgresStorage.cpp` and `storage/detail/` (`PostgresTx.cpp`,
    `PostgresQueries.cpp`) — the SQL, as typed sqlpp11 over tables generated from
    `db/ledger/schema.sql`.
 
 ## What each part brings
 
-**boxpp** (the framework) — the service is one handler file per endpoint and one class, `LedgerService` (`src/LedgerService.hpp`), that holds the engine and answers every operation:
+**boxpp** (the framework) — the service is one handler file per endpoint and one class, `LedgerService` (`src/service/LedgerService.hpp`), that holds the engine and answers every operation:
 
 - One YAML spec is the contract. Models, validation, routing, API-key auth, JSON, the C++ and
   TypeScript clients and the service skeleton are generated from it; the handler body holds
@@ -147,7 +147,7 @@ Then read one path end to end, top to bottom:
    This is the main architectural decision left.
 2. ~~**Reconciliation with several instances**~~: settled by the cloud deployment's single chron
    pod (`base.chron_enabled`, see the decisions).
-3. **Not done in the library** (from `src/ledger/README.md`):
+3. **Not done in the library** (from `src/README.md`):
    - compensation for a rejected casino bet;
    - `WinLossFinalization` as its own reason;
    - `PokerHandSettled` from the game server's transfers;
@@ -193,6 +193,6 @@ changes boxpp's documented targets, so it's a decision of its own.
 | To… | Change |
 | --- | --- |
 | Add an endpoint | `LedgerService.yaml` + its models + `src/<Endpoint>.cpp` |
-| Add or change a posting rule | `src/ledger/operations/<module>/<LedgerOperation>.cpp`, with a test in `tests/` |
+| Add or change a posting rule | `src/logic/operations/<module>/<LedgerOperation>.cpp`, with a test in `tests/` |
 | Change the schema | a new migration in `db/ledger/migrations`, then `tools/boxpp db snapshot examples/ledger_service` |
-| Change the chart | `src/ledger/operations/chart/StandardCatalog.cpp`, then regenerate the seed and the protocol enums (see `src/ledger/README.md`) |
+| Change the chart | `src/logic/operations/chart/StandardCatalog.cpp`, then regenerate the seed and the protocol enums (see `src/README.md`) |

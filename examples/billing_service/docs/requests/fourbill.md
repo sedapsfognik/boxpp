@@ -1,6 +1,6 @@
 # Requests from the 4bill port (FourBillPix 13, FourBillMercadoPago 17)
 
-Shared changes 4bill needs (src/billing/psps/fourbill/, src/HttpCallbacksGetFourbill*.cpp,
+Shared changes 4bill needs (src/psps/fourbill/, src/HttpCallbacksGetFourbill*.cpp,
 protocol/spec/clients/FourBillApi.yaml, protocol/spec/{models,enums}/psps/fourbill/). The code is written
 as if 1 were merged; 2-4 are contracts the core flows must keep; 5 is configuration.
 

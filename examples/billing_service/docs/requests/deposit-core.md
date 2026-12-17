@@ -11,7 +11,7 @@ allowed: M` (DA:351-354). `LimitCheckAnswer` has only `result` and `allowed`, so
 the allowed amount stands in for the crossed limit (`billing/deposits/DepositLimits.hpp`, `accountLimit`). Add
 `crossed_limit: optional<CentsOrZero>` to `LimitCheckAnswer`; then `accountLimit` takes it (one line).
 
-## 3. Today's other error codes (enums + billing/core/ServiceErrors)
+## 3. Today's other error codes (enums + logic/core/ServiceErrors)
 
 Four 400s carry today's codes from enums billing doesn't have; here they carry none (each marked TODO(billing)):
 
@@ -22,9 +22,9 @@ Four 400s carry today's codes from enums billing doesn't have; here they carry n
 | `UpdatePspErrorCode::InvalidPsp` | `billing/catalog/PspAdmin.cpp` |
 
 If they should keep their codes: the enums in `protocol/spec/enums/` and a `badRequest(<Enum>, text)` overload each
-in `billing/core/ServiceErrors.hpp`.
+in `logic/core/ServiceErrors.hpp`.
 
-## 4. Storage: aggregates billing now does in memory (billing/storage/PaymentRows)
+## 4. Storage: aggregates billing now does in memory (storage/PaymentRows)
 
 Three reads load a player's rows and aggregate them in C++ where today's code runs one SQL query (each marked
 TODO(billing)); fine for today's volumes, worth a query each later:

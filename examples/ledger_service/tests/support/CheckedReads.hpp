@@ -6,8 +6,8 @@
 #include "JournalEntryLink.hpp"
 #include "MoneyConfig.hpp"
 #include "PostingOutcome.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/engine/Ledger.hpp"
+#include "logic/core/ProtocolTypes.hpp"
+#include "storage/engine/Ledger.hpp"
 
 #include <cstdint>
 #include <optional>

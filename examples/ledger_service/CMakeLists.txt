@@ -5,8 +5,9 @@
 # tree as examples/demo_service):
 #   cmake -S examples/ledger_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 #
-#   src/               the include root: one handler per endpoint (src/*.cpp), the service class
-#                      that holds the engine (src/LedgerService*.cpp), the ledger library (src/ledger/)
+#   src/               the include root (src/README.md): service/ (LedgerService*.cpp, reconcile/),
+#                      triggers/ (one handler per endpoint), storage/ (engine/, PostgreSQL), logic/ (core/,
+#                      operations/)
 #   tests/             the ledger's tests (ledger_tests), their helpers in tests/support/
 #   tools/             ledger_seed_sql: writes the catalog rows into the migration
 #   protocol/          the spec → generated models, service skeleton, clients
@@ -49,21 +50,24 @@ set(SERVICE_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 set(LEDGER_DB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/db")
 
 # =============================================================================
-# The ledger library (src/ledger/): engine, catalog, operations, reconciliation, storages
+# The ledger library: logic/ (core, chart, operations), storage/ (the engine, PostgreSQL), service/reconcile/
 # =============================================================================
 #   ledger_core      engine, catalog, operations, reconciliation, in-memory storage, storage models (no I/O)
 #   ledger_postgres  the PostgreSQL storage (sqlpp11), over the tables generated from db/ledger/schema.sql
 
 # The PostgreSQL storage's sources: the storage, raw SQL, and its parts in storage/detail/.
 set(LEDGER_POSTGRES_SOURCES
-    ${SERVICE_SRC_DIR}/ledger/storage/PostgresStorage.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/RawSql.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresQueries.cpp
-    ${SERVICE_SRC_DIR}/ledger/storage/detail/PostgresTx.cpp)
+    ${SERVICE_SRC_DIR}/storage/PostgresStorage.cpp
+    ${SERVICE_SRC_DIR}/storage/RawSql.cpp
+    ${SERVICE_SRC_DIR}/storage/detail/PostgresQueries.cpp
+    ${SERVICE_SRC_DIR}/storage/detail/PostgresTx.cpp)
 
 # One .cpp per operation, named like its LedgerOperation, in a folder per module
-# (src/ledger/operations/<module>/<LedgerOperation>.cpp, beside the module's helpers).
-file(GLOB_RECURSE LEDGER_CORE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/ledger/*.cpp)
+# (src/logic/operations/<module>/<LedgerOperation>.cpp, beside the module's helpers).
+file(GLOB_RECURSE LEDGER_CORE_SOURCES CONFIGURE_DEPENDS
+    ${SERVICE_SRC_DIR}/logic/*.cpp
+    ${SERVICE_SRC_DIR}/storage/*.cpp
+    ${SERVICE_SRC_DIR}/service/reconcile/*.cpp)
 list(REMOVE_ITEM LEDGER_CORE_SOURCES ${LEDGER_POSTGRES_SOURCES})
 add_library(ledger_core STATIC ${LEDGER_CORE_SOURCES})
 target_include_directories(ledger_core PUBLIC ${SERVICE_SRC_DIR})
@@ -88,10 +92,10 @@ boxpp_generate_sql_tables(
 # =============================================================================
 # The service
 # =============================================================================
-# The handlers (src/<Endpoint>.cpp) and the service class they call (src/LedgerService*.cpp)
-file(GLOB LEDGER_SERVICE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/*.cpp)
+# The handlers (src/triggers/<Endpoint>.cpp) and the service class they call (src/service/LedgerService*.cpp)
+file(GLOB LEDGER_SERVICE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/triggers/*.cpp ${SERVICE_SRC_DIR}/service/*.cpp)
 add_library(ledger_service_endpoints OBJECT ${LEDGER_SERVICE_SOURCES})
-# src/ is the include root: #include "LedgerService.hpp", "ledger/engine/Ledger.hpp"
+# src/ is the include root: #include "service/LedgerService.hpp", "storage/engine/Ledger.hpp"
 target_include_directories(ledger_service_endpoints PUBLIC ${SERVICE_SRC_DIR})
 target_link_libraries(ledger_service_endpoints PUBLIC
     LedgerService_generated_code

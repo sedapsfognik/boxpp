@@ -1,7 +1,7 @@
 // What each status of the Test provider's callbacks writes: the row type and today's balance reason
 // (TestsPspAPI.cpp:296-430, 468-603), and the wire numbers, which differ between the two callbacks.
 
-#include "billing/psps/test/TestWebhookStatuses.hpp"
+#include "psps/test/TestWebhookStatuses.hpp"
 
 #include "generated/cpp/enums/TestDepositWebhookStatusConversions.hpp"
 #include "generated/cpp/enums/TestWithdrawalWebhookStatusConversions.hpp"

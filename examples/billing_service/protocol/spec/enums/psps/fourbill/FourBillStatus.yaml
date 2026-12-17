@@ -3,7 +3,7 @@ type: integer_enum
 description: >
   A 4bill transaction's `status` in a find answer (today's FourBillPpStatus, FourBillPpStatus.cpp:35-57).
   Today's -1 Invalid is not a 4bill value: any number not listed here is "invalid" at the boundary
-  (billing/psps/fourbill/FourBillStatusMapping). Final: Success, Failed, Cancelled, Reversed, Expired.
+  (psps/fourbill/FourBillStatusMapping). Final: Success, Failed, Cancelled, Reversed, Expired.
 values:
   - New: 0
   - Success: 1

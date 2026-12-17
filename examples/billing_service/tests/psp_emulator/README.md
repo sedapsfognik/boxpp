@@ -1,7 +1,7 @@
 # PSP emulator
 
 Fake payment service providers for billing's end-to-end and load tests: billing's real integrations
-(`src/billing/psps/`) call them through their generated clients and signing transports, and they answer and
+(`src/psps/`) call them through their generated clients and signing transports, and they answer and
 send signed webhooks the way the real providers do, so a test exercises billing's whole path — the
 provider call, the webhook's signature check, the status rows, the ledger postings, the events — with no
 provider sandbox. One process also fakes the rest of the platform billing calls: account_service's private

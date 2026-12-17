@@ -4,20 +4,20 @@
 # Built from the boxpp root (BOXPP_BUILD_EXAMPLES, on by default when boxpp is
 # the top-level project), or standalone:
 #   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
-# The service class: src/DemoService.hpp (over the generated DemoServiceBase), its methods in
-# src/DemoService*.cpp; main.cpp constructs it. Every handler calls one of its methods.
+# The service class: src/service/DemoService.hpp (over the generated DemoServiceBase), its methods in
+# src/service/DemoService*.cpp; main.cpp constructs it. Every handler calls one of its methods.
 # Showcases one endpoint per transport:
-#   HTTP    src/HttpPublicGetHealth.cpp (server `public`), src/HttpAdminPostEcho.cpp (server `admin`)
-#   WS      src/WsPublicEcho.cpp, src/WsPublicGetNote.cpp (server `public`),
-#           src/WsAdminNotesPage.cpp, src/WsAdminCreateNote.cpp (server `admin`)
-#   RMQ     src/RmqDemoCommandsEchoCommand.cpp, src/RmqDemoCommandsStoreNote.cpp (queue `demo_commands`),
-#           src/RmqDemoEventsEchoed.cpp, src/RmqDemoEventsNoteStored.cpp (queue `demo_events`)
-#   CHRON   src/ChronDemoHeartbeat.cpp
-#   REDIS   src/ChronDemoHeartbeat.cpp, src/RmqDemoEventsNoteStored.cpp
+#   HTTP    src/triggers/HttpPublicGetHealth.cpp (server `public`), src/triggers/HttpAdminPostEcho.cpp (server `admin`)
+#   WS      src/triggers/WsPublicEcho.cpp, src/triggers/WsPublicGetNote.cpp (server `public`),
+#           src/triggers/WsAdminNotesPage.cpp, src/triggers/WsAdminCreateNote.cpp (server `admin`)
+#   RMQ     src/triggers/RmqDemoCommandsEchoCommand.cpp, src/triggers/RmqDemoCommandsStoreNote.cpp (queue `demo_commands`),
+#           src/triggers/RmqDemoEventsEchoed.cpp, src/triggers/RmqDemoEventsNoteStored.cpp (queue `demo_events`)
+#   CHRON   src/triggers/ChronDemoHeartbeat.cpp
+#   REDIS   src/triggers/ChronDemoHeartbeat.cpp, src/triggers/RmqDemoEventsNoteStored.cpp
 #           → DemoService → src/storage/DemoStorage.cpp (Redis `cache`)
-#   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
-#           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)
-#   SQL     src/HttpAdminPostNotes.cpp, src/HttpAdminGetNotes.cpp, src/HttpAdminGetNotesPublicId.cpp
+#   TGBOT   src/triggers/TgMainStart.cpp, src/triggers/TgMainSay.cpp, src/triggers/TgMainShowNote.cpp, src/triggers/TgMainText.cpp (bot `main`),
+#           src/triggers/TgSupportWelcome.cpp, src/triggers/TgSupportLatestNotes.cpp (bot `support`)
+#   SQL     src/triggers/HttpAdminPostNotes.cpp, src/triggers/HttpAdminGetNotes.cpp, src/triggers/HttpAdminGetNotesPublicId.cpp
 #           → DemoService → src/storage/DemoStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
 #   DB      db/<resource>/migrations (dbmate) → db/<resource>/schema.sql → generated sqlpp11 tables
 #   INFRA   infra/local (Terraform: databases, Redis, RabbitMQ, migrations, the service)
@@ -68,13 +68,13 @@ find_package(protobuf CONFIG REQUIRED)
 # =============================================================================
 # Service Endpoints
 # =============================================================================
-# The service class (src/DemoService*.cpp), the handlers (src/*.cpp) and the storage
+# The service class (src/service/DemoService*.cpp), the handlers (src/triggers/*.cpp) and the storage
 # (src/storage/DemoStorage.cpp)
 file(GLOB_RECURSE DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(demo_service_endpoints OBJECT ${DEMO_ENDPOINT_SOURCES})
 
-# src/ is the include root: #include "storage/DemoStorage.hpp"
+# src/ is the include root: #include "service/DemoService.hpp", "storage/DemoStorage.hpp"
 target_include_directories(demo_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_link_libraries(demo_service_endpoints PUBLIC

@@ -2,7 +2,7 @@
 
 #include "Funds.hpp"
 #include "MoneyConfig.hpp"
-#include "ledger/operations/MoneyConfigs.hpp"
+#include "logic/operations/MoneyConfigs.hpp"
 
 namespace ledger::test
 {

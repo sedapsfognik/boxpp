@@ -3,7 +3,7 @@
 // The demo's storage: the one door to every piece of data the service keeps. The notes live in the
 // `notes` PostgreSQL database, each stored note is recorded in the `audit` MySQL database, and the
 // counters live in the `cache` Redis. The service holds the one storage (DemoService::storage_,
-// src/DemoService.hpp) and its business methods call its members; nothing else does, and nothing
+// src/service/DemoService.hpp) and its business methods call its members; nothing else does, and nothing
 // sees SQL, a table, a Redis key or a connection. It is built with the service, before start()
 // creates the resources: it keeps the generated base, whose accessors it calls per member
 // (notesPostgres(), auditMysql(), cacheRedis()), each taking a connection for that call only.

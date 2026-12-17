@@ -2,7 +2,7 @@
 
 #include "ReconcileOptionsValidator.hpp"
 #include "generated/cpp/types/ReconcileBatch.hpp"
-#include "ledger/core/ExpectValid.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 namespace ledger::test
 {

@@ -1,6 +1,6 @@
 #include "support/Fund.hpp"
 
-#include "ledger/operations/other/OtherOperations.hpp"
+#include "logic/operations/other/OtherOperations.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/TestValues.hpp"
 

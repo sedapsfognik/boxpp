@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RolledBack.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
+#include "logic/core/ProtocolTypes.hpp"
 
 #include <vector>
 

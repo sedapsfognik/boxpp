@@ -9,7 +9,7 @@ info:
     (GumBallPaySaleForm, GumBallPayOrderRequest) sent as multipart/form-data, as today's swagger client sends it,
     and each answer is `key=value&…` text (GumBallPaySaleFormAnswer, GumBallPayStatusAnswer,
     GumBallPayCardRefAnswer). The client generator writes neither, so the calls are made through the transport by
-    billing/psps/gumballpay/GumBallPayPaynet (TODO(boxpp): form:: encoding); this spec says what they are.
+    psps/gumballpay/GumBallPayPaynet (TODO(boxpp): form:: encoding); this spec says what they are.
     TLS verification is on, as today.
 
 resources:

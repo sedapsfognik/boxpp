@@ -1,7 +1,7 @@
 #include "billing/payments/Rows.hpp"
 
-#include "billing/core/ServiceErrors.hpp"
 #include "generated/cpp/models/storage/NewPaymentTransactionDataValidator.hpp"
+#include "logic/core/ServiceErrors.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/Fatal.hpp>

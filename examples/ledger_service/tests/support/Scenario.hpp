@@ -8,10 +8,10 @@
 
 #include "Account.hpp"
 #include "MoneyConfig.hpp"
-#include "ledger/core/JournalEntrySpec.hpp"
-#include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/core/Result.hpp"
-#include "ledger/engine/Ledger.hpp"
+#include "logic/core/JournalEntrySpec.hpp"
+#include "logic/core/ProtocolTypes.hpp"
+#include "logic/core/Result.hpp"
+#include "storage/engine/Ledger.hpp"
 #include "support/ScenarioStats.hpp"
 
 #include <cstdint>

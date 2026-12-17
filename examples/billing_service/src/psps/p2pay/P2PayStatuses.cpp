@@ -1,0 +1,33 @@
+#include "psps/p2pay/P2PayStatuses.hpp"
+
+#include "generated/cpp/enums/P2PayStatusConversions.hpp"
+
+#include <optional>
+
+namespace billing::psps::p2pay
+{
+
+billing_api::TransactionType depositRowType(std::string_view status) noexcept
+{
+  const std::optional<billing_api::P2PayStatus> known = boxpp::fromString<billing_api::P2PayStatus>(status);
+  if (!known)
+  {
+    return billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
+  }
+
+  switch (*known)
+  {
+    case billing_api::P2PayStatus::Done:
+      return billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+    case billing_api::P2PayStatus::AwaitFiatSent:
+      return billing_api::TransactionType::DepositWebhookAwaitFiatSent;
+    case billing_api::P2PayStatus::AwaitFiatReceived:
+      return billing_api::TransactionType::DepositWebhookAwaitFiatReceived;
+    case billing_api::P2PayStatus::Dispute:
+      return billing_api::TransactionType::DepositWebhookDispute;
+  }
+
+  return billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
+}
+
+} // namespace billing::psps::p2pay

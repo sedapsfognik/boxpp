@@ -3,8 +3,8 @@
 
 #include "billing/withdrawals/LimitRules.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "generated/cpp/models/withdrawals/GlobalWindowUsageValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <limits>
 

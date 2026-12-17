@@ -1620,7 +1620,7 @@ declared resources and their accessors, the service's own settings, the routes. 
 `DemoService` on top of it, the one entry point to the business logic:
 
 ```cpp
-// src/DemoService.hpp — every operation the service can do
+// src/service/DemoService.hpp — every operation the service can do
 class DemoService final : public DemoServiceBase
 {
 public:
@@ -2298,7 +2298,7 @@ my_service/
   model's validator, so what comes out is valid; a stored value its model refuses is an error.
   The storage is written by AI and goes through performance tests. Examples:
   `examples/demo_service/src/storage/DemoStorage.hpp`, and the ledger's
-  `examples/ledger_service/src/ledger/engine/Storage.hpp` (`StorageReader` + `StorageTx`).
+  `examples/ledger_service/src/storage/engine/Storage.hpp` (`StorageReader` + `StorageTx`).
 - **A PostgreSQL unit of work is a `boxpp::SqlTransaction`**
   (`<boxpp/service/databases/SqlTransaction.hpp>`): a connection borrowed from the pool,
   `begin(lockTimeout)` (BEGIN and `SET LOCAL lock_timeout`), the storage's sqlpp11 statements run

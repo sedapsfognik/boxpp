@@ -1,14 +1,14 @@
 #include "billing/withdrawals/DeclineWithdrawal.hpp"
 
-#include "BillingService.hpp"
-#include "billing/core/ExpectValid.hpp"
-#include "billing/core/ServiceErrors.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/Transitions.hpp"
 #include "billing/withdrawals/WithdrawalRows.hpp"
 #include "generated/cpp/models/TerminalDecisionValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "service/BillingService.hpp"
+#include "storage/BillingTx.hpp"
 
 namespace billing::withdrawals
 {

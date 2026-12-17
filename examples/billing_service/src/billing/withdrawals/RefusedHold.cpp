@@ -2,8 +2,8 @@
 
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
+#include "storage/BillingTx.hpp"
 
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>

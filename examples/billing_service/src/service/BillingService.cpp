@@ -1,0 +1,149 @@
+#include "service/BillingService.hpp"
+
+#include "generated/cpp/models/BillingHealthValidator.hpp"
+#include "psps/Registry.hpp"
+#include "storage/BillingDatabase.hpp"
+
+#include <map>
+#include <string>
+#include <utility>
+
+#include <boxpp/service/ServiceErrors.hpp>
+#include <boxpp/service/databases/PostgresClient.hpp>
+#include <spdlog/spdlog.h>
+
+// The service's members, its lifetime and how its endpoints answer a failure.
+//
+// The base (BillingServiceBase, over boxpp::BaseService) creates, wires and runs every resource the spec
+// declares — the three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ connection —
+// the HTTP transport every client shares and the chron scheduler (which runs boxpp's outbox retry job
+// too). The members are built here (the clients of the services billing calls first, from their
+// ClientSettings in BillingSettings; then the outbox that delivers billing's at-least-once calls), from
+// the settings main() validated, before start(): nothing in them touches a resource until a request or a
+// job runs (the storage takes a connection of the `billing` pool per call). onInit() runs once every
+// resource is connected, before anything is served.
+
+BillingService::BillingService(const BillingSettings& settings) noexcept
+  : BillingServiceBase(settings)
+  , ledgerAdmin_(clientTransport(), settings.ledger_admin())
+  , ledgerPublic_(clientTransport(), settings.ledger_public())
+  , accountService_(clientTransport(), settings.account_service())
+  , exchangeRates_(clientTransport(), settings.exchange_rates())
+  , ledgerVerdicts_()
+  , ledgerAdminSender_(ledgerAdmin_, ledgerVerdicts_)
+  , outbox_(*this,
+            std::string(billing::billingDatabase),
+            [this]() noexcept
+            {
+              return billingPostgres().acquireConnection();
+            },
+            settings.outbox(),
+            {&ledgerAdminSender_})
+  , storage_(
+      [this]() noexcept
+      {
+        return billingPostgres().acquireConnection();
+      },
+      outbox_,
+      ledgerAdmin_,
+      [this]() noexcept -> boxpp::RmqClient&
+      {
+        return eventsRmq();
+      })
+  , ledger_(ledgerPublic_)
+  , players_(accountService_)
+  , exchange_(settings, exchangeRates_, settings.exchange_rates())
+  , integrations_()
+{
+  integrations_ = billing::psps::allIntegrations(*this);
+}
+
+BillingService::~BillingService() noexcept = default;
+
+const billing::BillingStorage& BillingService::storage() const noexcept
+{
+  return storage_;
+}
+
+const billing::ledger::LedgerPort& BillingService::ledger() const noexcept
+{
+  return ledger_;
+}
+
+const billing::PlayerDirectory& BillingService::players() const noexcept
+{
+  return players_;
+}
+
+billing::money::Exchange& BillingService::exchange() noexcept
+{
+  return exchange_;
+}
+
+billing::PspIntegration* BillingService::integration(const billing_api::PspId psp) const noexcept
+{
+  const auto found = integrations_.find(psp);
+  return found == integrations_.end() ? nullptr : found->second.get();
+}
+
+boxpp::ServiceResult<BillingHealth> BillingService::health() noexcept
+{
+  return boxpp::ServiceResult<BillingHealth>::of(BillingHealthValidator::create(std::string("ok")));
+}
+
+bool BillingService::onInit() noexcept
+{
+  spdlog::info("[billing] started: ledger at {}, account_service at {}", settings().ledger_admin().base_url(), settings().account_service().base_url());
+  return true;
+}
+
+void BillingService::onShutdown() noexcept
+{
+}
+
+boxpp::ServiceError BillingService::as400Or503(const boxpp::ServiceError& failure) noexcept
+{
+  switch (failure.type())
+  {
+    case boxpp::ServiceErrorType::BadRequest:
+    case boxpp::ServiceErrorType::NotFound:
+    case boxpp::ServiceErrorType::Conflict:
+    case boxpp::ServiceErrorType::BadGateway:
+      return boxpp::serviceError(boxpp::ServiceErrorType::BadRequest, failure.message(), failure.code());
+    case boxpp::ServiceErrorType::Unavailable:
+    case boxpp::ServiceErrorType::Internal:
+      return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
+  }
+
+  return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
+}
+
+boxpp::ServiceError BillingService::as400Or502Or503(const boxpp::ServiceError& failure) noexcept
+{
+  return failure.type() == boxpp::ServiceErrorType::BadGateway ? failure : as400Or503(failure);
+}
+
+boxpp::ServiceError BillingService::as404Or503(const boxpp::ServiceError& failure) noexcept
+{
+  return failure.type() == boxpp::ServiceErrorType::NotFound ? failure : as503(failure);
+}
+
+boxpp::ServiceError BillingService::as503(const boxpp::ServiceError& failure) noexcept
+{
+  return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
+}
+
+boxpp::ServiceError BillingService::as400(const boxpp::ServiceError& failure) noexcept
+{
+  return boxpp::serviceError(boxpp::ServiceErrorType::BadRequest, failure.message(), failure.code());
+}
+
+boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::ServiceError>& failed, const Fold fold) noexcept
+{
+  if (failed)
+  {
+    return boxpp::ServiceResult<void>::ofError(fold(*failed));
+  }
+
+  return boxpp::ServiceResult<void>::of();
+}

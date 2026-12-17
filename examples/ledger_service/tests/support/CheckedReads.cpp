@@ -1,6 +1,6 @@
 #include "support/CheckedReads.hpp"
 
-#include "ledger/core/AsCents.hpp"
+#include "logic/core/AsCents.hpp"
 #include "support/ExpectRead.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/TestValues.hpp"

@@ -3,12 +3,12 @@
 
 #include "billing/cashier/CashierHints.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/storage/PspDataValidator.hpp"
 #include "generated/cpp/models/storage/PspHintsDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <chrono>
 #include <cstdint>

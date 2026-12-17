@@ -3,9 +3,9 @@
 
 #include "billing/withdrawals/ReviewComments.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "billing/withdrawals/TerminalResponse.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>

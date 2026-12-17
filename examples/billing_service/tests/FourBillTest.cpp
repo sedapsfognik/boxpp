@@ -1,13 +1,13 @@
-#include "billing/core/ExpectValid.hpp"
-#include "billing/psps/fourbill/FourBillAmounts.hpp"
-#include "billing/psps/fourbill/FourBillAuthentication.hpp"
-#include "billing/psps/fourbill/FourBillRefusals.hpp"
-#include "billing/psps/fourbill/FourBillRequests.hpp"
-#include "billing/psps/fourbill/FourBillStatusMapping.hpp"
-#include "billing/psps/fourbill/FourBillWireNames.hpp"
 #include "generated/cpp/models/psps/FourBillErrorValidator.hpp"
 #include "generated/cpp/models/psps/FourBillMethodSettingsValidator.hpp"
 #include "generated/cpp/models/storage/PspDataValidator.hpp"
+#include "logic/core/ExpectValid.hpp"
+#include "psps/fourbill/FourBillAmounts.hpp"
+#include "psps/fourbill/FourBillAuthentication.hpp"
+#include "psps/fourbill/FourBillRefusals.hpp"
+#include "psps/fourbill/FourBillRequests.hpp"
+#include "psps/fourbill/FourBillStatusMapping.hpp"
+#include "psps/fourbill/FourBillWireNames.hpp"
 
 #include <chrono>
 #include <cstdint>
