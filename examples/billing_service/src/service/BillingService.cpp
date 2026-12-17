@@ -86,8 +86,7 @@ billing::money::Exchange& BillingService::exchange() noexcept
 
 billing::PspIntegration* BillingService::integration(const billing_api::PspId psp) const noexcept
 {
-  const auto found = integrations_.find(psp);
-  return found == integrations_.end() ? nullptr : found->second.get();
+  return billing::PspIntegration::find(integrations_, psp);
 }
 
 bool BillingService::onInit() noexcept
@@ -164,4 +163,9 @@ void BillingService::logDroppedStatuses(const TransactionSearch& search) noexcep
   {
     spdlog::warn("[billing] unknown transaction statuses, skipping: {}", dropped);
   }
+}
+
+const billing::PspIntegrations& BillingService::integrations() const noexcept
+{
+  return integrations_;
 }

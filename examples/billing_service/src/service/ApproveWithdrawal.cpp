@@ -1,10 +1,53 @@
-#include "billing/withdrawals/ApproveWithdrawal.hpp"
-
+#include "billing/payments/Recorder.hpp"
+#include "billing/withdrawals/ApproveLocked.hpp"
+#include "billing/withdrawals/FinalizeApproval.hpp"
+#include "logic/core/ServiceErrors.hpp"
+#include "logic/withdrawals/RealIpRule.hpp"
+#include "logic/withdrawals/StoredRequest.hpp"
+#include "logic/withdrawals/Transitions.hpp"
+#include "logic/withdrawals/WithdrawalRows.hpp"
 #include "service/BillingService.hpp"
+#include "storage/BillingStorage.hpp"
+#include "storage/BillingTx.hpp"
 
-// The approval pays out through the provider: a failed payout answers 502.
+#include <boxpp/service/ServiceErrors.hpp>
 
-boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& approval) noexcept
+// PRM approves a withdrawal (today's approveWithdrawalByPrmV2, WithdrawalAPI.cpp:1688-1804): the approver's IP rule,
+// the payment locked, approveLocked with the plain comment as the response; the provider's answer. The postings go
+// after the commit. A refusal answers 400, a failed payout 502, a database or a service that failed 503.
+
+boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& request) noexcept
 {
-  return answered(billing::withdrawals::approveWithdrawal(*this, approval), as400Or502Or503);
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings(), request.customer_ip()))
+  {
+    return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
+  }
+
+  // TODO(billing): today a body without withdrawal_request_uuid answered 400 WithdrawalPreparationFailed
+  // "has not identifier for transaction" and an empty one 400 NoRequestedTransactionsToApproveWithdrawalByPrm;
+  // here boxpp refuses the body (400, no code). Today: WithdrawalAPI.cpp:1703-1712.
+  const boxpp::Uuid& uuid                    = request.withdrawal_request_uuid();
+  const std::string response                 = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::ServiceResult<PspAnswer> paid = storage().write<PspAnswer>(
+    [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+    {
+      // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
+      // payment's row lock, taken before the latest row is read (today read first, then locked).
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
+      if (!latest.ok())
+      {
+        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latest)));
+      }
+
+      if (!*latest.value)
+      {
+        return boxpp::ServiceResult<PspAnswer>::ofError(
+          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
+      }
+
+      return billing::withdrawals::approveLocked(
+        tx, players(), settings(), integrations(), **latest.value, response, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
+    });
+
+  return answered(paid, as400Or502Or503);
 }

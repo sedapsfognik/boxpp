@@ -1,11 +1,11 @@
 #include "billing/withdrawals/FinalizeApproval.hpp"
 
+#include "billing/players/PlayerDirectory.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 #include "logic/core/ServiceErrors.hpp"
-#include "service/BillingService.hpp"
 
 namespace billing::withdrawals
 {
@@ -75,7 +75,9 @@ BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const Wi
 } // namespace
 
 boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                                           const BillingService& billing,
+                                                           const PlayerDirectory& players,
+                                                           const BillingSettings& settings,
+                                                           const PspIntegrations& integrations,
                                                            const PaymentTransactionData& approval,
                                                            const PaymentTransactionData& original,
                                                            const WithdrawalRequest& request,
@@ -86,7 +88,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
                           psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || isPayplacePayout(psp) ||
                           psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto || psp == billing_api::PspId::Test;
-  PspIntegration* const integration = dispatched ? billing.integration(psp) : nullptr;
+  PspIntegration* const integration = dispatched ? PspIntegration::find(integrations, psp) : nullptr;
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
@@ -97,7 +99,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(original.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.profile(original.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
@@ -148,7 +150,7 @@ boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
     return answer;
   }
 
-  if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
+  if (const std::optional<boxpp::ServiceError> noticed = notifyBalanceUpdated(tx, settings, noticeOf(original, *payout.value, psp)))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*noticed);
   }
