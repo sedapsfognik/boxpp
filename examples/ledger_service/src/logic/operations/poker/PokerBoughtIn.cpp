@@ -64,6 +64,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
       }
 
       const Cents held = balances.balance(waitlistAccount);
+
       const Cents used = std::min(held, asCents(chips));
       return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
                     transferIfAny(waitlistAccount, availableAccount, asCents(held - used)),

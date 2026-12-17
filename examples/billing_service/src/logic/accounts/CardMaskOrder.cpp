@@ -47,13 +47,15 @@ std::vector<billing_api::CardMask> orderedCardMasks(const std::vector<billing_ap
                                                     const std::optional<std::string>& latestDepositResponse) noexcept
 {
   const std::optional<std::string> first = depositMask(latestDepositResponse);
-  const auto found                       = first ? std::find_if(masks.begin(),
+
+  const auto found = first ? std::find_if(masks.begin(),
                                           masks.end(),
                                           [&first](const billing_api::CardMask& mask)
                                           {
                                             return mask.value() == *first;
                                           })
-                                                 : masks.end();
+                           : masks.end();
+
   if (found == masks.end())
   {
     return masks;

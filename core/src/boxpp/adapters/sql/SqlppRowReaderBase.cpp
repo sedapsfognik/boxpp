@@ -142,6 +142,7 @@ std::optional<std::string> SqlppRowReaderBase::getNumericField(const std::string
       return convertNumber(source, value);
     },
     *scalar);
+
   if (error)
   {
     return "Field '" + std::string(fieldName) + "': " + *error;

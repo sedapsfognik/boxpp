@@ -40,9 +40,10 @@ StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const st
   std::vector<Written> written;
   for (std::uint64_t index = 0; index < calls.size(); ++index)
   {
-    const NewOutboxCallData& call          = calls.at(index);
-    const bool held                        = heldBack.at(index);
-    const std::int64_t id                  = nextId_++;
+    const NewOutboxCallData& call = calls.at(index);
+    const bool held               = heldBack.at(index);
+    const std::int64_t id         = nextId_++;
+
     const CreateResult<OutboxCallData> row = OutboxCallDataValidator::create({
       id,
       call.client(),

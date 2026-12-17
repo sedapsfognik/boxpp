@@ -213,7 +213,8 @@ TEST(Validation, RejectsBadTransfers)
 TEST(Validation, ChecksOperationPolicy)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
-  const JournalEntrySpec version2        = changed(p2pSpec(1, 2, 5),
+
+  const JournalEntrySpec version2 = changed(p2pSpec(1, 2, 5),
                                             [](JournalEntryDraft::Fields& fields) noexcept
                                             {
                                               fields.operation_version = strong<LedgerOperationVersion>(2);
@@ -223,6 +224,7 @@ TEST(Validation, ChecksOperationPolicy)
 
   catalog->restrictReasons(version1Of(LedgerOperation::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
   EXPECT_TRUE(catalog->check(p2pSpec(1, 2, 5), service()));
+
   const JournalEntrySpec allowedReason = changed(p2pSpec(1, 2, 5),
                                                  [](JournalEntryDraft::Fields& fields) noexcept
                                                  {
@@ -252,6 +254,7 @@ TEST(Validation, ManualOperationsNeedActorAndComment)
   const Result<JournalEntrySpec> adjustment = operations::balance::adjusted(request);
   ASSERT_TRUE(adjustment.ok()) << adjustment.error;
   EXPECT_FALSE(catalog->check(*adjustment.value, service()));
+
   const JournalEntrySpec anonymous = changed(*adjustment.value,
                                              [](JournalEntryDraft::Fields& fields) noexcept
                                              {
@@ -280,6 +283,7 @@ TEST(RequestHash, StableAndSensitive)
   EXPECT_EQ(requestHash(first, service()).size(), 16u);
   EXPECT_NE(requestHash(first, service()), requestHash(linked(same, {link(LinkType::GameRound, "h")}), service()));
   EXPECT_NE(requestHash(p2pSpec(1, 2, 5), service()), requestHash(p2pSpec(1, 2, 6), service()));
+
   const JournalEntrySpec withInput = changed(p2pSpec(1, 2, 5),
                                              [](JournalEntryDraft::Fields& fields) noexcept
                                              {

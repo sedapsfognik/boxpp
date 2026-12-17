@@ -206,7 +206,8 @@ saleForm(const GumBallPaySettings& settings, const DepositContext& context, std:
     return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay: SHA-1 failed"));
   }
 
-  const std::optional<billing_api::IpAddress>& ip    = context.request().customer_ip();
+  const std::optional<billing_api::IpAddress>& ip = context.request().customer_ip();
+
   const boxpp::CreateResult<GumBallPaySaleForm> form = GumBallPaySaleFormValidator::create({
     .address1       = profile.address1().value_or(""),
     .amount         = money::decimalText(convertedCents),
@@ -357,7 +358,8 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("GumBallPay: a converted amount breaks its type"));
   }
 
-  const std::string paynetOrderId                           = answer.value->paynet_order_id().value_or("");
+  const std::string paynetOrderId = answer.value->paynet_order_id().value_or("");
+
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {

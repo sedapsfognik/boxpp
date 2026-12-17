@@ -31,7 +31,8 @@ void callWsHandler(BaseService& service, const WsRoute& route, const WsServer::C
   }
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-  const WsResult<Response> result                   = guardHandler(
+
+  const WsResult<Response> result = guardHandler(
     "ws",
     route.label,
     [&handler, &data]()
@@ -52,9 +53,11 @@ void callWsHandler(BaseService& service, const WsRoute& route, const WsServer::C
   }
 
   const std::shared_ptr<Response> model = result.getModel();
+
   // A reply is JSON, like the envelope it goes in.
   const WriteResult<std::string> written = model ? serializeModel<Response, ResponseValidator>(*model, "application/json")
                                                  : WriteResult<std::string>{std::string("the handler returned no model"), std::nullopt, std::nullopt};
+
   detail::replyWsData(service, route, connection, message, written, handlerMilliseconds);
 }
 

@@ -69,12 +69,13 @@ ludomanVerdict(const PlayerDirectory& players, const billing_api::PlayerId& play
     return noVerdict();
   }
 
-  const Funds funds                                   = expectValid(FundsValidator::create({
-                                                                      .money_type_id = moneyConfig.money_type_id(),
-                                                                      .currency_id   = moneyConfig.currency_id(),
-                                                                      .amount        = *amount,
+  const Funds funds = expectValid(FundsValidator::create({
+                                    .money_type_id = moneyConfig.money_type_id(),
+                                    .currency_id   = moneyConfig.currency_id(),
+                                    .amount        = *amount,
                                   }),
                                   "Funds");
+
   const boxpp::ServiceResult<LimitCheckAnswer> answer = players.checkLimits({
     .player_id     = player,
     .funds         = funds,
@@ -103,6 +104,7 @@ ludomanVerdict(const PlayerDirectory& players, const billing_api::PlayerId& play
     : result == billing_api::LimitCheckResult::FailedDueToLudomanDatabaseCheckFailedDueToExternalError
       ? std::optional(billing_api::WithdrawalErrorCode::PlayerInLudomanDatabaseCheckFailedDueToExternalError)
       : std::nullopt;
+
   return boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>>::of(limitVerdict(result, 0, answer.value->allowed().value(), code));
 }
 
@@ -157,6 +159,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> deposits = rowsOf(
     tx, player, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, moneyConfig.money_type_id(), moneyConfig.currency_id(), std::nullopt);
+
   if (!deposits.ok())
   {
     return boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>>::ofError(readFailure(deposits.error));
@@ -169,6 +172,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
 
   const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> mismatch = verdictOf(
     billing_api::LimitCheckResult::FailedDueDepositAndWithdrawalPaymentAccountMismatch, billing_api::WithdrawalErrorCode::WithdrawalCardNotMatchingDeposit);
+
   if (account.empty())
   {
     // PayplaceCard without a card skips the match; PayplaceIban without an IBAN fails it.
@@ -255,6 +259,7 @@ pspMinimum(BillingTx& tx, const billing_api::PlayerId& player, const std::option
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> payouts =
     rowsOf(tx, player, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider, billing_api::MoneyType::RealMoney, currency, std::nullopt);
+
   if (!payouts.ok())
   {
     return boxpp::ServiceResult<std::optional<std::int64_t>>::ofError(readFailure(payouts.error));
@@ -278,6 +283,7 @@ boxpp::ServiceResult<bool> hasDepositedInBase(const BillingSettings& settings, B
                                                                                     billing_api::MoneyType::RealMoney,
                                                                                     settings.base_currency(),
                                                                                     std::nullopt);
+
   if (!deposits.ok())
   {
     return boxpp::ServiceResult<bool>::ofError(readFailure(deposits.error));
@@ -399,6 +405,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const PlayerD
     // from account_service's profile. Today: BalanceController.cpp:3396-3440.
     const std::optional<WithdrawalLimitVerdict> remainder = remainderVerdict(
       true, available, delta, *deposited.value, *minimum.value, settings.withdrawal_minimum_with_bonus().value(), settings.withdrawal_remainder().value());
+
     // TODO(billing): today's early return for a critical remainder result tests the provider's result
     // instead, so a critical remainder never returns early; it is the smallest verdict anyway (corrected
     // 0). Kept. Today: BalanceController.cpp:2831.
@@ -453,6 +460,7 @@ globalWithdrawalUsage(const BillingSettings& settings, BillingTx& tx, const bill
     const std::chrono::days length = window.first == billing_api::GlobalLimitWindow::Daily    ? std::chrono::days(1)
                                      : window.first == billing_api::GlobalLimitWindow::Weekly ? std::chrono::days(7)
                                                                                               : std::chrono::days(31);
+
     // TODO(billing): today the window counts rows created strictly after now − window, compared in the
     // database server's time zone (B19); here at or after, in UTC. Today: WithdrawalAPI.cpp:2590-2596,
     // BalanceController.cpp:3333-3335.
@@ -464,6 +472,7 @@ globalWithdrawalUsage(const BillingSettings& settings, BillingTx& tx, const bill
                                                                                      moneyConfig.money_type_id(),
                                                                                      moneyConfig.currency_id(),
                                                                                      std::chrono::system_clock::now() - length);
+
     if (!payouts.ok())
     {
       return boxpp::ServiceResult<std::vector<GlobalWindowUsage>>::ofError(readFailure(payouts.error));

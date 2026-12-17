@@ -16,8 +16,10 @@ Result<JournalEntrySpec> credited(const PromoCredited& request) noexcept
 {
   const MoneyConfig moneyConfig               = moneyConfigOf(request.funds());
   const std::optional<ExternalRefId>& tableId = request.table_id();
+
   const Account toAccount =
     tableId ? playerInPlayAccount(request.player_id(), moneyConfig, *tableId) : playerAvailableAccount(request.player_id(), moneyConfig);
+
   return journalEntrySpec({
     .operation_id      = LedgerOperation::PromoCredited,
     .operation_version = chart::version1(),

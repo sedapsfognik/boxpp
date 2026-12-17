@@ -69,6 +69,7 @@ LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t ce
                                                 .house_absorbed_fee = std::nullopt,
                                               }),
                                               "DepositApproved");
+
   return [request, payment = row.uuid()](BillingTx& tx)
   {
     return tx.ledgerAtLeastOnce(payment).httpAdminPostDepositApprove(std::vector<DepositApproved::Fields>{request.fields()});
@@ -93,6 +94,7 @@ LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_
                                                     .bonus_forfeiture = std::nullopt,
                                                   }),
                                                   "WithdrawalRequested");
+
   return [request, payment = row.uuid()](BillingTx& tx)
   {
     return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalRequest(std::vector<WithdrawalRequested::Fields>{request.fields()});
@@ -110,6 +112,7 @@ LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t tot
   // TODO(billing): the tax needs its country (tax_country) in the ledger; today's code keeps it in the
   // pending amount and the payout. Until the country travels with the row, the tax stays in the payout.
   static_cast<void>(taxCents);
+
   const WithdrawalPaid request = expectValid(WithdrawalPaidValidator::create({
                                                .player_id      = row.player_id(),
                                                .funds          = *funds,
@@ -122,6 +125,7 @@ LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t tot
                                                .tax_country    = std::nullopt,
                                              }),
                                              "WithdrawalPaid");
+
   return [request, payment = row.uuid()](BillingTx& tx)
   {
     return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalPay(std::vector<WithdrawalPaid::Fields>{request.fields()});
@@ -146,6 +150,7 @@ LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t
                                                    .reason_id      = reason,
                                                  }),
                                                  "WithdrawalReturned");
+
   return [request, payment = row.uuid()](BillingTx& tx)
   {
     return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalReturn(std::vector<WithdrawalReturned::Fields>{request.fields()});
@@ -170,6 +175,7 @@ LedgerPosting withdrawalWithheld(const PaymentTransactionData& row, std::int64_t
                                                    .reason_id      = reason,
                                                  }),
                                                  "WithdrawalWithheld");
+
   return [request, payment = row.uuid()](BillingTx& tx)
   {
     return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalWithhold(std::vector<WithdrawalWithheld::Fields>{request.fields()});

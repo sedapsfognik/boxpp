@@ -51,8 +51,10 @@ StorageResult<void> SqlTransaction::commit() noexcept
 {
   // The at-least-once calls, in one statement before COMMIT: they commit with the business rows or not at all.
   const std::vector<NewOutboxCallData> calls = std::exchange(toWrite_, {});
+
   const StorageResult<std::vector<OutboxStore::Written>> written =
     outbox_ && !calls.empty() ? outbox_->write(*this, calls) : StorageResult<std::vector<OutboxStore::Written>>::of({});
+
   const std::vector<OutboxStore::Written>* const stored = valueOf(written);
   if (!stored)
   {

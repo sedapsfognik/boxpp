@@ -203,6 +203,7 @@ boxpp::ServiceResult<std::optional<ReviewComment>> parseManagerComment(const std
   {
     const nlohmann::json entries =
       text->empty() ? nlohmann::json::array() : nlohmann::json::array({nlohmann::json::object({{"op", operation}, {"text", *text}})});
+
     return commentOf(std::nullopt, *text, nlohmann::json::object({{"entries", entries}}));
   }
 

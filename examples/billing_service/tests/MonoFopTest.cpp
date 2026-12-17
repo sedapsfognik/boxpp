@@ -21,7 +21,9 @@ using billing_api::TransactionType;
 // a webhook body as Monobank sent it, and its X-Sign.
 constexpr std::string_view monobankKey =
   "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUZrd0V3WUhLb1pJemowQ0FRWUlLb1pJemowREFRY0RRZ0FFc05mWXpNR1hIM2VXVHkzWnFuVzVrM3luVG5CYgpnc3pXWnhkOStObEtveDUzbUZEVTJONmU0RlBaWmsvQmhqamgwdTljZjVFL3JQaU1EQnJpajJFR1h3PT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==";
+
 constexpr std::string_view xSign = "MEQCIE1/3tEMxm1FM3JJdSn+9dZmL6DyX6zyuIu0BQ/MOPlTAiAs+3ru2gdeXnm4eOGwNS53jfVnRfF0apqfQgC7EYiMzQ==";
+
 constexpr std::string_view signedBody =
   R"({"invoiceId":"2409219PLR8pee81K8B4","status":"created","amount":102,"ccy":840,"createdDate":"2024-09-21T17:18:53Z","modifiedDate":"2024-09-21T17:18:53Z","reference":"a31e410c-9c7f-4713-9f4b-396843129f62","destination":"CastaGPT tokens"})";
 

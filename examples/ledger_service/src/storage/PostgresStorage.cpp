@@ -285,10 +285,12 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJourn
     {
       const db::ledger::LedgerPosting postings{};
       const db::ledger::LedgerJournalEntry journalEntries{};
+
       auto found = connection(
         sqlpp::select(sqlpp::max(postings.journalEntryId).as(latest))
           .from(postings.join(journalEntries).on(journalEntries.id == postings.journalEntryId))
           .where(postings.accountId.in(sqlpp::value_list(boxpp::bigintsOf(accounts))) && journalEntries.operationId == boxpp::enumColumn(ledgerOperation)));
+
       const auto* const row = boxpp::firstRow(found);
       if (!row || row->latest.is_null())
       {
@@ -347,6 +349,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntr
     [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<std::vector<JournalEntryData>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
+
       const boxpp::StorageResult<std::vector<JournalEntryHeaderData>> headers =
         boxpp::modelsFrom<JournalEntryHeaderDataValidator>(connection(sqlpp::select(sqlpp::all_of(journalEntries))
                                                                         .from(journalEntries)
@@ -354,6 +357,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntr
                                                                         .order_by(journalEntries.id.asc())
                                                                         .limit(limit)),
                                                            "ledger_journal_entry");
+
       return headers.ok() ? withParts(connection, *headers.value) : boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(headers));
     });
 }
@@ -455,6 +459,7 @@ boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<Ch
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +
                           " ON CONFLICT (account_id) DO UPDATE SET verified_seq = EXCLUDED.verified_seq,"
                           " verified_balance = EXCLUDED.verified_balance, verified_at = now()";
+
   return boxpp::onLentConnection<void>(ledgerDatabase,
                                        lend_,
                                        [&](sqlpp::postgresql::connection& connection) -> boxpp::StorageResult<void>

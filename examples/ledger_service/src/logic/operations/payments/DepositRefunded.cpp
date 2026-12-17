@@ -35,6 +35,7 @@ Result<JournalEntrySpec> refunded(const DepositRefunded& request) noexcept
     [holdAccount, clearingAccount, transaction](const BalanceView& balances) noexcept
     {
       const Cents held = balances.balance(holdAccount);
+
       return held <= 0 ? rejected("nothing held for " + transaction) : moves({transferIfAny(holdAccount, clearingAccount, held)});
     });
 }

@@ -36,6 +36,7 @@ std::optional<std::string> pageSignature(
 {
   const std::string text = std::to_string(amount) + ":" + std::to_string(billing_api::toInt(currency)) + ":" + std::to_string(shopId) + ":" +
                            std::string(orderId) + std::string(secretKey);
+
   return crypto::sha256Hex(text);
 }
 

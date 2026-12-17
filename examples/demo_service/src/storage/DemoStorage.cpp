@@ -84,6 +84,7 @@ boxpp::StorageResult<Note> storeNote(const boxpp::PostgresConnectionGuard::Lende
 
       const boxpp::StorageResult<std::optional<Note>> stored =
         boxpp::firstModel<NoteValidator>(connection(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == *written.id)), notesTable);
+
       const std::optional<Note>* const note = boxpp::valueOf(stored);
       if (!note)
       {

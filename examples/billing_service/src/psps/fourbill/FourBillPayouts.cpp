@@ -93,7 +93,8 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     // player) and then throws (Pix.cpp:286-291); the approval's rollback discards both and the manager gets a
     // 500 with the error JSON. Here nothing is written and the same failure rolls the approval back.
     const std::string errorText = "to payment currency funds: " + converted.error->message();
-    const nlohmann::json error  = {
+
+    const nlohmann::json error = {
       {"code", billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed)},
       {"description", errorText},
     };
@@ -118,14 +119,16 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   // TODO(billing): a Pix payout sends the document id as the pix key (and so as tax_id, with tax_id_country
   // BRA): today's dispatch passes m_DocumentId for pix, "TODO: better handling"; kept. Today:
   // WithdrawalAPI.cpp:1306. Mercado Pago sends the request's pix (normally none).
-  const std::string pixKey                               = isPix ? request.document_id().value_or("") : request.pix().value_or("");
-  const std::string email                                = context.profile().email() ? std::string(context.profile().email()->value()) : std::string();
+  const std::string pixKey = isPix ? request.document_id().value_or("") : request.pix().value_or("");
+  const std::string email  = context.profile().email() ? std::string(context.profile().email()->value()) : std::string();
+
   const boxpp::ServiceResult<FourBillPayoutFields> payer = payoutFields(pixKey,
                                                                         request.document_id().value_or(""),
                                                                         email,
                                                                         request.phone_number().value_or(""),
                                                                         request.cbu_cvu().value_or(""),
                                                                         request.card_holder_name().value_or(""));
+
   if (!payer.ok())
   {
     return unknownFailure(payer.error->message());
@@ -137,9 +140,10 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     return unknownFailure("no auth hash (OpenSSL)");
   }
 
-  const FourBillSettings& settings               = gateway.settings();
-  const FourBillMethodSettings& method           = gateway.methodSettings();
-  const std::string uuid                         = original.uuid().value();
+  const FourBillSettings& settings     = gateway.settings();
+  const FourBillMethodSettings& method = gateway.methodSettings();
+  const std::string uuid               = original.uuid().value();
+
   const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create({
     .return_url   = std::nullopt,
     .callback_url = withUuid(settings.withdrawal_webhook_url().value(), uuid),
@@ -207,6 +211,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
                                                                       pspTransactionId,
                                                                       sent,
                                                                       received);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
@@ -236,6 +241,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
                                                     .bonuses_updated   = false,
                                                   }),
                                                   "BalanceUpdated");
+
   if (const std::optional<boxpp::ServiceError> evented = events::balanceUpdated(tx, billing.settings(), notification))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*evented);

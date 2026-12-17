@@ -24,6 +24,7 @@ loadMandatoryMethods(BillingTx& tx, const billing_api::PlayerId& player, const M
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
     std::nullopt);
+
   if (!newestFirst.ok())
   {
     return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(newestFirst));
@@ -67,6 +68,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> deposits =
     tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+
   if (!deposits.ok())
   {
     return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(deposits));

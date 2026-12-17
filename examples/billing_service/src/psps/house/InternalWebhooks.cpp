@@ -104,6 +104,7 @@ std::optional<boxpp::ServiceError> notifyApproved(BillingTx& tx, const BillingSe
                                               .bonuses_updated   = true,
                                             }),
                                             "BalanceUpdated");
+
   return events::balanceUpdated(tx, settings, notice);
 }
 
@@ -165,6 +166,7 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
                                                                               method.value->id(),
                                                                               std::nullopt,
                                                                               webhook.body());
+
       if (!row.ok())
       {
         return row.error;

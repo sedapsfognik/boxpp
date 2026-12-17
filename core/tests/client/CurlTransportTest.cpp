@@ -57,8 +57,10 @@ KeepAliveServer::KeepAliveServer() noexcept : listener_(socket(AF_INET, SOCK_STR
   address.sin_port        = 0; // any free port
   socklen_t length        = sizeof(address);
   sockaddr* const generic = reinterpret_cast<sockaddr*>(&address); // safe: the socket API takes the address as a sockaddr*
+
   const bool listening =
     listener_ >= 0 && bind(listener_, generic, sizeof(address)) == 0 && listen(listener_, 64) == 0 && getsockname(listener_, generic, &length) == 0;
+
   port_ = listening ? ntohs(address.sin_port) : 0;
   if (listening)
   {

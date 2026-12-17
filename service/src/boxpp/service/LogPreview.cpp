@@ -31,12 +31,14 @@ std::uint64_t utf8SequenceLength(const std::string& text, const std::uint64_t st
   }
 
   // The allowed range of the second byte.
-  const std::uint8_t secondLowest  = lead == 0xE0   ? 0xA0 // no overlong forms
-                                     : lead == 0xF0 ? 0x90 // no overlong forms
-                                                    : 0x80;
+  const std::uint8_t secondLowest = lead == 0xE0   ? 0xA0 // no overlong forms
+                                    : lead == 0xF0 ? 0x90 // no overlong forms
+                                                   : 0x80;
+
   const std::uint8_t secondHighest = lead == 0xED   ? 0x9F // no UTF-16 surrogates
                                      : lead == 0xF4 ? 0x8F // nothing above U+10FFFF
                                                     : 0xBF;
+
   if (start + length > end)
   {
     return 0;

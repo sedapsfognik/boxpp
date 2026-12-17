@@ -67,15 +67,19 @@ Result<JournalEntrySpec> bonusActivated(const CasinoBonusActivated& request) noe
   }
 
   const CasinoWallet wallet = walletOf(request.player_id(), moneyConfig, request.bonus_id());
+
   const std::optional<Account> depositAccount =
     depositId ? std::optional<Account>(playerBonusDepositAccount(request.player_id(), moneyConfig, *depositId)) : std::nullopt;
+
   const std::vector<JournalEntryLink> links = depositId ? std::vector<JournalEntryLink>{bonusLink(request.bonus_id()), paymentTransactionLink(*depositId)}
                                                         : std::vector<JournalEntryLink>{bonusLink(request.bonus_id())};
+
   const std::vector<TransferLine> transfers =
     cap ? std::vector<TransferLine>{transfer(wallet.slot_source(), wallet.slot(), one()),
                                     transfer(wallet.slot_source(), wallet.live(), one()),
                                     transfer(wallet.allowance_source(), wallet.allowance(), cap->amount())}
         : std::vector<TransferLine>{transfer(wallet.slot_source(), wallet.slot(), one()), transfer(wallet.slot_source(), wallet.live(), one())};
+
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoBonusActivated,

@@ -157,7 +157,8 @@ std::optional<boxpp::ServiceError> recordAlone(BillingService& billing, const bo
 /// internal(DepositPreparationFailed)). Today: InsideExPp.cpp:146-163, DepositAPI.cpp:512-538.
 boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing, const DepositContext& context, const std::string& errorText) noexcept
 {
-  const DepositRequest& request                     = context.request();
+  const DepositRequest& request = context.request();
+
   const std::optional<boxpp::ServiceError> recorded = recordAlone(billing,
                                                                   depositRow(context,
                                                                              billing_api::TransactionType::DepositCurrencyConversionFailed,
@@ -167,6 +168,7 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing, c
                                                                              "",
                                                                              jsonOf<DepositRequest, DepositRequestValidator>(request),
                                                                              errorText));
+
   if (recorded)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*recorded);
@@ -180,7 +182,8 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing, c
 boxpp::ServiceResult<InsideExDepositRequest>
 depositRequestOf(const InsideExSettings& settings, const DepositContext& context, const std::string& uuidText, std::int64_t totalArs) noexcept
 {
-  const DepositRequest& request                       = context.request();
+  const DepositRequest& request = context.request();
+
   const boxpp::CreateResult<InsideExDepositData> data = InsideExDepositDataValidator::create({
     .amount       = money::decimalText(totalArs),
     .callback_url = settings.deposit_webhook_url().value(),
@@ -211,7 +214,8 @@ depositRequestOf(const InsideExSettings& settings, const DepositContext& context
 
   // TODO(boxpp): the dialect reserves the field name `fields` (every model has fields()), so the wire's
   // data.fields is added to the model's JSON here. nlohmann::json keeps keys sorted, today's wire order.
-  joined["fields"]                                       = fields; // safe: `joined` is an object (checked above)
+  joined["fields"] = fields; // safe: `joined` is an object (checked above)
+
   const boxpp::CreateResult<InsideExDepositRequest> made = InsideExDepositRequestValidator::create({
     .data = joined.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
   });
@@ -243,6 +247,7 @@ boxpp::ServiceResult<DepositStarted> linkGenerated(BillingService& billing,
                                                                              externalId,
                                                                              request,
                                                                              response));
+
   if (recorded)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*recorded);
@@ -423,7 +428,8 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     // {"description": …}); a ClientResult keeps only boxpp's error text. Today: InsideExPp.cpp:885-896.
     // TODO(billing): today a JSON answer longer than 8126 bytes was cut before parsing and so failed
     // (bug B11); here it is read whole. Today: InsideExPp.cpp:888.
-    const std::string error                           = answer.error.value_or("no answer");
+    const std::string error = answer.error.value_or("no answer");
+
     const std::optional<boxpp::ServiceError> recorded = recordAlone(billing_,
                                                                     depositRow(context,
                                                                                billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
@@ -433,6 +439,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
                                                                                "",
                                                                                bodyText,
                                                                                error));
+
     if (recorded)
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*recorded);
@@ -485,6 +492,7 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
     // Today: InsideExPp.cpp:723-764.
     const std::string errorText = errorJson(billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed),
                                             "to payment currency funds: " + convertedArs.error->message());
+
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
 
@@ -507,8 +515,10 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
   // TODO(billing): pocket_address is the request's card_number, not its cbu_cvu (bug B24); kept. Today:
   // InsideExPp.cpp:931.
   const std::string pocketAddress = context.request().card_number().value_or("");
+
   const boxpp::CreateResult<InsideExPayoutRequest> kept =
     InsideExPayoutRequestValidator::create(payoutFieldsOf(*settings, context, totalArs, maskedPocketAddress(pocketAddress)));
+
   if (!kept.model)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(

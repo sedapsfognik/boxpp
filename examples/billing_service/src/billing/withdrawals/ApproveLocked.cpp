@@ -28,6 +28,7 @@ boxpp::ServiceResult<PspAnswer> approveLocked(BillingTx& tx,
 
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
     tx.firstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
+
   if (!original.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(original));
@@ -48,6 +49,7 @@ boxpp::ServiceResult<PspAnswer> approveLocked(BillingTx& tx,
   // The approval row copies the latest row's fee (V2 and the Risk Manager; the legacy approval doesn't).
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
     decisionRow(latest, billing_api::TransactionType::WithdrawalApprovedByPrm, latest.fee().value(), 0, response);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);

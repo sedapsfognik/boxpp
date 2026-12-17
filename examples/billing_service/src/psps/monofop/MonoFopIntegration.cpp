@@ -145,6 +145,7 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postToCastaPay(const BillingServ
 
   const boxpp::HttpClientResponse response = transport->post(
     std::string(settings.deposit_api_address().value()), form, "application/x-www-form-urlencoded", std::map<std::string, std::string>{}, settings.timeout());
+
   if (response.statusCode != 200)
   {
     return boxpp::ServiceResult<boxpp::HttpClientResponse>::ofError(
@@ -300,7 +301,8 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("MonoFop: a converted amount or fee breaks its type"));
   }
 
-  const std::string& answerText                             = answered.value->body;
+  const std::string& answerText = answered.value->body;
+
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
@@ -392,10 +394,12 @@ std::optional<boxpp::ServiceError> MonoFopIntegration::depositWebhook(const boxp
   }
 
   const boxpp::Uuid transactionUuid = *parsedUuid;
+
   // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
   // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> requested =
     billing_.storage().firstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
+
   if (!requested.ok())
   {
     return boxpp::asServiceError(boxpp::errorOf(requested));

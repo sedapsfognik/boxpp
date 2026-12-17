@@ -81,6 +81,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordLimitFailure(const BillingSto
                                                                          method,
                                                                          storedRequest,
                                                                          description);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
@@ -107,6 +108,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const BillingStorage&
 {
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
     requestRow(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, psp, method, storedRequest, std::nullopt);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
@@ -162,6 +164,7 @@ std::optional<boxpp::ServiceError> settleRequest(const BillingStorage& storage, 
   const std::string description = "not enough money of type " + billing_api::toStringStd(requested.money_type_id()) + ": " + std::to_string(available) +
                                   " to prepare withdraw: " + std::to_string(requested.amount().value()) +
                                   " for player: " + std::to_string(requested.player_id().value()) + " (" + refusalOf(**latest.value) + ")";
+
   return internal("BalanceController::withdrawalRequestByPlayer -> " + description);
 }
 

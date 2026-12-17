@@ -61,10 +61,12 @@ CronField CronField::parse(const std::string_view text, const std::int32_t lowes
     const std::uint64_t dash                = range.find('-');
     const bool isRange                      = dash != std::string_view::npos;
     const std::optional<std::int32_t> first = range == "*" ? std::optional<std::int32_t>(lowest) : numberIn(isRange ? slice(range, 0, dash) : range);
+
     // A bare value with a step (a/n) runs from a to the top of the range.
     const std::optional<std::int32_t> last = range == "*" || (!isRange && hasStep) ? std::optional<std::int32_t>(highest)
                                              : !isRange                            ? first
                                                                                    : numberIn(slice(range, dash + 1));
+
     if (!first || !last)
     {
       return failed("'" + std::string(element) + "' is not a number, a range or *");

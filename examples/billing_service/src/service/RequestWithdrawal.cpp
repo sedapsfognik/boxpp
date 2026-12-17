@@ -109,6 +109,7 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
                                                          .currency_id   = request.funds().currency_id(),
                                                        }),
                                                        "MoneyConfig");
+
   // TODO(billing): review — changed from today: the balance is the ledger's available balance (today an
   // unlocked read of the balance table, dereferenced unchecked when the player had none, bug B22).
   const boxpp::ServiceResult<billing_api::Cents> available = ledger().availableBalance(player, moneyConfig);
@@ -123,8 +124,9 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*profile.error));
   }
 
-  const std::string externalId                               = ibanPsp ? iban : cardNumber;
-  const std::int64_t availableCents                          = available.value->value();
+  const std::string externalId      = ibanPsp ? iban : cardNumber;
+  const std::int64_t availableCents = available.value->value();
+
   const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict = storage().read<WithdrawalLimitVerdict>(
     [this, &profile, availableCents, &moneyConfig, amount, psp, &externalId](billing::BillingTx& tx)
     {
@@ -150,10 +152,13 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
     // No code is today's 0, which today's text names "Invalid" as every code its names lack.
     const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->error_code();
     const std::string codeName                                 = code ? billing_api::toStringStd(*code) : std::string("Invalid");
+
     const std::string description =
       "request failed due to limit[" + codeName + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
+
     const boxpp::ServiceResult<PaymentTransactionData> failed =
       billing::withdrawals::recordLimitFailure(storage(), settings(), player, moneyConfig, amount, psp, std::nullopt, storedRequest, description);
+
     if (!failed.ok())
     {
       return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*failed.error));
@@ -179,6 +184,7 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
   // Today: WithdrawalAPI.cpp:779-783.
   const boxpp::ServiceResult<PaymentTransactionData> requested =
     billing::withdrawals::recordRequest(storage(), settings(), uuid, player, moneyConfig, amount, psp, std::nullopt, storedRequest, notice);
+
   if (!requested.ok())
   {
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*requested.error));

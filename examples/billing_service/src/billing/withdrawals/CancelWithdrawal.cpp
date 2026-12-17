@@ -60,7 +60,8 @@ boxpp::ServiceResult<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
-  const std::int64_t returned                                 = request.amount().value() + request.fee().value() + request.country_tax().value();
+  const std::int64_t returned = request.amount().value() + request.fee().value() + request.country_tax().value();
+
   const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx,
                                                                                  settings,
                                                                                  *row.value,

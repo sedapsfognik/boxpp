@@ -33,6 +33,7 @@ boxpp::ServiceResult<ExchangeRateAnswer> BillingService::exchangeRateAnswerOf(co
 {
   const std::optional<billing_api::ExchangeRate> typed =
     rate.ok() ? billing_api::ExchangeRate::create(*rate.value).value : std::optional<billing_api::ExchangeRate>();
+
   if (!typed)
   {
     const std::string error = rate.ok() ? "the rate " + std::to_string(*rate.value) + " is not a rate" : rate.error->message();

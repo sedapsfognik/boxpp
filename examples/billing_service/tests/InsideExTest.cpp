@@ -56,11 +56,12 @@ TEST(InsideExTest, SignatureSortsKeysAndIgnoresTheBodysLayout)
 {
   // The same data as InsideEx might send it: keys in another order, spaced out. The signature is over the
   // parsed object, keys sorted, so it is the same.
-  const std::string text    = R"({ "status": "PENDING", "transaction_id": "U2FsdGVkX1/9MO/nuyk05eN/YyojF4oNrjOMYpHQAKo=",
+  const std::string text = R"({ "status": "PENDING", "transaction_id": "U2FsdGVkX1/9MO/nuyk05eN/YyojF4oNrjOMYpHQAKo=",
     "amount": "321.0000000000", "amount_init": "321.0000000000", "amount_uah": "321.0000000000",
     "amount_usdt": "0.2622549020", "close_date": "2025-04-28T10:13:47.080Z", "course": "1224.0000000000",
     "currency": "ARS", "customer_id": "99999999", "fee": "7.0000000000", "fee_usdt": "0.0183578431",
     "order_id": "1f6b1486-9f70-455d-8c73-304c5ad0a903", "start_date": "2025-04-28T10:13:47.080Z" })";
+
   const nlohmann::json data = nlohmann::json::parse(text, nullptr, false);
   ASSERT_FALSE(data.is_discarded());
   const std::optional<std::string> signature = billing::psps::insideex::callbackSignature(data, vectorKey);

@@ -154,7 +154,8 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
   const JournalEntryLink round = operations::gameRoundLink(strong<ledger_api::ExternalRefId>("r1"));
-  const JournalEntrySpec spec  = changed(p2pSpec(1, 2, 30, "t1"),
+
+  const JournalEntrySpec spec = changed(p2pSpec(1, 2, 30, "t1"),
                                         [&round](JournalEntryDraft::Fields& fields) noexcept
                                         {
                                           fields.links = {round};
@@ -218,9 +219,11 @@ TEST(Engine, IdempotencyReturnsTheOriginalEntry)
 TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
 {
   MemoryLedger memoryLedger;
+
   // house_bonus_expense may go negative (it is the source of promo money).
   const PostingOutcome credited = memoryLedger.ledger.post(operations::promo::credited(test::request<PromoCreditedValidator>(
     R"({"player_id":1,"idempotency_key":"p1","reason_id":19,"campaign_id":"welcome","funds":)" + test::fundsJson(kEur, 50) + "}")));
+
   ASSERT_EQ(credited.result(), PostingResult::Posted) << test::refusalWords(credited);
   EXPECT_EQ(memoryLedger.balance(operations::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("welcome"))), -50);
 }
@@ -242,6 +245,7 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 10);
+
   const JournalEntrySpec closing = changed(p2pSpec(1, 2, 4),
                                            [](JournalEntryDraft::Fields& fields) noexcept
                                            {
@@ -249,6 +253,7 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
                                            });
 
   EXPECT_EQ(memoryLedger.ledger.post(closing).result(), PostingResult::PreconditionFailed);
+
   const JournalEntrySpec emptying = changed(closing,
                                             [](JournalEntryDraft::Fields& fields) noexcept
                                             {
@@ -263,6 +268,7 @@ TEST(Engine, PlannerDecidesOnLockedBalances)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 40);
+
   // Move half of whatever player 1 has; a transfer of 0 is none.
   const PostingOutcome halved = memoryLedger.ledger.post(plannedEntry(
     {availableAccount(1), availableAccount(2)},
@@ -281,6 +287,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 40);
+
   const PostingOutcome rejectedByPlanner = memoryLedger.ledger.post(plannedEntry({availableAccount(1)},
                                                                                  [](const BalanceView&) noexcept
                                                                                  {
@@ -289,6 +296,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
 
   EXPECT_EQ(rejectedByPlanner.result(), PostingResult::PreconditionFailed);
   EXPECT_EQ(test::refusalWords(rejectedByPlanner), "not today");
+
   const JournalEntrySpec undeclaredRead = plannedEntry({availableAccount(1)},
                                                        [](const BalanceView& balances) noexcept
                                                        {
@@ -362,10 +370,12 @@ TEST(Engine, MultiMoneyConfigEntryBalancesPerMoneyConfig)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100, kEur);
   memoryLedger.fund(1, 100, kUsd);
+
   const JournalEntrySpec inTwoCurrencies = draft(LedgerOperation::P2pTransferred,
                                                  UpdateBalanceReason::TransferMoneyP2P,
                                                  {operations::transfer(availableAccount(1, kEur), availableAccount(2, kEur), strong<PositiveCents>(10)),
                                                   operations::transfer(availableAccount(1, kUsd), availableAccount(2, kUsd), strong<PositiveCents>(20))});
+
   ASSERT_EQ(memoryLedger.ledger.post(inTwoCurrencies).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(2, kUsd), 20);
   EXPECT_TRUE(isClean(memoryLedger.reconcile()));
@@ -475,6 +485,7 @@ TEST(Engine, WorksOnAnyCatalog)
         draft(LedgerOperation::PokerBoughtIn, UpdateBalanceReason::BuyIn, {operations::transfer(availableAccount(1), seatAccount, strong<PositiveCents>(50))}))
       .result(),
     PostingResult::Posted);
+
   // The split hand is a group ref, the round is a generic game_round link.
   const PostingOutcome settled =
     ledger.post(draft(LedgerOperation::PokerHandSettled,
@@ -482,6 +493,7 @@ TEST(Engine, WorksOnAnyCatalog)
                       {operations::transfer(seatAccount, bankAccount, strong<PositiveCents>(10), strong<ledger_api::GroupRef>("split-1")),
                        operations::transfer(bankAccount, seatAccount, strong<PositiveCents>(20), strong<ledger_api::GroupRef>("split-2"))},
                       {operations::gameRoundLink(strong<ledger_api::ExternalRefId>("bj-round-1"))}));
+
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::refusalWords(settled);
   EXPECT_EQ(test::CheckedReads{ledger}.balance(seatAccount), 60);
   Reconciler reconciler(*catalog, *storage, *storage);

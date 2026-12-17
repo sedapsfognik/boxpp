@@ -130,8 +130,10 @@ TEST(NestedByValueTest, ANumberIsNeverNaN)
   // NaN equals nothing, so a model holding one couldn't be compared: no field takes it.
   const auto to = address("Springfield");
   ASSERT_TRUE(to);
+
   const auto [shipment, error] =
     ShipmentValidator::create(1, *to, std::nullopt, std::nullopt, std::vector<double>{1.0, std::numeric_limits<double>::quiet_NaN()}, std::nullopt);
+
   EXPECT_FALSE(shipment);
   ASSERT_TRUE(error.has_value());
   EXPECT_NE(error->find("[weights][1]"), std::string::npos) << *error;

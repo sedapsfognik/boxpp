@@ -13,6 +13,7 @@ void fund(Ledger& ledger, const Account& account, const std::int64_t amount, con
 {
   const PostingOutcome outcome =
     ledger.post(operations::balance::opened(account, strong<PositiveCents>(amount), UpdateBalanceReason::Initial, strong<IdempotencyKey>(key)));
+
   EXPECT_EQ(outcome.result(), PostingResult::Posted) << "fund failed: " << refusalWords(outcome);
 }
 

@@ -27,6 +27,7 @@ boxpp::ServiceResult<CardMasks> BillingService::cardMasks(const billing_api::Pla
   // row id, the same order for rows billing writes.
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> approved =
     storage().playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+
   if (!approved.ok())
   {
     return boxpp::ServiceResult<CardMasks>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(approved))));
@@ -47,7 +48,9 @@ CardMasks BillingService::cardMasksOf(const std::vector<KycCardData>& cards, con
   }
 
   const PaymentTransactionData* const latest = boxpp::firstOf(approvedNewestFirst);
+
   const std::optional<std::string> response =
     latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
+
   return billing::expectValid(CardMasksValidator::create({.masks = billing::accounts::orderedCardMasks(masks, response)}), "CardMasks");
 }

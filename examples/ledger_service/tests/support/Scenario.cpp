@@ -305,9 +305,11 @@ PostingResult Scenario::buyIntoPoker(const std::uint64_t stepNumber) noexcept
   const std::uint64_t player = randomPlayer();
   const std::string table    = "tbl" + std::to_string(random_() % 3);
   const std::int64_t chips   = randomAmount(200);
+
   const PostingResult result =
     post(operations::poker::boughtIn(request<PokerBoughtInValidator>(jsonObject(operationFields(player, stepId("bi", stepNumber), UpdateBalanceReason::Rebuy) +
                                                                                 "," + jsonText("table_id", table) + "," + jsonFunds("funds", kEur, chips)))));
+
   if (result == PostingResult::Posted)
   {
     tables_.insert({player, table});
@@ -366,30 +368,36 @@ PostingResult Scenario::cashOutOfPoker(const std::uint64_t stepNumber) noexcept
 
   const auto seat             = std::next(tables_.begin(), static_cast<std::int64_t>(random_() % tables_.size()));
   const auto& [player, table] = *seat;
-  const PostingResult result  = post(
+
+  const PostingResult result = post(
     operations::poker::cashedOut(request<PokerCashedOutValidator>(jsonObject(operationFields(player, stepId("co", stepNumber), UpdateBalanceReason::Cashout) +
                                                                              "," + jsonText("table_id", table) + ",\"money_config\":" + moneyJson(kEur)))));
+
   tables_.erase(seat);
   return result;
 }
 
 PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
 {
-  const std::uint64_t player   = randomPlayer();
-  const std::string bonusId    = stepId("bonus", stepNumber);
-  const std::string depositId  = uuid(4000000 + stepNumber);
-  const std::int64_t reserve   = randomAmount(20);
+  const std::uint64_t player  = randomPlayer();
+  const std::string bonusId   = stepId("bonus", stepNumber);
+  const std::string depositId = uuid(4000000 + stepNumber);
+  const std::int64_t reserve  = randomAmount(20);
+
   const PostingResult reserved = post(operations::casino::depositReserved(request<CasinoDepositReservedValidator>(
     jsonObject(jsonNumber("player_id", player) + "," + jsonText("deposit_id", depositId) + "," + jsonFunds("funds", kEur, reserve)))));
+
   if (reserved != PostingResult::Posted)
   {
     return reserved;
   }
 
-  const std::int64_t cap        = randomAmount(100);
+  const std::int64_t cap = randomAmount(100);
+
   const PostingResult activated = post(operations::casino::bonusActivated(request<CasinoBonusActivatedValidator>(
     jsonObject(jsonNumber("player_id", player) + "," + jsonText("bonus_id", bonusId) + "," + jsonText("deposit_id", depositId) +
                ",\"money_config\":" + moneyJson(kEur) + "," + jsonFunds("cashout_cap", kEur, cap)))));
+
   if (activated == PostingResult::Posted)
   {
     bonuses_.push_back({player, bonusId});
@@ -401,11 +409,13 @@ PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
 // Not through post(): a bet is never replayed.
 PostingResult Scenario::placeBet(const std::uint64_t stepNumber) noexcept
 {
-  const std::uint64_t player   = randomPlayer();
-  const std::int64_t stake     = randomAmount(40);
+  const std::uint64_t player = randomPlayer();
+  const std::int64_t stake   = randomAmount(40);
+
   const PostingOutcome outcome = ledger_.post(operations::casino::betPlaced(request<CasinoBetPlacedValidator>(
     jsonObject(casinoRoundFields(player, stepId("round", stepNumber), stepId("bet", stepNumber), UpdateBalanceReason::CasinoBet) + "," +
                jsonFunds("stake", kEur, stake)))));
+
   if (outcome.result() == PostingResult::Posted && outcome.journal_entry_id())
   {
     postedEntries_.push_back(*outcome.journal_entry_id());

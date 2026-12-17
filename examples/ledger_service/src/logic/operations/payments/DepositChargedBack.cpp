@@ -19,9 +19,11 @@ namespace ledger::operations::deposit
 Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
+
   // A uuid (36), ":chargeback:" (12) and a ExternalRefId (at most 64) always fit an IdempotencyKey (128).
   const IdempotencyKey key =
     expectValid(IdempotencyKey::create(request.transaction_id().value() + ":chargeback:" + request.provider_status().value()), "chargeback idempotency key");
+
   const PositiveCents amount     = request.funds().amount();
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
@@ -39,6 +41,7 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
     [amount, availableAccount, debtAccount, clearingAccount](const BalanceView& balances) noexcept
     {
       const Cents fromAvailable = std::min(asCents(amount), std::max(asCents(0), balances.balance(availableAccount)));
+
       return moves(
         {transferIfAny(availableAccount, clearingAccount, fromAvailable), transferIfAny(debtAccount, clearingAccount, asCents(amount - fromAvailable))});
     });

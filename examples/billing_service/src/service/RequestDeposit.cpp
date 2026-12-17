@@ -137,6 +137,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const billing::Billin
       {
         const boxpp::ServiceResult<DepositLimitVerdict> verdict =
           depositLimitVerdict(tx, settings, player, request, profile, *account, std::chrono::system_clock::now());
+
         if (!verdict.ok())
         {
           return boxpp::ServiceResult<PaymentTransactionData>::ofError(*verdict.error);
@@ -152,12 +153,14 @@ boxpp::ServiceResult<PaymentTransactionData> recordRequest(const billing::Billin
         {
           const boxpp::ServiceResult<NewPaymentTransactionData> row =
             BillingService::depositRowOf(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayerFailed, kept, **refused.value);
+
           return row.ok() ? billing::payments::record(tx, settings, *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
         }
       }
 
       const boxpp::ServiceResult<NewPaymentTransactionData> row =
         BillingService::depositRowOf(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayer, kept, std::nullopt);
+
       return row.ok() ? billing::payments::record(tx, settings, *row.value) : boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
     });
 }
@@ -200,6 +203,7 @@ void notifyStarted(const billing::BillingStorage& storage,
                                                       .bonuses_updated  = false,
                                                     }),
                                                     "BalanceUpdated");
+
   // TODO(billing): today's notification is in memory and can't fail (DA:220-230); here a failed write of the
   // event is logged and the deposit still answers its link.
   const std::optional<boxpp::ServiceError> written = storage.writeStatus(
@@ -289,13 +293,14 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
                           "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(psp)))));
   }
 
-  const DepositContext context                       = billing::expectValid(DepositContextValidator::create({
-                                                                              .request          = request,
-                                                                              .profile          = *profile.value,
-                                                                              .transaction_uuid = uuid,
-                                                                              .requested_row_id = first.value->id(),
+  const DepositContext context = billing::expectValid(DepositContextValidator::create({
+                                                        .request          = request,
+                                                        .profile          = *profile.value,
+                                                        .transaction_uuid = uuid,
+                                                        .requested_row_id = first.value->id(),
                                                       }),
                                                       "DepositContext");
+
   const boxpp::ServiceResult<DepositStarted> started = pspIntegration->requestDeposit(context);
   if (!started.ok())
   {
@@ -393,18 +398,23 @@ DepositLimitVerdict BillingService::depositLimitVerdictOf(const BillingSettings&
                                                           const std::vector<PaymentTransactionData>& depositRows,
                                                           const std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& requested        = request.funds();
+  const Funds& requested = request.funds();
+
   const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
                                                          .money_type_id = requested.money_type_id(),
                                                          .currency_id   = requested.currency_id(),
                                                        }),
                                                        "MoneyConfig");
+
   const GlobalLimitUsageData daily =
     billing::deposits::globalLimitUsage(depositRows, moneyConfig, now - billing::deposits::windowLength(billing_api::GlobalLimitWindow::Daily));
+
   const GlobalLimitUsageData weekly =
     billing::deposits::globalLimitUsage(depositRows, moneyConfig, now - billing::deposits::windowLength(billing_api::GlobalLimitWindow::Weekly));
+
   const GlobalLimitUsageData monthly =
     billing::deposits::globalLimitUsage(depositRows, moneyConfig, now - billing::deposits::windowLength(billing_api::GlobalLimitWindow::Monthly));
+
   const std::int64_t amount = requested.amount().value();
   return billing::deposits::decideDepositLimits(amount,
                                                 billing::deposits::accountLimit(account),

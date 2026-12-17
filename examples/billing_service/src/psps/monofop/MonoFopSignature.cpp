@@ -95,6 +95,7 @@ bool verifySignature(std::string_view base64Signature, std::string_view base64Pu
                                          signature->size(),
                                          reinterpret_cast<const std::uint8_t*>(body.data()), // safe: bytes of a string
                                          body.size()) == 1;
+
   return verified ? true : failed();
 }
 

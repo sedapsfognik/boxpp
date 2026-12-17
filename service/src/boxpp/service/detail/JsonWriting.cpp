@@ -58,6 +58,7 @@ writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::f
   for (std::uint64_t i = 0; i < count; ++i)
   {
     nlohmann::json element;
+
     const std::optional<std::string> error = writeJsonValue(
       mimeType,
       [&write, i](DataWriter& writer)
@@ -65,6 +66,7 @@ writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::f
         return write(i, writer);
       },
       element);
+
     if (error)
     {
       return failed("[" + std::to_string(i) + "] " + *error);

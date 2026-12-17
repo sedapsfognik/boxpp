@@ -142,7 +142,8 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
   // TODO(billing): review — changed from today: the stored response is the validated body written again
   // (funds nested under `funds`), not today's body.dump() (amount, money_type, currency at the top).
   // Today: TestsPspAPI.cpp:336.
-  const std::string bodyText                      = jsonOf<TestDepositWebhook, TestDepositWebhookValidator>(body);
+  const std::string bodyText = jsonOf<TestDepositWebhook, TestDepositWebhookValidator>(body);
+
   const boxpp::ServiceResult<boxpp::Uuid> written = billing.storage().write<boxpp::Uuid>(
     [&billing, &body, &bodyText](BillingTx& tx) -> boxpp::ServiceResult<boxpp::Uuid>
     {
@@ -202,7 +203,8 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
       // TODO(billing): the money credited (and its money type and currency) comes from the callback's body, never
       // checked against the deposit (bug B1); kept, now that only the admin API key reaches it.
       // Today: TestsPspAPI.cpp:284-288, 321-340.
-      const Funds& funds                                        = body.funds();
+      const Funds& funds = body.funds();
+
       const boxpp::ServiceResult<NewPaymentTransactionData> row = testRow(requested.uuid(),
                                                                           requested.player_id(),
                                                                           type,
@@ -213,6 +215,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                                           std::to_string(body.internal_transaction_id().value()),
                                                                           std::nullopt,
                                                                           bodyText);
+
       if (!row.ok())
       {
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(*row.error);
@@ -255,7 +258,8 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
 
   // TODO(billing): review — changed from today: the stored response is the validated body written again, not
   // today's body.dump(). `internal_transaction_id` is read and not used, as today. Today: TestsPspAPI.cpp:461-466, 497.
-  const std::string bodyText                      = jsonOf<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(body);
+  const std::string bodyText = jsonOf<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(body);
+
   const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
     [&billing, &body, &bodyText, &status](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
@@ -282,7 +286,8 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
       // TODO(billing): the player and the money (money type, currency, amount) come from the callback's body, never
       // checked against the withdrawal's owner or amount (bug 10.1: a decline returns any amount to available);
       // kept, now that only the admin API key reaches it. Today: TestsPspAPI.cpp:461-466, 513-541.
-      const Funds& funds                                        = body.funds();
+      const Funds& funds = body.funds();
+
       const boxpp::ServiceResult<NewPaymentTransactionData> row = testRow(body.withdrawal_request_uuid(),
                                                                           body.player_id(),
                                                                           type,
@@ -293,6 +298,7 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
                                                                           std::string(body.external_transaction_id().value()),
                                                                           std::string(),
                                                                           bodyText);
+
       if (!row.ok())
       {
         return row.error;

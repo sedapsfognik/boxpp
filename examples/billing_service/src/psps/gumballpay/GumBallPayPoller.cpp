@@ -98,6 +98,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
   }
 
   const nlohmann::json data{{"account", email}};
+
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
   const boxpp::StorageResult<PlayerPaymentMethodData> saved =
@@ -108,6 +109,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
                                              .payment_account = std::nullopt,
                                            }),
                                            "NewPlayerPaymentMethodData"));
+
   if (!saved.ok())
   {
     return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::ofError(boxpp::errorOf(saved));
@@ -146,6 +148,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx, const BillingSett
                                           .amount        = *credited,
                                         }),
                                         "FundsOrZero");
+
   return events::balanceUpdated(tx,
                                 settings,
                                 expectValid(BalanceUpdatedValidator::create({
@@ -260,6 +263,7 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
                                                                                               return ledger::depositApproved(row, row.amount().value());
                                                                                             })
                                                                          : payments::record(tx, billing.settings(), *next.value);
+
   if (!recorded.ok())
   {
     return recorded.error;
@@ -310,7 +314,8 @@ std::optional<boxpp::ServiceError> applyStatus(BillingService& billing, const st
   const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().toBase(*cents, *currency);
   const std::string response                         = answerJson(answer);
   const GumBallPayStatusAnswer& statusAnswer         = *status.model;
-  const std::optional<boxpp::ServiceError> failed    = billing.storage().writeStatus(
+
+  const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
     [&](BillingTx& tx)
     {
       return appendStatus(billing, tx, transactionUuid, statusAnswer, *currency, *cents, converted, response);
@@ -340,6 +345,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   // polled again (bug #11); the latest row's type does the same.
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> pending =
     billing.storage().latestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider});
+
   if (!pending.ok())
   {
     return boxpp::asServiceError(boxpp::errorOf(pending));
@@ -347,6 +353,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
 
   const std::chrono::system_clock::time_point expiredBefore =
     std::chrono::system_clock::now() - std::chrono::milliseconds(settings->time_allowed_to_use_deposit_link_ms());
+
   // The links still in their window, asked about after every expired one is written (as today).
   std::vector<PaymentTransactionData> polled;
   for (const PaymentTransactionData& link : *pending.value)

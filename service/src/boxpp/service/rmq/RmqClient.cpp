@@ -344,6 +344,7 @@ bool RmqClient::declareExchange(const std::string& name, const std::string& type
 
   {
     const std::lock_guard<std::mutex> lock(declarationsMutex_);
+
     const bool known = std::any_of(exchanges_.begin(),
                                    exchanges_.end(),
                                    [&name](const ExchangeDeclaration& declared)
@@ -736,7 +737,8 @@ bool RmqClient::start() noexcept
     return true;
   }
 
-  running_    = true;
+  running_ = true;
+
   loopThread_ = std::thread(
     [this]()
     {

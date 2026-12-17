@@ -201,6 +201,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(
                                              .bonuses_updated   = approvedDeposit,
                                            }),
                                            "BalanceUpdated");
+
   return events::balanceUpdated(tx, settings, event);
 }
 
@@ -291,8 +292,10 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     // Today's depositCurrencyConversionFail: its row of the paid funds, committed in its own guard, then
     // a 500 (PayplayPp.cpp:321-354, 413-420).
     const std::string errorText = "to base currency funds: " + paid.error->message();
+
     const boxpp::ServiceResult<NewPaymentTransactionData> row =
       callbackRow(previous, billing_api::TransactionType::DepositCurrencyConversionFailed, currency, *amount.value, 0, orderId, bodies);
+
     if (!row.ok())
     {
       return rolledBack(*row.error);
@@ -312,12 +315,14 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   // link's fee recorded beside it, not deducted (PayplayPp.cpp:422-424).
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
     callbackRow(previous, *type, billing.exchange().baseCurrency(), *paid.value, *linkFee.value, orderId, bodies);
+
   if (!row.ok())
   {
     return rolledBack(*row.error);
   }
 
-  const bool approved                 = *type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  const bool approved = *type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+
   const payments::LedgerEffect credit = [](const PaymentTransactionData& stored)
   {
     return ledger::depositApproved(stored, stored.amount().value());
@@ -325,6 +330,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
+
   if (!recorded.ok())
   {
     return rolledBack(*recorded.error);
@@ -443,8 +449,10 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
     // TODO(billing): the amount returned is the callback's value, not the approval's (the pending amount),
     // and the payout callback still pends; kept. Today: PayplayPp.cpp:597-606.
     const std::string errorText = "to base currency funds: " + converted.error->message();
+
     const boxpp::ServiceResult<NewPaymentTransactionData> row =
       callbackRow(previous, billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed, currency, *amount, fee, orderId, bodies);
+
     if (!row.ok())
     {
       return rolledBack(*row.error);
@@ -469,6 +477,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
 
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
     callbackRow(previous, *type, billing.exchange().baseCurrency(), (*approval.value)->amount().value(), fee, orderId, bodies);
+
   if (!row.ok())
   {
     return rolledBack(*row.error);
@@ -484,6 +493,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
     *type == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider   ? billing_api::UpdateBalanceReason::WithdrawalApproveByPp
     : *type == billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider ? billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp
                                                                                         : billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp;
+
   if (const std::optional<boxpp::ServiceError> notified = notifyPlayer(tx, billing.settings(), *recorded.value, reason, false))
   {
     return rolledBack(*notified);
@@ -520,7 +530,8 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                          const PayplayDepositTransaction& transaction,
                                                          const nlohmann::ordered_json& body) noexcept
 {
-  const std::string bodies                                            = compactText(body);
+  const std::string bodies = compactText(body);
+
   const boxpp::ServiceResult<std::optional<boxpp::ServiceError>> done = billing.storage().write<std::optional<boxpp::ServiceError>>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<std::optional<boxpp::ServiceError>>
     {
@@ -535,7 +546,8 @@ std::optional<boxpp::ServiceError> recordPayoutCallback(BillingService& billing,
                                                         const PayplayWithdrawalTransaction& transaction,
                                                         const nlohmann::ordered_json& body) noexcept
 {
-  const std::string bodies                                            = compactText(body);
+  const std::string bodies = compactText(body);
+
   const boxpp::ServiceResult<std::optional<boxpp::ServiceError>> done = billing.storage().write<std::optional<boxpp::ServiceError>>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<std::optional<boxpp::ServiceError>>
     {

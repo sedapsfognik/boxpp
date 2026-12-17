@@ -53,6 +53,7 @@ boxpp::ServiceResult<std::optional<PaymentTransactionData>> approvalOf(BillingTx
 {
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> byPrm =
     tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
+
   if (!byPrm.ok())
   {
     return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(byPrm));
@@ -60,6 +61,7 @@ boxpp::ServiceResult<std::optional<PaymentTransactionData>> approvalOf(BillingTx
 
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> byRiskManager =
     tx.latestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+
   if (!byRiskManager.ok())
   {
     return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(byRiskManager));
@@ -167,6 +169,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> conversionFailed(Billin
                                                                       pspTransactionId,
                                                                       std::nullopt,
                                                                       errorText);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*row.error);
@@ -253,6 +256,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
                                                                       pspTransactionId,
                                                                       nudgeText(latest.uuid()),
                                                                       findText);
+
   if (!row.ok())
   {
     return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*row.error);

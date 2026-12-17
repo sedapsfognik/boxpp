@@ -61,19 +61,21 @@ std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& 
   }
 
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
-  const boxpp::CreateResult<FundsOrZero> delta           = approved && credited ? FundsOrZeroValidator::create({
-                                                                                    .money_type_id = row.money_type_id(),
-                                                                                    .currency_id   = row.currency_id(),
-                                                                                    .amount        = *credited,
+
+  const boxpp::CreateResult<FundsOrZero> delta = approved && credited ? FundsOrZeroValidator::create({
+                                                                          .money_type_id = row.money_type_id(),
+                                                                          .currency_id   = row.currency_id(),
+                                                                          .amount        = *credited,
                                                                         })
-                                                                                : boxpp::CreateResult<FundsOrZero>{};
-  const boxpp::CreateResult<BalanceUpdated> event        = BalanceUpdatedValidator::create({
-           .player_id        = row.player_id(),
-           .reason           = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
-           .transaction_uuid = row.uuid(),
-           .psp_id           = row.psp_id(),
-           .delta            = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
-           .bonuses_updated  = approved,
+                                                                      : boxpp::CreateResult<FundsOrZero>{};
+
+  const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
+    .player_id        = row.player_id(),
+    .reason           = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
+    .transaction_uuid = row.uuid(),
+    .psp_id           = row.psp_id(),
+    .delta            = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
+    .bonuses_updated  = approved,
   });
 
   if (!event.model)
@@ -166,6 +168,7 @@ Settled settle(BillingTx& tx,
   // without a link row (its generation failed) both read as 0 today, and a success then credits 0; kept.
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> linkRead =
     tx.latestRowOfType(uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+
   if (!linkRead.ok())
   {
     return Settled::ofError(boxpp::errorOf(linkRead));
@@ -261,6 +264,7 @@ Settled settle(BillingTx& tx,
                                                                                               return ledger::depositApproved(stored, stored.amount().value());
                                                                                             })
                                                                          : payments::record(tx, billing.settings(), *row.value);
+
   if (!recorded.ok())
   {
     return Settled::ofError(*recorded.error);
@@ -282,6 +286,7 @@ boxpp::ServiceResult<UnityFinanceDepositNotification> notificationOf(const std::
   // webhook without one of the required fields answers 400 before the payment is read.
   const boxpp::CreateResult<UnityFinanceDepositNotification> notification =
     formModel<UnityFinanceDepositNotification, UnityFinanceDepositNotificationValidator>(fields);
+
   if (!notification.model)
   {
     return boxpp::ServiceResult<UnityFinanceDepositNotification>::ofError(badRequest("UnityFinance webhook: " + notification.error.value_or("")));

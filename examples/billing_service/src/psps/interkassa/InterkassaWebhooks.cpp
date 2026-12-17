@@ -60,12 +60,14 @@ std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& 
 {
   const bool approved                                    = row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
-  const boxpp::CreateResult<FundsOrZero> delta           = approved && credited ? FundsOrZeroValidator::create({
-                                                                                    .money_type_id = row.money_type_id(),
-                                                                                    .currency_id   = row.currency_id(),
-                                                                                    .amount        = *credited,
+
+  const boxpp::CreateResult<FundsOrZero> delta = approved && credited ? FundsOrZeroValidator::create({
+                                                                          .money_type_id = row.money_type_id(),
+                                                                          .currency_id   = row.currency_id(),
+                                                                          .amount        = *credited,
                                                                         })
-                                                                                : boxpp::CreateResult<FundsOrZero>{};
+                                                                      : boxpp::CreateResult<FundsOrZero>{};
+
   // The approval's notice names InterKassa by hand today (DepositAPI.cpp:1280): the same provider.
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
     .player_id        = row.player_id(),
@@ -252,6 +254,7 @@ Settled settle(BillingTx& tx,
                                                                                               return ledger::depositApproved(stored, stored.amount().value());
                                                                                             })
                                                                          : payments::record(tx, billing.settings(), *row.value);
+
   if (!recorded.ok())
   {
     return Settled::ofError(*recorded.error);

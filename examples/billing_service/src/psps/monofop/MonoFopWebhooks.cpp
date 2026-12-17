@@ -48,6 +48,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
                                                                                                        .payment_account = std::nullopt,
                                                                                                      }),
                                                                                                      "NewPlayerPaymentMethodData"));
+
   if (!saved.ok())
   {
     return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::ofError(boxpp::errorOf(saved));
@@ -91,6 +92,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx, const BillingSett
                                           .amount        = *credited,
                                         }),
                                         "FundsOrZero");
+
   return events::balanceUpdated(tx,
                                 settings,
                                 expectValid(BalanceUpdatedValidator::create({
@@ -143,9 +145,11 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
   const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().toBase(requestedCents, previous.currency_id());
   if (!converted.ok())
   {
-    const std::string errorText                                 = "to base currency funds: " + converted.error->message();
+    const std::string errorText = "to base currency funds: " + converted.error->message();
+
     const boxpp::ServiceResult<PaymentTransactionData> recorded = recordConversionFailure(
       tx, billing.settings(), previous, previous.money_type_id(), previous.currency_id(), requestedCents, std::optional<std::string>(body), errorText);
+
     if (!recorded.ok())
     {
       return boxpp::ServiceResult<std::optional<std::string>>::ofError(*recorded.error);
@@ -200,6 +204,7 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
                                                                                               return ledger::depositApproved(row, row.amount().value());
                                                                                             })
                                                                          : payments::record(tx, billing.settings(), *next.value);
+
   if (!recorded.ok())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(*recorded.error);
@@ -238,7 +243,8 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                          const MonoFopInvoiceWebhook& invoice,
                                                          const std::string& body) noexcept
 {
-  const std::optional<billing_api::TransactionType> newType      = transactionTypeOf(invoice.status().value_or(""));
+  const std::optional<billing_api::TransactionType> newType = transactionTypeOf(invoice.status().value_or(""));
+
   const boxpp::ServiceResult<std::optional<std::string>> written = billing.storage().write<std::optional<std::string>>(
     [&](BillingTx& tx)
     {

@@ -133,6 +133,7 @@ TEST(LimitRulesTest, AllowedByGlobalLimits)
   const GlobalAllowance none = billing::withdrawals::allowedByGlobalLimits({});
   EXPECT_EQ(none.window(), billing_api::GlobalLimitWindow::Invalid);
   EXPECT_EQ(none.allowed().value(), std::numeric_limits<std::int64_t>::max());
+
   const GlobalAllowance weekly = billing::withdrawals::allowedByGlobalLimits({
     usage(billing_api::GlobalLimitWindow::Daily, 10000, 3000),
     usage(billing_api::GlobalLimitWindow::Weekly, 50000, 46000),
@@ -148,10 +149,13 @@ TEST(LimitRulesTest, AllowedByGlobalLimits)
 TEST(LimitRulesTest, TheSmallestVerdictFirstOfEquals)
 {
   const WithdrawalLimitVerdict whole = billing::withdrawals::limitVerdict(LimitCheckResult::Updated, 0, 5000, std::nullopt);
+
   const WithdrawalLimitVerdict low =
     billing::withdrawals::limitVerdict(LimitCheckResult::PartiallyUpdatedDueToLowBalance, 3000, 3000, WithdrawalErrorCode::WithdrawalLowBalanceLimitError);
+
   const WithdrawalLimitVerdict global = billing::withdrawals::limitVerdict(
     LimitCheckResult::PartiallyUpdatedDueToGlobalWithdrawalLimit, 9000, 3000, WithdrawalErrorCode::GlobalWithdrawalLimitError);
+
   EXPECT_EQ(billing::withdrawals::smallestVerdict({whole, low, global}), low);
   EXPECT_EQ(billing::withdrawals::smallestVerdict({whole}), whole);
 }

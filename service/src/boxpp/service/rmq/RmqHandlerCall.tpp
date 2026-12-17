@@ -28,7 +28,8 @@ void callRmqHandler(BaseService& service, const RmqRoute& route, const std::stri
   }
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-  const RmqResult<Response> result                  = guardHandler(
+
+  const RmqResult<Response> result = guardHandler(
     "rmq",
     route.label,
     [&handler, &message]()
@@ -55,9 +56,11 @@ void finishRmqMessage(
 
   const bool ownTarget                  = result.getStrategy() == RmqResult<Response>::Strategy::Publish;
   const std::shared_ptr<Response> model = result.getModel();
+
   // The response is JSON.
   const WriteResult<std::string> written = model ? serializeModel<Response, ResponseValidator>(*model, "application/json")
                                                  : WriteResult<std::string>{std::string("the handler returned no model"), std::nullopt, std::nullopt};
+
   detail::publishRmqResponse(service,
                              route,
                              deliveryTag,

@@ -77,6 +77,7 @@ std::optional<std::string> JsonFieldValidator::validate(const DataReader& adapte
                                                       nullptr,
                                                       /*allow_exceptions=*/false,
                                                       /*ignore_comments=*/true);
+
   if (parsed.is_discarded())
   {
     return "Field '" + fieldName + "' contains invalid JSON payload";

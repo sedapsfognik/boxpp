@@ -21,6 +21,7 @@ boxpp::ServiceResult<TransactionPage> BillingService::transactions(const billing
 {
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from =
     billing::transactions::searchBound(search.from(), false, std::nullopt);
+
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to = billing::transactions::searchBound(search.to(), true, std::nullopt);
   if (!from.ok() || !to.ok())
   {
@@ -52,6 +53,7 @@ TransactionPage BillingService::transactionPageOf(const std::vector<PaymentTrans
 {
   const std::vector<PaymentTransactionData> latest =
     billing::transactions::latestOfPayments(rows, from, to, billing::transactions::searchedStatuses(search.statuses()));
+
   const std::uint64_t limit = std::min<std::uint64_t>(billing::transactions::searchedLimit(search), limitMax);
   return billing::expectValid(TransactionPageValidator::create({
                                 .data      = billing::transactions::pageOf(latest, billing::transactions::searchedOffset(search), limit),

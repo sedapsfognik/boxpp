@@ -53,6 +53,7 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
 
     // The first account read that failed inside legsOf, which asks for the accounts it needs.
     std::optional<std::string> firstReadFailure;
+
     const std::vector<RolledBack> callbackLegs = ledger::operations::casino::legsOf(*callback,
                                                                                     [this, &firstReadFailure](const ledger::AccountId& accountId) noexcept
                                                                                     {

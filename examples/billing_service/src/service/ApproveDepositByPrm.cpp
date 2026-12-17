@@ -32,12 +32,13 @@ namespace
 std::optional<boxpp::ServiceError> announce(
   billing::BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept
 {
-  const FundsOrZero delta    = billing::expectValid(FundsOrZeroValidator::create({
-                                                      .money_type_id = approved.money_type_id(),
-                                                      .currency_id   = approved.currency_id(),
-                                                      .amount        = billing::deposits::nonNegativeCents(approved.amount().value()),
+  const FundsOrZero delta = billing::expectValid(FundsOrZeroValidator::create({
+                                                   .money_type_id = approved.money_type_id(),
+                                                   .currency_id   = approved.currency_id(),
+                                                   .amount        = billing::deposits::nonNegativeCents(approved.amount().value()),
                                                  }),
                                                  "FundsOrZero");
+
   const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
                                                       .player_id        = approved.player_id(),
                                                       .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
@@ -47,6 +48,7 @@ std::optional<boxpp::ServiceError> announce(
                                                       .bonuses_updated  = true,
                                                     }),
                                                     "BalanceUpdated");
+
   if (const std::optional<boxpp::ServiceError> written = billing::events::balanceUpdated(tx, settings, event))
   {
     return written;
@@ -79,6 +81,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
 {
   const boxpp::Uuid& uuid   = approval.transaction_uuid();
   const std::string comment = approvalComment(approval);
+
   // TODO(billing): review — changed from today: today a process-wide mutex serialised approvals of one replica only
   // (DA:1936, bugs B9, B34); here the payment's rows are locked (latestRowLocked) for the whole approval.
   const boxpp::ServiceResult<PspAnswer> approved = storage().write<PspAnswer>(

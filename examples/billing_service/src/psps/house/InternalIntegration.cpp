@@ -57,6 +57,7 @@ recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const Pay
                                                                           std::nullopt,
                                                                           std::nullopt,
                                                                           errorText);
+
   if (!row.ok())
   {
     return row.error;
@@ -114,7 +115,8 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, depositOrderRefusal(previous, next, uuid)));
       }
 
-      const Funds& funds                                        = context.request().funds();
+      const Funds& funds = context.request().funds();
+
       const boxpp::ServiceResult<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
                                                                               uuid,
                                                                               context.profile().player_id(),
@@ -125,6 +127,7 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
                                                                               std::nullopt,
                                                                               std::nullopt,
                                                                               std::nullopt);
+
       if (!row.ok())
       {
         return boxpp::ServiceResult<DepositStarted>::ofError(*row.error);
@@ -156,8 +159,10 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
   }
 
   const PaymentTransactionData& original = context.original_row();
+
   const boxpp::ServiceResult<std::int64_t> converted =
     billing_.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), billing_api::Currency::UAH);
+
   if (!converted.ok())
   {
     // TODO(billing): the reason after "to payment currency funds: " is billing's Exchange's text, not today's

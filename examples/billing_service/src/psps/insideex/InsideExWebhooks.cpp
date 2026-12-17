@@ -170,6 +170,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(
                                              .bonuses_updated   = approvedDeposit,
                                            }),
                                            "BalanceUpdated");
+
   return events::balanceUpdated(tx, settings, event);
 }
 
@@ -260,14 +261,17 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   // drift between the link and the callback changes it, and InsideEx may report more than was asked
   // (the old test pays 800 for a 500 request and expects 800 credited); kept. Today: InsideExPp.cpp:449-451.
   const std::int64_t delta = *paid.value - *linkFee.value;
+
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
     callbackRow(previous, *type, billing.exchange().baseCurrency(), delta, *linkFee.value, data.transaction_id().value_or(""), bodies);
+
   if (!row.ok())
   {
     return row.error;
   }
 
   const bool approved = *type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+
   // TODO(billing): a delta of 0 or less credits nothing here (no posting); today updateBalance would add
   // it, a negative one debiting the player. Today: BalanceController.cpp:1031-1060.
   const payments::LedgerEffect credit = [](const PaymentTransactionData& stored)
@@ -277,6 +281,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
+
   if (!recorded.ok())
   {
     return recorded.error;
@@ -399,6 +404,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   // The fee is the latest row's (the payout request's base-currency fee), not the approval's (bug B9).
   const boxpp::ServiceResult<NewPaymentTransactionData> row = callbackRow(
     previous, *type, billing.exchange().baseCurrency(), (*approval.value)->amount().value(), previous.fee().value(), data.payout_id().value_or(""), bodies);
+
   if (!row.ok())
   {
     return row.error;
@@ -476,7 +482,8 @@ boxpp::ServiceResult<InsideExCallbackData> dataOf(const nlohmann::json& callback
 std::optional<boxpp::ServiceError>
 recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept
 {
-  const std::string bodies                        = compactText(callback);
+  const std::string bodies = compactText(callback);
+
   const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
@@ -494,7 +501,8 @@ recordDepositCallback(BillingService& billing, const boxpp::Uuid& uuid, const In
 std::optional<boxpp::ServiceError>
 recordPayoutCallback(BillingService& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept
 {
-  const std::string bodies                        = compactText(callback);
+  const std::string bodies = compactText(callback);
+
   const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {

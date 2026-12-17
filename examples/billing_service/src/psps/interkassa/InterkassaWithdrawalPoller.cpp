@@ -210,7 +210,8 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
   }
 
   const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().toBase(pending.amount().value(), pending.currency_id());
-  const boxpp::ServiceResult<bool> written           = billing.storage().write<bool>(
+
+  const boxpp::ServiceResult<bool> written = billing.storage().write<bool>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
       const boxpp::ServiceResult<bool> pendingStill = stillPending(tx, pending);
@@ -235,6 +236,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
                     method.value->id(),
                     std::nullopt,
                     *answer.value);
+
         if (!failed.ok())
         {
           return boxpp::ServiceResult<bool>::ofError(*failed.error);
@@ -254,6 +256,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
 
       const boxpp::ServiceResult<NewPaymentTransactionData> paid = polledRow(
         pending, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider, *converted.value, method.value->id(), std::nullopt, *answer.value);
+
       if (!paid.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(*paid.error);
@@ -273,22 +276,24 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
       }
 
       const std::optional<billing_api::CentsOrZero> delta = payments::centsOrZero(recorded.value->amount().value());
-      const boxpp::CreateResult<FundsOrZero> funds        = delta ? FundsOrZeroValidator::create({
-                                                                                .money_type_id = recorded.value->money_type_id(),
-                                                                                .currency_id   = recorded.value->currency_id(),
-                                                                                .amount        = *delta,
+
+      const boxpp::CreateResult<FundsOrZero> funds = delta ? FundsOrZeroValidator::create({
+                                                               .money_type_id = recorded.value->money_type_id(),
+                                                               .currency_id   = recorded.value->currency_id(),
+                                                               .amount        = *delta,
                                                              })
-                                                                            : boxpp::CreateResult<FundsOrZero>{};
+                                                           : boxpp::CreateResult<FundsOrZero>{};
+
       const std::optional<boxpp::ServiceError> noticed =
         withdrawals::notifyBalanceUpdated(tx,
                                           billing.settings(),
                                           BalanceUpdated::Fields{
-                                                      .player_id        = pending.player_id(),
-                                                      .reason           = billing_api::UpdateBalanceReason::WithdrawalApproveByPp,
-                                                      .transaction_uuid = pending.uuid(),
-                                                      .psp_id           = billing_api::PspId::InterKassa,
-                                                      .delta            = funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt,
-                                                      .bonuses_updated  = false,
+                                            .player_id        = pending.player_id(),
+                                            .reason           = billing_api::UpdateBalanceReason::WithdrawalApproveByPp,
+                                            .transaction_uuid = pending.uuid(),
+                                            .psp_id           = billing_api::PspId::InterKassa,
+                                            .delta            = funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt,
+                                            .bonuses_updated  = false,
                                           });
 
       return noticed ? boxpp::ServiceResult<bool>::ofError(*noticed) : boxpp::ServiceResult<bool>::of(true);
@@ -341,6 +346,7 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
       // The GET's answer is the request column and the reason the response, as today.
       const boxpp::ServiceResult<NewPaymentTransactionData> declined =
         polledRow(pending, type, pending.amount().value(), method.value->id(), *answer.value, reason);
+
       if (!declined.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(*declined.error);
@@ -401,6 +407,7 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> pending =
     pendingWithdrawals(billing, *settings, {billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider});
+
   if (!pending.ok())
   {
     return *pending.error;
@@ -444,6 +451,7 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
                                                                             row,
                                                                             billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
                                                                             "Withdrawal transaction request got declined by InterKassa");
+
     if (settled)
     {
       spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), settled->message());
@@ -474,9 +482,12 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
   }
 
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+
   const std::chrono::system_clock::time_point from =
     std::chrono::floor<std::chrono::days>(now - std::chrono::milliseconds(*settings->withdrawal_confirm_window_ms()));
+
   const std::chrono::system_clock::time_point to = std::chrono::floor<std::chrono::days>(now) + std::chrono::days(1);
+
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> pending =
     pendingWithdrawals(billing,
                        *settings,
@@ -512,6 +523,7 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
                                                                       row,
                                                                       billing_api::TransactionType::WithdrawalRequestApprovalPeriodExpired,
                                                                       "InterKassa did not approve withdrawal transaction for allowed number of days");
+
     if (declined)
     {
       spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), declined->message());

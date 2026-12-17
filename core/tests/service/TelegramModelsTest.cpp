@@ -23,7 +23,7 @@ namespace
 
 TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
 {
-  const std::string answer    = R"({"ok": true, "result": [
+  const std::string answer = R"({"ok": true, "result": [
     {"update_id": 900000001,
      "message": {"message_id": 7, "date": 1765400000,
                  "from": {"id": 4242, "is_bot": false, "first_name": "Ann", "username": "ann", "language_code": "en"},
@@ -34,6 +34,7 @@ TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
     {"update_id": 900000003,
      "message": {"message_id": 8, "chat": {"id": 4243, "type": "private"}, "photo": [{"file_id": "x"}]}}
   ]})";
+
   const auto [updates, error] = TelegramUpdatesValidator::create<boxpp::NlohmannJsonReader>(answer);
   ASSERT_TRUE(updates) << error.value_or("");
   EXPECT_TRUE(updates->ok());
@@ -69,6 +70,7 @@ TEST(TelegramModelsTest, AnErrorAnswerCarriesItsDescription)
 {
   const auto [me, error] =
     TelegramMeValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"ok": false, "error_code": 401, "description": "Unauthorized"})"));
+
   ASSERT_TRUE(me) << error.value_or("");
   EXPECT_FALSE(me->ok());
   EXPECT_FALSE(me->result().has_value());
@@ -93,6 +95,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
 {
   const auto [send, sendError] = TelegramSendMessageValidator::create(-1001234567890, "hi \"there\"");
   ASSERT_TRUE(send) << sendError.value_or("");
+
   const auto sendJson = boxpp::writeJsonText(
     [&send](boxpp::DataWriter& writer)
     {
@@ -106,6 +109,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
   ASSERT_TRUE(start) << startError.value_or("");
   const auto [menu, menuError] = TelegramSetMyCommandsValidator::create(std::vector<TelegramBotCommand>{*start});
   ASSERT_TRUE(menu) << menuError.value_or("");
+
   const auto menuJson = boxpp::writeJsonText(
     [&menu](boxpp::DataWriter& writer)
     {

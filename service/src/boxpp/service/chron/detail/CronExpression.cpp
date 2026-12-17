@@ -40,16 +40,18 @@ CronExpression CronExpression::parse(const std::string_view text) noexcept
     return CronExpression{.error = std::string("expected 5 fields")};
   }
 
-  const CronField minutes                = CronField::parse(fields.at(0), 0, 59, false);
-  const CronField hours                  = CronField::parse(fields.at(1), 0, 23, false);
-  const CronField daysOfMonth            = CronField::parse(fields.at(2), 1, 31, false);
-  const CronField months                 = CronField::parse(fields.at(3), 1, 12, false);
-  const CronField daysOfWeek             = CronField::parse(fields.at(4), 0, 6, true);
+  const CronField minutes     = CronField::parse(fields.at(0), 0, 59, false);
+  const CronField hours       = CronField::parse(fields.at(1), 0, 23, false);
+  const CronField daysOfMonth = CronField::parse(fields.at(2), 1, 31, false);
+  const CronField months      = CronField::parse(fields.at(3), 1, 12, false);
+  const CronField daysOfWeek  = CronField::parse(fields.at(4), 0, 6, true);
+
   const std::optional<std::string> error = minutes.error       ? minutes.error
                                            : hours.error       ? hours.error
                                            : daysOfMonth.error ? daysOfMonth.error
                                            : months.error      ? months.error
                                                                : daysOfWeek.error;
+
   return CronExpression{
     .minutes     = minutes,
     .hours       = hours,

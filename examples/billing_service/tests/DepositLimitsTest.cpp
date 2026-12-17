@@ -213,8 +213,10 @@ TEST(DepositLimits, GlobalSmallestRemainderDecides)
 TEST(DepositLimits, GlobalWithoutLimits)
 {
   EXPECT_FALSE(globalDepositLimit(limits(std::nullopt, std::nullopt, std::nullopt), usage(0, 0), usage(0, 0), usage(0, 0), 100).has_value());
+
   const std::optional<DepositLimitVerdict> monthlyOnly =
     globalDepositLimit(limits(std::nullopt, std::nullopt, 500), usage(0, 0), usage(0, 0), usage(400, 50), 100);
+
   ASSERT_TRUE(monthlyOnly.has_value());
   EXPECT_EQ(monthlyOnly->result(), LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit);
   EXPECT_EQ(monthlyOnly->allowed().value(), 50);
@@ -227,6 +229,7 @@ TEST(DepositLimits, LudomanFirst)
                                                           trafficMinimumLimit(usd(5000), usd(1000)),
                                                           pspLimit(bounds(2000, 9000), 1000),
                                                           std::nullopt);
+
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToLudomanDatabase);
 }
 
@@ -234,6 +237,7 @@ TEST(DepositLimits, TrafficMinimumBeforePsp)
 {
   const DepositLimitVerdict decided = decideDepositLimits(
     1000, accountLimit(account(LimitCheckResult::Updated, 1000)), trafficMinimumLimit(usd(5000), usd(1000)), pspLimit(bounds(2000, 9000), 1000), std::nullopt);
+
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
   EXPECT_EQ(decided.crossed_limit()->value(), 5000);
 }
@@ -242,6 +246,7 @@ TEST(DepositLimits, PspFailureBeforePlayerLimits)
 {
   const DepositLimitVerdict decided = decideDepositLimits(
     1000, accountLimit(account(LimitCheckResult::FailedDueToPlayerDepositLimit, 0)), std::nullopt, pspLimit(bounds(2000, 9000), 1000), std::nullopt);
+
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
 }
 
@@ -249,8 +254,10 @@ TEST(DepositLimits, LeastAllowedWins)
 {
   const std::optional<DepositLimitVerdict> global =
     globalDepositLimit(limits(10000, std::nullopt, std::nullopt), usage(7000, 0), usage(0, 0), usage(0, 0), 5000);
+
   const DepositLimitVerdict decided = decideDepositLimits(
     5000, accountLimit(account(LimitCheckResult::PartiallyUpdatedDueToPlayerDepositLimit, 4000)), std::nullopt, pspLimit(bounds(100, 4500), 5000), global);
+
   EXPECT_EQ(decided.result(), LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit);
   EXPECT_EQ(decided.allowed().value(), 3000);
 }
@@ -259,6 +266,7 @@ TEST(DepositLimits, EverythingAllows)
 {
   const DepositLimitVerdict decided =
     decideDepositLimits(5000, accountLimit(account(LimitCheckResult::Updated, 5000)), std::nullopt, pspLimit(bounds(100, 9000), 5000), std::nullopt);
+
   EXPECT_EQ(decided.result(), LimitCheckResult::Updated);
   EXPECT_EQ(decided.allowed().value(), 5000);
   const boxpp::ServiceResult<std::optional<std::string>> text = refusalText(decided, usd(5000));
@@ -284,11 +292,13 @@ TEST(GlobalLimitUsage, ApprovedInTheWindowAndPendingForever)
 {
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
   const std::chrono::system_clock::time_point old = now - std::chrono::hours(24 * 40);
-  const MoneyConfig usdConfig                     = billing::expectValid(MoneyConfigValidator::create({
-                                                                           .money_type_id = billing_api::MoneyType::RealMoney,
-                                                                           .currency_id   = billing_api::Currency::USD,
+
+  const MoneyConfig usdConfig = billing::expectValid(MoneyConfigValidator::create({
+                                                       .money_type_id = billing_api::MoneyType::RealMoney,
+                                                       .currency_id   = billing_api::Currency::USD,
                                                      }),
                                                      "MoneyConfig");
+
   const std::vector<PaymentTransactionData> rows{
     // Approved yesterday: in the weekly window.
     row(1, first, TransactionType::DepositRequestedByPlayer, billing_api::Currency::USD, 1000, now - std::chrono::hours(25)),

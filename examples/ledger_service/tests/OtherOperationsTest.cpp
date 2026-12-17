@@ -49,10 +49,12 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   for (std::uint64_t player = 1; player <= 3; ++player)
   {
     memoryLedger.fund(player, 11);
+
     const TournamentBoughtIn buyIn = test::request<TournamentBoughtInValidator>(
       R"({"player_id":)" + std::to_string(player) + R"(,"idempotency_key":"t1-buy-in-)" + std::to_string(player) +
       R"(","tournament_id":"T1","session_id":"T1-table","reason_id":12,"buy_in":{"money_type_id":1,"currency_id":978,"amount":10},)"
       R"("fee":{"money_type_id":1,"currency_id":978,"amount":1},"chips":{"money_type_id":4,"currency_id":2001,"amount":100}})");
+
     ASSERT_EQ(memoryLedger.ledger.post(tournament::boughtIn(buyIn)).result(), PostingResult::Posted);
   }
 
@@ -65,12 +67,14 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
     R"({"player_id":3,"idempotency_key":"t1-refund-3","tournament_id":"T1","session_id":"T1-table","reason_id":22,)"
     R"("buy_in":{"money_type_id":1,"currency_id":978,"amount":10},"fee":{"money_type_id":1,"currency_id":978,"amount":1},)"
     R"("chip_config":{"money_type_id":4,"currency_id":2001}})");
+
   ASSERT_EQ(memoryLedger.ledger.post(tournament::refunded(refund)).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(3), 11);
 
   // A prize of 15 from the pool of 20 (an overlay is in CompatTest.cpp); the close takes the rest.
   const TournamentPrizeAwarded prize = test::request<TournamentPrizeAwardedValidator>(
     R"({"player_id":1,"tournament_id":"T1","prize_id":"1","funds":{"money_type_id":1,"currency_id":978,"amount":15}})");
+
   ASSERT_EQ(memoryLedger.ledger.post(tournament::prizeAwarded(prize)).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 5);
 
@@ -82,6 +86,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
     const TournamentCashedOut cashOut =
       test::request<TournamentCashedOutValidator>(R"({"player_id":)" + std::to_string(player) + R"(,"idempotency_key":"t1-out-)" + std::to_string(player) +
                                                   R"(","tournament_id":"T1","session_id":"T1-table","money_config":{"money_type_id":4,"currency_id":2001}})");
+
     ASSERT_EQ(memoryLedger.ledger.post(tournament::cashedOut(cashOut)).result(), PostingResult::Posted);
   }
 
@@ -125,6 +130,7 @@ TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
   // P2P is one entry with one edge between the two players.
   const PostingOutcome transferred = memoryLedger.ledger.post(p2p::transferred(test::request<P2pTransferredValidator>(
     R"({"from_player_id":1,"to_player_id":2,"funds":{"money_type_id":1,"currency_id":978,"amount":15},"idempotency_key":"p2p-1"})")));
+
   ASSERT_EQ(transferred.result(), PostingResult::Posted);
   EXPECT_EQ(transferred.transfers().size(), 1u);
   EXPECT_EQ(memoryLedger.available(2), 15);
@@ -135,6 +141,7 @@ TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
 TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 {
   MemoryLedger memoryLedger;
+
   // An adjustment's JSON: the request's fields, then who did it and why (`staff`).
   const auto adjustmentJson = [](const std::string& key, const std::int64_t amount, const std::string& staff) noexcept
   {
@@ -162,6 +169,7 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 TEST(Ops, OpeningBalancesForEveryBucket)
 {
   MemoryLedger memoryLedger;
+
   const auto open = [&memoryLedger](const Account& openedAccount, const std::int64_t amount) noexcept
   {
     return memoryLedger.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
@@ -175,6 +183,7 @@ TEST(Ops, OpeningBalancesForEveryBucket)
   // The endpoint's form: the player's available balance, with the caller's key.
   const BalanceOpened request = test::request<BalanceOpenedValidator>(
     R"({"player_id":2,"idempotency_key":"open-2","reason_id":83,"funds":{"money_type_id":1,"currency_id":978,"amount":25}})");
+
   ASSERT_EQ(memoryLedger.ledger.post(balance::opened(request)).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(2), 25);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseOpeningBalance), -165);

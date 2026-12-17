@@ -63,8 +63,10 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> admissible(const PlayerDirec
     }
 
     const std::int64_t amount = method.funds().amount().value();
+
     const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict =
       checkWithdrawalLimits(players, settings, tx, profile, available, moneyConfig, amount, method.psp_id(), std::string());
+
     if (!verdict.ok())
     {
       return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(*verdict.error);
@@ -139,6 +141,7 @@ boxpp::ServiceResult<WithdrawalHints> hintsOf(const PlayerDirectory& players,
 
     const boxpp::ServiceResult<std::vector<WithdrawalMethod>> allowed =
       admissible(players, settings, tx, profile, available, moneyConfig, *optional.value, lastMandatory->player_payment_method_id(), inadmissibleOptional);
+
     if (!allowed.ok())
     {
       return boxpp::ServiceResult<WithdrawalHints>::ofError(*allowed.error);
@@ -157,8 +160,10 @@ boxpp::ServiceResult<WithdrawalHints> hintsOf(const PlayerDirectory& players,
   {
     // Amount 0 asks for the most the global limits allow.
     const std::int64_t wanted = amount == 0 ? allowance.allowed().value() : amount;
+
     const boxpp::ServiceResult<std::vector<WithdrawalMethod>> allowed =
       admissible(players, settings, tx, profile, available, moneyConfig, coverAmount(*mandatory.value, wanted), std::nullopt, inadmissibleMandatory);
+
     if (!allowed.ok())
     {
       return boxpp::ServiceResult<WithdrawalHints>::ofError(*allowed.error);
@@ -188,11 +193,12 @@ boxpp::ServiceResult<WithdrawalHints> hintsOf(const PlayerDirectory& players,
 boxpp::ServiceResult<WithdrawalHints> BillingService::withdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
 {
   // TODO(billing): review — changed from today: the player comes from the path (today the JWT).
-  const MoneyConfig moneyConfig                            = billing::expectValid(MoneyConfigValidator::create({
-                                                                                    .money_type_id = request.money_type_id(),
-                                                                                    .currency_id   = request.currency_id(),
+  const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
+                                                         .money_type_id = request.money_type_id(),
+                                                         .currency_id   = request.currency_id(),
                                                        }),
                                                        "MoneyConfig");
+
   const boxpp::ServiceResult<billing_api::Cents> available = ledger().availableBalance(player, moneyConfig);
   if (!available.ok())
   {

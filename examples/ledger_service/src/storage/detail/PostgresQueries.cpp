@@ -79,6 +79,7 @@ boxpp::StorageResult<void> addLinks(sqlpp::postgresql::connection& connection,
                                                      {
                                                        const boxpp::StorageResult<JournalEntryId> owner =
                                                          boxpp::idFrom<JournalEntryId>(row.journalEntryId.value(), "ledger_journal_entry_link");
+
                                                        if (!owner.ok())
                                                        {
                                                          return boxpp::StorageResult<void>::ofError(errorOf(owner));
@@ -192,6 +193,7 @@ boxpp::StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connectio
                               .on_conflict()
                               .do_nothing()
                               .returning(accounts.id));
+
   if (const auto* const row = boxpp::firstRow(created))
   {
     return boxpp::idFrom<AccountId>(row->id.value(), "ledger_account");
@@ -245,8 +247,10 @@ boxpp::StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql:
 boxpp::StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp::postgresql::connection& connection, const JournalEntryId& id)
 {
   const db::ledger::LedgerJournalEntry journalEntries{};
+
   const boxpp::StorageResult<std::optional<JournalEntryHeaderData>> header = boxpp::firstModel<JournalEntryHeaderDataValidator>(
     connection(sqlpp::select(sqlpp::all_of(journalEntries)).from(journalEntries).where(journalEntries.id == boxpp::bigintOf(id))), "ledger_journal_entry");
+
   if (!header.ok())
   {
     return boxpp::StorageResult<std::optional<JournalEntryData>>::ofError(errorOf(header));

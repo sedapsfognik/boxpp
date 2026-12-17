@@ -18,6 +18,7 @@ TEST(NestedByValueJsonTest, ReadsNestedModelsIntoValues)
 {
   const auto [shipment, error] = ShipmentValidator::create<boxpp::NlohmannJsonReader>(
     std::string(R"({"id": 3, "destination": {"city": "Springfield"}, "return_to": null, "weights": [1.5]})"));
+
   ASSERT_TRUE(shipment) << error.value_or("");
   EXPECT_EQ(shipment->destination().city(), "Springfield");
   EXPECT_FALSE(shipment->origin().has_value());
@@ -47,6 +48,7 @@ TEST(NestedByValueJsonTest, AnInvalidNestedModelIsAnError)
 {
   const auto [shipment, error] = ShipmentValidator::create<boxpp::NlohmannJsonReader>(
     std::string(R"({"id": 3, "destination": {"city": "Springfield"}, "origin": {"street": "x"}, "return_to": null})"));
+
   EXPECT_FALSE(shipment);
   EXPECT_TRUE(error.has_value());
 }

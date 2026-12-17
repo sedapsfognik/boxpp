@@ -55,10 +55,12 @@ Account inPlayAccount(const std::uint64_t player, const std::string& table = "t1
 void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int64_t chips, const std::string& table = "t1") noexcept
 {
   memoryLedger.fund(player, chips);
-  const std::string playerText         = std::to_string(player);
+  const std::string playerText = std::to_string(player);
+
   const PostingOutcome boughtInOutcome = memoryLedger.ledger.post(
     boughtIn(test::request<PokerBoughtInValidator>(R"({"player_id":)" + playerText + R"(,"idempotency_key":"buyin:)" + table + ":" + playerText +
                                                    R"(","reason_id":12,"table_id":")" + table + R"(","funds":)" + test::fundsJson(kEur, chips) + "}")));
+
   ASSERT_EQ(boughtInOutcome.result(), PostingResult::Posted) << test::refusalWords(boughtInOutcome);
 }
 
@@ -167,6 +169,7 @@ TEST(HandAllocation, SidePotsAreAllocatedSeparately)
     hand("h2",
          "[" + potJson(3, R"([{"player_id":1,"amount":20},{"player_id":2,"amount":20},{"player_id":3,"amount":20}])", R"([{"player_id":1,"share":1}])") + "," +
            potJson(0, R"([{"player_id":2,"amount":30},{"player_id":3,"amount":30}])", R"([{"player_id":2,"share":1}])") + "]"));
+
   ASSERT_TRUE(allocation.ok()) << allocation.error;
   EXPECT_EQ(netOf(*allocation.value, alice), 37);
   EXPECT_EQ(netOf(*allocation.value, bob), 10);
@@ -187,6 +190,7 @@ TEST(HandAllocation, SplitPotIsDeterministic)
 {
   const HandSettlement splitPot = hand(
     "h3", "[" + potJson(1, R"([{"player_id":1,"amount":50},{"player_id":2,"amount":50}])", R"([{"player_id":1,"share":1},{"player_id":2,"share":1}])") + "]");
+
   const Result<HandAllocation> first  = allocateHand(splitPot);
   const Result<HandAllocation> second = allocateHand(splitPot);
   ASSERT_TRUE(first.ok());
