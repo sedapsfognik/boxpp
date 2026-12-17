@@ -114,7 +114,7 @@ def routes(context: Context) -> list[web.RouteDef]:
         return {
             "status": payment.status,
             "resolution": "ok" if payment.status != "process_failed" else "declined",
-            "failure_reason": None if payment.status != "process_failed" else "declined_by_emulator",
+            "failure_reason": None if payment.status != "process_failed" else "declined_by_psp_emulator",
             "reference_id": payment.reference,
             "amount": amount,
             "processed_amount": amount if done else None,

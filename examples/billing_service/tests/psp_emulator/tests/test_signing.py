@@ -1,5 +1,5 @@
-"""The emulator's signatures against billing's own test vectors (examples/billing_service/tests/*Test.cpp),
-so a webhook the emulator signs is one billing accepts."""
+"""The PSP emulator's signatures against billing's own test vectors (examples/billing_service/tests/*Test.cpp),
+so a webhook the PSP emulator signs is one billing accepts."""
 
 import json
 import unittest
@@ -7,8 +7,8 @@ import unittest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from emulator.payplace import ukrainian_iban
-from emulator.signing import (
+from psp_emulator.payplace import ukrainian_iban
+from psp_emulator.signing import (
     fourbill_auth_hash,
     p2pay_signature,
     p2pay_verifies,

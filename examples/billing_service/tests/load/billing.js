@@ -7,7 +7,7 @@
 //
 // What it measures, besides each request's latency (http_req_duration{op:...}):
 //   deposit_settled_ms     the deposit request until billing shows it approved (the provider's webhooks
-//                          went through billing; the emulator waits ~0.3–0.8 s before its first one)
+//                          went through billing; the PSP emulator waits ~0.3–0.8 s before its first one)
 //   withdrawal_settled_ms  the staff approval until billing shows the payout paid
 //   ledger_settled_ms      billing's final status until the ledger's balance shows it (billing's
 //                          at-least-once posting reached the ledger)
@@ -19,7 +19,7 @@ import crypto from 'k6/crypto';
 const PUBLIC_URL = __ENV.PUBLIC_URL || 'http://billing-service.billing.svc.cluster.local:9280';
 const ADMIN_URL = __ENV.ADMIN_URL || 'http://billing-service.billing.svc.cluster.local:9281';
 const LEDGER_URL = __ENV.LEDGER_PUBLIC_URL || 'http://ledger-service.ledger.svc.cluster.local:9180';
-const EMULATOR_URL = __ENV.EMULATOR_URL || 'http://psp-emulator.billing.svc.cluster.local:9300';
+const PSP_EMULATOR_URL = __ENV.PSP_EMULATOR_URL || 'http://psp-emulator.billing.svc.cluster.local:9300';
 const RATE = Number(__ENV.RATE || 10); // flows (players) per second at the plateau
 const DURATION = __ENV.DURATION || '3m';
 const RAMP = __ENV.RAMP || '30s';
@@ -28,7 +28,7 @@ const SETTLE_P99_MS = Number(__ENV.SETTLE_P99_MS || 5000); // a payment's webhoo
 const SETTLE_TIMEOUT_MS = Number(__ENV.SETTLE_TIMEOUT_MS || 30000);
 const POLL_MS = Number(__ENV.POLL_MS || 250);
 const WITHDRAW_PERCENT = Number(__ENV.WITHDRAW_PERCENT || 50); // of approved deposits whose PSP pays out
-const DECLINE_PERCENT = Number(__ENV.DECLINE_PERCENT || 5); // the emulator's behaviour.decline_percent
+const DECLINE_PERCENT = Number(__ENV.DECLINE_PERCENT || 5); // the PSP emulator's behaviour.decline_percent
 const LOG_FAILURES = Number(__ENV.LOG_FAILURES || 20); // per VU
 
 const publicHeaders = { 'content-type': 'application/json', 'x-auth-token': __ENV.PUBLIC_KEY };
@@ -126,7 +126,7 @@ function pickFlow() {
   return FLOWS[FLOWS.length - 1];
 }
 
-// The emulator's rule (psp_emulator/emulator/outcome.py): md5 of the payment's id, its first 8 hex digits, mod 100.
+// The PSP emulator's rule (psp_emulator/psp_emulator/outcome.py): md5 of the payment's id, its first 8 hex digits, mod 100.
 const declined = id => parseInt(crypto.md5(id, 'hex').slice(0, 8), 16) % 100 < DECLINE_PERCENT;
 
 let failuresLogged = 0;
@@ -206,7 +206,7 @@ function deposit(player, name, psp) {
   const res = call('POST /deposits', 'POST', `${PUBLIC_URL}/players/${player}/deposits`, body, publicHeaders);
   const uuid = res.json('transaction_uuid');
   const url = res.json('url') || '';
-  // The emulator's payment link says how it will end (outcome=approved|declined).
+  // The PSP emulator's payment link says how it will end (outcome=approved|declined).
   const willDecline = url.includes('outcome=declined');
   if (willDecline && name === 'payplay') {
     return null; // a declined top-up stays open in billing (billing's port has no top-up decline)
@@ -277,13 +277,13 @@ export default function () {
 
 export function setup() {
   call('GET /health', 'GET', `${PUBLIC_URL}/health`, null, {});
-  const stats = http.get(`${EMULATOR_URL}/health`);
-  if (stats.status !== 200) throw new Error(`the emulator at ${EMULATOR_URL} doesn't answer`);
+  const stats = http.get(`${PSP_EMULATOR_URL}/health`);
+  if (stats.status !== 200) throw new Error(`the PSP emulator at ${PSP_EMULATOR_URL} doesn't answer`);
 }
 
 // What the providers saw: billing's calls, its answers to their webhooks, the events account_service got.
 export function teardown() {
   sleep(5); // the last flows' repeated webhooks
-  const res = http.get(`${EMULATOR_URL}/stats`);
-  console.log(`emulator stats: ${res.body}`);
+  const res = http.get(`${PSP_EMULATOR_URL}/stats`);
+  console.log(`PSP emulator stats: ${res.body}`);
 }

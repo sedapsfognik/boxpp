@@ -6,7 +6,7 @@ FROM python:3.12-slim AS base
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY emulator emulator
+COPY psp_emulator psp_emulator
 
 # The signature tests gate the image, as billing's tests gate billing's.
 FROM base AS tester
@@ -14,8 +14,8 @@ COPY tests tests
 RUN python -m unittest tests.test_signing -v
 
 FROM base AS runtime
-COPY --from=tester /app/emulator /app/emulator
-RUN useradd -m emulator
-USER emulator
+COPY --from=tester /app/psp_emulator /app/psp_emulator
+RUN useradd -m psp-emulator
+USER psp-emulator
 EXPOSE 9300
-CMD ["python", "-m", "emulator", "/config/settings.json"]
+CMD ["python", "-m", "psp_emulator", "/config/settings.json"]

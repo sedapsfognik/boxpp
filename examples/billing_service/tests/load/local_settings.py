@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the settings of a local end-to-end stack (local.sh): the ledger's, billing's and the emulator's,
+"""Writes the settings of a local end-to-end stack (local.sh): the ledger's, billing's and the PSP emulator's,
 from the services' example settings and psps.json.tftpl (the template Terraform renders for DigitalOcean),
 so the three agree on every URL, key and secret.
 
@@ -24,7 +24,7 @@ POSTGRES = "bl-postgres"
 RABBITMQ = "bl-rabbitmq"
 LEDGER_HOST = "bl-ledger"
 BILLING_HOST = "bl-billing"
-EMULATOR_HOST = "bl-emulator"
+PSP_EMULATOR_HOST = "bl-psp-emulator"
 
 
 def database(user: str, password: str, name: str, pool: int) -> dict:
@@ -59,7 +59,7 @@ def main() -> int:
 
     template = string.Template((HERE / "psps.json.tftpl").read_text())
     psps = json.loads(template.substitute(
-        emulator=f"http://{EMULATOR_HOST}:9300",
+        psp_emulator=f"http://{PSP_EMULATOR_HOST}:9300",
         callbacks=f"http://{BILLING_HOST}:9282",
         secret=secret,
         p2pay_public_key=json.dumps(public_pem),
@@ -74,16 +74,16 @@ def main() -> int:
     billing["events_rmq"] = rabbitmq()
     billing["ledger_admin"] = {"base_url": f"http://{LEDGER_HOST}:9181", "api_key": keys["ledger_admin"], "timeout": 10000}
     billing["ledger_public"] = {"base_url": f"http://{LEDGER_HOST}:9180", "api_key": keys["ledger_public"], "timeout": 10000}
-    billing["account_service"] = {"base_url": f"http://{EMULATOR_HOST}:9300/account", "api_key": keys["account"], "timeout": 5000}
-    billing["exchange_rates"] = {"base_url": f"http://{EMULATOR_HOST}:9300/exchange", "api_key": keys["rates"], "timeout": 5000}
+    billing["account_service"] = {"base_url": f"http://{PSP_EMULATOR_HOST}:9300/account", "api_key": keys["account"], "timeout": 5000}
+    billing["exchange_rates"] = {"base_url": f"http://{PSP_EMULATOR_HOST}:9300/exchange", "api_key": keys["rates"], "timeout": 5000}
     billing["psps"] = psps
     for limits in ("global_deposit_limits", "global_withdrawal_limits"):  # per player; a load player does one flow
         billing[limits] = {"daily": 10**11, "weekly": 10**11, "monthly": 10**11}
 
-    emulator = {
+    psp_emulator = {
         "port": 9300,
         "billing_callbacks": f"http://{BILLING_HOST}:9282",
-        "public_url": f"http://{EMULATOR_HOST}:9300",
+        "public_url": f"http://{PSP_EMULATOR_HOST}:9300",
         "account_service_api_key": keys["account"],
         "exchange_rates_api_key": keys["rates"],
         "psps": psps,
@@ -92,7 +92,7 @@ def main() -> int:
         "events": {"url": f"amqp://guest:guest@{RABBITMQ}:5672/", "exchange": billing["events_exchange"]},
     }
 
-    for name, settings in (("ledger", ledger), ("billing", billing), ("emulator", emulator)):
+    for name, settings in (("ledger", ledger), ("billing", billing), ("psp_emulator", psp_emulator)):
         (out / f"{name}.json").write_text(json.dumps(settings, indent=2))
     (out / "keys.env").write_text("".join(f"{name.upper()}_KEY={value}\n" for name, value in keys.items()))
     return 0

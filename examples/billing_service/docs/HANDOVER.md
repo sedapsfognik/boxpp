@@ -59,13 +59,13 @@ later. Branch `feature/billing-load`, PR #26. Results are in PR #26's descriptio
 | # | Decision | Alternative not taken | Why |
 | --- | --- | --- | --- |
 | L1 | **The test PSPs are a separate fake server** (`tests/psp_emulator`) that billing's real integrations call, not new `PspIntegration`s inside billing | "Test" integrations in billing, like PspId 6 | Only an outside fake exercises billing's real provider code: the generated clients, the signing transports, the webhooks' signature checks, the status mapping. |
-| L2 | **Python (aiohttp) for the emulator**, its signatures tested on billing's own C++ test vectors | A boxpp service generated from `protocol/spec/clients/*.yaml` | Webhooks need the providers' signing schemes and raw bodies; a fake is test tooling, written in an hour and changed often. The client specs stay the one contract; a boxpp server of them is a good later step (they'd be proven from both sides). |
+| L2 | **Python (aiohttp) for the PSP emulator**, its signatures tested on billing's own C++ test vectors | A boxpp service generated from `protocol/spec/clients/*.yaml` | Webhooks need the providers' signing schemes and raw bodies; a fake is test tooling, written in an hour and changed often. The client specs stay the one contract; a boxpp server of them is a good later step (they'd be proven from both sides). |
 | L3 | **Emulated: the providers live today** — P2Pay (9), Payplay (16), FourBill Pix (13) and Mercado Pago (17), Payplace IBAN (18) and Apple/Google Pay (20) | The 8 archived ones; Payplace Card (19, archived, a chron preauth flow) | The test is of what runs in production. |
-| L4 | **The emulator also fakes account_service** (profile with KYC, a limit check that allows all), **the exchange-rate API** and account_service's events consumer | Deploying account_service | Its billing endpoints don't exist (D6); billing can't take a deposit without them. The events queue proves billing's events leave. |
-| L5 | **Outcomes are picked by the payment's id** (md5 bucket: 5 % declined, 5 % final webhook sent twice), the deposit link says `outcome=…` | Random, or k6 telling the emulator | The load test knows what each flow must end in, so it checks every one. |
+| L4 | **The PSP emulator also fakes account_service** (profile with KYC, a limit check that allows all), **the exchange-rate API** and account_service's events consumer | Deploying account_service | Its billing endpoints don't exist (D6); billing can't take a deposit without them. The events queue proves billing's events leave. |
+| L5 | **Outcomes are picked by the payment's id** (md5 bucket: 5 % declined, 5 % final webhook sent twice), the deposit link says `outcome=…` | Random, or k6 telling the PSP emulator | The load test knows what each flow must end in, so it checks every one. |
 | L6 | **Realistic flows**: pending statuses before the final one, webhooks after the provider's answer with a delay (0.3–0.5 s), retried on 5xx | Final webhook at once | That's what billing gets in production, and the order matters (a payout's call runs inside billing's approval transaction). FourBill's pending nudge is off in the load runs (F1). |
 | L7 | **Deposits in USD; `tests/load/seed.sql` adds Payplace's USD hints** (18, 20) | UAH deposits | Every provider converts from the base currency only (`Exchange::fromBaseToPsp`); the seeded Payplace hints are UAH only, so a USD deposit is refused. See Q7. |
-| L8 | **One template for the PSPs' settings** (`tests/load/psps.json.tftpl`) rendered for billing and the emulator: by `local_settings.py` locally, by Terraform's `templatefile` on DigitalOcean; secrets and P2Pay's EC key pair made at deploy time | Two copies | The keys and URLs can't drift; no secret is committed. |
+| L8 | **One template for the PSPs' settings** (`tests/load/psps.json.tftpl`) rendered for billing and the PSP emulator: by `local_settings.py` locally, by Terraform's `templatefile` on DigitalOcean; secrets and P2Pay's EC key pair made at deploy time | Two copies | The keys and URLs can't drift; no secret is committed. |
 | L9 | **Billing gets its own managed PostgreSQL** (`ledger-staging-billing`, db-s-2vcpu-4gb, ~$60/month) in the ledger's VPC, and its own RabbitMQ in namespace `billing`; billing runs in the ledger's DOKS cluster | Billing's database on the ledger's cluster | A database per service (boxpp's rule), and the same plan as the ledger's so a load test shows which saturates first. **Destroy it after the tests** unless it is wanted (`infra/digitalocean/README.md`). |
 | L10 | **Billing's stacks read the ledger's** (`terraform_remote_state`: the cluster, the registry, the ledger's endpoints and API keys) | One stack for both | The services are deployed apart and connected by outputs, as two teams would. |
 | L11 | **Images from a GitHub workflow** (`billing-image.yml`: billing-service and psp-emulator, amd64) | Building on the Mac | The Mac is arm64 (as for the ledger). |
@@ -73,7 +73,7 @@ later. Branch `feature/billing-load`, PR #26. Results are in PR #26's descriptio
 | L13 | **Fixed in boxpp**: `service-environment` and `local-environment` didn't parse since #19 (`merge(list..., {...})`) | — | No service could be planned from develop. |
 | L14 | **One environment, neutral names, state in Spaces** (2026-12-16, the owner's request): the cluster, VPC and registry moved out of the ledger's stack into `examples/environment/digitalocean` (`boxpp-staging`, registry `boxpp`); a database is `<environment>-<resource>` (`boxpp-staging-billing`, replacing L9's `ledger-staging-billing`); every stack's state is in the Spaces bucket `boxpp-terraform`, locked; Terraform 1.17.3. Staging moves by being recreated under the new names | Rename in place | DigitalOcean can't rename a database or a registry, and the cluster's owner had to change: billing's database was named after the ledger because the ledger's stack made the environment. The naming rule and the order are `examples/environment/digitalocean/README.md`. |
 
-Results on DigitalOcean (fra1, 2026-12-16; the ledger at 4f7cd35, billing and the emulator at 62e8660; 3 shared-CPU
+Results on DigitalOcean (fra1, 2026-12-16; the ledger at 4f7cd35, billing and the PSP emulator at 62e8660; 3 shared-CPU
 2-vCPU nodes; billing 2-3 pods of 300m, 48 threads per server, 28 connections; both databases db-s-2vcpu-4gb). A flow is
 one player: a deposit (six PSP variants), and for half of the approved ones on payout PSPs a payout; ~7 requests a flow, the k6
 polls of billing and the ledger included. Capacity is the highest rate where every operation's p99 stays under 1 s with no errors.
@@ -98,8 +98,8 @@ With F6 fixed (boxpp PR #28, billing image ff2ae8b; the same settings), the same
   before: the race cost latency as well as events); it stays correct to 30 flows/s and collapses at 40.
 - **The ledger is not the limit**: billing's postings reach it 5-6 ms after billing's commit at every rate, and its
   balance reads stay at 4-9 ms median (it took ~640 requests/s of its own load test on the same database).
-- **Nor are the databases, billing's CPU or the emulator**: billing's statements run in under 2 ms each and no session
-  waits in PostgreSQL under load; billing's pods use 0.2-0.45 CPU; the emulator 0.15. A deposit is 60-86 ms at idle and
+- **Nor are the databases, billing's CPU or the PSP emulator**: billing's statements run in under 2 ms each and no session
+  waits in PostgreSQL under load; billing's pods use 0.2-0.45 CPU; the PSP emulator 0.15. A deposit is 60-86 ms at idle and
   ~30-40 database round trips (F5) plus 3-4 HTTP calls, all on the request's thread; under concurrency the time goes to
   waiting inside billing (its threads, its 28 connections held across deliveries, the shared CPU of one node that holds
   all its pods). boxpp has no metrics or tracing to say which: per-stage timing of a request is the next step (Q10).
@@ -114,7 +114,7 @@ Findings (not fixed here: the port keeps today's behaviour, and boxpp's runtime 
 - **F2 (high; fixed in PR #31, the owner's go-ahead 2026-12-16) — RabbitMQ.** A boxpp service whose broker refuses the first connection (still starting) never connects
   again (both the ledger's `payments` and billing's `events`), and billing's outbox then marks every event
   `Delivered` (`RmqClient::publish` answers true on a dead channel): 37 of 37 events lost in the first local run, silently.
-  Publishing to an exchange nobody declared closes the channel the same way; billing declares none (the emulator's
+  Publishing to an exchange nobody declared closes the channel the same way; billing declares none (the PSP emulator's
   account_service consumer does here).
 - **F3 — Payplay's `DECLINED` deposit webhook is refused** (400 IncorrectDepositWebhookStatus): a declined top-up stays
   open in billing for ever.

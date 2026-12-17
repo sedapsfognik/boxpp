@@ -1,7 +1,7 @@
 """The payments the fake providers know, in memory, forgotten a while after they finish.
 
-One emulator process holds them all: FourBill's /transaction/find and Payplace's GET invoice must reach
-the process that created the payment, so the emulator runs as one replica (README.md).
+One PSP emulator process holds them all: FourBill's /transaction/find and Payplace's GET invoice must reach
+the process that created the payment, so the PSP emulator runs as one replica (README.md).
 """
 
 from __future__ import annotations

@@ -30,7 +30,7 @@ def routes(context: Context) -> list[web.RouteDef]:
 
     async def search_request(request: web.Request) -> web.Response:
         if settings is None:
-            return context.refuse(PSP, "search-requests", 503, "P2Pay is not configured in the emulator")
+            return context.refuse(PSP, "search-requests", 503, "P2Pay is not configured in the PSP emulator")
         body: dict[str, Any] = await request.json()
         if body.get("merchantId") != settings["merchant_id"]:
             return context.refuse(PSP, "search-requests", 403, "unknown merchantId")

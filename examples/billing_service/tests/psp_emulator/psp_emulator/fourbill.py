@@ -55,7 +55,7 @@ def routes(context: Context) -> list[web.RouteDef]:
 
     async def checked(request: web.Request, call: str) -> dict[str, Any] | web.Response:
         if settings is None:
-            return context.refuse(PSP, call, 503, "FourBill is not configured in the emulator")
+            return context.refuse(PSP, call, 503, "FourBill is not configured in the PSP emulator")
         body: dict[str, Any] = await request.json()
         if (problem := auth_error(body)) is not None:
             return error(call, 401, problem)

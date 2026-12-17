@@ -12,7 +12,7 @@
 # Billing calls the ledger at its in-cluster Service (ledger-service.ledger.svc.cluster.local), with the
 # keys the ledger's k8s stack made, read from that stack's state in the bucket: the two services are deployed apart
 # and connected by their outputs. The PSPs' settings (psps.json.tftpl) are rendered once for both billing
-# and the emulator, with secrets and P2Pay's key pair made here.
+# and the PSP emulator, with secrets and P2Pay's key pair made here.
 #
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/k8s init
 #   tools/boxpp-terraform -chdir=examples/billing_service/infra/digitalocean/k8s apply -var image_tag=<git sha>
@@ -71,7 +71,7 @@ variable "min_replicas" {
 }
 
 variable "max_replicas" {
-  description = "Billing's pods share the cluster's nodes (three at most: the account's Droplet limit) with the ledger's, the emulator and k6"
+  description = "Billing's pods share the cluster's nodes (three at most: the account's Droplet limit) with the ledger's, the PSP emulator and k6"
   type        = number
   default     = 3
 }
@@ -82,8 +82,8 @@ variable "http_threads" {
   default     = 48
 }
 
-variable "emulator_behaviour" {
-  description = "The emulator's `behaviour` (tests/psp_emulator/README.md): delays, declines, repeats, pending statuses"
+variable "psp_emulator_behaviour" {
+  description = "The PSP emulator's `behaviour` (tests/psp_emulator/README.md): delays, declines, repeats, pending statuses"
   type        = any
   default = {
     webhook_delay_ms      = 300
@@ -157,7 +157,7 @@ resource "kubernetes_secret_v1" "registry" {
   }
 }
 
-# --- the PSPs' settings, one rendering for billing and the emulator ---------------------------------
+# --- the PSPs' settings, one rendering for billing and the PSP emulator ---------------------------------
 
 resource "random_password" "psps" {
   length  = 24
@@ -174,18 +174,18 @@ resource "random_password" "exchange_rates" {
   special = false
 }
 
-# P2Pay signs its webhooks with ECDSA: the emulator holds the private half, billing the public one.
+# P2Pay signs its webhooks with ECDSA: the PSP emulator holds the private half, billing the public one.
 resource "tls_private_key" "p2pay" {
   algorithm   = "ECDSA"
   ecdsa_curve = "P256"
 }
 
 locals {
-  emulator_url  = "http://psp-emulator.${local.namespace}.svc.cluster.local:9300"
-  callbacks_url = "http://billing-service.${local.namespace}.svc.cluster.local:9282"
+  psp_emulator_url = "http://psp-emulator.${local.namespace}.svc.cluster.local:9300"
+  callbacks_url    = "http://billing-service.${local.namespace}.svc.cluster.local:9282"
 
   psps = jsondecode(templatefile("${path.module}/../../../tests/load/psps.json.tftpl", {
-    emulator         = local.emulator_url
+    psp_emulator     = local.psp_emulator_url
     callbacks        = local.callbacks_url
     secret           = random_password.psps.result
     p2pay_public_key = jsonencode(tls_private_key.p2pay.public_key_pem)
@@ -205,12 +205,12 @@ module "billing" {
 
   # Billing's own settings fields (BillingSettings): the example settings, then where the services it
   # calls are. The ledger at its Service, with its keys; account_service and the exchange-rate API are the
-  # emulator's; the global limits are per player, and a load-test player makes one flow.
+  # PSP emulator's; the global limits are per player, and a load-test player makes one flow.
   service_settings = merge(jsondecode(file("${path.module}/../../../config/settings.example.json")), {
     ledger_admin             = { base_url = local.ledger.endpoints["http admin"], api_key = local.ledger.api_keys.admin, timeout = 10000 }
     ledger_public            = { base_url = local.ledger.endpoints["http public"], api_key = local.ledger.api_keys.public, timeout = 10000 }
-    account_service          = { base_url = "${local.emulator_url}/account", api_key = random_password.account_service.result, timeout = 5000 }
-    exchange_rates           = { base_url = "${local.emulator_url}/exchange", api_key = random_password.exchange_rates.result, timeout = 5000 }
+    account_service          = { base_url = "${local.psp_emulator_url}/account", api_key = random_password.account_service.result, timeout = 5000 }
+    exchange_rates           = { base_url = "${local.psp_emulator_url}/exchange", api_key = random_password.exchange_rates.result, timeout = 5000 }
     psps                     = local.psps
     global_deposit_limits    = { daily = 100000000000, weekly = 100000000000, monthly = 100000000000 }
     global_withdrawal_limits = { daily = 100000000000, weekly = 100000000000, monthly = 100000000000 }
@@ -240,15 +240,15 @@ module "billing" {
 
 locals {
   events = module.billing.settings["events_rmq"]
-  emulator_settings = {
+  psp_emulator_settings = {
     port                    = 9300
     billing_callbacks       = local.callbacks_url
-    public_url              = local.emulator_url
+    public_url              = local.psp_emulator_url
     account_service_api_key = random_password.account_service.result
     exchange_rates_api_key  = random_password.exchange_rates.result
     psps                    = local.psps
     p2pay_private_key       = tls_private_key.p2pay.private_key_pem
-    behaviour               = var.emulator_behaviour
+    behaviour               = var.psp_emulator_behaviour
     events = {
       url      = "amqp://${local.events.username}:${urlencode(local.events.password)}@${local.events.host}:${local.events.port}/"
       exchange = jsondecode(file("${path.module}/../../../config/settings.example.json")).events_exchange
@@ -256,17 +256,17 @@ locals {
   }
 }
 
-resource "kubernetes_secret_v1" "emulator" {
+resource "kubernetes_secret_v1" "psp_emulator" {
   metadata {
     name      = "psp-emulator-settings"
     namespace = local.namespace
   }
   data = {
-    "settings.json" = jsonencode(local.emulator_settings)
+    "settings.json" = jsonencode(local.psp_emulator_settings)
   }
 }
 
-resource "kubernetes_deployment_v1" "emulator" {
+resource "kubernetes_deployment_v1" "psp_emulator" {
   metadata {
     name      = "psp-emulator"
     namespace = local.namespace
@@ -283,14 +283,14 @@ resource "kubernetes_deployment_v1" "emulator" {
     template {
       metadata {
         labels      = { app = "psp-emulator" }
-        annotations = { "boxpp/settings-sha" = sha1(jsonencode(local.emulator_settings)) }
+        annotations = { "boxpp/settings-sha" = sha1(jsonencode(local.psp_emulator_settings)) }
       }
       spec {
         image_pull_secrets {
           name = kubernetes_secret_v1.registry.metadata[0].name
         }
         container {
-          name  = "emulator"
+          name  = "psp-emulator"
           image = "${local.cloud.registry_endpoint}/psp-emulator:${var.image_tag}"
           port {
             name           = "http"
@@ -318,7 +318,7 @@ resource "kubernetes_deployment_v1" "emulator" {
         volume {
           name = "settings"
           secret {
-            secret_name = kubernetes_secret_v1.emulator.metadata[0].name
+            secret_name = kubernetes_secret_v1.psp_emulator.metadata[0].name
           }
         }
       }
@@ -326,7 +326,7 @@ resource "kubernetes_deployment_v1" "emulator" {
   }
 }
 
-resource "kubernetes_service_v1" "emulator" {
+resource "kubernetes_service_v1" "psp_emulator" {
   metadata {
     name      = "psp-emulator"
     namespace = local.namespace
@@ -340,6 +340,22 @@ resource "kubernetes_service_v1" "emulator" {
       target_port = 9300
     }
   }
+}
+
+# The resources were named `emulator` before; a stack applied then keeps them, renamed.
+moved {
+  from = kubernetes_secret_v1.emulator
+  to   = kubernetes_secret_v1.psp_emulator
+}
+
+moved {
+  from = kubernetes_deployment_v1.emulator
+  to   = kubernetes_deployment_v1.psp_emulator
+}
+
+moved {
+  from = kubernetes_service_v1.emulator
+  to   = kubernetes_service_v1.psp_emulator
 }
 
 # --- the load test's data and keys ------------------------------------------------------------------------
@@ -420,7 +436,7 @@ resource "kubernetes_secret_v1" "load" {
 }
 
 output "endpoints" {
-  value = merge(module.billing.endpoints, { "psp emulator" = local.emulator_url })
+  value = merge(module.billing.endpoints, { "psp emulator" = local.psp_emulator_url })
 }
 
 output "port_forward" {

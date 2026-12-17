@@ -34,7 +34,7 @@ def routes(context: Context) -> list[web.RouteDef]:
 
     def refused(request: web.Request, call: str) -> web.Response | None:
         if settings is None:
-            return context.refuse(PSP, call, 503, "Payplay is not configured in the emulator")
+            return context.refuse(PSP, call, 503, "Payplay is not configured in the PSP emulator")
         if request.headers.get("authorization") != f"Bearer {settings['api_key']}":
             return context.refuse(PSP, call, 401, "bad api key")
         if request.match_info["slug"] != settings["slug"]:

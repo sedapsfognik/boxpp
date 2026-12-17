@@ -22,13 +22,13 @@ STATE=${STATE:-/tmp/billing-load}
 NETWORK=billing-load
 LEDGER_IMAGE=${LEDGER_IMAGE:-ledger-service:load}
 BILLING_IMAGE=${BILLING_IMAGE:-billing-service:load}
-EMULATOR_IMAGE=${EMULATOR_IMAGE:-psp-emulator:load}
+PSP_EMULATOR_IMAGE=${PSP_EMULATOR_IMAGE:-psp-emulator:load}
 POSTGRES_IMAGE=${POSTGRES_IMAGE:-postgres:18-alpine}
 RABBITMQ_IMAGE=${RABBITMQ_IMAGE:-rabbitmq:3-management-alpine}
 DBMATE_IMAGE=${DBMATE_IMAGE:-ghcr.io/amacneil/dbmate:2.21}
 K6_IMAGE=${K6_IMAGE:-grafana/k6:0.57.0}
 
-containers=(bl-billing bl-emulator bl-ledger bl-rabbitmq bl-postgres)
+containers=(bl-billing bl-psp-emulator bl-ledger bl-rabbitmq bl-postgres)
 
 down() {
   docker rm -f "${containers[@]}" >/dev/null 2>&1 || true
@@ -77,14 +77,14 @@ up() {
 
   docker run -d --name bl-ledger --network "$NETWORK" -p 29180:9180 -p 29181:9181 \
     -v "$STATE/ledger.json:/app/config/settings.json:ro" "$LEDGER_IMAGE" >/dev/null
-  docker run -d --name bl-emulator --network "$NETWORK" -p 29300:9300 \
-    -v "$STATE/emulator.json:/config/settings.json:ro" "$EMULATOR_IMAGE" >/dev/null
+  docker run -d --name bl-psp-emulator --network "$NETWORK" -p 29300:9300 \
+    -v "$STATE/psp_emulator.json:/config/settings.json:ro" "$PSP_EMULATOR_IMAGE" >/dev/null
   wait_for ledger curl -sf http://localhost:29180/health
-  wait_for emulator curl -sf http://localhost:29300/health
+  wait_for psp-emulator curl -sf http://localhost:29300/health
   docker run -d --name bl-billing --network "$NETWORK" -p 29280:9280 -p 29281:9281 -p 29282:9282 \
     -v "$STATE/billing.json:/app/config/settings.json:ro" "$BILLING_IMAGE" >/dev/null
   wait_for billing curl -sf http://localhost:29280/health
-  echo "up: billing :29280-29282, ledger :29180-29181, emulator :29300; settings and keys in $STATE"
+  echo "up: billing :29280-29282, ledger :29180-29181, PSP emulator :29300; settings and keys in $STATE"
 }
 
 test_run() {
@@ -92,7 +92,7 @@ test_run() {
   source "$STATE/keys.env"
   docker run --rm -i --network "$NETWORK" -v "$here:/scripts:ro" "$K6_IMAGE" run --quiet \
     -e PUBLIC_URL=http://bl-billing:9280 -e ADMIN_URL=http://bl-billing:9281 \
-    -e LEDGER_PUBLIC_URL=http://bl-ledger:9180 -e EMULATOR_URL=http://bl-emulator:9300 \
+    -e LEDGER_PUBLIC_URL=http://bl-ledger:9180 -e PSP_EMULATOR_URL=http://bl-psp-emulator:9300 \
     -e PUBLIC_KEY="$BILLING_PUBLIC_KEY" -e ADMIN_KEY="$BILLING_ADMIN_KEY" -e LEDGER_PUBLIC_KEY="$LEDGER_PUBLIC_KEY" \
     -e RATE="${RATE:-5}" -e DURATION="${DURATION:-1m}" -e RAMP="${RAMP:-10s}" -e PSPS="${PSPS:-}" \
     -e WITHDRAW_PERCENT="${WITHDRAW_PERCENT:-50}" /scripts/billing.js

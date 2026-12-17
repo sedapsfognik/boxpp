@@ -1,4 +1,4 @@
-"""Counters the emulator answers on GET /stats: what billing asked, what the providers sent back to
+"""Counters the PSP emulator answers on GET /stats: what billing asked, what the providers sent back to
 billing and how billing answered, and the events account_service received. The load test prints them
 at the end of a run."""
 

@@ -22,7 +22,7 @@ from .outcome import sent_twice
 from .stats import Stats
 from .store import Payment, Store
 
-log = logging.getLogger("emulator.webhooks")
+log = logging.getLogger("psp_emulator.webhooks")
 
 
 @dataclass(frozen=True)
