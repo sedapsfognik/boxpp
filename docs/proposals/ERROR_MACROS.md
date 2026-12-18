@@ -245,6 +245,76 @@ return boxpp::ServiceResult<PspAnswer>::of(answer);
 - **A status the endpoint doesn't declare** is answered, as today, as boxpp's 500 with the failure
   logged (the generated `Result::ofError`). Writing real statuses means the spec declares them.
 
+## Where the error was decided (proposed 2026-12-18)
+
+The owner wants every error to name the exact line that decided it, so an issue is found from the
+log in one step. boxpp has everything needed: C++20's `std::source_location`, a per-request uuid
+(`debug_data.request_uuid`, already in every JSON response) and one place every failure passes,
+the generated `Result::of`.
+
+**1. The error carries its trace, not in its message.** `ServiceError` (service/spec/models/ServiceError.yaml)
+gains a field:
+
+```yaml
+  trace: array<string> # where it was decided, then each place that passed it on: "service/ApproveDepositByPrm.cpp:31"
+```
+
+The message stays what the caller reads. File paths and line numbers say how the service is built, so
+they don't go to callers by default (point 3).
+
+**2. Every place that decides or passes an error adds its line.** The macros capture the line they
+are written on: a macro is expanded where it's used, so `std::source_location::current()` inside it
+is that line:
+- `FIND_OR_404`, `OR_503`, `RETURN_400_IF`, … (they decide the status) start the trace with their own line;
+- `TRY` and `RETURN_IF_FAILED` (they pass a callee's error on) append theirs.
+
+So the trace reads from the line that decided the error up to the trigger. This is Zig's *error
+return trace*, where every `try` a failure passes adds its address. Abseil's `StatusBuilder` records the
+`SourceLocation` of `RETURN_IF_ERROR` the same way.
+
+**3. Hand-written errors get it too.** Without a macro, the builders take the caller's line as a
+defaulted argument, the standard C++20 idiom:
+
+```cpp
+ServiceError notFound(const std::string& message, const std::optional<std::string>& code = std::nullopt,
+                      std::source_location where = std::source_location::current()) noexcept;
+```
+
+`return boxpp::Failure{boxpp::notFound("no note 7")};` records its own line with nothing added.
+`storageError(type, message, where)` does the same, so a storage failure names the storage line that
+failed, and `OR_503` adds the service line that called it.
+
+**4. Who sees it.**
+- **The log, always.** The generated `Result::of` writes one line per failed request, with its
+  request uuid:
+
+  ```
+  [billing] 404 POST /deposits/approve request 6f1c2b1a-…: transaction not found by uuid: 7b2e…
+    at billing_service/src/service/ApproveDepositByPrm.cpp:31
+    ← billing_service/src/triggers/HttpAdminPostDepositsApprove.cpp:9
+  ```
+
+  A caller reporting a problem quotes `debug_data.request_uuid` from the response. That finds the line,
+  and the line names the code.
+- **The response, only where a setting allows it.** `BaseSettings.expose_error_trace: optional<bool>`
+  (default false) adds `debug_data.error_trace` to an error response, on local and staging.
+  Production answers as today.
+
+**5. Paths are the repository's, not the build machine's.** `__FILE__` and `std::source_location` give
+the compiler's path (`/app/boxpp/examples/…`). CMake adds `-ffile-prefix-map=<source dir>/=` (GCC and
+Clang, the reproducible-builds flag), so the trace reads `billing_service/src/service/…`, and the
+binaries no longer depend on where they were built.
+
+**What it costs:**
+- **Nothing on success.** `source_location` is a few constants. The trace is built only when a
+  failure is returned: one short string per frame, capped at 16 frames.
+- **Line numbers belong to one commit,** so the log line also names the image's commit (the build
+  passes `git rev-parse --short HEAD` as a define).
+- **`ServiceError` gains a field,** a change to boxpp's contract. Its JSON (`json::Error`:
+  `{"error", "code"}`) is unchanged unless the setting is on.
+- **Without the macros** (the standard-C++ form), the same works: the location goes in as an argument
+  either way.
+
 ## What it replaces
 
 | Today | With this |
@@ -287,5 +357,8 @@ return boxpp::ServiceResult<PspAnswer>::of(answer);
    is the one implicit conversion this adds, so it needs the owner's yes.
 7. **The expression form** (above): the owner leans to it. Its names (`OR_503`, `TRY`, `FIND_OR_404`)
    and the `auto` exception need the owner's yes, together with the GCC/Clang-only cost.
-8. **Migration order**: boxpp's types, the macros and their tests first; then billing file by file
+8. **Error locations** (above): the `trace` field, `expose_error_trace`, `-ffile-prefix-map`, and
+   whether a trace frame also names the function (`source_location::function_name()` is the whole
+   signature, long with templates).
+9. **Migration order**: boxpp's types, the macros and their tests first; then billing file by file
    (with the spec changes above); then the ledger.
