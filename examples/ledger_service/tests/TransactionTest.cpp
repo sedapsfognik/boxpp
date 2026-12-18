@@ -237,7 +237,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
       {
         MemoryLedger memoryLedger;
         const auto faulty = std::make_shared<FaultyStorage>(memoryLedger.storage);
-        Ledger getLedger(memoryLedger.catalog, faulty, test::testOptions());
+        Ledger ledger(memoryLedger.catalog, faulty, test::testOptions());
         for (std::uint64_t before = 0; before < step; ++before)
         {
           const Step* const earlier = boxpp::elementAt(steps, before);

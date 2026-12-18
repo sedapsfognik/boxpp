@@ -470,7 +470,7 @@ TEST(Engine, WorksOnAnyCatalog)
   ASSERT_TRUE(catalog->ok()) << test::firstError(*catalog);
 
   const auto storage = std::make_shared<MemoryStorage>();
-  Ledger getLedger(catalog, storage, test::testOptions());
+  Ledger ledger(catalog, storage, test::testOptions());
   // This catalog's accounts aren't the standard chart's: no account builder names them.
   const Account seatAccount = test::anyAccount(AccountType::PlayerInPlay, 1, kEur, "shoe-7:seat-2");
   const Account bankAccount = test::anyAccount(AccountType::HouseRake, 0, kEur);

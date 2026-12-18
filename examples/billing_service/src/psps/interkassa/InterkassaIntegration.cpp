@@ -114,7 +114,7 @@ std::map<std::string, std::string> getForm(const InterkassaWithdrawRequest& requ
     {"details[document_id]", request.details_document_id().value_or("")},
     {"details[pix_key]", request.details_pix_key().value_or("")},
     {"details[email]", request.details_email().value_or("")},
-    {"method", std::string(InterkassaWithdrawRequest::getMethod())},
+    {"method", std::string(InterkassaWithdrawRequest::method())},
     {"useShortAlias", std::string(InterkassaWithdrawRequest::useShortAlias())},
     {"calcKey", std::string(InterkassaWithdrawRequest::calcKey())},
   };
