@@ -388,7 +388,9 @@ binaries no longer depend on where they were built.
 - **Reads other services call that answer 404 for "not found" move to `json::optional<…>`** (or an
   empty list). Their callers' `OR_404` lines stay as they are.
 - **#64 reworks its client overloads** to 13 and 14, on our services' client type only (16); its one
-  billing conversion, the Payplace payout, is a third-party call and goes back to its `if`.
+  billing conversion, the Payplace payout, is a third-party call and goes back to its `if`. account_service's
+  profile becomes `json::optional<BillingPlayerProfile>`; billing's `LedgerPort` and `PlayerDirectory` keep
+  their `if`s until the folds go, since `as400Or503` would answer the new 502 as 400.
 
 ## Open points
 
@@ -413,9 +415,13 @@ binaries no longer depend on where they were built.
 9. **Migration order**: storage calls everywhere (#62, done) and billing's own results (#63, done);
    then calls to our services (#64, with the folds' removal and the spec changes above); refusals
    after that; third-party APIs last (17).
-10. **Our services' client result**: its name (`ServiceClientResult<T>`?) and how the generator tells a
-    boxpp service's spec from a third party's (where the spec lives, `spec/clients/…` or the service's
-    own, or a key).
+10. ~~**Our services' client result**~~. Built in #64: a boxpp service's client answers
+    `boxpp::ServiceClientResult<T>` / `ServiceClientVoidResult`; a spec that describes a third party's API
+    says `third_party: true` at its root, and its client keeps `boxpp::ClientResult<T>` /
+    `ClientVoidResult`, which the macros don't take. A spec's location can't tell them apart (billing's
+    build moves the ledger's spec into its `clients/` folder), so it is a key. A request a boxpp service's
+    client refuses to send (its validator) is status 400, what the server would answer, so it reads as a
+    refusal (500) and is never retried; a third party's stays 0.
 11. **Versions out of step during a deploy**: a 4xx nacks the message for good, and boxpp has no
     dead-letter queue, so a message caught between two versions is lost (logged). The usual answer
     is deploy order (the service called first); a dead-letter queue is the other.
