@@ -106,7 +106,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(pending.uuid()));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(pending.uuid()));
 
       if (!latestRowLocked || latestRowLocked->typeId() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
@@ -260,7 +260,7 @@ std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
   const auto latest =
-    OR_503(billing.getStorage().getLatestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending}));
+    TRY(billing.getStorage().getLatestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending}));
 
   std::vector<PaymentTransactionData> pending;
   std::vector<std::string> externalIds;

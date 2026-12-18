@@ -177,7 +177,7 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
   }
 
   const billing_api::PlayerPaymentMethodId& withdrawalMethodId = *request.withdrawalMethodId();
-  const auto paymentMethod                                     = OR_503(storage.getPaymentMethod(withdrawalMethodId));
+  const auto paymentMethod                                     = TRY(storage.getPaymentMethod(withdrawalMethodId));
 
   if (!paymentMethod || paymentMethod->playerId() != player)
   {

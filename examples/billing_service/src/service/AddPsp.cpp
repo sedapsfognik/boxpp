@@ -19,14 +19,14 @@ boxpp::ServiceResult<PspRef> BillingService::addPsp(const PspCreate& psp) noexce
   return answered(getStorage().write<PspRef>(
                     [&psp](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const auto existing = OR_503(tx.getPsp(psp.id()));
+                      const auto existing = TRY(tx.getPsp(psp.id()));
 
                       if (const std::optional<boxpp::ServiceError> refused = addPspRefusal(psp, existing))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
 
-                      RETURN_503_IF_FAILED(tx.addPsp(psp));
+                      TRY(tx.addPsp(psp));
 
                       return boxpp::ServiceResult<PspRef>::of(getPspRef(psp.id()));
                     }),

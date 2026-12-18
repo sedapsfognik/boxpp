@@ -18,7 +18,7 @@
 
 boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptId(const boxpp::Uuid& uuid) noexcept
 {
-  const auto history = OR_503(getStorage().getHistory(uuid));
+  const auto history = TRY(getStorage().getHistory(uuid));
 
   const boxpp::ServiceResult<ReceiptRef> receiptRef = getReceiptRef(history);
   return receiptRef.ok() ? receiptRef : boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(*receiptRef.error));

@@ -255,7 +255,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
 
   const bool mercadoPago = (*gatewayForPayment.value)->getMethod() == billing_api::PspId::FourBillMercadoPago;
 
-  const auto link = OR_503(billing.getStorage().getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
+  const auto link = TRY(billing.getStorage().getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
 
   if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(*latestRowOf.value, link, transactionUuid))
   {
@@ -287,9 +287,9 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
   const boxpp::ServiceResult<std::optional<boxpp::ServiceError>> written = billing.getStorage().write<std::optional<boxpp::ServiceError>>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<std::optional<boxpp::ServiceError>>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));
 
-      const auto lockedLink = OR_503(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
+      const auto lockedLink = TRY(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
 
       if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(latestRowLocked, lockedLink, transactionUuid))
       {

@@ -15,7 +15,7 @@
 
 boxpp::ServiceResult<TransactionView> BillingService::getTransaction(const boxpp::Uuid& uuid) noexcept
 {
-  const auto history = OR_503(getStorage().getHistory(uuid));
+  const auto history = TRY(getStorage().getHistory(uuid));
 
   const boxpp::ServiceResult<TransactionView> transactionOf = getTransactionOf(uuid, history);
   return transactionOf.ok() ? transactionOf : boxpp::ServiceResult<TransactionView>::ofError(as404Or503(*transactionOf.error));

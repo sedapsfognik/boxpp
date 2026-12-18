@@ -119,7 +119,7 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
   return billing.getStorage().read<bool>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
-      const auto rows = OR_503(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
+      const auto rows = TRY(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
       return boxpp::ServiceResult<bool>::of(std::any_of(rows.begin(),
                                                         rows.end(),
@@ -206,7 +206,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().playerId().value()));
   }
 
-  const auto pspRow = OR_503(billing.getStorage().getPsp(gateway.getMethod()));
+  const auto pspRow = TRY(billing.getStorage().getPsp(gateway.getMethod()));
 
   if (!pspRow)
   {

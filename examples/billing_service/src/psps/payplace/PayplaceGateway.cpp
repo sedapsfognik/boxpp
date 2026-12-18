@@ -188,7 +188,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const boxpp::ServiceResult<PspData> pspRow = billing_.getStorage().read<PspData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PspData>
     {
-      const auto hintsOf = OR_503(tx.getHintsOf(psp_));
+      const auto hintsOf = TRY(tx.getHintsOf(psp_));
 
       if (hintsOf.empty())
       {
@@ -196,7 +196,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
       }
 
-      const auto psp = OR_503(tx.getPsp(psp_));
+      const auto psp = TRY(tx.getPsp(psp_));
 
       if (!psp || !hasCurrency(hintsOf, psp->currencyId()))
       {
@@ -429,7 +429,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   {
     // matchWithdrawalAndDepositCard (BasePp.cpp:113-127). TODO(billing): today's query doesn't skip archived KYC
     // cards (bug B30); BillingTx::getKycCards reads what it reads; kept.
-    const auto kycCards = OR_503(tx.getKycCards(context.profile().playerId()));
+    const auto kycCards = TRY(tx.getKycCards(context.profile().playerId()));
 
     const bool matches = std::any_of(kycCards.begin(),
                                      kycCards.end(),
@@ -445,7 +445,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     }
   }
 
-  const auto hintsOf = OR_503(tx.getHintsOf(psp_));
+  const auto hintsOf = TRY(tx.getHintsOf(psp_));
 
   if (hintsOf.empty())
   {
@@ -453,7 +453,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
   }
 
-  const auto pspRow = OR_503(tx.getPsp(psp_));
+  const auto pspRow = TRY(tx.getPsp(psp_));
 
   if (!pspRow || !hasCurrency(hintsOf, pspRow->currencyId()))
   {
@@ -490,7 +490,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     return conversionFailed("failed to get traffic country id for the player id " + std::to_string(playerId));
   }
 
-  const auto countryTaxes = OR_503(tx.getCountryTaxes(psp_, *context.profile().trafficCountryId()));
+  const auto countryTaxes = TRY(tx.getCountryTaxes(psp_, *context.profile().trafficCountryId()));
 
   // Ukraine's 18% income tax and 5% military levy, each rounded up on the gross (BasePp.cpp:83-105, payplace.md N7).
   const std::int64_t taxCents                           = money::getCountryTax(countryTaxes, grossCents, true);

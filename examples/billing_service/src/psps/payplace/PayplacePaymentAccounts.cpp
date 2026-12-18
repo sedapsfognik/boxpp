@@ -56,7 +56,7 @@ std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId
     return std::nullopt;
   }
 
-  RETURN_503_IF_FAILED(tx.savePaymentMethod(*method.model));
+  TRY(tx.savePaymentMethod(*method.model));
   return std::nullopt;
 }
 
@@ -84,7 +84,7 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
   }
 
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const auto kycCards = OR_503(tx.getKycCards(player));
+  const auto kycCards = TRY(tx.getKycCards(player));
 
   for (const KycCardData& card : kycCards)
   {
@@ -135,7 +135,7 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
 
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
   const std::string maskedIban = getMaskedIban(iban);
-  const auto kycCards          = OR_503(tx.getKycCards(player));
+  const auto kycCards          = TRY(tx.getKycCards(player));
 
   for (const KycCardData& card : kycCards)
   {

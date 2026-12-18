@@ -17,11 +17,11 @@
 
 boxpp::ServiceResult<CardMasks> BillingService::getCardMasks(const billing_api::PlayerId& player) noexcept
 {
-  const auto kycCards = OR_503(getStorage().getKycCards(player));
+  const auto kycCards = TRY(getStorage().getKycCards(player));
 
   // TODO(billing): today the latest approved deposit is the newest by created_at (PD:474-481); here the newest by
   // row id, the same order for rows billing writes.
-  const auto approved = OR_503(getStorage().getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
+  const auto approved = TRY(getStorage().getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
   return boxpp::ServiceResult<CardMasks>::of(getCardMasksOf(kycCards, approved));
 }

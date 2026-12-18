@@ -48,7 +48,7 @@ boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions
   }
 
   logDroppedStatuses(search);
-  const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(player));
+  const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));
 
   return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(allPlayerRows, search, *from.value, *to.value, transactionsReportLimit));
 }

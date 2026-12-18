@@ -23,7 +23,7 @@ boxpp::ServiceResult<PlayerBalances> LedgerService::getPlayerBalances(const ledg
     return boxpp::ServiceResult<PlayerBalances>::ofError(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
-  const auto balances = OR_503(getEngine().getBalances(ledger::OwnerType::Player, *owner));
+  const auto balances = TRY(getEngine().getBalances(ledger::OwnerType::Player, *owner));
 
   std::vector<AccountBalance> accountBalances;
   accountBalances.reserve(balances.size());

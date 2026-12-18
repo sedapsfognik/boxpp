@@ -35,10 +35,6 @@ bool gotThrough(const std::optional<ServiceError>& refusal) noexcept;
 template<typename T>
 ServiceError unavailableFailure(const StorageResult<T>& result) noexcept;
 
-/// The same, the message led by what the line was doing ("the player's rows: <the storage's message>").
-template<typename T>
-ServiceError unavailableFailure(const StorageResult<T>& result, const std::string& message) noexcept;
-
 /// A storage call that failed: 503, as unavailableFailure.
 template<typename T>
 ServiceError callFailure(const StorageResult<T>& result) noexcept;
@@ -70,6 +66,13 @@ T valueOfCall(StorageResult<T>&& result) noexcept;
 
 template<typename T>
 T valueOfCall(ServiceResult<T>&& result) noexcept;
+
+/// A call with no value (a write, an operation's ServiceResult<void>, a step's refusal) gives nothing.
+void valueOfCall(StorageResult<void>&& result) noexcept;
+
+void valueOfCall(ServiceResult<void>&& result) noexcept;
+
+void valueOfCall(std::optional<ServiceError>&& refusal) noexcept;
 
 /// The value inside: an optional's value. Called only after gotThrough and hasValue.
 template<typename T>

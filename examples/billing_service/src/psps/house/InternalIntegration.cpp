@@ -93,7 +93,7 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
   return billing_.getStorage().write<DepositStarted>(
     [this, &context, &transactionUuid](BillingTx& tx) -> boxpp::ServiceResult<DepositStarted>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));
 
       // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,
       // IncorrectPreviousTransactionTypeId) that the core turns into a LinkGenerationFailed row and a 500

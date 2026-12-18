@@ -290,10 +290,10 @@ boxpp::ServiceResult<DepositLimitVerdict> BillingService::getDepositLimitVerdict
                                                                                    const std::chrono::system_clock::time_point now) noexcept
 {
   const Funds& funds = request.funds();
-  const auto hints   = OR_503(tx.getHints(request.pspId(), funds.currencyId()));
+  const auto hints   = TRY(tx.getHints(request.pspId(), funds.currencyId()));
 
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const auto playerRows = OR_503(tx.getPlayerRows(player, billing::transactions::getDepositTypes(), std::nullopt));
+  const auto playerRows = TRY(tx.getPlayerRows(player, billing::transactions::getDepositTypes(), std::nullopt));
 
   return boxpp::ServiceResult<DepositLimitVerdict>::of(BillingService::getDepositLimitVerdict(settings, request, profile, account, hints, playerRows, now));
 }
@@ -310,7 +310,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDepositReques
   return storage.write<PaymentTransactionData>(
     [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));
+      TRY(tx.lockPlayerDeposits(player));
 
       // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
       // LackOfRequestedBalance, but answering 500 without a row, bug B3, DA:326-342). Billing holds no balance;

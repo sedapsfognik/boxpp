@@ -165,7 +165,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
 
       // TODO(billing): review — changed from today: the payment is locked before its status is checked, so two
       // concurrent callbacks can't both pass (bug B9; today an unlocked read, TestsPspAPI.cpp:300).
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(requested.uuid()));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(requested.uuid()));
 
       const billing_api::TransactionType depositRowType      = getDepositRowType(*status);
       const std::optional<billing_api::TransactionType> type = getType(latestRowLocked);
@@ -255,7 +255,7 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
     {
       // TODO(billing): review — changed from today: the payment is locked before its status is checked (bug H8:
       // two approvals could both pay out). Today: TestsPspAPI.cpp:468-503.
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(body.withdrawalRequestUuid()));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(body.withdrawalRequestUuid()));
 
       const billing_api::TransactionType withdrawalRowType   = getWithdrawalRowType(*status);
       const std::optional<billing_api::TransactionType> type = getType(latestRowLocked);

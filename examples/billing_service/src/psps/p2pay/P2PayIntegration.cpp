@@ -62,7 +62,7 @@ boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 /// check, P2PayPp.cpp:96-107, then calculateFee's provider row).
 boxpp::ServiceResult<PspData> getP2payPsp(BillingTx& tx) noexcept
 {
-  const auto hintsOf = OR_503(tx.getHintsOf(billing_api::PspId::P2Pay));
+  const auto hintsOf = TRY(tx.getHintsOf(billing_api::PspId::P2Pay));
 
   if (hintsOf.empty())
   {

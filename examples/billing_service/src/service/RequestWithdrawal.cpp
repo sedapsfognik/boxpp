@@ -188,7 +188,7 @@ BillingService::getMethodRequisite(const billing::BillingStorage& storage, const
   }
 
   const billing_api::PlayerPaymentMethodId& paymentMethodId = *request.paymentMethodId();
-  const auto paymentMethod                                  = OR_503(storage.getPaymentMethod(paymentMethodId));
+  const auto paymentMethod                                  = TRY(storage.getPaymentMethod(paymentMethodId));
 
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
   if (!paymentMethod || paymentMethod->playerId() != player)

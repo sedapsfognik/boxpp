@@ -41,7 +41,7 @@ boxpp::ServiceResult<std::vector<PaymentTransactionData>> getRows(billing::Billi
                                                                   billing_api::Currency currency,
                                                                   std::optional<std::chrono::system_clock::time_point> since) noexcept
 {
-  const auto playerRows = OR_503(tx.getPlayerRows(player, {type}, since));
+  const auto playerRows = TRY(tx.getPlayerRows(player, {type}, since));
 
   std::vector<PaymentTransactionData> kept;
   for (const PaymentTransactionData& row : playerRows)
@@ -121,7 +121,7 @@ std::optional<bool> getSearches(const std::string& text, const std::string& patt
 // a non-empty account, whatever its status).
 boxpp::ServiceResult<std::set<std::string>> getDepositAccounts(billing::BillingTx& tx, const billing_api::PlayerId& player) noexcept
 {
-  const auto paymentMethods = OR_503(tx.getPaymentMethods(player));
+  const auto paymentMethods = TRY(tx.getPaymentMethods(player));
 
   std::set<std::string> accounts;
   for (const PlayerPaymentMethodData& method : paymentMethods)
@@ -171,7 +171,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> getRequisiteVerdict(
     return psp == billing_api::PspId::PayplaceCard ? noVerdict() : verdictOf;
   }
 
-  const auto kycCards = OR_503(tx.getKycCards(player));
+  const auto kycCards = TRY(tx.getKycCards(player));
 
   if (psp == billing_api::PspId::PayplaceCard)
   {
@@ -363,7 +363,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::of(**requisite.value);
   }
 
-  const auto hints = OR_503(tx.getHints(psp, moneyConfig.currencyId()));
+  const auto hints = TRY(tx.getHints(psp, moneyConfig.currencyId()));
 
   const boxpp::ServiceResult<std::optional<std::int64_t>> minimum = billing::withdrawals::getPspMinimum(tx, playerId, hints, moneyConfig.currencyId());
   if (!minimum.ok())

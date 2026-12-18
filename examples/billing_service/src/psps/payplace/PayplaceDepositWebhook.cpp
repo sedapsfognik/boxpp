@@ -161,7 +161,7 @@ boxpp::ServiceResult<PayplaceMatch> getPaidVerdict(
 
   if (service == billing_api::PayplaceService::PaymentCardUahHpp)
   {
-    const auto kycCards = OR_503(tx.getKycCards(profile.playerId()));
+    const auto kycCards = TRY(tx.getKycCards(profile.playerId()));
 
     return boxpp::ServiceResult<PayplaceMatch>::of(getCardMatch(attributes, kycCards));
   }

@@ -33,7 +33,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
   const boxpp::ServiceResult<PspAnswer> approved = getStorage().write<PspAnswer>(
     [this, &transactionUuid, &approvalComment](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));
 
       if (const std::optional<boxpp::ServiceError> prmApprovalRefusal = getPrmApprovalRefusal(transactionUuid, latestRowLocked))
       {

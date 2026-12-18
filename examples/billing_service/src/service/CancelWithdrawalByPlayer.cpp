@@ -25,7 +25,7 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
   const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
     [this, &player, &withdrawalRequestUuid](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const auto history = OR_503(tx.getHistory(withdrawalRequestUuid));
+      const auto history = TRY(tx.getHistory(withdrawalRequestUuid));
 
       const boxpp::ServiceResult<PaymentTransactionData> playerCancellableRow = getPlayerCancellableRow(player, history);
       if (!playerCancellableRow.ok())

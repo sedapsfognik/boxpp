@@ -29,13 +29,6 @@ ServiceError unavailableFailure(const StorageResult<T>& result) noexcept
 }
 
 template<typename T>
-ServiceError unavailableFailure(const StorageResult<T>& result, const std::string& message) noexcept
-{
-  const ServiceError failure = asServiceError(errorOf(result));
-  return statusError(503, message + ": " + failure.message(), failure.code());
-}
-
-template<typename T>
 ServiceError callFailure(const StorageResult<T>& result) noexcept
 {
   return unavailableFailure(result);

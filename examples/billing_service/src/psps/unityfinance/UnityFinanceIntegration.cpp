@@ -89,7 +89,7 @@ std::map<std::string, std::string> getForm(const UnityFinanceProcessRequest& req
 /// nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noexcept
 {
-  const auto hintsOf = OR_503(billing.getStorage().getHintsOf(billing_api::PspId::UnityFinance));
+  const auto hintsOf = TRY(billing.getStorage().getHintsOf(billing_api::PspId::UnityFinance));
 
   if (hintsOf.empty())
   {
@@ -116,7 +116,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// (nuance 4); right only while the provider row's currency is EUR.
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const auto psp = OR_503(billing.getStorage().getPsp(billing_api::PspId::UnityFinance));
+  const auto psp = TRY(billing.getStorage().getPsp(billing_api::PspId::UnityFinance));
 
   if (!psp.has_value())
   {

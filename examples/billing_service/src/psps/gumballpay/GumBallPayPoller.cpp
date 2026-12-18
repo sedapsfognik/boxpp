@@ -55,7 +55,7 @@ std::optional<boxpp::ServiceError> expireLink(BillingService& billing, const Pay
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(link.uuid()));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(link.uuid()));
 
       // TODO(billing): review — changed from today: the payment is locked and its latest row read again, so a
       // row written since the round started wins (today no lock: two instances could act twice, bug #17).
@@ -98,13 +98,13 @@ getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool a
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
   const auto saved =
-    OR_503(tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
-                                                    .playerId       = previous.playerId(),
-                                                    .pspId          = billing_api::PspId::GumBallPay,
-                                                    .data           = payments::getPayload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
-                                                    .paymentAccount = std::nullopt,
-                                                  }),
-                                                  "NewPlayerPaymentMethodData")));
+    TRY(tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
+                                                 .playerId       = previous.playerId(),
+                                                 .pspId          = billing_api::PspId::GumBallPay,
+                                                 .data           = payments::getPayload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
+                                                 .paymentAccount = std::nullopt,
+                                               }),
+                                               "NewPlayerPaymentMethodData")));
 
   return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.id());
 }
@@ -328,7 +328,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   // no limit (bug #16: deposit_refresh_thread.transactions_count is never read); kept. Today's query took the
   // uuids whose highest type id is 3, so after the poller's own conversion-failure row (8) a deposit is never
   // polled again (bug #11); the latest row's type does the same.
-  const auto pending = OR_503(billing.getStorage().getLatestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider}));
+  const auto pending = TRY(billing.getStorage().getLatestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider}));
 
   const std::chrono::system_clock::time_point expiredBefore =
     std::chrono::system_clock::now() - std::chrono::milliseconds(gumballpay->timeAllowedToUseDepositLinkMs());

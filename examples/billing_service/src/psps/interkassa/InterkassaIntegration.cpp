@@ -124,7 +124,7 @@ std::map<std::string, std::string> getForm(const InterkassaWithdrawRequest& requ
 /// The provider's hints rows' currencies (today's ExchangeCalculator::getPspCurrencies).
 boxpp::ServiceResult<std::vector<billing_api::Currency>> getPspCurrencies(BillingTx& tx) noexcept
 {
-  const auto hintsOf = OR_503(tx.getHintsOf(billing_api::PspId::InterKassa));
+  const auto hintsOf = TRY(tx.getHintsOf(billing_api::PspId::InterKassa));
 
   std::vector<billing_api::Currency> currencies;
   for (const PspHintsData& row : hintsOf)
@@ -168,7 +168,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// rounded up, plus the flat fee).
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const auto psp = OR_503(billing.getStorage().getPsp(billing_api::PspId::InterKassa));
+  const auto psp = TRY(billing.getStorage().getPsp(billing_api::PspId::InterKassa));
 
   if (!psp.has_value())
   {

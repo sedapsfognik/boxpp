@@ -6,7 +6,7 @@
 
 boxpp::ServiceResult<void> DemoService::heartbeat() noexcept
 {
-  const auto count = OR_503(storage_.countHeartbeat());
+  const auto count = TRY(storage_.countHeartbeat());
 
   spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count.value(), getServiceName());
   return boxpp::ServiceResult<void>::of();

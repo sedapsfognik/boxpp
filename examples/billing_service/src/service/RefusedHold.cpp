@@ -26,7 +26,7 @@ std::optional<boxpp::ServiceError> BillingService::closeRefusedHold(billing::Bil
     return std::nullopt;
   }
 
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(*uuid));
+  const auto latestRowLocked = TRY(tx.getLatestRowLocked(*uuid));
 
   // Only a request still waiting: a manager may have acted on it meanwhile (the ledger then refuses that
   // action's posting too, and the outbox logs it).

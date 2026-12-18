@@ -28,7 +28,7 @@ boxpp::ServiceResult<CardValidated> BillingService::validateCard(const billing_a
     return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(*cardValidationRefusal));
   }
 
-  const auto kycCards = OR_503(getStorage().getKycCards(player));
+  const auto kycCards = TRY(getStorage().getKycCards(player));
 
   // TODO(account_service): today a mask KYC doesn't know goes by e-mail (CardMask.csv, subject "Whitelist") to
   // payments.gum_ball_pay.whitelist_emails from a detached thread (DA:935-960); billing sends no e-mail. It should

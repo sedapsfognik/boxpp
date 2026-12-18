@@ -42,7 +42,7 @@ std::optional<std::string> getCardMask(std::string_view cardNumber) noexcept
 
 boxpp::ServiceResult<std::optional<std::string>> getCardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const auto kycCards = OR_503(tx.getKycCards(player));
+  const auto kycCards = TRY(tx.getKycCards(player));
 
   const std::optional<KycCardData> cardWithMask = getCardWithMask(kycCards, mask);
   return boxpp::ServiceResult<std::optional<std::string>>::of(cardWithMask ? std::optional<std::string>(cardWithMask->verificationId().value()) : std::nullopt);
@@ -50,7 +50,7 @@ boxpp::ServiceResult<std::optional<std::string>> getCardRefId(BillingTx& tx, con
 
 boxpp::ServiceResult<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const auto kycCards = OR_503(tx.getKycCards(player));
+  const auto kycCards = TRY(tx.getKycCards(player));
 
   return boxpp::ServiceResult<bool>::of(getCardWithMask(kycCards, mask).has_value());
 }

@@ -354,7 +354,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
 
-  const auto hintsOf = OR_503(billing_.getStorage().getHintsOf(insideEx));
+  const auto hintsOf = TRY(billing_.getStorage().getHintsOf(insideEx));
 
   if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, "deposit"))
   {
@@ -458,7 +458,7 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
 
   const PaymentTransactionData& originalRow = context.originalRow();
   const std::int64_t funds                  = originalRow.amount().value();
-  const auto hintsOf                        = OR_503(tx.getHintsOf(insideEx));
+  const auto hintsOf                        = TRY(tx.getHintsOf(insideEx));
 
   if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, "withdraw"))
   {

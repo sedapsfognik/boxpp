@@ -51,7 +51,7 @@ std::string getCompactText(const nlohmann::json& json) noexcept
 /// InsideExPp.cpp:300-317).
 boxpp::ServiceResult<std::int64_t> getLinkFee(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto history = OR_503(tx.getHistory(uuid));
+  const auto history = TRY(tx.getHistory(uuid));
 
   std::uint64_t links = 0;
   std::int64_t fee    = 0;
@@ -81,7 +81,7 @@ boxpp::ServiceResult<std::int64_t> getLinkFee(BillingTx& tx, const boxpp::Uuid& 
 /// getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-33).
 boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto history = OR_503(tx.getHistory(uuid));
+  const auto history = TRY(tx.getHistory(uuid));
 
   std::optional<PaymentTransactionData> approval = std::nullopt;
   for (const PaymentTransactionData& row : history)

@@ -20,7 +20,7 @@ boxpp::ServiceResult<PspsInfo> BillingService::getPspsInfo() noexcept
   return answered(getStorage().read<PspsInfo>(
                     [](billing::BillingTx& tx) -> boxpp::ServiceResult<PspsInfo>
                     {
-                      const auto psps = OR_503(tx.getPsps());
+                      const auto psps = TRY(tx.getPsps());
 
                       // The hints of every provider the exposure rule applies to: only those are shown.
                       std::map<billing_api::PspId, std::vector<PspHintsData>> hintsByPsp;
@@ -31,7 +31,7 @@ boxpp::ServiceResult<PspsInfo> BillingService::getPspsInfo() noexcept
                           continue;
                         }
 
-                        const auto hintsOf = OR_503(tx.getHintsOf(psp.id()));
+                        const auto hintsOf = TRY(tx.getHintsOf(psp.id()));
 
                         hintsByPsp.insert_or_assign(psp.id(), hintsOf);
                       }

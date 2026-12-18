@@ -36,7 +36,7 @@ boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const bill
   logDroppedStatuses(search);
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
-  const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(player));
+  const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));
 
   return boxpp::ServiceResult<TransactionPage>::of(
     getTransactionPage(allPlayerRows, search, *from.value, *to.value, getSettings().transactionsHistoryMaxCount()));

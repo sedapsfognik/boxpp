@@ -35,11 +35,11 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(billing::internal("No traffic country id found for player " + std::to_string(player.value()))));
   }
 
-  const auto visibleHints = OR_503(getStorage().getVisibleHints(*profile.value->trafficCountryId(), player));
+  const auto visibleHints = TRY(getStorage().getVisibleHints(*profile.value->trafficCountryId(), player));
 
-  const auto psps = OR_503(getStorage().getPsps());
+  const auto psps = TRY(getStorage().getPsps());
 
-  const auto withdrawals = OR_503(getStorage().getPlayerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt));
+  const auto withdrawals = TRY(getStorage().getPlayerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt));
 
   // A fee is shown in the base currency when the entry's currency is the base one: the conversions the
   // decision needs, one per provider (none for a player who sees no provider). One that fails leaves the fee

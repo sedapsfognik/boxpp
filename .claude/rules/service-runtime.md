@@ -183,13 +183,15 @@ a status in a service: it is `errorStatus`'s.
 
 **Errors in one line: the result macros** (`ResultMacros.hpp`, decided 2026-12-18,
 docs/proposals/ERROR_MACROS.md). A call that may fail is one line, its status written where it is decided:
-`const auto rows = OR_503(getStorage().getAllPlayerRows(player));`,
+`const auto rows = TRY(getStorage().getAllPlayerRows(player));`,
 `const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), [code,] "transaction not found …");`,
-`const auto answer = OR_RETURN(integration->approve(…));`, `RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));`,
-`RETURN_400_IF(cond, [code,] "…");`. A call that didn't get through (a storage call that failed) always
-answers 503; the number is what the line answers when the call gave no value (an empty optional); `OR_503`
-keeps the value as it is (an optional stays optional). `OR_RETURN` / `RETURN_IF_FAILED` pass our own
-function's failure on with the status it chose. They return a `boxpp::Failure` (`Failure.hpp`), which
+`const auto answer = TRY(integration->approve(…));`, `TRY(tx.lockPlayerDeposits(player));`,
+`RETURN_400_IF(cond, [code,] "…");`. `TRY` is "the call must get through": a storage call that failed
+answers 503, our own function's failure (a `ServiceResult`, a step's refusal) passes on with the status it
+chose, and the value is as it was given (an optional stays optional, a write gives nothing). `OR_<status>`
+is `TRY` and then a value: an empty optional answers that status, so the number is only ever the answer for
+no value. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
+runtime headers; `ResultMacros.hpp` says why). They return a `boxpp::Failure` (`Failure.hpp`), which
 becomes the enclosing `ServiceResult<T>` or `std::optional<ServiceError>`; inside a transaction's work
 that return rolls it back. The value macros are GCC/Clang statement expressions (`({ … })`), so boxpp
 builds with those two. Never write `if (!x.ok()) { return …::ofError(…); }` for a call a macro covers.
@@ -256,8 +258,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   built with `storageError(type, message)` or `ofError(type, message)`, read with `valueOf` /
   `errorOf` (`StorageResultAccess.hpp`). `StorageResult<void>` is a call with no value (a write,
   COMMIT): `of()` or `ofError(…)`, checked with `ok()`. Business code reads a storage call through the
-  result macros (above, "Errors in one line"): `const auto rows = OR_503(getStorage().getRows(…));`, a
-  write `RETURN_503_IF_FAILED(tx.save(…));`; `ServiceResult<T>::of(storageResult)` is for an operation
+  result macros (above, "Errors in one line"): `const auto rows = TRY(getStorage().getRows(…));`, a
+  write `TRY(tx.save(…));`; `ServiceResult<T>::of(storageResult)` is for an operation
   whose whole answer is one storage call. Through a macro a failed storage call answers 503; through `of` the error is what `asServiceError()` makes of its type
   (`ServiceErrors.hpp`): Unavailable, Retryable and Duplicate Unavailable, ConcurrencyViolation, Corrupt
   and Rejected Internal, the storage type the code. Never wrap a call whose value the code goes on with

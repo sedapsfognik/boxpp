@@ -16,7 +16,7 @@
 
 boxpp::ServiceResult<PaymentAccounts> BillingService::getPaymentAccounts(const billing_api::PlayerId& player) noexcept
 {
-  const auto paymentMethods = OR_503(getStorage().getPaymentMethods(player));
+  const auto paymentMethods = TRY(getStorage().getPaymentMethods(player));
 
   return boxpp::ServiceResult<PaymentAccounts>::of(getPaymentAccountsOf(paymentMethods));
 }

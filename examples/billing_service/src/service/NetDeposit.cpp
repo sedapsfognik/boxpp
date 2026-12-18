@@ -18,12 +18,12 @@ boxpp::ServiceResult<NetDeposit> BillingService::getNetDeposit(const NetDepositQ
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
-  const auto rows = OR_503(getStorage().getPlayerRows(query.playerId(),
-                                                      {
-                                                        billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
-                                                        billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
-                                                      },
-                                                      std::nullopt));
+  const auto rows = TRY(getStorage().getPlayerRows(query.playerId(),
+                                                   {
+                                                     billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
+                                                     billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
+                                                   },
+                                                   std::nullopt));
 
   return boxpp::ServiceResult<NetDeposit>::of(getNetDepositOf(rows, query));
 }

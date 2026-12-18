@@ -16,7 +16,7 @@
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
 BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const auto playerRows = OR_503(tx.getPlayerRows(
+  const auto playerRows = TRY(tx.getPlayerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
     std::nullopt));
@@ -39,7 +39,7 @@ BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::P
       continue;
     }
 
-    const auto paymentMethod = OR_503(tx.getPaymentMethod(*row.playerPaymentMethodId()));
+    const auto paymentMethod = TRY(tx.getPaymentMethod(*row.playerPaymentMethodId()));
 
     if (paymentMethod)
     {
@@ -53,9 +53,9 @@ BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::P
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
 BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
-  const auto deposits = OR_503(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
+  const auto deposits = TRY(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
-  const auto paymentMethods = OR_503(tx.getPaymentMethods(player));
+  const auto paymentMethods = TRY(tx.getPaymentMethods(player));
 
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)

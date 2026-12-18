@@ -50,9 +50,9 @@ std::string getConversionErrorJson(const std::string& description) noexcept
 /// (getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-31).
 boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto prm = OR_503(tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
+  const auto prm = TRY(tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
 
-  const auto riskManager = OR_503(tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
+  const auto riskManager = TRY(tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
 
   if (!riskManager || !prm)
   {
@@ -217,7 +217,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   const std::optional<billing_api::PayplaceTrxStatus> statusOf = getStatusOf(attributes.status());
 
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
-  const auto requested = OR_503(tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider));
+  const auto requested = TRY(tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider));
 
   if (!requested || requested->pspId() != psp)
   {

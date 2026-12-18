@@ -41,13 +41,13 @@ getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool a
 
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one
   // (MonoFopPp.cpp:233-238); here it fails the webhook.
-  const auto saved = OR_503(tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
-                                                                     .playerId       = previous.playerId(),
-                                                                     .pspId          = billing_api::PspId::MonoFop,
-                                                                     .data           = payments::getPayload(""),
-                                                                     .paymentAccount = std::nullopt,
-                                                                   }),
-                                                                   "NewPlayerPaymentMethodData")));
+  const auto saved = TRY(tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
+                                                                  .playerId       = previous.playerId(),
+                                                                  .pspId          = billing_api::PspId::MonoFop,
+                                                                  .data           = payments::getPayload(""),
+                                                                  .paymentAccount = std::nullopt,
+                                                                }),
+                                                                "NewPlayerPaymentMethodData")));
 
   return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.id());
 }

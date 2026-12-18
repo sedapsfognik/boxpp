@@ -144,7 +144,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     return boxpp::ServiceResult<boxpp::Uuid>::ofError(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  const auto saved = OR_503(tx.savePaymentMethod(*method.model));
+  const auto saved = TRY(tx.savePaymentMethod(*method.model));
 
   const boxpp::ServiceResult<PaymentTransactionData> approved = recordWebhook(tx, settings, previous, depositRowType, saved.id(), searchRequestId, body);
   if (!approved.ok())

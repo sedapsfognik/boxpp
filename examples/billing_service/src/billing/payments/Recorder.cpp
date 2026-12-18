@@ -12,7 +12,7 @@ namespace billing::payments
 boxpp::ServiceResult<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept
 {
-  const auto stored = OR_503(tx.appendRow(row));
+  const auto stored = TRY(tx.appendRow(row));
 
   if (const std::optional<boxpp::ServiceError> evented = events::rowRecorded(tx, settings, stored))
   {

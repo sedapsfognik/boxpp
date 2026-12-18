@@ -22,7 +22,7 @@ boxpp::ServiceResult<WithdrawalRevision> LedgerService::getPlayerWithdrawalRevis
   }
 
   const auto latestJournalEntry =
-    OR_503(getEngine().getLatestJournalEntry(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested));
+    TRY(getEngine().getLatestJournalEntry(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested));
 
   return boxpp::ServiceResult<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
                                                                             .playerId = player,

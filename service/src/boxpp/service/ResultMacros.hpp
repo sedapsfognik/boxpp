@@ -3,17 +3,18 @@
 // The result macros: one line per call that may fail, its status written where it is decided
 // (docs/proposals/ERROR_MACROS.md).
 //
-//   const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
+//   const auto allPlayerRows   = TRY(getStorage().getAllPlayerRows(player));
 //   const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());
-//   const auto answer          = OR_RETURN(integration->approveDepositByPrm(tx, uuid, comment));
-//   RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));
+//   const auto answer          = TRY(integration->approveDepositByPrm(tx, uuid, comment));
+//   TRY(tx.lockPlayerDeposits(player));
 //   RETURN_400_IF(!profile.kyc(), billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing KYC personal data");
 //
-// - A call that didn't get through always answers 503: a storage call that failed.
-// - The number is what the line answers when the call got through but gave no value: an empty
-//   optional. OR_503 is the one that keeps the value as it is (an optional stays optional): only the
-//   call may fail.
-// - OR_RETURN and RETURN_IF_FAILED pass our own function's failure on with the status it chose.
+// - TRY: the call must get through. A storage call that failed answers 503; our own function's
+//   failure (a ServiceResult, a step's refusal) passes on with the status it chose. Its value is as it
+//   was given (an optional stays an optional, a call with no value gives nothing).
+// - OR_<status>: TRY, and then a value must be there: an empty optional answers that status. Gives the
+//   value inside. The number is only ever what the line answers when there is no value.
+// - RETURN_<status>_IF: a refusal; when the condition holds, the line answers that status.
 // - A message (and a service's error code before it) is evaluated only when the line fails.
 //
 // The value macros are GCC/Clang statement expressions, `({ … })`: the block's last expression is its
@@ -27,19 +28,27 @@
 #include <boxpp/service/Failure.hpp>
 #include <boxpp/service/detail/ResultMacroParts.hpp>
 
-/// A storage call that must get through; its value as it is. OR_503(expr) or OR_503(expr, "what it reads").
-#define OR_503(expr, ...)                                                                                                                                      \
+// Pistache's <pistache/common.h> defines a TRY of its own for its socket calls, and a service's files get
+// it through the runtime's precompiled headers (the HTTP route macros). Pistache uses it only in its own
+// headers, which are read by then, so boxpp's replaces it from here on: the `#undef min` / `#undef max`
+// after <windows.h> pattern. A Pistache header read after this one fails the build ("TRY" redefined).
+#ifdef TRY
+#undef TRY
+#endif
+
+/// A call that must get through: a storage call that failed answers 503, our own function's failure
+/// passes on as it chose it. Its value as it was given; nothing for a call with no value.
+#define TRY(expr)                                                                                                                                              \
   ({                                                                                                                                                           \
     auto boxppResult = (expr);                                                                                                                                 \
     if (!boxpp::detail::gotThrough(boxppResult))                                                                                                               \
     {                                                                                                                                                          \
-      return boxpp::Failure{boxpp::detail::unavailableFailure(boxppResult __VA_OPT__(, ) __VA_ARGS__)};                                                        \
+      return boxpp::Failure{boxpp::detail::callFailure(boxppResult)};                                                                                          \
     }                                                                                                                                                          \
     boxpp::detail::valueOfCall(std::move(boxppResult));                                                                                                        \
   })
 
-/// A call that must get through (503 otherwise; our own function's failure as it chose) and give a value;
-/// an empty optional answers `status` with the message. Gives the value inside.
+/// TRY, and then a value must be there: an empty optional answers `status` with the message. Gives the value inside.
 #define BOXPP_OR_STATUS_(status, expr, ...)                                                                                                                    \
   ({                                                                                                                                                           \
     auto boxppResult = (expr);                                                                                                                                 \
@@ -59,40 +68,6 @@
 #define OR_409(expr, ...) BOXPP_OR_STATUS_(409, expr, __VA_ARGS__)
 #define OR_500(expr, ...) BOXPP_OR_STATUS_(500, expr, __VA_ARGS__)
 #define OR_502(expr, ...) BOXPP_OR_STATUS_(502, expr, __VA_ARGS__)
-
-/// Our own function's result: its failure passes on as it chose it; its value as it is.
-#define OR_RETURN(expr)                                                                                                                                        \
-  ({                                                                                                                                                           \
-    auto boxppResult = (expr);                                                                                                                                 \
-    if (!boxpp::detail::gotThrough(boxppResult))                                                                                                               \
-    {                                                                                                                                                          \
-      return boxpp::Failure{boxpp::detail::callFailure(boxppResult)};                                                                                          \
-    }                                                                                                                                                          \
-    boxpp::detail::valueOfCall(std::move(boxppResult));                                                                                                        \
-  })
-
-/// Our own call with no value (a ServiceResult<void>, a step's std::optional<ServiceError> refusal):
-/// its failure passes on as it chose it.
-#define RETURN_IF_FAILED(expr)                                                                                                                                 \
-  do                                                                                                                                                           \
-  {                                                                                                                                                            \
-    const auto boxppResult = (expr);                                                                                                                           \
-    if (!boxpp::detail::gotThrough(boxppResult))                                                                                                               \
-    {                                                                                                                                                          \
-      return boxpp::Failure{boxpp::detail::callFailure(boxppResult)};                                                                                          \
-    }                                                                                                                                                          \
-  } while (false)
-
-/// A storage call with no value (a write, StorageResult<void>): 503 when it failed.
-#define RETURN_503_IF_FAILED(expr, ...)                                                                                                                        \
-  do                                                                                                                                                           \
-  {                                                                                                                                                            \
-    const auto boxppResult = (expr);                                                                                                                           \
-    if (!boxpp::detail::gotThrough(boxppResult))                                                                                                               \
-    {                                                                                                                                                          \
-      return boxpp::Failure{boxpp::detail::unavailableFailure(boxppResult __VA_OPT__(, ) __VA_ARGS__)};                                                        \
-    }                                                                                                                                                          \
-  } while (false)
 
 /// A refusal: when `cond` holds, the line answers `status` with the message (a service's error code before it).
 #define BOXPP_RETURN_IF_(status, cond, ...)                                                                                                                    \

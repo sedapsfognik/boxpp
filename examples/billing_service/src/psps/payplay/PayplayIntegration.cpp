@@ -245,7 +245,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const auto hintsOf = OR_503(billing_.getStorage().getHintsOf(payplay));
+  const auto hintsOf = TRY(billing_.getStorage().getHintsOf(payplay));
 
   // The top-up is priced in USD, hard-coded ("TODO: improve this?"). Today: PayplayPp.cpp:131.
   if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, billing_api::Currency::USD, "deposit"))
@@ -376,7 +376,7 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
 
   const PaymentTransactionData& originalRow = context.originalRow();
   const std::int64_t funds                  = originalRow.amount().value();
-  const auto hintsOf                        = OR_503(tx.getHintsOf(payplay));
+  const auto hintsOf                        = TRY(tx.getHintsOf(payplay));
 
   // The payout is in USDT, hard-coded. Today: PayplayPp.cpp:682.
   if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, billing_api::Currency::USDT, "withdraw"))

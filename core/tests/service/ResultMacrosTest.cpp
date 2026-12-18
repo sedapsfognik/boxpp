@@ -1,6 +1,5 @@
-// boxpp/service/ResultMacros.hpp — one line per call that may fail: OR_503, OR_<status>, OR_RETURN,
-// RETURN_IF_FAILED, RETURN_503_IF_FAILED and RETURN_<status>_IF, over storage results, our own
-// operations' results and a step's refusal.
+// boxpp/service/ResultMacros.hpp — one line per call that may fail: TRY, OR_<status> and
+// RETURN_<status>_IF, over storage results, our own operations' results and a step's refusal.
 
 #include "enums/StorageErrorTypeConversions.hpp"
 #include "generated/cpp/boxpp/ServiceError.hpp"
@@ -52,19 +51,13 @@ std::optional<boxpp::ServiceError> getRefusal(const bool refuses) noexcept
 
 boxpp::ServiceResult<std::uint64_t> countRows(const bool up) noexcept
 {
-  const auto rows = OR_503(getRows(up));
-  return boxpp::ServiceResult<std::uint64_t>::of(rows.size());
-}
-
-boxpp::ServiceResult<std::uint64_t> countRowsSaying(const bool up) noexcept
-{
-  const auto rows = OR_503(getRows(up), "the player's rows");
+  const auto rows = TRY(getRows(up));
   return boxpp::ServiceResult<std::uint64_t>::of(rows.size());
 }
 
 boxpp::ServiceResult<bool> readOptional(const bool up, const bool found) noexcept
 {
-  const auto row = OR_503(getRow(up, found));
+  const auto row = TRY(getRow(up, found));
   return boxpp::ServiceResult<bool>::of(row.has_value());
 }
 
@@ -82,20 +75,31 @@ boxpp::ServiceResult<std::int64_t> findRowWithCode(const bool found) noexcept
 
 boxpp::ServiceResult<std::int64_t> passOwn(const bool succeeds) noexcept
 {
-  const auto own = OR_RETURN(getOwn(succeeds));
+  const auto own = TRY(getOwn(succeeds));
   return boxpp::ServiceResult<std::int64_t>::of(own + 1);
 }
 
 boxpp::ServiceResult<void> lockThenGo(const bool up) noexcept
 {
-  RETURN_503_IF_FAILED(lockRows(up));
+  TRY(lockRows(up));
   return boxpp::ServiceResult<void>::of();
 }
 
 boxpp::ServiceResult<void> stepThenGo(const bool refuses) noexcept
 {
-  RETURN_IF_FAILED(getRefusal(refuses));
+  TRY(getRefusal(refuses));
   return boxpp::ServiceResult<void>::of();
+}
+
+boxpp::ServiceResult<void> finishOwn(const bool succeeds) noexcept
+{
+  return succeeds ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(boxpp::badGateway("the provider refused"));
+}
+
+boxpp::ServiceResult<std::int64_t> finishThenGo(const bool succeeds) noexcept
+{
+  TRY(finishOwn(succeeds));
+  return boxpp::ServiceResult<std::int64_t>::of(1);
 }
 
 std::optional<boxpp::ServiceError> refuseWhen(const bool cond) noexcept
@@ -124,7 +128,7 @@ boxpp::ServiceResult<std::int64_t> findCountingMessages(const bool found, std::i
 
 } // namespace
 
-TEST(ResultMacrosTest, Or503GivesTheValueOrAnswers503WithTheStoragesWords)
+TEST(ResultMacrosTest, TryGivesTheValueOrAnswers503WithTheStoragesWords)
 {
   EXPECT_EQ(*countRows(true).value, 2U);
   const boxpp::ServiceResult<std::uint64_t> failed = countRows(false);
@@ -134,12 +138,7 @@ TEST(ResultMacrosTest, Or503GivesTheValueOrAnswers503WithTheStoragesWords)
   EXPECT_EQ(failed.error->code(), std::optional<std::string>("Retryable"));
 }
 
-TEST(ResultMacrosTest, Or503LeadsWithWhatTheLineReads)
-{
-  EXPECT_EQ(countRowsSaying(false).error->message(), "the player's rows: deadlock");
-}
-
-TEST(ResultMacrosTest, Or503KeepsAnOptionalAsItIs)
+TEST(ResultMacrosTest, TryKeepsAnOptionalAsItIs)
 {
   EXPECT_TRUE(*readOptional(true, true).value);
   EXPECT_FALSE(*readOptional(true, false).value);
@@ -163,22 +162,28 @@ TEST(ResultMacrosTest, OrStatusCarriesAServicesErrorCode)
   EXPECT_EQ(*findRowWithCode(true).value, 7);
 }
 
-TEST(ResultMacrosTest, OrReturnPassesOurOwnFailureOnAsItChoseIt)
+TEST(ResultMacrosTest, TryPassesOurOwnFailureOnAsItChoseIt)
 {
   EXPECT_EQ(*passOwn(true).value, 6);
   EXPECT_EQ(passOwn(false).error->type(), boxpp::ServiceErrorType::Conflict);
 }
 
-TEST(ResultMacrosTest, AStorageWriteThatFailedAnswers503)
+TEST(ResultMacrosTest, TryOnAStorageWriteThatFailedAnswers503)
 {
   EXPECT_TRUE(lockThenGo(true).ok());
   EXPECT_EQ(lockThenGo(false).error->type(), boxpp::ServiceErrorType::Unavailable);
 }
 
-TEST(ResultMacrosTest, AStepsRefusalPassesOn)
+TEST(ResultMacrosTest, TryPassesAStepsRefusalOn)
 {
   EXPECT_TRUE(stepThenGo(false).ok());
   EXPECT_EQ(stepThenGo(true).error->type(), boxpp::ServiceErrorType::BadRequest);
+}
+
+TEST(ResultMacrosTest, TryOnOurOwnOperationWithNoValuePassesItsFailureOn)
+{
+  EXPECT_EQ(*finishThenGo(true).value, 1);
+  EXPECT_EQ(finishThenGo(false).error->type(), boxpp::ServiceErrorType::BadGateway);
 }
 
 TEST(ResultMacrosTest, ARefusalAnswersItsStatusAsTheFunctionsResult)

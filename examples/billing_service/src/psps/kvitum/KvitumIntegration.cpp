@@ -49,7 +49,7 @@ boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
 boxpp::ServiceResult<PspData> getKvitumPsp(BillingTx& tx) noexcept
 {
-  const auto hintsOf = OR_503(tx.getHintsOf(billing_api::PspId::Kvitum));
+  const auto hintsOf = TRY(tx.getHintsOf(billing_api::PspId::Kvitum));
 
   if (hintsOf.empty())
   {

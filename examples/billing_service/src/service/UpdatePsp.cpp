@@ -17,16 +17,16 @@ boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) 
   return answered(getStorage().write<PspRef>(
                     [&update](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const auto psp = OR_503(tx.getPsp(update.id()));
+                      const auto psp = TRY(tx.getPsp(update.id()));
 
-                      const auto hintsOf = OR_503(tx.getHintsOf(update.id()));
+                      const auto hintsOf = TRY(tx.getHintsOf(update.id()));
 
                       if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(psp, hintsOf))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
 
-                      RETURN_503_IF_FAILED(tx.updatePsp(update));
+                      TRY(tx.updatePsp(update));
 
                       // TODO(billing): review — changed from today: today the answer is the new row's new id (bug
                       // B12); here the id stays the provider's.

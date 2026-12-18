@@ -1681,10 +1681,8 @@ boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noe
 
 | Macro | The line |
 | --- | --- |
-| `const auto x = OR_503(call[, "what it reads"]);` | a storage call that must get through (503 otherwise); its value as it is, an optional stays optional |
-| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | the call must get through (503) and give a value: an empty optional answers that status |
-| `const auto x = OR_RETURN(call);` / `RETURN_IF_FAILED(call);` | our own operation or step: its failure passes on with the status it chose |
-| `RETURN_503_IF_FAILED(write);` | a storage call with no value |
+| `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503, our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
+| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional answers that status. The number is only ever the answer for no value |
 | `RETURN_400_IF(cond, [code,] "message");` (and 404, 409, 500, 502, 503) | a refusal |
 
 They return a `boxpp::Failure`, which becomes the function's `ServiceResult<T>` (or the
@@ -1712,8 +1710,7 @@ braced value, so it never means the `CreateResult` overload.
 A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageResult.hpp>`): the
 value, or a `boxpp::StorageError` (boxpp's model: a `StorageErrorType` — `Unavailable`, `Retryable`,
 `Duplicate`, `ConcurrencyViolation`, `Corrupt`, `Rejected` — and a message); `StorageResult<void>` for a call with
-no value. The business code reads it through the macros above (`OR_503`, `OR_404`, …,
-`RETURN_503_IF_FAILED`); an operation whose whole answer is one storage call
+no value. The business code reads it through the macros above (`TRY`, `OR_404`, …); an operation whose whole answer is one storage call
 is `ServiceResult<T>::of(result)`. The error is what `boxpp::asServiceError()` makes of its type
 (`Unavailable`/`Retryable`/`Duplicate` Unavailable, `ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
 

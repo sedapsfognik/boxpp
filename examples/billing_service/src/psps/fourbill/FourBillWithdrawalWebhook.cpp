@@ -51,9 +51,9 @@ std::optional<boxpp::ServiceError> getRefusedLatestRow(const std::optional<Payme
 // WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager, whose amount and fee the payout is.
 boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingTx& tx, const boxpp::Uuid& transactionUuid) noexcept
 {
-  const auto prm = OR_503(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
+  const auto prm = TRY(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
 
-  const auto riskManager = OR_503(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
+  const auto riskManager = TRY(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
 
   if (!riskManager || !prm)
   {
@@ -338,7 +338,7 @@ std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, c
   const boxpp::ServiceResult<std::optional<boxpp::ServiceError>> written = billing.getStorage().write<std::optional<boxpp::ServiceError>>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<std::optional<boxpp::ServiceError>>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));
 
       if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(latestRowLocked, transactionUuid))
       {
