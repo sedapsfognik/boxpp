@@ -100,7 +100,7 @@ class TestSettingsModels(unittest.TestCase):
                           "OrdersServiceSettingsBaseValidator.cpp", "OrdersServiceSettingsBaseValidator.hpp",
                           "OrdersServiceSettingsBaseValidator.tpp"])
         header = (self.p.out / "OrdersServiceSettingsBase.hpp").read_text()
-        self.assertIn("        BaseSettings base;\n        HttpSettings main_http;\n        DbSettings orders_postgres;\n", header)
+        self.assertIn("        BaseSettings base;\n        HttpSettings mainHttp;\n        DbSettings ordersPostgres;\n", header)
         self.assertIn('#include "HttpSettings.hpp"', header)   # boxpp's settings models, by file name
         self.assertIn('{"base", "main_http", "orders_postgres"}',
                       (self.p.out / "OrdersServiceSettingsBaseValidator.cpp").read_text())
@@ -108,7 +108,7 @@ class TestSettingsModels(unittest.TestCase):
     def test_the_service_settings_model_derives_and_is_strict(self):
         _run("models", self.own, "-o", self.p.out)
         header = (self.p.out / "OrdersSettings.hpp").read_text()
-        self.assertIn("        DbSettings orders_postgres;\n        uint32_t batch;\n", header)
+        self.assertIn("        DbSettings ordersPostgres;\n        uint32_t batch;\n", header)
         validator = (self.p.out / "OrdersSettingsValidator.cpp").read_text()
         self.assertIn('{"base", "main_http", "orders_postgres", "batch"}', validator)
         self.assertIn('#include "OrdersServiceSettingsBaseValidator.hpp"', (self.p.out / "OrdersSettingsValidator.hpp").read_text()
