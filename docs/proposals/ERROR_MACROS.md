@@ -2,9 +2,10 @@
 
 Status: **in progress.** The decisions below were taken in a discussion with the owner (2026-12-17 and
 18). Built and merged: `TRY` and `OR_<status>` over storage calls (#62) and over our own results (#63);
-the guide is [docs/RESULT_MACROS.md](../RESULT_MACROS.md). Waiting: calls to our other services (#64,
-draft, on the contract below), refusals (`RETURN_<status>_IF`), error locations. The "Open points" at
-the end still need answers.
+the guide is [docs/RESULT_MACROS.md](../RESULT_MACROS.md). Merged too (#64, bf31933b): the contract
+between our services (12–18), `ServiceClientResult`, `json::optional<Model>`, `third_party: true`, billing's
+folds removed. Waiting: refusals (`RETURN_<status>_IF`), error locations. The "Open points" at the end still
+need answers.
 
 ## The problem
 
