@@ -34,17 +34,19 @@ resources:
 # gateway or account_service, which authenticated the player and checked the Deposit/Withdraw permission)
 # names the player in the path. docs/HANDOVER.md, decision D5.
 
-# Every endpoint answers each failure with its own status, as boxpp's contract between services says
-# (docs/proposals/ERROR_MACROS.md, 12): 400 a request it refuses, 404 a record the request names that isn't
-# there, 409 a valid request the current state refuses, 502 a service billing depends on that failed (the
-# ledger, account_service, a provider), 503 billing's own storage that failed; boxpp adds 401 and 500. An
-# endpoint's comment on one of them (`400: json::Error # the code is a WithdrawalErrorCode`) only says more.
+# Every endpoint answers each failure with its own status, boxpp's contract between services
+# (.claude/rules/spec-dialect.md, "Decided"; docs/proposals/ERROR_MACROS.md, 12). An endpoint's comment on one
+# of them (`400: json::Error # the code is a WithdrawalErrorCode`) only says more.
 responses:
-  400: json::Error
-  404: json::Error
-  409: json::Error
-  502: json::Error
-  503: json::Error
+  400: json::Error # Bad Request: the request is refused (it breaks a rule; a body that fails validation is boxpp's own 400)
+  404: json::Error # Not Found: a command names a record that isn't there (a read answers null instead); no route is boxpp's own 404
+  409: json::Error # Conflict: a valid request the current state refuses
+  502: json::Error # Bad Gateway: a service billing depends on failed (the ledger, account_service, a provider)
+  503: json::Error # Service Unavailable: billing's own storage failed
+  # Not declared here, because boxpp answers them itself and a spec may not declare them:
+  # 401 Unauthorized: the key an endpoint's `auth:` asks for is missing or wrong (endpoints with `auth:` only)
+  # 500 Internal Server Error: the unexpected (a bug, a broken invariant, a record our own data points at that
+  #     isn't there, another of our services refusing our call); its text is logged, never sent
 
 # --- public: the player's -------------------------------------------------------------------------
 
