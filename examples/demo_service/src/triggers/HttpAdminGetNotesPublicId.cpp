@@ -10,7 +10,7 @@
 // Here query->public_id() is already a boxpp::Uuid. A NotFound failure is the
 // 404 the spec declares (Result::of; its message and code in the Error).
 
-BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)
+BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)
 {
   return Result::of(service.getNote(query->public_id()));
 }

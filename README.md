@@ -1650,7 +1650,7 @@ private:
   others, calls one method and answers its result:
 
 ```cpp
-BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)
+BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)
 {
   return Result::of(service.getNote(query->public_id()));
 }
@@ -1871,7 +1871,7 @@ server, method and path come from the generated endpoint header:
 
 #include "DemoService.hpp"
 
-BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
+BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
 {
   return Result::of(service.getNote(query->public_id()));   // 200, or the declared 404 for NotFound
 }
