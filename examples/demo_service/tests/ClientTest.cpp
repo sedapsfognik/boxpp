@@ -81,7 +81,7 @@ int main()
   }
 
   transport->reply.body = R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "title": "t", "text": "x", "created_at": 0})";
-  admin.httpDemoGetNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
+  admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
   expect(transport->last.method == "GET", "GET note: method");
   expect(transport->last.url == "http://localhost:9081/notes/550e8400-e29b-41d4-a716-446655440000",
          "GET note: uuid path parameter, not in the query string (" + transport->last.url + ")");
@@ -121,7 +121,7 @@ int main()
 
   // A non-200 answer is an error result.
   transport->reply                           = {401, "application/json", R"({"error": "no key"})", {}};
-  const boxpp::ClientResult<NoteList> denied = admin.httpDemoListNotes();
+  const boxpp::ClientResult<NoteList> denied = admin.getNotes();
   expect(!denied.ok() && denied.statusCode == 401, "401 is an error result");
 
   // The public server's endpoints show the other places of `auth:`. Its client takes a JWT provider too:
@@ -147,14 +147,14 @@ int main()
 
   // No `auth:` — no credential anywhere.
   transport->reply = {200, "application/json", R"({"status": "ok"})", {}};
-  publicServer.httpDemoHealth();
+  publicServer.getHealth();
   expect(transport->last.url == "http://localhost:9080/health" && headerOf(transport->last, "authorization").empty() &&
            headerOf(transport->last, "x-api-key").empty(),
          "health: no credential (" + transport->last.url + ")");
 
   // auth: key(query access_key) — the key is a query parameter, not a header.
   transport->reply                         = {200, "application/json", R"({"items": []})", {}};
-  const boxpp::ClientResult<NoteList> feed = publicServer.httpDemoNotesFeed();
+  const boxpp::ClientResult<NoteList> feed = publicServer.getNotesFeed();
   expect(transport->last.url == "http://localhost:9080/notes/feed?access_key=the-public-key",
          "key(query access_key): the key in the URL (" + transport->last.url + ")");
   expect(headerOf(transport->last, "authorization").empty() && headerOf(transport->last, "x-api-key").empty(), "key(query access_key): no credential header");
@@ -173,7 +173,7 @@ int main()
          "jwt(bearer): authorization: Bearer <token> (" + headerOf(transport->last, "authorization") + ")");
 
   // auth: key(header x-api-key) on the admin server, lowercase like every header name.
-  admin.httpDemoListNotes();
+  admin.getNotes();
   expect(headerOf(transport->last, "x-api-key") == "the-key" && headerOf(transport->last, "authorization").empty(),
          "key(header x-api-key): the key in x-api-key");
 
@@ -182,7 +182,7 @@ int main()
   transport->last = {};
   const demo::DemoServiceAdminAtLeastOnce atLeastOnce(outbox, std::string("note-7"));
   const std::optional<boxpp::ServiceError> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
-  const std::optional<boxpp::ServiceError> noteWritten = atLeastOnce.httpDemoGetNote(ref.model->fields());
+  const std::optional<boxpp::ServiceError> noteWritten = atLeastOnce.getNote(ref.model->fields());
   const boxpp::NewOutboxCallData* const echoCall       = boxpp::elementAt(outbox.calls, 0);
   const boxpp::NewOutboxCallData* const noteCall       = boxpp::elementAt(outbox.calls, 1);
   expect(!echoWritten && !noteWritten && echoCall && noteCall, "at least once: two calls written");

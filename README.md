@@ -1848,7 +1848,7 @@ Copy any block below as the starting point for your own service.
 
 ```yaml
 http/public/get/health:            # GET /health on the public server — no `auth:`, public
-  operationId: handleHttpDemoHealth
+  operationId: handleGetHealth
   responses:
     200: json::HealthResponse
 

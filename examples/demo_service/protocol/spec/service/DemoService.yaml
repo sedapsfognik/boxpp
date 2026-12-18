@@ -33,7 +33,7 @@ resources:
 http/public/get/health:
   summary: "Health check"
   description: "Returns the service running status. Public."
-  operationId: handleHttpDemoGetHealth
+  operationId: handleGetHealth
   responses:
     200: json::HealthResponse
 
@@ -45,7 +45,7 @@ http/public/get/notes/feed:
   description: >
     The same NoteList as GET /notes on the admin server, with the public server's API key as the
     query parameter access_key (?access_key=…).
-  operationId: handleHttpDemoGetNotesFeed
+  operationId: handleGetNotesFeed
   responses:
     200: json::NoteList
   auth: key(query access_key)
@@ -104,7 +104,7 @@ http/admin/get/notes:
   description: >
     Demonstrates reading a whole SQL result set into a list model: SELECTs
     every row of the notes table, oldest first, as a NoteList.
-  operationId: handleHttpDemoGetNotes
+  operationId: handleGetNotes
   responses:
     200: json::NoteList
   auth: key(header x-api-key)
@@ -116,7 +116,7 @@ http/admin/get/notes/{public_id}:
     validated from the URL path, X-Request-Id (a uuid) from the headers, and
     the handler receives them as boxpp::Uuid values. 404 when no note has that
     public id.
-  operationId: handleHttpDemoGetNote
+  operationId: handleGetNote
   headers: [x-request-id]
   query: NoteRef
   responses:
