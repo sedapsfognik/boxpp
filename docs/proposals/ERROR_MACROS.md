@@ -389,8 +389,12 @@ binaries no longer depend on where they were built.
   empty list). Their callers' `OR_404` lines stay as they are.
 - **#64 reworks its client overloads** to 13 and 14, on our services' client type only (16); its one
   billing conversion, the Payplace payout, is a third-party call and goes back to its `if`. account_service's
-  profile becomes `json::optional<BillingPlayerProfile>`; billing's `LedgerPort` and `PlayerDirectory` keep
-  their `if`s until the folds go, since `as400Or503` would answer the new 502 as 400.
+  profile becomes `json::optional<BillingPlayerProfile>`.
+- **Billing's folds are gone (#64, the owner, 2026-12-18).** The spec declares 400, 404, 409, 502 and 503
+  service-wide, and every failure answers its own status; `PlayerDirectory` and `LedgerPort` are gone too, the
+  operations calling the account_service and ledger clients through `OR_404` / `OR_500` / `TRY`. A profile
+  read whose player the request names is `OR_404`; one whose player comes from a payment billing holds is
+  `OR_500` (5). Billing's HANDOVER, D24, lists what its API now answers differently.
 
 ## Open points
 
@@ -413,7 +417,7 @@ binaries no longer depend on where they were built.
    whether a trace frame also names the function (`source_location::function_name()` is the whole
    signature, long with templates).
 9. **Migration order**: storage calls everywhere (#62, done) and billing's own results (#63, done);
-   then calls to our services (#64, with the folds' removal and the spec changes above); refusals
+   then calls to our services and the folds' removal (#64, done); refusals
    after that; third-party APIs last (17).
 10. ~~**Our services' client result**~~. Built in #64: a boxpp service's client answers
     `boxpp::ServiceClientResult<T>` / `ServiceClientVoidResult`; a spec that describes a third party's API
