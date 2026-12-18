@@ -5,6 +5,7 @@
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
 #include "generated/cpp/enums/PayplacePaymentNetworkConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalPayoutValidator.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalReceiptValidator.hpp"
@@ -190,7 +191,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(*uuid), billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
 
-  const PaymentTransactionData& previous = *latestRowLocked;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): only a paid payout is final (bug B6 of payplace.md): a second process_failed or expired returns the
   // money again, and a late processed after a decline is refused by the ledger. The lock serialises concurrent
   // duplicates (bug B7), and the ledger's idempotency key ({transaction_id}:{operation}) makes a repeated return of the

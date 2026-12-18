@@ -1,3 +1,4 @@
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"
@@ -26,7 +27,7 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const Withdrawa
 
       return cancelWithdrawal(tx,
                               getSettings(),
-                              original->id(),
+                              original.id(),
                               billing_api::TransactionType::WithdrawalCancelledByPrm,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
                               comment);

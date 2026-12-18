@@ -1,4 +1,5 @@
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/RealIpRule.hpp"
 #include "logic/withdrawals/StoredRequest.hpp"
@@ -38,7 +39,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
                                           "transaction not found");
 
       return approveLocked(
-        tx, getPlayers(), getSettings(), getIntegrations(), *latestRowLocked, response, request.failFundsConversion(), request.failWithdrawalPreparation());
+        tx, getPlayers(), getSettings(), getIntegrations(), latestRowLocked, response, request.failFundsConversion(), request.failWithdrawalPreparation());
     });
 
   return answered(paid, as400Or502Or503);

@@ -62,7 +62,7 @@ recordAfterRequest(BillingService& billing,
       const auto rowById =
         OR_500(tx.getRowById(context.requestedRowId()), "the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(*rowById);
+      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(rowById);
       if (!row.ok())
       {
         return row.error;

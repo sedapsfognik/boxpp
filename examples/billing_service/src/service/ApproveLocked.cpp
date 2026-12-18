@@ -1,4 +1,5 @@
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/RealIpRule.hpp"
 #include "logic/withdrawals/StoredRequest.hpp"
@@ -27,7 +28,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx
                                billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
                                "original withdrawal request not found");
 
-  const boxpp::ServiceResult<WithdrawalRequest> request = billing::withdrawals::requestOfRow(*original);
+  const boxpp::ServiceResult<WithdrawalRequest> request = billing::withdrawals::requestOfRow(original);
   if (!request.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*request.error);
@@ -50,5 +51,5 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx
   }
 
   return finalizeWithdrawalApproval(
-    tx, players, settings, integrations, *approval.value, *original, *request.value, failFundsConversion, failWithdrawalPreparation);
+    tx, players, settings, integrations, *approval.value, original, *request.value, failFundsConversion, failWithdrawalPreparation);
 }

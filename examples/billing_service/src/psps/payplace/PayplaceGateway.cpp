@@ -3,6 +3,7 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "generated/cpp/clients/PayplaceApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
 #include "generated/cpp/enums/PayplaceFlowConversions.hpp"
 #include "generated/cpp/enums/PayplacePaymentNetworkConversions.hpp"
@@ -176,7 +177,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
       const auto rowById =
         OR_500(tx.getRowById(context.requestedRowId()), billing_api::DepositErrorCode::DepositPreparationFailed, "the deposit's request row is missing");
 
-      return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
+      return boxpp::ServiceResult<PaymentTransactionData>::of(rowById);
     });
 
   if (!requested.ok())
@@ -640,7 +641,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(transactionUuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
 
-  const PaymentTransactionData& held = *latestRowLocked;
+  const PaymentTransactionData& held = latestRowLocked;
   // TODO(billing): a card hold the pre-auth job voided is row 57 too, and is credited here though its money went back
   // to the card (bug B9). The payment's lock serialises this with the job and the webhooks, but doesn't fix it: the
   // void comes first, then the row, then a PRM; kept. Today: PayplaceCardPp.cpp:184-205, PayplacePp.cpp:79-87.

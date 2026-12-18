@@ -81,7 +81,7 @@ boxpp::ServiceResult<PaymentTransactionData> getRequestedRow(BillingTx& tx, cons
   const auto rowById =
     OR_500(tx.getRowById(context.requestedRowId()), "MonoFop: no DepositRequestedByPlayer row " + std::to_string(context.requestedRowId().value()));
 
-  return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(rowById);
 }
 
 // A conversion failure: its row in its own transaction, then the boxpp::ServiceError today's {"error": {16, …}} answer
@@ -398,7 +398,7 @@ std::optional<boxpp::ServiceError> MonoFopIntegration::depositWebhook(const boxp
   const auto requested = OR_400(billing_.getStorage().getFirstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer),
                                 "No transaction found by uuid: " + transactionUuidText);
 
-  return recordDepositCallback(billing_, transactionUuid, requested->amount().value(), *invoice.value, request.body());
+  return recordDepositCallback(billing_, transactionUuid, requested.amount().value(), *invoice.value, request.body());
 }
 
 } // namespace billing::psps::monofop

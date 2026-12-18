@@ -1,6 +1,7 @@
 #include "billing/payments/Recorder.hpp"
 #include "billing/players/PlayerDirectory.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
@@ -55,7 +56,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
       // TODO(billing): the legacy approval row has no fee (V2 copies the latest row's); kept. Today:
       // WithdrawalAPI.cpp:1094-1098.
       const boxpp::ServiceResult<NewPaymentTransactionData> row =
-        billing::withdrawals::getDecisionRow(*latestRowLocked, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
+        billing::withdrawals::getDecisionRow(latestRowLocked, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
 
       if (!row.ok())
       {
@@ -68,7 +69,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
         return boxpp::ServiceResult<PspAnswer>::ofError(*approval.error);
       }
 
-      return payOutLegacy(tx, getPlayers(), getIntegrations(), *approval.value, *original, request);
+      return payOutLegacy(tx, getPlayers(), getIntegrations(), *approval.value, original, request);
     });
 
   return answered(paid, as400Or502Or503);

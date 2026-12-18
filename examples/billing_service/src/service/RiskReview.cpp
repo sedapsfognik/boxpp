@@ -1,4 +1,5 @@
 #include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
@@ -96,7 +97,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::getLockedLatestRow(
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(uuid), billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found");
 
-  return boxpp::ServiceResult<PaymentTransactionData>::of(*latestRowLocked);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(latestRowLocked);
 }
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::BillingStorage& storage,
@@ -184,12 +185,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::cancelReviewed(const billing::Bi
                                    billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
                                    "transaction not found");
 
-      return cancelWithdrawal(tx,
-                              settings,
-                              original->id(),
-                              billing_api::TransactionType::WithdrawalCancelledByPrm,
-                              billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
-                              envelope);
+      return cancelWithdrawal(
+        tx, settings, original.id(), billing_api::TransactionType::WithdrawalCancelledByPrm, billing_api::UpdateBalanceReason::WithdrawalCancelByPrm, envelope);
     });
 
   if (!cancelled.ok())

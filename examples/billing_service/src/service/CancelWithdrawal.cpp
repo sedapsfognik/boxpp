@@ -1,6 +1,7 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/Transitions.hpp"
 #include "logic/withdrawals/WithdrawalRows.hpp"
@@ -19,7 +20,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::cancelWithdrawal(bi
   const auto rowById =
     OR_400(tx.getRowById(requestRowId), billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found");
 
-  const PaymentTransactionData& request = *rowById;
+  const PaymentTransactionData& request = rowById;
 
   // Lock the payment before checking the transition, so an approval can't race the cancel into
   // returning money already paid out (today's FOR UPDATE).

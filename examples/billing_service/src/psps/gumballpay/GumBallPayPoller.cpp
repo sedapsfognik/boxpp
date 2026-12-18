@@ -177,7 +177,7 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
   // Today InternalErrorException{2, …}: the round stops.
   const auto latestRowLocked = OR_500(tx.getLatestRowLocked(transactionUuid), "failed to find transaction id: " + transactionUuid.value());
 
-  const PaymentTransactionData& previous = *latestRowLocked;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): review — changed from today: the payment is locked and must still be at its link, so a row
   // written since the round started wins (today no lock, bug #17).
   if (previous.typeId() != billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)

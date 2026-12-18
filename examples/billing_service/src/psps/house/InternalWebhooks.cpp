@@ -127,7 +127,7 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
       const auto latestRowLocked = OR_400(tx.getLatestRowLocked(*uuid.value), notFound);
 
-      const PaymentTransactionData& previous  = *latestRowLocked;
+      const PaymentTransactionData& previous  = latestRowLocked;
       const billing_api::TransactionType next = billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
       if (!depositOrderAllowed(previous.typeId(), next))
       {

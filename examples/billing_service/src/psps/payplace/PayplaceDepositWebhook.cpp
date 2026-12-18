@@ -2,6 +2,7 @@
 
 #include "billing/ledger/LedgerRequests.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/PayplaceFailureReasonConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
 #include "generated/cpp/enums/PayplacePaymentNetworkConversions.hpp"
@@ -404,7 +405,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(*uuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
 
-  const PaymentTransactionData& previous = *latestRowLocked;
+  const PaymentTransactionData& previous = latestRowLocked;
   // The duplicate guard (PayplacePp.cpp:426-438). TODO(billing): after approval every callback is refused, so a refund or
   // chargeback of a credited deposit is never recorded (bug B12); kept.
   const billing_api::TransactionType typeId = previous.typeId();

@@ -3,6 +3,7 @@
 #include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/TestDepositWebhookStatusConversions.hpp"
 #include "generated/cpp/enums/TestWithdrawalWebhookStatusConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -154,7 +155,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                   billing_api::DepositErrorCode::NoRequestedTransactionsToApproveDepositWebhook,
                                   "no requested transactions to process deposit webhook");
 
-      const PaymentTransactionData requested                            = *rowById;
+      const PaymentTransactionData requested                            = rowById;
       const std::optional<billing_api::TestDepositWebhookStatus> status = boxpp::fromInt<billing_api::TestDepositWebhookStatus>(body.status());
       if (!status)
       {

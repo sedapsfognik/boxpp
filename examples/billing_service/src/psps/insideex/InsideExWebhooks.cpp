@@ -4,11 +4,13 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/InsideExStatusConversions.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/psps/InsideExCallbackDataValidator.hpp"
@@ -178,7 +180,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(uuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
 
-  const PaymentTransactionData& previous = *latestRowLocked;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): the found payment's provider and kind are not checked: another provider's uuid, or a
   // withdrawal's, would be processed (bug B22); kept. Today: InsideExPp.cpp:295.
   // TODO(billing): only an approved deposit is final: a callback after a decline or an expiry writes
@@ -316,7 +318,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(uuid), billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
 
-  const PaymentTransactionData& previous = *latestRowLocked;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): only "already paid out" is refused: a CANCELED after a CANCELED, or a CONFIRMED after
   // a CANCELED, writes another row (bug B7, today a double refund). Here the payment's lock serialises
   // concurrent callbacks, and a repeated decline's ledger posting carries the same idempotency key
