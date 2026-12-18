@@ -33,7 +33,7 @@ static_assert(std::is_same_v<decltype(Shipment::Fields::id), uint64_t>);
 static_assert(std::is_same_v<decltype(Shipment::Fields::destination), Address>);
 static_assert(std::is_same_v<decltype(Shipment::Fields::origin), std::optional<Address>>);
 static_assert(std::is_same_v<decltype(Shipment::Fields::weights), std::optional<std::vector<double>>>);
-static_assert(std::is_same_v<decltype(Clearance::Fields::user_id), boxpp::UserId>);
+static_assert(std::is_same_v<decltype(Clearance::Fields::userId), boxpp::UserId>);
 static_assert(std::is_same_v<decltype(Clearance::Fields::roles), std::vector<boxpp::UserRole>>);
 
 // A required model or strong type has no default: Fields without it doesn't compile.
