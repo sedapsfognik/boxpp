@@ -126,6 +126,19 @@ choose. Third-party APIs (the payment providers, the exchange-rate API) are left
 
 17. **Third-party APIs come later.** Until then a call to one keeps its explicit `if`.
 
+18. **A read answers `null`; a command on a missing record answers 404** (the owner, 2026-12-18; the rule
+    is `.claude/rules/spec-dialect.md`, "Decided"):
+    - a **read** only gives back what is stored (a record by its id, a lookup): nothing is an answer,
+      `200: json::optional<Model>` with `null` (a list `[]`), and the caller decides with `TRY` /
+      `OR_<status>`, as for its own storage. A read never answers 404 for a record it didn't find;
+    - a **command** does something to a record the request names (approve, cancel, set, start a deposit for
+      a player): the record isn't there, so 404 (`OR_404`);
+    - a record **our own data points at** (a payment's player, the row just written) that isn't there is
+      our bug: 500 (`OR_500`).
+    The same answer for every caller. Between our services a 404 then always means the caller got
+    something wrong, which its `TRY` answers as 500. Applied in #64: the demo's `GET /notes/{public_id}`,
+    the ledger's `GET /entries/{journal_entry_id}`, billing's `GET /transactions/{uuid}` and its receipt id.
+
 ## A record that may be missing: `json::optional<Model>` (proposed)
 
 ```yaml
