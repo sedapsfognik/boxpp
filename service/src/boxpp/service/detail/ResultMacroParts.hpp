@@ -1,0 +1,96 @@
+#pragma once
+
+// What the result macros (<boxpp/service/ResultMacros.hpp>) call, one overload per shape of result:
+// did the call get through, why not, did it give a value, the value. Not for service code: the macros
+// are the interface.
+//
+// A call that didn't get through always answers 503: a storage call that failed (its type the code, as
+// asServiceError names it). Our own function's failure keeps the status it chose. A call that got
+// through gives no value when its optional is empty.
+
+#include "generated/cpp/boxpp/ServiceError.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include <boxpp/service/ServiceResult.hpp>
+#include <boxpp/service/storage/StorageResult.hpp>
+
+namespace boxpp::detail
+{
+
+/// The storage answered.
+template<typename T>
+bool gotThrough(const StorageResult<T>& result) noexcept;
+
+/// Our own function succeeded.
+template<typename T>
+bool gotThrough(const ServiceResult<T>& result) noexcept;
+
+/// A step that answers only a refusal didn't refuse.
+bool gotThrough(const std::optional<ServiceError>& refusal) noexcept;
+
+/// A storage call that failed: 503, the storage's message, its type the code.
+template<typename T>
+ServiceError unavailableFailure(const StorageResult<T>& result) noexcept;
+
+/// The same, the message led by what the line was doing ("the player's rows: <the storage's message>").
+template<typename T>
+ServiceError unavailableFailure(const StorageResult<T>& result, const std::string& message) noexcept;
+
+/// A storage call that failed: 503, as unavailableFailure.
+template<typename T>
+ServiceError callFailure(const StorageResult<T>& result) noexcept;
+
+/// Our own function's failure, as it chose it.
+template<typename T>
+ServiceError callFailure(const ServiceResult<T>& result) noexcept;
+
+/// A step's refusal, as it chose it.
+ServiceError callFailure(const std::optional<ServiceError>& refusal) noexcept;
+
+/// A value that can be missing (an optional) is there; any other value is.
+template<typename T>
+bool hasValue(const StorageResult<std::optional<T>>& result) noexcept;
+
+template<typename T>
+bool hasValue(const StorageResult<T>& result) noexcept;
+
+template<typename T>
+bool hasValue(const ServiceResult<std::optional<T>>& result) noexcept;
+
+template<typename T>
+bool hasValue(const ServiceResult<T>& result) noexcept;
+
+/// What the call gave, as it gave it (an optional stays an optional). Called only after gotThrough:
+/// no value then is a bug (boxpp::fatal).
+template<typename T>
+T valueOfCall(StorageResult<T>&& result) noexcept;
+
+template<typename T>
+T valueOfCall(ServiceResult<T>&& result) noexcept;
+
+/// The value inside: an optional's value. Called only after gotThrough and hasValue.
+template<typename T>
+T valueInside(StorageResult<std::optional<T>>&& result) noexcept;
+
+template<typename T>
+T valueInside(StorageResult<T>&& result) noexcept;
+
+template<typename T>
+T valueInside(ServiceResult<std::optional<T>>&& result) noexcept;
+
+template<typename T>
+T valueInside(ServiceResult<T>&& result) noexcept;
+
+/// The failure of a line with no value: that status and message.
+ServiceError noValue(std::uint16_t status, const std::string& message) noexcept;
+
+/// The same with a service's own error code (a generated enum).
+template<typename Code>
+ServiceError noValue(std::uint16_t status, Code code, const std::string& message) noexcept;
+
+} // namespace boxpp::detail
+
+#include <boxpp/service/detail/ResultMacroParts.tpp>

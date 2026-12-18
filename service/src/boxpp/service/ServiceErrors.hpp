@@ -46,6 +46,15 @@ ServiceError internal(const std::string& message, const std::optional<std::strin
 /// database refused a statement: a bug).
 ServiceError asServiceError(const StorageError& failure) noexcept;
 
+/// The error a line answers with this HTTP status, the one the result macros write (ResultMacros.hpp):
+/// 400 BadRequest, 404 NotFound, 409 Conflict, 500 Internal, 502 BadGateway, 503 Unavailable. Another
+/// status is a bug (boxpp::fatal): the macros spell only these.
+ServiceError statusError(std::uint16_t status, const std::string& message, const std::optional<std::string>& code = std::nullopt) noexcept;
+
+/// The same with a service's own error code, a generated enum (its toStringStd names it).
+template<typename Code>
+ServiceError statusError(std::uint16_t status, Code code, const std::string& message) noexcept;
+
 /// The HTTP status an error of this type answers: 400, 404, 409, 503, 502, 500.
 std::uint16_t errorStatus(ServiceErrorType type) noexcept;
 
@@ -53,3 +62,5 @@ std::uint16_t errorStatus(ServiceErrorType type) noexcept;
 std::string errorText(const ServiceError& failure) noexcept;
 
 } // namespace boxpp
+
+#include <boxpp/service/ServiceErrors.tpp>
