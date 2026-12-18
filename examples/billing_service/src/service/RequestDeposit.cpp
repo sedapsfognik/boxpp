@@ -1,6 +1,6 @@
 #include "billing/events/Events.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
@@ -47,12 +47,12 @@ boxpp::ServiceResult<DepositStarted> BillingService::requestDeposit(const billin
 {
   // TODO(billing): review — changed from today: today any player may send is_bot and skip every limit (bug B7);
   // here only the admin endpoint reads it.
-  return answered(startDeposit(player, request, false), as400Or503);
+  return startDeposit(player, request, false);
 }
 
 boxpp::ServiceResult<DepositStarted> BillingService::requestDepositByStaff(const billing_api::PlayerId& player, const DepositRequest& request) noexcept
 {
-  return answered(startDeposit(player, request, request.isBot().value_or(false)), as400Or503);
+  return startDeposit(player, request, request.isBot().value_or(false));
 }
 
 boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_api::PlayerId& player, const DepositRequest& request, const bool isBot) noexcept
@@ -62,9 +62,9 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
   // DA:62-93, 318-321); here the request model refuses them first (boxpp's 400, without those codes).
   // TODO(billing): today an unknown player is a 500 ("player not found", DA:51-59); here account_service's 404
   // is a 400.
-  const auto profile = TRY(getPlayers().getProfile(player));
+  const auto profile = OR_404(getAccountService().getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");
 
-  const auto accountDepositLimits = TRY(getAccountDepositLimits(getPlayers(), player, request, isBot));
+  const auto accountDepositLimits = TRY(getAccountDepositLimits(getAccountService(), player, request, isBot));
 
   // TODO(billing): today's deposits don't check the provider's row at all: active, archived_at, the per-country and
   // per-player visibility the cashier applies (bug B4); kept, nothing is checked here either.
@@ -323,7 +323,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDepositReques
     });
 }
 
-boxpp::ServiceResult<std::optional<LimitCheckAnswer>> BillingService::getAccountDepositLimits(const billing::PlayerDirectory& players,
+boxpp::ServiceResult<std::optional<LimitCheckAnswer>> BillingService::getAccountDepositLimits(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                                               const billing_api::PlayerId& player,
                                                                                               const DepositRequest& request,
                                                                                               const bool isBot) noexcept
@@ -333,11 +333,13 @@ boxpp::ServiceResult<std::optional<LimitCheckAnswer>> BillingService::getAccount
     return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(std::nullopt);
   }
 
-  const auto answered = TRY(players.checkLimits({
-    .playerId     = player,
-    .funds        = request.funds(),
-    .isWithdrawal = false,
-  }));
+  const auto answered = TRY(accountService.checkLimits(
+    {
+      .playerId     = player,
+      .funds        = request.funds(),
+      .isWithdrawal = false,
+    },
+    {.playerId = player}));
 
   return boxpp::ServiceResult<std::optional<LimitCheckAnswer>>::of(answered);
 }

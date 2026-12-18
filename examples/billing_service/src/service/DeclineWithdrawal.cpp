@@ -22,7 +22,7 @@ boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const W
   const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
   const std::string comment                = request.comment() ? std::string(request.comment()->value()) : std::string();
 
-  const boxpp::ServiceResult<PaymentTransactionData> declined = getStorage().write<PaymentTransactionData>(
+  TRY(getStorage().write<PaymentTransactionData>(
     [this, &withdrawalRequestUuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       // TODO(billing): review — changed from today: the decline checked the transition before its
@@ -39,12 +39,7 @@ boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const W
       }
 
       return recordDecline(tx, getSettings(), latestRowLocked, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
-    });
-
-  if (!declined.ok())
-  {
-    return boxpp::ServiceResult<TerminalDecision>::ofError(as400Or503(*declined.error));
-  }
+    }));
 
   // TODO(account_service): today the decline e-mails the player (template WithdrawalDecline, data {uuid,
   // amount: the latest row's funds as text, comment}) from a detached thread after the answer; e-mails

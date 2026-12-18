@@ -18,7 +18,7 @@ boxpp::ServiceResult<TransactionView> BillingService::getTransaction(const boxpp
   const auto history = TRY(getStorage().getHistory(uuid));
 
   const boxpp::ServiceResult<TransactionView> transactionOf = getTransactionOf(uuid, history);
-  return transactionOf.ok() ? transactionOf : boxpp::ServiceResult<TransactionView>::ofError(as404Or503(*transactionOf.error));
+  return transactionOf;
 }
 
 boxpp::ServiceResult<TransactionView> BillingService::getTransactionOf(const boxpp::Uuid& uuid,

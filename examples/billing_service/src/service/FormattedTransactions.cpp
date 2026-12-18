@@ -25,32 +25,22 @@
 boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
   const std::uint32_t transactionsReportLimit = getSettings().transactionsReportLimit();
-  if (const std::optional<boxpp::ServiceError> reportLimitRefusal = getReportLimitRefusal(search, transactionsReportLimit))
-  {
-    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*reportLimitRefusal));
-  }
+  TRY(getReportLimitRefusal(search, transactionsReportLimit));
 
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
 
   const std::chrono::system_clock::time_point defaultFrom =
     now - std::chrono::seconds(static_cast<std::int64_t>(getSettings().defaultRequestTransactionsPeriodInDays()) * 86400);
 
-  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from = billing::transactions::getBound(search.from(), false, defaultFrom);
-  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = billing::transactions::getBound(search.to(), true, now);
-  if (!from.ok() || !to.ok())
-  {
-    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(from.ok() ? *to.error : *from.error));
-  }
+  const auto fromBound = TRY(billing::transactions::getBound(search.from(), false, defaultFrom));
+  const auto toBound   = TRY(billing::transactions::getBound(search.to(), true, now));
 
-  if (const std::optional<boxpp::ServiceError> refused = billing::transactions::getTimeRangeRefusal(*from.value, *to.value))
-  {
-    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*refused));
-  }
+  TRY(billing::transactions::getTimeRangeRefusal(fromBound, toBound));
 
   logDroppedStatuses(search);
   const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));
 
-  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(allPlayerRows, search, *from.value, *to.value, transactionsReportLimit));
+  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(allPlayerRows, search, fromBound, toBound, transactionsReportLimit));
 }
 
 std::optional<boxpp::ServiceError> BillingService::getReportLimitRefusal(const TransactionSearch& search, const std::uint32_t limitMax) noexcept

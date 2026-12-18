@@ -97,7 +97,7 @@ Every example below is in the code as written.
 ### A read whose empty answer is a normal answer: `TRY`
 
 A player with no transactions gets an empty page, not an error
-(`examples/billing_service/src/service/Transactions.cpp:39`):
+(`examples/billing_service/src/service/Transactions.cpp:31`):
 
 ```cpp
 const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));
@@ -117,7 +117,7 @@ const auto balances = TRY(getEngine().getBalances(ledger::OwnerType::Player, *ow
 ### A row that may be missing, and that is fine: `TRY` keeps the optional
 
 The deposit link may not exist yet. The code below decides what that means, so the optional travels on
-(`examples/billing_service/src/psps/fourbill/FourBillDepositWebhook.cpp:258`):
+(`examples/billing_service/src/psps/fourbill/FourBillDepositWebhook.cpp:224`):
 
 ```cpp
 const auto link = TRY(billing.getStorage().getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
@@ -170,7 +170,7 @@ can also be plain text, as the demo's `"NOTE_NOT_FOUND"` is.
 ### A row that must exist because we just wrote it, or another row points at it: `OR_500`
 
 After the provider approved the deposit, its latest row must be there. If it isn't, that's a bug, not the
-caller's mistake (`examples/billing_service/src/service/ApproveDepositByPrm.cpp:56`):
+caller's mistake (`examples/billing_service/src/service/ApproveDepositByPrm.cpp:49`):
 
 ```cpp
 const auto latestRow = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
@@ -220,7 +220,7 @@ const auto hintsOf =
 ### No value, or the wrong one: `OR_<status>` for the first, an `if` for the second
 
 A withdrawal names a saved payment method. It must exist, and it must be this player's
-(`examples/billing_service/src/service/RequestWithdrawal.cpp:192`):
+(`examples/billing_service/src/service/RequestWithdrawal.cpp:156`):
 
 ```cpp
 const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
@@ -238,7 +238,7 @@ The macro takes the "missing" half. The rest of the check stays the `if` it was,
 ### A write: `TRY(write);`
 
 A write gives no value. The line is a statement
-(`examples/billing_service/src/service/RequestDeposit.cpp:313`):
+(`examples/billing_service/src/service/RequestDeposit.cpp:299`):
 
 ```cpp
 TRY(tx.lockPlayerDeposits(player));
@@ -254,7 +254,7 @@ const auto stored = TRY(tx.appendRow(row));
 ### A check whose value is not used: `OR_<status>(…);`
 
 The withdrawal only needs the provider to have currencies. Nothing below reads them, so the line declares
-nothing (`examples/billing_service/src/psps/interkassa/InterkassaIntegration.cpp:446`):
+nothing (`examples/billing_service/src/psps/interkassa/InterkassaIntegration.cpp:430`):
 
 ```cpp
 OR_500(getPspCurrencies(tx), billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies");
@@ -270,23 +270,21 @@ error. A macro's `return` is that error, so any failed line undoes everything th
 (`examples/billing_service/src/service/UpdatePsp.cpp:17`):
 
 ```cpp
-return answered(getStorage().write<PspRef>(
-                  [&update](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
-                  {
-                    const auto psp = TRY(tx.getPsp(update.id()));
+return getStorage().write<PspRef>(
+  [&update](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
+  {
+    const auto psp = TRY(tx.getPsp(update.id()));
 
-                    const auto hintsOf = TRY(tx.getHintsOf(update.id()));
+    const auto hintsOf = TRY(tx.getHintsOf(update.id()));
 
-                    if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(psp, hintsOf))
-                    {
-                      return boxpp::ServiceResult<PspRef>::ofError(*refused);
-                    }
+    TRY(updatePspRefusal(psp, hintsOf));
 
-                    TRY(tx.updatePsp(update));
+    TRY(tx.updatePsp(update));
 
-                    return boxpp::ServiceResult<PspRef>::of(getPspRef(update.id()));
-                  }),
-                as400Or503);
+    // TODO(billing): review — changed from today: today the answer is the new row's new id (bug
+    // B12); here the id stays the provider's.
+    return boxpp::ServiceResult<PspRef>::of(getPspRef(update.id()));
+  });
 ```
 
 The lambda states its return type (`-> boxpp::ServiceResult<PspRef>`). It must: the macro returns a
@@ -352,20 +350,10 @@ TRY(billing::events::balanceUpdated(tx, settings, event));
 ```
 
 `TRY` is right only when the failure goes on **as it is**. A check that changes it on the way stays an
-`if`, because the change is a decision:
-
-```cpp
-// as400Or503 folds the error to the statuses this endpoint declares: not a TRY
-// (examples/billing_service/src/service/RequestWithdrawal.cpp:72)
-const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
-if (!profile.ok())
-{
-  return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*profile.error));
-}
-```
-
-The same goes for `rolledBack(…)`, `readFailure(…)`, `conversionFailed(…)`, `preparationFailed(…)`,
-`Settled::ofError(…)` or a new message around the callee's.
+`if`, because the change is a decision: `rolledBack(…)`, `readFailure(…)`, `conversionFailed(…)`,
+`preparationFailed(…)`, `Settled::ofError(…)` or a new message around the callee's. (Billing's old
+`as400Or503` and the other folds, which turned every failure into the few statuses an endpoint declared, are
+gone: the spec declares every status service-wide and each failure answers its own.)
 
 ### A call to another of our services: `TRY` and `OR_<status>` read it like storage
 
@@ -382,14 +370,21 @@ const auto note       = OR_404(demoAdmin_.getNoteLookup({.publicId = publicId}),
 - The demo answered 4xx (a wrong key, a path it doesn't have): 500.
 - `null`: `TRY` gives an empty optional, `OR_404` answers 404 with its message.
 
-account_service's player profile is `json::optional<BillingPlayerProfile>` (billing's
-`clients/AccountServiceApi.yaml`) and will read like the second line once billing's folds go (below);
-today `PlayerDirectory.cpp` still checks it by hand.
+Billing reads the ledger and account_service this way, straight through their generated clients, with
+no wrapper between (`examples/billing_service/src/service/RequestWithdrawal.cpp:62`):
 
-**Mind billing's folds.** `as400Or503` turns a `BadGateway` into 400, the status today's API gives a
-provider's refusal. A call whose failure answers 503 today and reaches a fold (the ledger's balances,
-account_service's profile and limits: `LedgerPort`, `PlayerDirectory`) would answer 400 through `TRY`.
-Those stay `if`s until the folds go and each endpoint declares 502 itself.
+```cpp
+const auto playerBalances                 = TRY(getLedgerPublic().getPlayerBalances({.playerId = player}));
+const billing_api::Cents availableBalance = billing::money::getAvailableBalance(playerBalances, moneyConfig);
+
+const auto profile = OR_404(getAccountService().getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");
+```
+
+- The ledger or account_service failing: 502. Either refusing the call: 500.
+- account_service's profile is `json::optional<BillingPlayerProfile>` (`clients/AccountServiceApi.yaml`):
+  `null`, no such player, answers 404.
+- Picking the available balance out of the ledger's accounts is a pure function
+  (`logic/money/AvailableBalance`), so the line before it stays one `TRY`.
 
 ## What the client gets
 
@@ -420,7 +415,7 @@ Leave the code as it is when:
 - **The function returns something else.** The macros return into a `ServiceResult<T>` or a
   `std::optional<ServiceError>`. A provider webhook's `Settled`, a `bool`, a text, a ledger receipt or a
   bare `boxpp::ServiceError` (billing's `conversionFailed` helpers) can't take a `boxpp::Failure`.
-- **The failure changes on the way:** `as400Or503(*x.error)`, `rolledBack(…)`, a new message. That is a
+- **The failure changes on the way:** `rolledBack(…)`, a new message. That is a
   decision about the status, and it stays an `if` (above).
 - **The line only logs** and carries on (a poller that skips one payment).
 

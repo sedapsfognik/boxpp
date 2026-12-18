@@ -30,7 +30,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
 
   // TODO(billing): review — changed from today: today a process-wide mutex serialised approvals of one replica only
   // (DA:1936, bugs B9, B34); here the payment's rows are locked (getLatestRowLocked) for the whole approval.
-  const boxpp::ServiceResult<PspAnswer> approved = getStorage().write<PspAnswer>(
+  TRY(getStorage().write<PspAnswer>(
     [this, &transactionUuid, &approvalComment](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
       const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));
@@ -51,11 +51,11 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
       TRY(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
 
       return boxpp::ServiceResult<PspAnswer>::of(answer);
-    });
+    }));
 
   // The credit's posting was delivered when the approval committed; what the ledger didn't take then, boxpp's
   // outbox retries (and logs).
-  return approved.ok() ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(as400Or503(*approved.error));
+  return boxpp::ServiceResult<void>::of();
 }
 
 std::string BillingService::getApprovalComment(const DepositApproveByPrm& approval) noexcept

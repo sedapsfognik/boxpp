@@ -7,22 +7,21 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
+
 // Today's POST /public/exchange_rate (getExchangeRate, GE:1328-1371): the rate between two different currencies
-// (to_amount = from_amount × rate). Every failure answers 400. TODO(billing): today's 400s carry
+// (to_amount = from_amount × rate). A refusal, and the exchange-rate API failing, answer 400. TODO(billing): today's 400s carry
 // CurrencyErrorCode::InvalidCurrencyType, an enum billing doesn't have; here they carry no code. An unknown
 // currency is the request model's 400.
 
 boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRate(const ExchangeRateQuery& query) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> exchangeRefusal = getExchangeRefusal(query))
-  {
-    return boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*exchangeRefusal));
-  }
+  TRY(getExchangeRefusal(query));
 
   const boxpp::ServiceResult<ExchangeRateAnswer> exchangeRateAnswer =
     getExchangeRateAnswer(query, getExchange().getRate(query.fromCurrency(), query.toCurrency()));
 
-  return exchangeRateAnswer.ok() ? exchangeRateAnswer : boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*exchangeRateAnswer.error));
+  return exchangeRateAnswer;
 }
 
 std::optional<boxpp::ServiceError> BillingService::getExchangeRefusal(const ExchangeRateQuery& query) noexcept

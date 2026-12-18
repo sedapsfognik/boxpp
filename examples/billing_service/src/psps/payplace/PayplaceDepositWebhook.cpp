@@ -440,7 +440,8 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
 
   // A paid invoice: whose money it is. TODO(account_service): today KYC is read from account_service's tables; here
   // through its API, inside the payment's transaction (the lock is held for the call).
-  const auto profile = TRY(billing.getPlayers().getProfile(previous.playerId()));
+  const auto profile = OR_404(billing.getAccountService().getBillingProfile({.playerId = previous.playerId()}),
+                              "player " + std::to_string(previous.playerId().value()) + " not found");
 
   const auto paidVerdict = TRY(getPaidVerdict(billing, tx, service, invoice, profile));
 

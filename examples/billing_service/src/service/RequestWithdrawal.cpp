@@ -4,6 +4,7 @@
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/money/AvailableBalance.hpp"
 #include "logic/withdrawals/StoredRequest.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"
@@ -19,7 +20,7 @@
 
 // Today's POST /public/withdrawal (V2, WithdrawalAPI.cpp:620-830): one withdrawal to the requisite the request
 // names (or the saved method's), after the limits; its hold goes to the ledger at least once with the request's
-// row. A refusal answers 400, a database or a service that failed 503.
+// row. A refusal answers 400, a database that failed 503, the ledger or account_service failing 502.
 
 boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
 {
@@ -32,27 +33,22 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
   const billing_api::PspId pspId = request.pspId();
   const std::int64_t amount      = request.funds().amount().value();
 
-  const boxpp::ServiceResult<std::optional<std::string>> methodRequisite = getMethodRequisite(getStorage(), player, request);
-  if (!methodRequisite.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*methodRequisite.error));
-  }
+  const auto methodRequisite = TRY(getMethodRequisite(getStorage(), player, request));
 
   const bool ibanPsp           = usesIbanRequisite(pspId);
-  const std::string cardNumber = !ibanPsp && *methodRequisite.value ? **methodRequisite.value : request.cardNumber().value_or(std::string());
-  const std::string iban = ibanPsp && *methodRequisite.value ? **methodRequisite.value : request.iban() ? std::string(request.iban()->value()) : std::string();
+  const std::string cardNumber = !ibanPsp && methodRequisite ? *methodRequisite : request.cardNumber().value_or(std::string());
+  const std::string iban       = ibanPsp && methodRequisite ? *methodRequisite : request.iban() ? std::string(request.iban()->value()) : std::string();
   if (pspId == billing_api::PspId::Internal && cardNumber.empty())
   {
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(
-      as400Or503(billing::badRequest(billing_api::WithdrawalErrorCode::WithdrawalInvalidCardNumber, "invalid \"card_number\" field")));
+      billing::badRequest(billing_api::WithdrawalErrorCode::WithdrawalInvalidCardNumber, "invalid \"card_number\" field"));
   }
 
   if (ibanPsp && iban.empty())
   {
     // TODO(billing): today's code for a missing IBAN is DepositErrorCode::InvalidCardNumber (15), which
     // collides with WithdrawalErrorCode 15 (bug B25); kept. Today: WithdrawalAPI.cpp:706-709.
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(
-      as400Or503(billing::badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid \"iban\" field")));
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(billing::badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid \"iban\" field"));
   }
 
   const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
@@ -63,62 +59,39 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
 
   // TODO(billing): review — changed from today: the balance is the ledger's available balance (today an
   // unlocked read of the balance table, dereferenced unchecked when the player had none, bug B22).
-  const boxpp::ServiceResult<billing_api::Cents> availableBalance = getLedger().getAvailableBalance(player, moneyConfig);
-  if (!availableBalance.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*availableBalance.error));
-  }
+  const auto playerBalances                 = TRY(getLedgerPublic().getPlayerBalances({.playerId = player}));
+  const billing_api::Cents availableBalance = billing::money::getAvailableBalance(playerBalances, moneyConfig);
 
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*profile.error));
-  }
+  const auto profile = OR_404(getAccountService().getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");
 
   const std::string externalId      = ibanPsp ? iban : cardNumber;
-  const std::int64_t availableCents = availableBalance.value->value();
+  const std::int64_t availableCents = availableBalance.value();
 
-  const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict = getStorage().read<WithdrawalLimitVerdict>(
+  const auto verdict = TRY(getStorage().read<WithdrawalLimitVerdict>(
     [this, &profile, availableCents, &moneyConfig, amount, pspId, &externalId](billing::BillingTx& tx)
     {
-      return checkWithdrawalLimits(getPlayers(), getSettings(), tx, *profile.value, availableCents, moneyConfig, amount, pspId, externalId);
-    });
+      return checkWithdrawalLimits(getAccountService(), getSettings(), tx, profile, availableCents, moneyConfig, amount, pspId, externalId);
+    }));
 
-  if (!verdict.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*verdict.error));
-  }
+  const auto withdrawalRequestToKeep = TRY(getWithdrawalRequestToKeep(request, cardNumber, iban));
 
-  const boxpp::ServiceResult<WithdrawalRequest> withdrawalRequestToKeep = getWithdrawalRequestToKeep(request, cardNumber, iban);
-  if (!withdrawalRequestToKeep.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*withdrawalRequestToKeep.error));
-  }
+  const std::string storedRequest = billing::withdrawals::getStoredRequestJson(withdrawalRequestToKeep);
 
-  const std::string storedRequest = billing::withdrawals::getStoredRequestJson(*withdrawalRequestToKeep.value);
-
-  const std::int64_t allowed = verdict.value->corrected().value();
+  const std::int64_t allowed = verdict.corrected().value();
   if (allowed < amount)
   {
     // No code is today's 0, which today's text names "Invalid" as every code its names lack.
-    const std::optional<billing_api::WithdrawalErrorCode> errorCode = verdict.value->errorCode();
+    const std::optional<billing_api::WithdrawalErrorCode> errorCode = verdict.errorCode();
     const std::string codeName                                      = errorCode ? billing_api::toStringStd(*errorCode) : std::string("Invalid");
 
     const std::string description =
       "request failed due to limit[" + codeName + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
 
-    const boxpp::ServiceResult<PaymentTransactionData> failed =
-      recordWithdrawalLimitFailure(getStorage(), getSettings(), player, moneyConfig, amount, pspId, std::nullopt, storedRequest, description);
-
-    if (!failed.ok())
-    {
-      return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*failed.error));
-    }
+    TRY(recordWithdrawalLimitFailure(getStorage(), getSettings(), player, moneyConfig, amount, pspId, std::nullopt, storedRequest, description));
 
     // TODO(boxpp): today's 400 also carries the failure row's `id` and `uuid` beside the error; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:767-771.
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(
-      as400Or503(errorCode ? billing::badRequest(*errorCode, description) : billing::badRequest(description)));
+    return boxpp::ServiceResult<WithdrawalStarted>::ofError(errorCode ? billing::badRequest(*errorCode, description) : billing::badRequest(description));
   }
 
   const boxpp::Uuid uuid = boxpp::generateUuid();
@@ -134,21 +107,13 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
 
   // TODO(billing): the request row names no payment method even when payment_method_id chose one; kept.
   // Today: WithdrawalAPI.cpp:779-783.
-  const boxpp::ServiceResult<PaymentTransactionData> requested =
-    recordWithdrawalRequest(getStorage(), getSettings(), uuid, player, moneyConfig, amount, pspId, std::nullopt, storedRequest, notice);
+  const auto requested =
+    TRY(recordWithdrawalRequest(getStorage(), getSettings(), uuid, player, moneyConfig, amount, pspId, std::nullopt, storedRequest, notice));
 
-  if (!requested.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*requested.error));
-  }
-
-  if (const std::optional<boxpp::ServiceError> refused = settleWithdrawalRequest(getStorage(), *requested.value, availableCents))
-  {
-    return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*refused));
-  }
+  TRY(settleWithdrawalRequest(getStorage(), requested, availableCents));
 
   return boxpp::ServiceResult<WithdrawalStarted>::of(billing::expectValid(WithdrawalStartedValidator::create({
-                                                                            .id   = requested.value->id(),
+                                                                            .id   = requested.id(),
                                                                             .uuid = uuid,
                                                                           }),
                                                                           "WithdrawalStarted"));

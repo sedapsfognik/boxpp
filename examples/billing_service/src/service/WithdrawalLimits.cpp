@@ -1,4 +1,4 @@
-#include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/withdrawals/GlobalWindowUsageValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
@@ -56,8 +56,10 @@ boxpp::ServiceResult<std::vector<PaymentTransactionData>> getRows(billing::Billi
 }
 
 // Today's Ludoman check through account_service (BalanceController.cpp:3142-3178).
-boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>>
-getLudomanVerdict(const billing::PlayerDirectory& players, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t delta) noexcept
+boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> getLudomanVerdict(const billing_api::AccountServiceApiPrivateClient& accountService,
+                                                                              const billing_api::PlayerId& player,
+                                                                              const MoneyConfig& moneyConfig,
+                                                                              std::int64_t delta) noexcept
 {
   const std::optional<billing_api::PositiveCents> amount = billing_api::PositiveCents::create(delta).value;
   if (!amount)
@@ -72,11 +74,13 @@ getLudomanVerdict(const billing::PlayerDirectory& players, const billing_api::Pl
                                   }),
                                   "Funds");
 
-  const auto answer = TRY(players.checkLimits({
-    .playerId     = player,
-    .funds        = funds,
-    .isWithdrawal = true,
-  }));
+  const auto answer = TRY(accountService.checkLimits(
+    {
+      .playerId     = player,
+      .funds        = funds,
+      .isWithdrawal = true,
+    },
+    {.playerId = player}));
 
   const billing_api::LimitCheckResult result = answer.result();
   if (result == billing_api::LimitCheckResult::Updated)
@@ -293,7 +297,7 @@ std::optional<GlobalWindowUsage> getUsage(billing_api::GlobalLimitWindow window,
 
 } // namespace billing::withdrawals
 
-boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimits(const billing::PlayerDirectory& players,
+boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimits(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                                    const BillingSettings& settings,
                                                                                    billing::BillingTx& tx,
                                                                                    const BillingPlayerProfile& profile,
@@ -304,7 +308,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
                                                                                    const std::string& externalId) noexcept
 {
   const billing_api::PlayerId& playerId = profile.playerId();
-  const auto ludoman                    = TRY(billing::withdrawals::getLudomanVerdict(players, playerId, moneyConfig, delta));
+  const auto ludoman                    = TRY(billing::withdrawals::getLudomanVerdict(accountService, playerId, moneyConfig, delta));
 
   if (ludoman)
   {

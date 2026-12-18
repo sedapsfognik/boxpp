@@ -20,26 +20,17 @@
 
 boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
-  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from = billing::transactions::getBound(search.from(), false, std::nullopt);
+  const auto fromBound = TRY(billing::transactions::getBound(search.from(), false, std::nullopt));
+  const auto toBound   = TRY(billing::transactions::getBound(search.to(), true, std::nullopt));
 
-  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to = billing::transactions::getBound(search.to(), true, std::nullopt);
-  if (!from.ok() || !to.ok())
-  {
-    return boxpp::ServiceResult<TransactionPage>::ofError(as400Or503(from.ok() ? *to.error : *from.error));
-  }
-
-  if (const std::optional<boxpp::ServiceError> refused = billing::transactions::getTimeRangeRefusal(*from.value, *to.value))
-  {
-    return boxpp::ServiceResult<TransactionPage>::ofError(as400Or503(*refused));
-  }
+  TRY(billing::transactions::getTimeRangeRefusal(fromBound, toBound));
 
   logDroppedStatuses(search);
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
   const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));
 
-  return boxpp::ServiceResult<TransactionPage>::of(
-    getTransactionPage(allPlayerRows, search, *from.value, *to.value, getSettings().transactionsHistoryMaxCount()));
+  return boxpp::ServiceResult<TransactionPage>::of(getTransactionPage(allPlayerRows, search, fromBound, toBound, getSettings().transactionsHistoryMaxCount()));
 }
 
 TransactionPage BillingService::getTransactionPage(const std::vector<PaymentTransactionData>& rows,

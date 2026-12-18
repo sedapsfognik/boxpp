@@ -13,32 +13,31 @@
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
-// Today's POST /private/psps_info (TPP:613-654, BS:329-362). Every failure answers 503.
+// Today's POST /private/psps_info (TPP:613-654, BS:329-362). A database that failed answers 503.
 
 boxpp::ServiceResult<PspsInfo> BillingService::getPspsInfo() noexcept
 {
-  return answered(getStorage().read<PspsInfo>(
-                    [](billing::BillingTx& tx) -> boxpp::ServiceResult<PspsInfo>
-                    {
-                      const auto psps = TRY(tx.getPsps());
+  return getStorage().read<PspsInfo>(
+    [](billing::BillingTx& tx) -> boxpp::ServiceResult<PspsInfo>
+    {
+      const auto psps = TRY(tx.getPsps());
 
-                      // The hints of every provider the exposure rule applies to: only those are shown.
-                      std::map<billing_api::PspId, std::vector<PspHintsData>> hintsByPsp;
-                      for (const PspData& psp : psps)
-                      {
-                        if (!psp.exposureRuleApplies())
-                        {
-                          continue;
-                        }
+      // The hints of every provider the exposure rule applies to: only those are shown.
+      std::map<billing_api::PspId, std::vector<PspHintsData>> hintsByPsp;
+      for (const PspData& psp : psps)
+      {
+        if (!psp.exposureRuleApplies())
+        {
+          continue;
+        }
 
-                        const auto hintsOf = TRY(tx.getHintsOf(psp.id()));
+        const auto hintsOf = TRY(tx.getHintsOf(psp.id()));
 
-                        hintsByPsp.insert_or_assign(psp.id(), hintsOf);
-                      }
+        hintsByPsp.insert_or_assign(psp.id(), hintsOf);
+      }
 
-                      return boxpp::ServiceResult<PspsInfo>::of(getPspsInfoOf(psps, hintsByPsp));
-                    }),
-                  as503);
+      return boxpp::ServiceResult<PspsInfo>::of(getPspsInfoOf(psps, hintsByPsp));
+    });
 }
 
 PspsInfo BillingService::getPspsInfoOf(const std::vector<PspData>& catalog, const std::map<billing_api::PspId, std::vector<PspHintsData>>& hintsByPsp) noexcept

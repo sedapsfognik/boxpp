@@ -11,8 +11,8 @@ boxpp::ServiceResult<void> BillingService::depositWebhook(const billing_api::Psp
   billing::PspIntegration* const integration = getIntegration(psp);
   if (integration == nullptr)
   {
-    return boxpp::ServiceResult<void>::ofError(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
+    return boxpp::ServiceResult<void>::ofError(billing::internal("no integration for " + billing_api::toStringStd(psp)));
   }
 
-  return answered(integration->receiveDepositWebhook(request), as400Or503);
+  return integration->receiveDepositWebhook(request);
 }

@@ -43,7 +43,7 @@ written as if 1 and 2 were merged; it doesn't compile without them.
 
 ## 5. accountService (TODO(account_service) in the code)
 
-- Its limit check (`PlayerDirectory::checkLimits`) must log the player out on a Ludoman
+- Its limit check (`checkLimits` of its API, `clients/AccountServiceApi.yaml`) must log the player out on a Ludoman
   hit or a failed Ludoman check, as today's (BalanceController.cpp:3149-3170), the read-only hints included.
 - The decline e-mail (template `WithdrawalDecline`, `{uuid, amount, comment}`) is account_service's: send it on
   billing's `PaymentTransactionRecorded` event of a `WithdrawalDeclinedByPrm` row (the comment is the row's

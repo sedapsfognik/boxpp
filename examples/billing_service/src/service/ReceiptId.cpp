@@ -21,7 +21,7 @@ boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptId(const boxpp::Uuid&
   const auto history = TRY(getStorage().getHistory(uuid));
 
   const boxpp::ServiceResult<ReceiptRef> receiptRef = getReceiptRef(history);
-  return receiptRef.ok() ? receiptRef : boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(*receiptRef.error));
+  return receiptRef;
 }
 
 boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptRef(const std::vector<PaymentTransactionData>& history) noexcept
