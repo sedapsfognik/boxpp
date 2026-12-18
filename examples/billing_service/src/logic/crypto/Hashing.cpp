@@ -31,7 +31,7 @@ std::string hexOf(const Digest& bytes) noexcept
   return text;
 }
 
-std::string textOf(const Digest& bytes) noexcept
+std::string getTextOf(const Digest& bytes) noexcept
 {
   return std::string(bytes.begin(), bytes.end());
 }
@@ -78,7 +78,7 @@ std::optional<std::string> hexOrNothing(const std::optional<Digest>& bytes) noex
 
 std::optional<std::string> base64OrNothing(const std::optional<Digest>& bytes) noexcept
 {
-  return bytes ? std::optional<std::string>{base64Encode(textOf(*bytes))} : std::nullopt;
+  return bytes ? std::optional<std::string>{base64Encode(getTextOf(*bytes))} : std::nullopt;
 }
 
 } // namespace

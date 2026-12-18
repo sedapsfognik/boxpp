@@ -26,7 +26,7 @@ class PayplayIntegration : public billing::PspIntegration
 public:
   explicit PayplayIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's PayplayPp::requestDeposit (PayplayPp.cpp:78-252).
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;

@@ -11,7 +11,7 @@ namespace boxpp
 {
 
 /// A RabbitMQ connection's publishes, at least once (docs/proposals/OUTBOX.md): what
-/// `tx.atLeastOnce(eventsRmq())` returns. publish() takes what RmqClient::publish takes and writes the
+/// `tx.atLeastOnce(getEventsRmq())` returns. publish() takes what RmqClient::publish takes and writes the
 /// message in the transaction instead of sending it; boxpp publishes it after the commit
 /// (RmqOutboxSender) and again until RabbitMQ takes it.
 class RmqAtLeastOnce

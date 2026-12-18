@@ -23,7 +23,7 @@ constexpr std::string_view unhandledStatusText = "Failed to determine payment st
 
 } // namespace
 
-std::optional<billing_api::FourBillStatus> statusOf(std::int64_t code) noexcept
+std::optional<billing_api::FourBillStatus> getStatusOf(std::int64_t code) noexcept
 {
   if (code < 0 || code > std::numeric_limits<std::uint8_t>::max())
   {
@@ -33,16 +33,16 @@ std::optional<billing_api::FourBillStatus> statusOf(std::int64_t code) noexcept
   return boxpp::fromInt<billing_api::FourBillStatus>(static_cast<std::uint8_t>(code));
 }
 
-boxpp::ServiceResult<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept
+boxpp::ServiceResult<billing_api::TransactionType> getDepositRowType(std::int64_t code) noexcept
 {
-  const std::optional<billing_api::FourBillStatus> status = statusOf(code);
-  if (!status)
+  const std::optional<billing_api::FourBillStatus> statusOf = getStatusOf(code);
+  if (!statusOf)
   {
     return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(invalidStatusText)));
   }
 
-  switch (*status)
+  switch (*statusOf)
   {
     case billing_api::FourBillStatus::Success:
       return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
@@ -65,16 +65,16 @@ boxpp::ServiceResult<billing_api::TransactionType> depositRowType(std::int64_t c
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, std::string(unhandledStatusText)));
 }
 
-boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept
+boxpp::ServiceResult<billing_api::TransactionType> getWithdrawalRowType(std::int64_t code) noexcept
 {
-  const std::optional<billing_api::FourBillStatus> status = statusOf(code);
-  if (!status)
+  const std::optional<billing_api::FourBillStatus> statusOf = getStatusOf(code);
+  if (!statusOf)
   {
     return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus, std::string(invalidStatusText)));
   }
 
-  switch (*status)
+  switch (*statusOf)
   {
     case billing_api::FourBillStatus::Success:
       return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider);

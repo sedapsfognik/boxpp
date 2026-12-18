@@ -9,7 +9,7 @@
 namespace billing::psps::interkassa
 {
 
-std::map<std::string, std::string> decodedBodyForm(std::string_view body) noexcept
+std::map<std::string, std::string> getDecodedBodyForm(std::string_view body) noexcept
 {
   const std::string decoded = billing::percentDecode(body, false);
   const std::string_view query(decoded);

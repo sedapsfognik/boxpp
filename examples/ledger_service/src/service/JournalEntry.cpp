@@ -24,7 +24,7 @@ namespace
 
 // The transfers of a stored journal entry, their accounts named by what they are. Every account
 // of the transfers is in `accounts`.
-std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, const std::map<ledger::AccountId, Account>& accounts) noexcept
+std::vector<TransferLine> transferLines(const JournalEntryData& getJournalEntry, const std::map<ledger::AccountId, Account>& accounts) noexcept
 {
   std::vector<TransferLine> lines;
   for (const TransferData& transfer : journalEntry.transfers())
@@ -72,7 +72,7 @@ std::optional<std::string> addPostingLines(const JournalEntryData& stored,
 // The API's journal entry from the stored one, its transfers and postings naming accounts by what
 // they are. The stored journal entry is a valid model, so its fields already have the API's types.
 JournalEntry
-journalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::AccountId, Account>& accounts, const std::vector<PostingLine>& postings) noexcept
+getJournalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::AccountId, Account>& accounts, const std::vector<PostingLine>& postings) noexcept
 {
   return ledger::expectValid(JournalEntryValidator::create({
                                .operation_id              = stored.operation_id(),
@@ -92,14 +92,14 @@ journalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::Accoun
 
 } // namespace
 
-boxpp::ServiceResult<JournalEntry> LedgerService::journalEntry(const ledger_api::JournalEntryId& id) noexcept
+boxpp::ServiceResult<JournalEntry> LedgerService::getJournalEntry(const ledger_api::JournalEntryId& id) noexcept
 {
-  const std::string named                                          = "journal entry " + id.toString();
-  const boxpp::StorageResult<std::optional<JournalEntryData>> read = engine().journalEntry(id);
-  const std::optional<JournalEntryData>* const found               = boxpp::valueOf(read);
+  const std::string named                                                  = "journal entry " + id.toString();
+  const boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry = getEngine().getJournalEntry(id);
+  const std::optional<JournalEntryData>* const found                       = boxpp::valueOf(journalEntry);
   if (!found)
   {
-    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(storageErrorText(boxpp::errorOf(read))));
+    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(getStorageErrorText(boxpp::errorOf(journalEntry))));
   }
 
   if (!*found)
@@ -109,9 +109,9 @@ boxpp::ServiceResult<JournalEntry> LedgerService::journalEntry(const ledger_api:
 
   const JournalEntryData& stored = **found;
   std::map<ledger::AccountId, Account> accounts;
-  if (const std::optional<std::string> unavailable = readTransferAccounts(stored, named, accounts))
+  if (const std::optional<std::string> readTransferAccounts = getReadTransferAccounts(stored, named, accounts))
   {
-    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(*unavailable));
+    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(*readTransferAccounts));
   }
 
   std::vector<PostingLine> postings;
@@ -120,11 +120,11 @@ boxpp::ServiceResult<JournalEntry> LedgerService::journalEntry(const ledger_api:
     return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(logCorrupt(*corrupt)));
   }
 
-  return boxpp::ServiceResult<JournalEntry>::of(journalEntryAnswer(stored, accounts, postings));
+  return boxpp::ServiceResult<JournalEntry>::of(getJournalEntryAnswer(stored, accounts, postings));
 }
 
 std::optional<std::string>
-LedgerService::readTransferAccounts(const JournalEntryData& stored, const std::string& named, std::map<ledger::AccountId, Account>& accounts) noexcept
+LedgerService::getReadTransferAccounts(const JournalEntryData& stored, const std::string& named, std::map<ledger::AccountId, Account>& accounts) noexcept
 {
   for (const TransferData& transfer : stored.transfers())
   {
@@ -135,11 +135,11 @@ LedgerService::readTransferAccounts(const JournalEntryData& stored, const std::s
         continue;
       }
 
-      const boxpp::StorageResult<std::optional<AccountData>> read = storedAccount(accountId);
-      const std::optional<AccountData>* const account             = boxpp::valueOf(read);
+      const boxpp::StorageResult<std::optional<AccountData>> storedAccount = getStoredAccount(accountId);
+      const std::optional<AccountData>* const account                      = boxpp::valueOf(storedAccount);
       if (!account)
       {
-        return storageErrorText(boxpp::errorOf(read));
+        return getStorageErrorText(boxpp::errorOf(storedAccount));
       }
 
       if (!*account)

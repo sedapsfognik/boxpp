@@ -19,7 +19,7 @@ namespace
 
 /// The uuid of the request's path, read as boxpp read it before the handler took only the request:
 /// TransactionPath from the path matched against `pathPattern`, its failure the same 400 text.
-boxpp::ServiceResult<boxpp::Uuid> transactionUuidOf(const boxpp::HttpRequest& request, const std::string& pathPattern) noexcept
+boxpp::ServiceResult<boxpp::Uuid> getTransactionUuid(const boxpp::HttpRequest& request, const std::string& pathPattern) noexcept
 {
   boxpp::UrlParamsReader reader(pathPattern, request.path(), request.queryString());
   const boxpp::CreateResult<TransactionPath> path = TransactionPathValidator::read(reader);
@@ -39,7 +39,7 @@ FourBillIntegration::FourBillIntegration(BillingService& billing) noexcept : bil
 
 std::optional<boxpp::ServiceError> FourBillIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/deposit_webhook/{transaction_uuid}");
+  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = getTransactionUuid(request, "/fourbill/deposit_webhook/{transaction_uuid}");
   if (!transactionUuid.ok())
   {
     return transactionUuid.error;
@@ -50,7 +50,7 @@ std::optional<boxpp::ServiceError> FourBillIntegration::depositWebhook(const box
 
 std::optional<boxpp::ServiceError> FourBillIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
+  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = getTransactionUuid(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
   if (!transactionUuid.ok())
   {
     return transactionUuid.error;

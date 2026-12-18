@@ -13,7 +13,7 @@
 Every declared name must have an entry in the settings file (a list per kind,
 `{"name": "orders", …}`) and every entry must be declared; the service refuses
 to start otherwise. The generated service gets a typed accessor per name
-(`ordersPostgres()`, `cacheRedis()`, `publicHttp()`, …).
+(`getOrdersPostgres()`, `getCacheRedis()`, `getPublicHttp()`, …).
 
 An endpoint names the resource it runs on in its key — `http/<server>/…`,
 `ws/<server>/…`, `tgbot/<bot>/…`, `rmq/<connection>/…` (and
@@ -97,8 +97,9 @@ def resolve(resources: Dict[str, List[str]], kind: str, value: Optional[str], fi
 
 
 def accessor_name(name: str, kind: str) -> str:
-    """'user_cache', 'redis' → 'userCacheRedis'."""
-    return camel(name) + KINDS[kind][1]
+    """'user_cache', 'redis' → 'getUserCacheRedis': a getter, like every function that returns a thing."""
+    accessor = camel(name) + KINDS[kind][1]
+    return "get" + accessor[0].upper() + accessor[1:]
 
 
 def sql_databases(spec_path) -> List[Tuple[str, str]]:

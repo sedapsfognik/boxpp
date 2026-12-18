@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service)
 {
-  return Result::of(service.pspsInfo());
+  return Result::of(service.getPspsInfo());
 }

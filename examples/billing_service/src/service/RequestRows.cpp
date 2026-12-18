@@ -17,7 +17,7 @@ namespace
 {
 
 // Why the ledger refused a closed request's hold: the closing row's response (withdrawals/RefusedHold).
-std::string refusalOf(const PaymentTransactionData& closed) noexcept
+std::string getRefusal(const PaymentTransactionData& closed) noexcept
 {
   return closed.psp_response() ? std::string(closed.psp_response()->value()) : std::string("refused by the ledger");
 }
@@ -32,15 +32,15 @@ boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uu
                                                            const std::string& storedRequest,
                                                            const std::optional<std::string>& response) noexcept
 {
-  const std::optional<billing_api::Cents> cents      = payments::cents(amount);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> cents      = payments::getCents(amount);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!cents || !zero)
   {
     return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("a withdrawal request's amount is not cents"));
   }
 
   // Request rows carry no fee or tax (today's TransactionParams leave them unset): the amount is gross.
-  return payments::newRow(NewPaymentTransactionData::Fields{
+  return payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                     = uuid,
     .player_id                = player,
     .type_id                  = type,
@@ -53,8 +53,8 @@ boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uu
     .psp_id                   = psp,
     .player_payment_method_id = method,
     .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = payments::payload(storedRequest),
-    .psp_response             = response ? std::optional<billing_api::PspPayload>(payments::payload(*response)) : std::nullopt,
+    .request_to_psp           = payments::getPayload(storedRequest),
+    .psp_response             = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt,
     .commentary               = std::nullopt,
   });
 }
@@ -149,8 +149,8 @@ BillingService::settleWithdrawalRequest(const billing::BillingStorage& storage, 
   // The hold was delivered right after the request's row committed (an at-least-once posting, written with
   // the row by recordRequest); a hold the ledger refused then has closed the request already, in the
   // refusal's transaction (BillingService::onRefused: withdrawals/RefusedHold).
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = storage.latestRow(requested.uuid());
-  const bool refused = latest.ok() && *latest.value && (*latest.value)->type_id() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRow = storage.getLatestRow(requested.uuid());
+  const bool refused = latestRow.ok() && *latestRow.value && (*latestRow.value)->type_id() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
   if (!refused)
   {
     // TODO(billing): review — changed from today: the balance check and the hold were synchronous; when
@@ -165,7 +165,7 @@ BillingService::settleWithdrawalRequest(const billing::BillingStorage& storage, 
   // Today: BalanceController.cpp:1114-1122.
   const std::string description = "not enough money of type " + billing_api::toStringStd(requested.money_type_id()) + ": " + std::to_string(available) +
                                   " to prepare withdraw: " + std::to_string(requested.amount().value()) +
-                                  " for player: " + std::to_string(requested.player_id().value()) + " (" + billing::withdrawals::refusalOf(**latest.value) +
+                                  " for player: " + std::to_string(requested.player_id().value()) + " (" + billing::withdrawals::getRefusal(**latestRow.value) +
                                   ")";
 
   return billing::internal("BalanceController::withdrawalRequestByPlayer -> " + description);

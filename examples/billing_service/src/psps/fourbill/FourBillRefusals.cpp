@@ -13,7 +13,7 @@ bool isRefusal(const std::optional<FourBillError>& error) noexcept
   return !error->code() || *error->code() != 0;
 }
 
-std::string refusalText(std::int32_t statusCode, const std::string& reason, const std::string& body) noexcept
+std::string getRefusalText(std::int32_t statusCode, const std::string& reason, const std::string& body) noexcept
 {
   return "response code: '" + std::to_string(statusCode) + "', reason: '" + reason + "', response body: '" + body + "'";
 }

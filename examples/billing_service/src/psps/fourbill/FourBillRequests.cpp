@@ -16,7 +16,7 @@ namespace billing::psps::fourbill
 namespace
 {
 
-std::optional<std::string> givenOrNone(const std::string& text) noexcept
+std::optional<std::string> getGivenOrNone(const std::string& text) noexcept
 {
   return text.empty() ? std::optional<std::string>() : std::optional<std::string>(text);
 }
@@ -35,7 +35,7 @@ std::string withUuid(std::string_view urlFormat, std::string_view transactionUui
   return std::string(boxpp::slice(urlFormat, 0, at)) + std::string(transactionUuid) + std::string(boxpp::slice(urlFormat, at + placeholder.size()));
 }
 
-std::string localeFor(const std::optional<billing_api::LanguageCode>& language, const std::vector<billing_api::LanguageCode>& available) noexcept
+std::string getLocaleFor(const std::optional<billing_api::LanguageCode>& language, const std::vector<billing_api::LanguageCode>& available) noexcept
 {
   if (language && std::find(available.begin(), available.end(), *language) != available.end())
   {
@@ -45,7 +45,7 @@ std::string localeFor(const std::optional<billing_api::LanguageCode>& language, 
   return "en";
 }
 
-std::optional<FourBillPayeeName> payeeName(std::string_view cardHolderName) noexcept
+std::optional<FourBillPayeeName> getPayeeName(std::string_view cardHolderName) noexcept
 {
   const std::uint64_t space = cardHolderName.find(' ');
   if (space == std::string_view::npos)
@@ -60,15 +60,15 @@ std::optional<FourBillPayeeName> payeeName(std::string_view cardHolderName) noex
                      "FourBillPayeeName");
 }
 
-boxpp::ServiceResult<FourBillPayoutFields> payoutFields(const std::string& pix,
-                                                        const std::string& documentId,
-                                                        const std::string& email,
-                                                        const std::string& phone,
-                                                        const std::string& cbuCvu,
-                                                        const std::string& cardHolderName) noexcept
+boxpp::ServiceResult<FourBillPayoutFields> getPayoutFields(const std::string& pix,
+                                                           const std::string& documentId,
+                                                           const std::string& email,
+                                                           const std::string& phone,
+                                                           const std::string& cbuCvu,
+                                                           const std::string& cardHolderName) noexcept
 {
   const bool isPix                            = !pix.empty();
-  const std::optional<FourBillPayeeName> name = cardHolderName.empty() ? std::optional<FourBillPayeeName>() : payeeName(cardHolderName);
+  const std::optional<FourBillPayeeName> name = cardHolderName.empty() ? std::optional<FourBillPayeeName>() : getPayeeName(cardHolderName);
   if (!cardHolderName.empty() && !name)
   {
     return boxpp::ServiceResult<FourBillPayoutFields>::ofError(
@@ -77,12 +77,12 @@ boxpp::ServiceResult<FourBillPayoutFields> payoutFields(const std::string& pix,
 
   // Today's "TODO: make better": the e-mail only for a payout without a pix key.
   return boxpp::ServiceResult<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create({
-                                                                      .pix_key        = isPix ? givenOrNone(pix) : std::nullopt,
+                                                                      .pix_key        = isPix ? getGivenOrNone(pix) : std::nullopt,
                                                                       .tax_id         = isPix ? pix : documentId,
                                                                       .tax_id_country = isPix ? std::optional<std::string>("BRA") : std::nullopt,
-                                                                      .email          = isPix ? std::nullopt : givenOrNone(email),
-                                                                      .phone          = givenOrNone(phone),
-                                                                      .cbuCvu         = givenOrNone(cbuCvu),
+                                                                      .email          = isPix ? std::nullopt : getGivenOrNone(email),
+                                                                      .phone          = getGivenOrNone(phone),
+                                                                      .cbuCvu         = getGivenOrNone(cbuCvu),
                                                                       .first_name     = name ? std::optional<std::string>(name->first_name()) : std::nullopt,
                                                                       .last_name      = name ? std::optional<std::string>(name->last_name()) : std::nullopt,
                                                                     }),

@@ -20,10 +20,10 @@ src/triggers/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written a
   (`TODO(account_service)`, as the rest of the profile).
 - **Why**: today `GumBallPayPp::requestDeposit` reads them from account_service's tables (`player` left-joined with
   the active email and phone, `GumBallPayPp.cpp:134-162`; the country from `ip_track`/`country`,
-  `PlayerData.cpp:960-980`) and sends them in the sale form. `GumBallPayIntegration.cpp` (`saleForm`) reads
+  `PlayerData.cpp:960-980`) and sends them in the sale form. `GumBallPayIntegration.cpp` (`getSaleForm`) reads
   `profile.first_name()`, `second_name()`, `date_of_birth()`, `address1()`, `city()`, `zip()`, `phone()`,
   `registration_country_code()`; it doesn't compile without them. The e-mail is the profile's existing `email`.
-  Names are free to change; tell me (or edit `saleForm`) if they do.
+  Names are free to change; tell me (or edit `getSaleForm`) if they do.
 
 ## 2. Example settings (for the config's owner)
 
@@ -58,7 +58,7 @@ Today's `defaults.py:49-51` commits a GumBallPay control key and login (bug #21)
 ## 3. For whoever ports `POST /public/validate_card` (GumBallPay's card whitelisting)
 
 Not in this port. `GumBallPaySettings.whitelist_emails` is there for it, and
-`billing::providers::gumballpay::cardMaskOf` (`GumBallPayCards.hpp`) gives the mask the same way (16 digits only).
+`billing::providers::gumballpay::getCardMask` (`GumBallPayCards.hpp`) gives the mask the same way (16 digits only).
 
 ## 4. The GumBallPay poller, if it is ever turned on (for the owner)
 

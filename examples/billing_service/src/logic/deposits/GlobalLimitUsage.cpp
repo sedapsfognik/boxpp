@@ -22,7 +22,7 @@ bool inMoneyConfig(const PaymentTransactionData& row, const MoneyConfig& moneyCo
 
 } // namespace
 
-std::chrono::system_clock::duration windowLength(billing_api::GlobalLimitWindow window) noexcept
+std::chrono::system_clock::duration getWindowLength(billing_api::GlobalLimitWindow window) noexcept
 {
   switch (window)
   {
@@ -39,11 +39,12 @@ std::chrono::system_clock::duration windowLength(billing_api::GlobalLimitWindow 
   return std::chrono::days(0);
 }
 
-GlobalLimitUsageData
-globalLimitUsage(const std::vector<PaymentTransactionData>& depositRows, const MoneyConfig& moneyConfig, std::chrono::system_clock::time_point since) noexcept
+GlobalLimitUsageData getGlobalLimitUsage(const std::vector<PaymentTransactionData>& depositRows,
+                                         const MoneyConfig& moneyConfig,
+                                         std::chrono::system_clock::time_point since) noexcept
 {
-  const std::vector<billing_api::TransactionType> deposits = transactions::depositTypes();
-  const std::vector<billing_api::TransactionType> pending  = transactions::pendingDepositTypes();
+  const std::vector<billing_api::TransactionType> deposits = transactions::getDepositTypes();
+  const std::vector<billing_api::TransactionType> pending  = transactions::getPendingDepositTypes();
   std::int64_t approved                                    = 0;
   // The latest deposit row of each payment in the money config (BS:271-279: MAX(id) GROUP BY uuid).
   std::map<std::string, const PaymentTransactionData*> latest;
@@ -76,8 +77,8 @@ globalLimitUsage(const std::vector<PaymentTransactionData>& depositRows, const M
   }
 
   return expectValid(GlobalLimitUsageDataValidator::create({
-                       .approved = anyCents(approved),
-                       .pending  = anyCents(pendingTotal),
+                       .approved = getAnyCents(approved),
+                       .pending  = getAnyCents(pendingTotal),
                      }),
                      "GlobalLimitUsageData");
 }

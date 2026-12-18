@@ -11,24 +11,24 @@ LockedView::LockedView(const std::map<Account, AccountData>& states) noexcept : 
 {
 }
 
-Cents LockedView::balance(const Account& account) const noexcept
+Cents LockedView::getBalance(const Account& account) const noexcept
 {
-  const AccountData* const state = stateOf(account);
+  const AccountData* const state = getState(account);
   return state ? state->balance() : asCents(0);
 }
 
-AccountStatus LockedView::status(const Account& account) const noexcept
+AccountStatus LockedView::getStatus(const Account& account) const noexcept
 {
-  const AccountData* const state = stateOf(account);
+  const AccountData* const state = getState(account);
   return state ? state->status_id() : AccountStatus::Closed;
 }
 
-const std::optional<std::string>& LockedView::misuse() const noexcept
+const std::optional<std::string>& LockedView::getMisuse() const noexcept
 {
   return misuse_;
 }
 
-const AccountData* LockedView::stateOf(const Account& account) const noexcept
+const AccountData* LockedView::getState(const Account& account) const noexcept
 {
   const AccountData* const found = boxpp::valueAt(states_, account);
   if (!found && !misuse_)

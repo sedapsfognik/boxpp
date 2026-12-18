@@ -10,7 +10,7 @@ namespace ledger::operations
 namespace
 {
 
-std::uint32_t shardOfText(const std::string& text, const std::uint32_t shards) noexcept
+std::uint32_t getShardOfText(const std::string& text, const std::uint32_t shards) noexcept
 {
   if (shards <= 1)
   {
@@ -43,24 +43,24 @@ std::string lowerCaseUuid(const std::string& text) noexcept
 
 } // namespace
 
-std::uint32_t shardOf(const ExternalRefId& id, const std::uint32_t shards) noexcept
+std::uint32_t getShard(const ExternalRefId& id, const std::uint32_t shards) noexcept
 {
-  return shardOfText(id.value(), shards);
+  return getShardOfText(id.value(), shards);
 }
 
-std::uint32_t shardOf(const boxpp::Uuid& transactionId, const std::uint32_t shards) noexcept
+std::uint32_t getShard(const boxpp::Uuid& transactionId, const std::uint32_t shards) noexcept
 {
-  return shardOfText(lowerCaseUuid(transactionId.value()), shards);
+  return getShardOfText(lowerCaseUuid(transactionId.value()), shards);
 }
 
-std::uint32_t shardOf(const PlayerId& playerId, const std::uint32_t shards) noexcept
+std::uint32_t getShard(const PlayerId& playerId, const std::uint32_t shards) noexcept
 {
-  return shardOfText(playerId.toString(), shards);
+  return getShardOfText(playerId.toString(), shards);
 }
 
-std::uint32_t shardOf(const OwnerId& ownerId, const std::uint32_t shards) noexcept
+std::uint32_t getShard(const OwnerId& ownerId, const std::uint32_t shards) noexcept
 {
-  return shardOfText(ownerId.toString(), shards);
+  return getShardOfText(ownerId.toString(), shards);
 }
 
 } // namespace ledger::operations

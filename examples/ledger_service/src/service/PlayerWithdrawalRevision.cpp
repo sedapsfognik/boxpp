@@ -13,7 +13,7 @@
 // busy is Unavailable (the endpoints' 503), as is a stored row the API can't show (only a corrupt
 // database, or a bug, makes one: logged).
 
-boxpp::ServiceResult<WithdrawalRevision> LedgerService::playerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept
+boxpp::ServiceResult<WithdrawalRevision> LedgerService::getPlayerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept
 {
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
@@ -22,12 +22,12 @@ boxpp::ServiceResult<WithdrawalRevision> LedgerService::playerWithdrawalRevision
   }
 
   const boxpp::StorageResult<std::optional<ledger::JournalEntryId>> read =
-    engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
+    getEngine().getLatestJournalEntry(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
 
   const std::optional<ledger::JournalEntryId>* const revision = boxpp::valueOf(read);
   if (!revision)
   {
-    return boxpp::ServiceResult<WithdrawalRevision>::ofError(boxpp::unavailable(storageErrorText(boxpp::errorOf(read))));
+    return boxpp::ServiceResult<WithdrawalRevision>::ofError(boxpp::unavailable(getStorageErrorText(boxpp::errorOf(read))));
   }
 
   return boxpp::ServiceResult<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({

@@ -3,12 +3,12 @@
 namespace billing::psps::payplace
 {
 
-const PayplaceAccounts& accountsOf(const PayplaceSettings& settings, billing_api::PspId psp) noexcept
+const PayplaceAccounts& getAccounts(const PayplaceSettings& settings, billing_api::PspId psp) noexcept
 {
   return psp == billing_api::PspId::PayplaceIban ? settings.iban() : settings.card();
 }
 
-billing_api::PayplaceService payinServiceOf(billing_api::PspId psp, const std::optional<std::string>& platform) noexcept
+billing_api::PayplaceService getPayinService(billing_api::PspId psp, const std::optional<std::string>& platform) noexcept
 {
   if (psp == billing_api::PspId::PayplaceIban)
   {
@@ -23,7 +23,7 @@ billing_api::PayplaceService payinServiceOf(billing_api::PspId psp, const std::o
   return isApplePlatform(platform) ? billing_api::PayplaceService::ApplePayUahHpp : billing_api::PayplaceService::GooglePayUahHpp;
 }
 
-billing_api::PayplaceService payoutServiceOf(billing_api::PspId psp) noexcept
+billing_api::PayplaceService getPayoutService(billing_api::PspId psp) noexcept
 {
   return psp == billing_api::PspId::PayplaceIban ? billing_api::PayplaceService::MtbUahPayout : billing_api::PayplaceService::PaymentCardUah;
 }
@@ -38,7 +38,7 @@ bool isApplePlatform(const std::optional<std::string>& platform) noexcept
   return *platform == "ios" || *platform == "macos" || *platform == "osx" || *platform == "apple computer, inc.";
 }
 
-std::optional<billing_api::PspId> depositPspOf(const std::optional<billing_api::PayplaceService>& service) noexcept
+std::optional<billing_api::PspId> getDepositPsp(const std::optional<billing_api::PayplaceService>& service) noexcept
 {
   if (!service)
   {
@@ -63,7 +63,7 @@ std::optional<billing_api::PspId> depositPspOf(const std::optional<billing_api::
   return std::nullopt;
 }
 
-std::optional<billing_api::PspId> withdrawalPspOf(const std::optional<billing_api::PayplaceService>& service) noexcept
+std::optional<billing_api::PspId> getWithdrawalPsp(const std::optional<billing_api::PayplaceService>& service) noexcept
 {
   if (service == billing_api::PayplaceService::PaymentCardUah)
   {

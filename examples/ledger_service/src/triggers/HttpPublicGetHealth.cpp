@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(LedgerService, LedgerService& service)
 {
-  return Result::of(service.health());
+  return Result::of(service.getHealth());
 }

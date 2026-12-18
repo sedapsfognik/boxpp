@@ -18,6 +18,6 @@ namespace ledger::operations::casino
 
 // The legs of a posted casino entry (its transfers with the aggregator on one side). `accountOf`
 // gives the account of a stored account id (nullopt: unknown, the transfer is skipped).
-std::vector<RolledBack> legsOf(const JournalEntryData& entry, const std::function<std::optional<Account>(const AccountId&)>& accountOf) noexcept;
+std::vector<RolledBack> getLegs(const JournalEntryData& entry, const std::function<std::optional<Account>(const AccountId&)>& accountOf) noexcept;
 
 } // namespace ledger::operations::casino

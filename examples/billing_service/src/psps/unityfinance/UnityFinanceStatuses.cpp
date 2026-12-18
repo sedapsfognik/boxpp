@@ -15,7 +15,7 @@ namespace
 
 // boxpp's fromString also reads a value's own name ("Success"); today's spellings are the aliases only, so a
 // value counts only when its spelling is the text.
-std::optional<billing_api::UnityFinanceApplePlatform> applePlatformOf(std::string_view text) noexcept
+std::optional<billing_api::UnityFinanceApplePlatform> getApplePlatform(std::string_view text) noexcept
 {
   const std::optional<billing_api::UnityFinanceApplePlatform> platform = boxpp::fromString<billing_api::UnityFinanceApplePlatform>(text);
   return platform && billing_api::toStringStd(*platform) == text ? platform : std::nullopt;
@@ -23,22 +23,22 @@ std::optional<billing_api::UnityFinanceApplePlatform> applePlatformOf(std::strin
 
 } // namespace
 
-std::optional<billing_api::UnityFinanceInvoiceStatus> invoiceStatusOf(std::string_view text) noexcept
+std::optional<billing_api::UnityFinanceInvoiceStatus> getInvoiceStatus(std::string_view text) noexcept
 {
   const std::optional<billing_api::UnityFinanceInvoiceStatus> status = boxpp::fromString<billing_api::UnityFinanceInvoiceStatus>(text);
   return status && billing_api::toStringStd(*status) == text ? status : std::nullopt;
 }
 
-boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf(std::string_view status) noexcept
+boxpp::ServiceResult<billing_api::TransactionType> getDepositRowTypeOf(std::string_view status) noexcept
 {
-  const std::optional<billing_api::UnityFinanceInvoiceStatus> known = invoiceStatusOf(status);
-  if (!known)
+  const std::optional<billing_api::UnityFinanceInvoiceStatus> invoiceStatus = getInvoiceStatus(status);
+  if (!invoiceStatus)
   {
     return boxpp::ServiceResult<billing_api::TransactionType>::ofError(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status - payment status is invalid or empty."));
   }
 
-  switch (*known)
+  switch (*invoiceStatus)
   {
     case billing_api::UnityFinanceInvoiceStatus::OnReview:
       return boxpp::ServiceResult<billing_api::TransactionType>::of(billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider);
@@ -70,9 +70,9 @@ boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf(std::string_
     badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status. Received status: "));
 }
 
-billing_api::UnityFinancePaymentMethod paymentMethodOf(const std::optional<std::string>& platform) noexcept
+billing_api::UnityFinancePaymentMethod getPaymentMethodOf(const std::optional<std::string>& platform) noexcept
 {
-  return platform && applePlatformOf(*platform) ? billing_api::UnityFinancePaymentMethod::ApplePay : billing_api::UnityFinancePaymentMethod::GooglePay;
+  return platform && getApplePlatform(*platform) ? billing_api::UnityFinancePaymentMethod::ApplePay : billing_api::UnityFinancePaymentMethod::GooglePay;
 }
 
 } // namespace billing::psps::unityfinance

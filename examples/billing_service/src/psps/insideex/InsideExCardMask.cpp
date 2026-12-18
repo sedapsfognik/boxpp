@@ -7,7 +7,7 @@
 namespace billing::psps::insideex
 {
 
-std::string maskedPocketAddress(const std::string& pocketAddress) noexcept
+std::string getMaskedPocketAddress(const std::string& pocketAddress) noexcept
 {
   const std::uint64_t size = pocketAddress.size();
   if (size < 10)

@@ -21,64 +21,64 @@
 // its limit at most transactions_report_limit, the time bounds by default the last
 // default_request_transactions_period_in_days days. A refusal answers 400, a database that failed 503.
 
-boxpp::ServiceResult<TransactionReport> BillingService::formattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
+boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
-  const std::uint32_t limitMax = settings().transactions_report_limit();
-  if (const std::optional<boxpp::ServiceError> refused = reportLimitRefusal(search, limitMax))
+  const std::uint32_t limitMax = getSettings().transactions_report_limit();
+  if (const std::optional<boxpp::ServiceError> reportLimitRefusal = getReportLimitRefusal(search, limitMax))
   {
-    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*refused));
+    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*reportLimitRefusal));
   }
 
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
 
   const std::chrono::system_clock::time_point defaultFrom =
-    now - std::chrono::seconds(static_cast<std::int64_t>(settings().default_request_transactions_period_in_days()) * 86400);
+    now - std::chrono::seconds(static_cast<std::int64_t>(getSettings().default_request_transactions_period_in_days()) * 86400);
 
-  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from = billing::transactions::searchBound(search.from(), false, defaultFrom);
-  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = billing::transactions::searchBound(search.to(), true, now);
+  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from = billing::transactions::getBound(search.from(), false, defaultFrom);
+  const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = billing::transactions::getBound(search.to(), true, now);
   if (!from.ok() || !to.ok())
   {
     return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(from.ok() ? *to.error : *from.error));
   }
 
-  if (const std::optional<boxpp::ServiceError> refused = billing::transactions::timeRangeRefusal(*from.value, *to.value))
+  if (const std::optional<boxpp::ServiceError> refused = billing::transactions::getTimeRangeRefusal(*from.value, *to.value))
   {
     return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*refused));
   }
 
   logDroppedStatuses(search);
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = storage().allPlayerRows(player);
-  if (!rows.ok())
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> allPlayerRows = getStorage().getAllPlayerRows(player);
+  if (!allPlayerRows.ok())
   {
-    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(rows))));
+    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(allPlayerRows))));
   }
 
-  return boxpp::ServiceResult<TransactionReport>::of(transactionReportOf(*rows.value, search, *from.value, *to.value, limitMax));
+  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(*allPlayerRows.value, search, *from.value, *to.value, limitMax));
 }
 
-std::optional<boxpp::ServiceError> BillingService::reportLimitRefusal(const TransactionSearch& search, const std::uint32_t limitMax) noexcept
+std::optional<boxpp::ServiceError> BillingService::getReportLimitRefusal(const TransactionSearch& search, const std::uint32_t limitMax) noexcept
 {
   // TODO(billing): today RequestTransactionsErrorCode::MaximumTransactionLimitFailed, an enum billing doesn't have;
   // the 400 carries no code.
-  return billing::transactions::searchedLimit(search) > limitMax
+  return billing::transactions::getSearchedLimit(search) > limitMax
            ? std::optional<boxpp::ServiceError>(billing::badRequest("maximum transactions limit is: " + std::to_string(limitMax)))
            : std::nullopt;
 }
 
-TransactionReport BillingService::transactionReportOf(const std::vector<PaymentTransactionData>& rows,
-                                                      const TransactionSearch& search,
-                                                      const std::optional<std::chrono::system_clock::time_point>& from,
-                                                      const std::optional<std::chrono::system_clock::time_point>& to,
-                                                      const std::uint32_t limitMax) noexcept
+TransactionReport BillingService::getTransactionReport(const std::vector<PaymentTransactionData>& rows,
+                                                       const TransactionSearch& search,
+                                                       const std::optional<std::chrono::system_clock::time_point>& from,
+                                                       const std::optional<std::chrono::system_clock::time_point>& to,
+                                                       const std::uint32_t limitMax) noexcept
 {
   // TODO(billing): review — changed from today: today's formatter iterates the {data, meta} answer instead of its
   // data array and calls value() on an array, which throws: the formatted report always answers 500 (GE:495-528,
   // 913-916). Here it formats the page as that code means to.
   const std::vector<PaymentTransactionData> latest =
-    billing::transactions::latestOfPayments(rows, from, to, billing::transactions::searchedStatuses(search.statuses()));
+    billing::transactions::getLatestOfPayments(rows, from, to, billing::transactions::getSearchedStatuses(search.statuses()));
 
-  const std::vector<TransactionView> views = billing::transactions::pageOf(
-    latest, billing::transactions::searchedOffset(search), std::min<std::uint64_t>(billing::transactions::searchedLimit(search), limitMax));
+  const std::vector<TransactionView> views = billing::transactions::getPage(
+    latest, billing::transactions::getSearchedOffset(search), std::min<std::uint64_t>(billing::transactions::getSearchedLimit(search), limitMax));
 
-  return billing::expectValid(TransactionReportValidator::create({.report = billing::transactions::transactionsCsv(views)}), "TransactionReport");
+  return billing::expectValid(TransactionReportValidator::create({.report = billing::transactions::getTransactionsCsv(views)}), "TransactionReport");
 }

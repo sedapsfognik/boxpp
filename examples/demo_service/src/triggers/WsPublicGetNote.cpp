@@ -10,5 +10,5 @@
 
 BOXPP_WS(DemoService, DemoService& service, GetNote body)
 {
-  return Result::of(service.findNote(body->public_id()));
+  return Result::of(service.getNote(body->public_id()));
 }

@@ -36,7 +36,7 @@ public:
   Exchange(const BillingSettings& settings, const billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept;
 
   /// How many `to` one `from` buys.
-  boxpp::ServiceResult<double> rate(billing_api::Currency from, billing_api::Currency to) noexcept;
+  boxpp::ServiceResult<double> getRate(billing_api::Currency from, billing_api::Currency to) noexcept;
 
   /// `cents` of `from` in `to`: the same amount for the same currency, relabelled for USD → USDT (no
   /// rate; USDT → USD does take one, as today), through UAH's fixed rate when one side is UAH and the
@@ -44,17 +44,17 @@ public:
   boxpp::ServiceResult<std::int64_t> convert(std::int64_t cents, billing_api::Currency from, billing_api::Currency to) noexcept;
 
   /// convert() from the base currency; refuses an amount in any other currency, as today.
-  boxpp::ServiceResult<std::int64_t> fromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept;
+  boxpp::ServiceResult<std::int64_t> getFromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept;
 
   /// convert() to the base currency.
   boxpp::ServiceResult<std::int64_t> toBase(std::int64_t cents, billing_api::Currency from) noexcept;
 
-  billing_api::Currency baseCurrency() const noexcept;
+  billing_api::Currency getBaseCurrency() const noexcept;
 
 private:
-  std::optional<double> fixedRate(billing_api::Currency from, billing_api::Currency to) const noexcept;
-  std::optional<double> cachedRate(const std::string& key) noexcept;
-  boxpp::ServiceResult<double> apiRate(billing_api::Currency from, billing_api::Currency to) noexcept;
+  std::optional<double> getFixedRate(billing_api::Currency from, billing_api::Currency to) const noexcept;
+  std::optional<double> getCachedRate(const std::string& key) noexcept;
+  boxpp::ServiceResult<double> getApiRate(billing_api::Currency from, billing_api::Currency to) noexcept;
 
   const BillingSettings settings_;
   const billing_api::ExchangeRateApiApiClient& api_;

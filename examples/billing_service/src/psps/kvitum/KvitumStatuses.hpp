@@ -11,6 +11,6 @@ namespace billing::psps::kvitum
 /// DepositWebhookApprovedByPaymentProvider; anything else, an empty status included, is
 /// DepositWebhookDeclinedByPaymentProvider. TODO(billing): an intermediate Kvitum status would decline the
 /// deposit, and a later `success` still credits it (bug 15); kept.
-billing_api::TransactionType depositRowType(std::string_view status) noexcept;
+billing_api::TransactionType getDepositRowType(std::string_view status) noexcept;
 
 } // namespace billing::psps::kvitum

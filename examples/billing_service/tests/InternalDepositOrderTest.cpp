@@ -9,7 +9,7 @@ namespace
 {
 
 using billing::psps::house::depositOrderAllowed;
-using billing::psps::house::depositOrderRefusal;
+using billing::psps::house::getDepositOrderRefusal;
 using billing_api::TransactionType;
 
 TEST(InternalDepositOrder, RequestedAlways)
@@ -42,7 +42,7 @@ TEST(InternalDepositOrder, RefusalText)
 {
   const boxpp::ValueResult<boxpp::Uuid> uuid = boxpp::Uuid::create(std::string("550e8400-e29b-41d4-a716-446655440000"));
   ASSERT_TRUE(uuid.value.has_value());
-  EXPECT_EQ(depositOrderRefusal(TransactionType::DepositRequestedByPlayer, TransactionType::DepositWebhookApprovedByPaymentProvider, *uuid.value),
+  EXPECT_EQ(getDepositOrderRefusal(TransactionType::DepositRequestedByPlayer, TransactionType::DepositWebhookApprovedByPaymentProvider, *uuid.value),
             "incorrect transaction order from DepositRequestedByPlayer to DepositWebhookApprovedByPaymentProvider: 550e8400-e29b-41d4-a716-446655440000");
 }
 

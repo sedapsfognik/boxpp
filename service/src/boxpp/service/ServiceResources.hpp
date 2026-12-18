@@ -15,7 +15,7 @@
 // The model is valid by construction (every field required, no unknown key), so a missing or misspelt
 // resource never reaches the service. The generated base hands BaseService each resource's settings by
 // name (<Name>Base::resourcesOf); BaseService keeps each kind in a NamedResources and the generated base
-// has a typed accessor per name (ordersPostgres(), cacheRedis(), …).
+// has a typed accessor per name (getOrdersPostgres(), getCacheRedis(), …).
 
 #include <vector>
 

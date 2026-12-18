@@ -9,7 +9,7 @@
 namespace billing::deposits
 {
 
-billing_api::Cents anyCents(std::int64_t value) noexcept
+billing_api::Cents getAnyCents(std::int64_t value) noexcept
 {
   const std::optional<billing_api::Cents> made = billing_api::Cents::create(value).value;
   if (!made)
@@ -20,7 +20,7 @@ billing_api::Cents anyCents(std::int64_t value) noexcept
   return *made;
 }
 
-billing_api::CentsOrZero nonNegativeCents(std::int64_t value) noexcept
+billing_api::CentsOrZero getNonNegativeCents(std::int64_t value) noexcept
 {
   const std::optional<billing_api::CentsOrZero> made = billing_api::CentsOrZero::create(std::max<std::int64_t>(value, 0)).value;
   if (!made)

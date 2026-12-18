@@ -16,6 +16,6 @@ namespace ledger::chart
 inline constexpr std::int64_t kRakePointsPerMinor = 1'000'000;
 
 // The rake points money config of a raked money config; nullopt for a money type that is never raked.
-std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept;
+std::optional<MoneyConfig> getRakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept;
 
 } // namespace ledger::chart

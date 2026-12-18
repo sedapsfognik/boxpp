@@ -11,11 +11,11 @@ namespace billing::psps::fourbill
 FourBillPixIntegration::FourBillPixIntegration(BillingService& billing) noexcept
   : FourBillIntegration(billing)
   , billing_(billing)
-  , gateway_(gatewayOf(billing, billing_api::PspId::FourBillPix))
+  , gateway_(getGateway(billing, billing_api::PspId::FourBillPix))
 {
 }
 
-billing_api::PspId FourBillPixIntegration::psp() const noexcept
+billing_api::PspId FourBillPixIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::FourBillPix;
 }

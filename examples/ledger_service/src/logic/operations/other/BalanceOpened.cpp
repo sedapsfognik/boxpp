@@ -18,12 +18,12 @@ opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBa
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);
   }
 
-  return journalEntrySpec({
+  return getJournalEntrySpec({
     .operation_id      = LedgerOperation::BalanceOpened,
     .operation_version = chart::version1(),
     .reason_id         = reason,
     .idempotency_key   = *idempotencyKey.value,
-    .transfers         = {transfer(houseOpeningBalanceAccount(moneyConfigOf(openedAccount), openedAccount.owner_id()), openedAccount, amount)},
+    .transfers         = {transfer(getHouseOpeningBalanceAccount(getMoneyConfig(openedAccount), openedAccount.owner_id()), openedAccount, amount)},
   });
 }
 

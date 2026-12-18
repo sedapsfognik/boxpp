@@ -2,12 +2,12 @@
 
 #include <string>
 
-std::string DemoService::noteText(const boxpp::Uuid& publicId) noexcept
+std::string DemoService::getNoteText(const boxpp::Uuid& publicId) noexcept
 {
-  return noteTextOf(findNote(publicId));
+  return getNoteTextOf(getNote(publicId));
 }
 
-std::string DemoService::noteTextOf(const boxpp::ServiceResult<Note>& found) noexcept
+std::string DemoService::getNoteTextOf(const boxpp::ServiceResult<Note>& found) noexcept
 {
   if (!found.value)
   {

@@ -8,5 +8,5 @@
 
 BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, EchoText model)
 {
-  service.mainTgBot().sendMessage(msg.chatId, "echo: " + model.text());
+  service.getMainTgBot().sendMessage(msg.chatId, "echo: " + model.text());
 }

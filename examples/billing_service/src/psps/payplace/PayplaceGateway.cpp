@@ -57,7 +57,7 @@ namespace
 {
 
 /// A boxpp::ServiceError with today's {"error": {"code", "description"}} text, as today's InternalErrorException carries it.
-std::string errorJson(std::int32_t code, const std::string& description) noexcept
+std::string getErrorJson(std::int32_t code, const std::string& description) noexcept
 {
   nlohmann::json error = nlohmann::json::object();
   error["code"]        = code;        // safe: a new object
@@ -67,7 +67,7 @@ std::string errorJson(std::int32_t code, const std::string& description) noexcep
   return body.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-std::string jsonText(const nlohmann::json& document) noexcept
+std::string getJsonText(const nlohmann::json& document) noexcept
 {
   return document.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
@@ -85,46 +85,46 @@ bool hasCurrency(const std::vector<PspHintsData>& hints, billing_api::Currency c
 }
 
 /// The fields of the next row, in a money config of its own (a conversion's currency).
-NewPaymentTransactionData::Fields rowIn(const PaymentTransactionData& previous,
-                                        billing_api::TransactionType type,
-                                        billing_api::MoneyType moneyType,
-                                        billing_api::Currency currency,
-                                        std::int64_t cents) noexcept
+NewPaymentTransactionData::Fields getRowIn(const PaymentTransactionData& previous,
+                                           billing_api::TransactionType type,
+                                           billing_api::MoneyType moneyType,
+                                           billing_api::Currency currency,
+                                           std::int64_t cents) noexcept
 {
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, type);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, type);
   fields.money_type_id                     = moneyType;
   fields.currency_id                       = currency;
-  fields.amount                            = centsOf(cents);
-  fields.fee                               = zeroOrMore(0);
-  fields.country_tax                       = zeroOrMore(0);
+  fields.amount                            = getCentsOf(cents);
+  fields.fee                               = getZeroOrMore(0);
+  fields.country_tax                       = getZeroOrMore(0);
   return fields;
 }
 
 PspAnswer answerOf(const nlohmann::json& answer) noexcept
 {
-  return expectValid(PspAnswerValidator::create({.answer = jsonText(answer)}), "PspAnswer");
+  return expectValid(PspAnswerValidator::create({.answer = getJsonText(answer)}), "PspAnswer");
 }
 
 } // namespace
 
 PayplaceGateway::PayplaceGateway(BillingService& billing, billing_api::PspId psp) noexcept : billing_(billing), psp_(psp), payin_(), payout_()
 {
-  const std::optional<PayplaceSettings>& settings = billing.settings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing.getSettings().psps().payplace();
   if (settings)
   {
-    const PayplaceAccounts& accounts = accountsOf(*settings, psp);
-    payin_                           = clientFor(billing.clientTransport(), *settings, accounts.payin());
-    payout_                          = clientFor(billing.clientTransport(), *settings, accounts.payout());
+    const PayplaceAccounts& accounts = getAccounts(*settings, psp);
+    payin_                           = getClientFor(billing.clientTransport(), *settings, accounts.payin());
+    payout_                          = getClientFor(billing.clientTransport(), *settings, accounts.payout());
   }
 }
 
 std::optional<boxpp::ServiceError> PayplaceGateway::recordDepositFailure(const DepositContext& context,
                                                                          const NewPaymentTransactionData::Fields& fields) noexcept
 {
-  const boxpp::ServiceResult<PaymentTransactionData> written = billing_.storage().write<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> written = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      return appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
+      return appendRow(tx, billing_.getSettings(), fields, payments::LedgerEffect{});
     });
 
   if (!written.ok())
@@ -140,7 +140,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
 {
   // What today's provider throws (the core writes DepositLinkGenerationByPaymentProviderFailed and answers 500
   // DepositPreparationFailed) is internal(DepositPreparationFailed, …) with nothing written (PORTING_GUIDE).
-  const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing_.getSettings().psps().payplace();
   if (!settings || !payin_)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
@@ -170,22 +170,22 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "No tax id ('document_id') provided"));
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> requested = billing_.storage().read<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> requested = billing_.getStorage().read<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
-      if (!row.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requested_row_id());
+      if (!rowById.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(row));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(rowById));
       }
 
-      if (!*row.value)
+      if (!*rowById.value)
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "the deposit's request row is missing"));
       }
 
-      return boxpp::ServiceResult<PaymentTransactionData>::of(**row.value);
+      return boxpp::ServiceResult<PaymentTransactionData>::of(**rowById.value);
     });
 
   if (!requested.ok())
@@ -193,34 +193,34 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     return boxpp::ServiceResult<DepositStarted>::ofError(*requested.error);
   }
 
-  const boxpp::ServiceResult<PspData> pspRow = billing_.storage().read<PspData>(
+  const boxpp::ServiceResult<PspData> pspRow = billing_.getStorage().read<PspData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PspData>
     {
-      const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp_);
-      if (!hints.ok())
+      const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp_);
+      if (!hintsOf.ok())
       {
-        return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(hints));
+        return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(hintsOf));
       }
 
-      if (hints.value->empty())
+      if (hintsOf.value->empty())
       {
         return boxpp::ServiceResult<PspData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
       }
 
-      const boxpp::StorageResult<std::optional<PspData>> row = tx.psp(psp_);
-      if (!row.ok())
+      const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(psp_);
+      if (!psp.ok())
       {
-        return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(row));
+        return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(psp));
       }
 
-      if (!*row.value || !hasCurrency(*hints.value, (*row.value)->currency_id()))
+      if (!*psp.value || !hasCurrency(*hintsOf.value, (*psp.value)->currency_id()))
       {
         return boxpp::ServiceResult<PspData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
       }
 
-      return boxpp::ServiceResult<PspData>::of(**row.value);
+      return boxpp::ServiceResult<PspData>::of(**psp.value);
     });
 
   if (!pspRow.ok())
@@ -239,43 +239,43 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const auto conversionFailed = [&](billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents, const std::string& text)
   {
     NewPaymentTransactionData::Fields fields =
-      rowIn(*requested.value, billing_api::TransactionType::DepositCurrencyConversionFailed, moneyType, currency, cents);
+      getRowIn(*requested.value, billing_api::TransactionType::DepositCurrencyConversionFailed, moneyType, currency, cents);
 
-    fields.request_to_psp = payments::payload(kycJson);
-    fields.psp_response   = payments::payload(text);
+    fields.request_to_psp = payments::getPayload(kycJson);
+    fields.psp_response   = payments::getPayload(text);
     if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, fields))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*notWritten);
     }
 
     const std::int32_t code = static_cast<std::int32_t>(billing_api::DepositErrorCode::DepositCurrencyConversionFailed);
-    return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, errorJson(code, text)));
+    return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, getErrorJson(code, text)));
   };
 
-  const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requestedCents, funds.currency_id(), depositCurrency);
-  if (!converted.ok())
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(requestedCents, funds.currency_id(), depositCurrency);
+  if (!fromBaseToPsp.ok())
   {
-    return conversionFailed(funds.money_type_id(), funds.currency_id(), requestedCents, "to payment currency funds: " + converted.error->message());
+    return conversionFailed(funds.money_type_id(), funds.currency_id(), requestedCents, "to payment currency funds: " + fromBaseToPsp.error->message());
   }
 
-  const std::int64_t feeCents                        = money::pspFee(*pspRow.value, *converted.value, true, true);
-  const std::int64_t totalCents                      = *converted.value + feeCents;
-  const boxpp::ServiceResult<std::int64_t> baseCents = billing_.exchange().toBase(requestedCents, funds.currency_id());
+  const std::int64_t feeCents                        = money::getPspFee(*pspRow.value, *fromBaseToPsp.value, true, true);
+  const std::int64_t totalCents                      = *fromBaseToPsp.value + feeCents;
+  const boxpp::ServiceResult<std::int64_t> baseCents = billing_.getExchange().toBase(requestedCents, funds.currency_id());
   if (!baseCents.ok())
   {
     return conversionFailed(funds.money_type_id(), funds.currency_id(), requestedCents, "to base currency funds: " + baseCents.error->message());
   }
 
-  const boxpp::ServiceResult<std::int64_t> baseFeeCents = billing_.exchange().toBase(feeCents, depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> baseFeeCents = billing_.getExchange().toBase(feeCents, depositCurrency);
   if (!baseFeeCents.ok())
   {
     return conversionFailed(funds.money_type_id(), depositCurrency, feeCents, "to base currency fee funds: " + baseFeeCents.error->message());
   }
 
   // The invoice (createDepositTransaction, PayplacePp.cpp:1464-1498).
-  const billing_api::PayplaceService service = payinServiceOf(psp_, context.request().platform());
-  const bool isCard                          = psp_ == billing_api::PspId::PayplaceCard;
-  const std::string uuidText                 = std::string(context.transaction_uuid().value());
+  const billing_api::PayplaceService payinService = getPayinService(psp_, context.request().platform());
+  const bool isCard                               = psp_ == billing_api::PspId::PayplaceCard;
+  const std::string uuidText                      = std::string(context.transaction_uuid().value());
 
   const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create({
     .reference_id      = std::to_string(playerId),
@@ -304,17 +304,17 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   }
 
   const boxpp::CreateResult<PayplacePaymentInvoiceCreateAttributes> attributes = PayplacePaymentInvoiceCreateAttributesValidator::create({
-    .amount          = amountText(totalCents),
+    .amount          = getAmountText(totalCents),
     .return_url      = std::string(settings->result_url().value()) + uuidText,
     .callback_url    = std::string(settings->deposit_webhook_url().value()),
     .currency        = billing_api::toStringStd(depositCurrency),
-    .service         = billing_api::toStringStd(service),
+    .service         = billing_api::toStringStd(payinService),
     .reference_id    = uuidText,
     .gateway_options = gatewayOptions,
     // NOTE (today): only the card invoice holds the money first (pre-auth), captured or voided by chron/payplace_preauth.
     .flow = isCard ? std::optional<std::string>{billing_api::toStringStd(billing_api::PayplaceFlow::DelayedCharge)} : std::nullopt,
     // NOTE (today): IBAN invoices don't work in test mode, so they are always live (PayplacePp.cpp:1489-1491).
-    .test_mode = service == billing_api::PayplaceService::MtbUahInvoice ? false : settings->test_mode(),
+    .test_mode = payinService == billing_api::PayplaceService::MtbUahInvoice ? false : settings->test_mode(),
     .customer  = *customer.model,
     .metadata  = *metadata.model,
   });
@@ -335,22 +335,22 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
                 }),
                 "PayplacePaymentInvoiceCreate");
 
-  const std::string invoiceJson = jsonOf<PayplacePaymentInvoiceCreate, PayplacePaymentInvoiceCreateValidator>(invoice);
+  const std::string invoiceJson = getJson<PayplacePaymentInvoiceCreate, PayplacePaymentInvoiceCreateValidator>(invoice);
 
   // A refused or unreadable invoice: today's depositCreationFail (PayplacePp.cpp:283-316), its own row, then a
   // 500 without a row of the core's (today's provider returns the error rather than throwing).
   const auto creationFailed = [&](const std::string& response, const std::string& text)
   {
-    NewPaymentTransactionData::Fields fields = rowIn(*requested.value,
-                                                     billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                     funds.money_type_id(),
-                                                     funds.currency_id(),
-                                                     *baseCents.value);
+    NewPaymentTransactionData::Fields rowIn = getRowIn(*requested.value,
+                                                       billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
+                                                       funds.money_type_id(),
+                                                       funds.currency_id(),
+                                                       *baseCents.value);
 
-    fields.fee            = zeroOrMore(*baseFeeCents.value);
-    fields.request_to_psp = payments::payload(invoiceJson);
-    fields.psp_response   = payments::payload(response);
-    if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, fields))
+    rowIn.fee            = getZeroOrMore(*baseFeeCents.value);
+    rowIn.request_to_psp = payments::getPayload(invoiceJson);
+    rowIn.psp_response   = payments::getPayload(response);
+    if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, rowIn))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*notWritten);
     }
@@ -367,7 +367,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     return creationFailed(text, text);
   }
 
-  const std::string answerJson = jsonOf<PayplaceInvoice, PayplaceInvoiceValidator>(*answered.data);
+  const std::string answerJson = getJson<PayplaceInvoice, PayplaceInvoiceValidator>(*answered.data);
   if (!answered.data->data().attributes())
   {
     return creationFailed(answerJson, "invalid deposit response structure");
@@ -383,18 +383,18 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const billing_api::TransactionType type =
     isCard ? billing_api::TransactionType::DepositWebhookAuthPending : billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
 
-  NewPaymentTransactionData::Fields fields = rowIn(*requested.value, type, funds.money_type_id(), funds.currency_id(), *baseCents.value);
-  fields.fee                               = zeroOrMore(*baseFeeCents.value);
-  fields.psp_transaction_id                = invoiceIdOf(answered.data->data().id());
-  fields.request_to_psp                    = payments::payload(invoiceJson);
+  NewPaymentTransactionData::Fields rowIn = getRowIn(*requested.value, type, funds.money_type_id(), funds.currency_id(), *baseCents.value);
+  rowIn.fee                               = getZeroOrMore(*baseFeeCents.value);
+  rowIn.psp_transaction_id                = getInvoiceId(answered.data->data().id());
+  rowIn.request_to_psp                    = payments::getPayload(invoiceJson);
   // TODO(billing): today the provider's whole answer is stored; the client gives its model, so what billing reads
   // of it is (TODO(boxpp): a client's raw answer body).
-  fields.psp_response = payments::payload(answerJson);
+  rowIn.psp_response = payments::getPayload(answerJson);
 
-  const boxpp::ServiceResult<PaymentTransactionData> written = billing_.storage().write<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> written = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      return appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
+      return appendRow(tx, billing_.getSettings(), rowIn, payments::LedgerEffect{});
     });
 
   if (!written.ok())
@@ -424,7 +424,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   // refund, and the card variant commits them on its own connection whatever the approval does (bug B10).
   // Here every failure rolls the whole approval back (the contract): no row, no refund, the withdrawal stays
   // approvable. Today: PayplacePp.cpp:1280-1421, PayplaceCardPp.cpp:37-40.
-  const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing_.getSettings().psps().payplace();
   if (!settings || !payout_)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
@@ -447,15 +447,15 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   if (isCard)
   {
     // matchWithdrawalAndDepositCard (BasePp.cpp:113-127). TODO(billing): today's query doesn't skip archived KYC
-    // cards (bug B30); BillingTx::kycCards reads what it reads; kept.
-    const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(context.profile().player_id());
-    if (!cards.ok())
+    // cards (bug B30); BillingTx::getKycCards reads what it reads; kept.
+    const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(context.profile().player_id());
+    if (!kycCards.ok())
     {
-      return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(cards));
+      return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(kycCards));
     }
 
-    const bool matches = std::any_of(cards.value->begin(),
-                                     cards.value->end(),
+    const bool matches = std::any_of(kycCards.value->begin(),
+                                     kycCards.value->end(),
                                      [&cardNumber](const KycCardData& card)
                                      {
                                        return card.card_mask() && cardMaskMatchesCardNumber(card.card_mask()->value(), cardNumber);
@@ -468,25 +468,25 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     }
   }
 
-  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp_);
-  if (!hints.ok())
+  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp_);
+  if (!hintsOf.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(hints));
+    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(hintsOf));
   }
 
-  if (hints.value->empty())
+  if (hintsOf.value->empty())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.psp(psp_);
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.getPsp(psp_);
   if (!pspRow.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(pspRow));
   }
 
-  if (!*pspRow.value || !hasCurrency(*hints.value, (*pspRow.value)->currency_id()))
+  if (!*pspRow.value || !hasCurrency(*hintsOf.value, (*pspRow.value)->currency_id()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
@@ -502,14 +502,14 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::WithdrawalErrorCode::WithdrawalCurrencyConversionFailed, text));
   };
 
-  const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(grossCents, original.currency_id(), withdrawalCurrency);
-  if (!converted.ok())
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(grossCents, original.currency_id(), withdrawalCurrency);
+  if (!fromBaseToPsp.ok())
   {
-    return conversionFailed("to payment currency funds: " + converted.error->message());
+    return conversionFailed("to payment currency funds: " + fromBaseToPsp.error->message());
   }
 
-  const std::int64_t feeCents                           = money::pspFee(psp, grossCents, false, true);
-  const boxpp::ServiceResult<std::int64_t> convertedFee = billing_.exchange().fromBaseToPsp(feeCents, original.currency_id(), withdrawalCurrency);
+  const std::int64_t feeCents                           = money::getPspFee(psp, grossCents, false, true);
+  const boxpp::ServiceResult<std::int64_t> convertedFee = billing_.getExchange().getFromBaseToPsp(feeCents, original.currency_id(), withdrawalCurrency);
   if (!convertedFee.ok())
   {
     return conversionFailed("to payment currency funds: " + convertedFee.error->message());
@@ -521,22 +521,22 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     return conversionFailed("failed to get traffic country id for the player id " + std::to_string(playerId));
   }
 
-  const boxpp::StorageResult<std::vector<CountryTaxData>> taxes = tx.countryTaxes(psp_, *context.profile().traffic_country_id());
-  if (!taxes.ok())
+  const boxpp::StorageResult<std::vector<CountryTaxData>> countryTaxes = tx.getCountryTaxes(psp_, *context.profile().traffic_country_id());
+  if (!countryTaxes.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(taxes));
+    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(countryTaxes));
   }
 
   // Ukraine's 18% income tax and 5% military levy, each rounded up on the gross (BasePp.cpp:83-105, payplace.md N7).
-  const std::int64_t taxCents                           = money::countryTax(*taxes.value, grossCents, true);
-  const boxpp::ServiceResult<std::int64_t> convertedTax = billing_.exchange().fromBaseToPsp(taxCents, original.currency_id(), withdrawalCurrency);
+  const std::int64_t taxCents                           = money::getCountryTax(*countryTaxes.value, grossCents, true);
+  const boxpp::ServiceResult<std::int64_t> convertedTax = billing_.getExchange().getFromBaseToPsp(taxCents, original.currency_id(), withdrawalCurrency);
   if (!convertedTax.ok())
   {
     return conversionFailed("to payment currency funds: " + convertedTax.error->message());
   }
 
   // Each part converted on its own, the payout net of both (PayplacePp.cpp:1389-1392).
-  const std::int64_t netCents = *converted.value - *convertedFee.value - *convertedTax.value;
+  const std::int64_t netCents = *fromBaseToPsp.value - *convertedFee.value - *convertedTax.value;
 
   // The payout (createWithdrawalTransaction, PayplacePp.cpp:1538-1577).
   const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create({
@@ -564,8 +564,8 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
                                                                                                                  "PayplacePayoutOptions")};
 
   const boxpp::CreateResult<PayplacePayoutInvoiceAttributes> attributes = PayplacePayoutInvoiceAttributesValidator::create({
-    .service      = billing_api::toStringStd(payoutServiceOf(psp_)),
-    .amount       = amountText(netCents),
+    .service      = billing_api::toStringStd(getPayoutService(psp_)),
+    .amount       = getAmountText(netCents),
     .callback_url = std::string(settings->withdrawal_webhook_url().value()),
     .currency     = billing_api::toStringStd(withdrawalCurrency),
     .reference_id = std::string(original.uuid().value()),
@@ -586,7 +586,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
 
   // TODO(boxpp): a field named `fields`: the attributes go as JSON with `fields` added here.
   nlohmann::json attributesJson =
-    nlohmann::json::parse(jsonOf<PayplacePayoutInvoiceAttributes, PayplacePayoutInvoiceAttributesValidator>(*attributes.model), nullptr, false);
+    nlohmann::json::parse(getJson<PayplacePayoutInvoiceAttributes, PayplacePayoutInvoiceAttributesValidator>(*attributes.model), nullptr, false);
 
   if (!attributesJson.is_object())
   {
@@ -608,7 +608,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   const boxpp::ClientResult<PayplaceCreatedPayout> answered = payout_->createPayoutInvoice({
     .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create({
                           .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PayoutInvoices),
-                          .attributes = jsonText(attributesJson),
+                          .attributes = getJsonText(attributesJson),
                         }),
                         "PayplacePayoutInvoiceCreateData"),
   });
@@ -635,8 +635,8 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   if (isCard)
   {
     nlohmann::json storedPayee = nlohmann::json::object();
-    storedPayee["card_number"] = maskedCardNumber(cardNumber); // safe: a new object
-    storedAttributes["fields"] = storedPayee;                  // safe: a copy of the object above
+    storedPayee["card_number"] = getMaskedCardNumber(cardNumber); // safe: a new object
+    storedAttributes["fields"] = storedPayee;                     // safe: a copy of the object above
   }
 
   nlohmann::json storedData    = nlohmann::json::object();
@@ -646,19 +646,19 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   storedRequest["data"]        = storedData; // safe: a new object
 
   NewPaymentTransactionData::Fields fields =
-    payments::nextRowFields(context.approval_row(), billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+    payments::getNextRowFields(context.approval_row(), billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
 
-  fields.money_type_id                                       = original.money_type_id();
-  fields.currency_id                                         = withdrawalCurrency;
-  fields.amount                                              = centsOf(*converted.value);
-  fields.fee                                                 = zeroOrMore(*convertedFee.value);
-  fields.country_tax                                         = zeroOrMore(*convertedTax.value);
-  fields.psp_id                                              = psp_;
-  fields.player_payment_method_id                            = original.player_payment_method_id();
-  fields.psp_transaction_id                                  = invoiceIdOf(answered.data->data().id());
-  fields.request_to_psp                                      = payments::payload(jsonText(storedRequest));
-  fields.psp_response                                        = payments::payload(jsonOf<PayplaceCreatedPayout, PayplaceCreatedPayoutValidator>(*answered.data));
-  const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
+  fields.money_type_id            = original.money_type_id();
+  fields.currency_id              = withdrawalCurrency;
+  fields.amount                   = getCentsOf(*fromBaseToPsp.value);
+  fields.fee                      = getZeroOrMore(*convertedFee.value);
+  fields.country_tax              = getZeroOrMore(*convertedTax.value);
+  fields.psp_id                   = psp_;
+  fields.player_payment_method_id = original.player_payment_method_id();
+  fields.psp_transaction_id       = getInvoiceId(answered.data->data().id());
+  fields.request_to_psp           = payments::getPayload(getJsonText(storedRequest));
+  fields.psp_response             = payments::getPayload(getJson<PayplaceCreatedPayout, PayplaceCreatedPayoutValidator>(*answered.data));
+  const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx, billing_.getSettings(), fields, payments::LedgerEffect{});
   if (!written.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*written.error);
@@ -671,20 +671,20 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
 
 boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
 {
-  const std::string uuidText                                               = std::string(transactionUuid.value());
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
-  if (!latest.ok())
+  const std::string uuidText                                                        = std::string(transactionUuid.value());
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
+  if (!latestRowLocked.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(latest));
+    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(latestRowLocked));
   }
 
-  if (!*latest.value)
+  if (!*latestRowLocked.value)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const PaymentTransactionData& held = **latest.value;
+  const PaymentTransactionData& held = **latestRowLocked.value;
   // TODO(billing): a card hold the pre-auth job voided is row 57 too, and is credited here though its money went back
   // to the card (bug B9). The payment's lock serialises this with the job and the webhooks, but doesn't fix it: the
   // void comes first, then the row, then a PRM; kept. Today: PayplaceCardPp.cpp:184-205, PayplacePp.cpp:79-87.
@@ -712,13 +712,13 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
       return boxpp::ServiceResult<PspAnswer>::ofError(badRequest(billing_api::DepositErrorCode::DepositNoRrn, "Invalid stored payment provider response"));
     }
 
-    const std::optional<nlohmann::json> storedRrn = storedAttribute(stored, "rrn");
-    if (!storedRrn)
+    const std::optional<nlohmann::json> storedAttribute = getStoredAttribute(stored, "rrn");
+    if (!storedAttribute)
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(badRequest(billing_api::DepositErrorCode::DepositNoRrn, "Stored response does not contain rrn"));
     }
 
-    const std::optional<nlohmann::json> storedCode = storedAttribute(stored, "approval_code");
+    const std::optional<nlohmann::json> storedCode = getStoredAttribute(stored, "approval_code");
     if (!storedCode)
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(
@@ -726,23 +726,23 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
     }
 
     // TODO(billing): review — changed from today: a non-string rrn or approval code threw (500); here it is empty.
-    rrn          = storedRrn->is_string() ? storedRrn->get<std::string>() : std::string();
+    rrn          = storedAttribute->is_string() ? storedAttribute->get<std::string>() : std::string();
     approvalCode = storedCode->is_string() ? storedCode->get<std::string>() : std::string();
   }
 
   // TODO(account_service): today the receipt's e-mail is read from account_service's tables (PayplacePp.cpp:94-111).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing_.players().profile(held.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing_.getPlayers().profile(held.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
   // The credit (PayplacePp.cpp:142-166): the held row's funds and fee, the manager's comment.
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(held, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
-  fields.commentary                        = commentOf(comment);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(held, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
+  fields.commentary                        = getComment(comment);
 
   const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx,
-                                                                         billing_.settings(),
+                                                                         billing_.getSettings(),
                                                                          fields,
                                                                          [](const PaymentTransactionData& row)
                                                                          {
@@ -762,7 +762,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
                   .type             = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplaceFiscalRequestType::Deposit)),
                   .transaction_uuid = transactionUuid,
                   .psp              = static_cast<std::int32_t>(billing_api::toInt(psp_)),
-                  .funds            = fiscalFunds(held.money_type_id(), held.currency_id(), held.amount().value()),
+                  .funds            = getFiscalFunds(held.money_type_id(), held.currency_id(), held.amount().value()),
                   .email            = profile.value->email() ? std::optional<std::string>{std::string(profile.value->email()->value())} : std::nullopt,
                   .card_number      = std::nullopt,
                   .payment_network  = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplacePaymentNetwork::Unknown)),
@@ -772,10 +772,12 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
                 }),
                 "PayplaceFiscalReceipt");
 
-  const nlohmann::json fiscalRequest = nlohmann::json::parse(jsonOf<PayplaceFiscalReceipt, PayplaceFiscalReceiptValidator>(receipt), nullptr, false);
+  const nlohmann::json fiscalRequest = nlohmann::json::parse(getJson<PayplaceFiscalReceipt, PayplaceFiscalReceiptValidator>(receipt), nullptr, false);
 
   const nlohmann::json delta = nlohmann::json::parse(
-    jsonOf<PayplaceFiscalFunds, PayplaceFiscalFundsValidator>(fiscalFunds(held.money_type_id(), held.currency_id(), held.amount().value())), nullptr, false);
+    getJson<PayplaceFiscalFunds, PayplaceFiscalFundsValidator>(getFiscalFunds(held.money_type_id(), held.currency_id(), held.amount().value())),
+    nullptr,
+    false);
 
   nlohmann::json answer      = nlohmann::json::object();
   answer["transaction_type"] = billing_api::toStringStd(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider); // safe: a new object

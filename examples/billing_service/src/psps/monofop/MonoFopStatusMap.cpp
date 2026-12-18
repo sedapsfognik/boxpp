@@ -14,7 +14,7 @@ namespace
 {
 
 // The status as Monobank spells it, and only so (fromString also reads the value's own name, "Success").
-std::optional<billing_api::MonoFopInvoiceStatus> statusOf(std::string_view text) noexcept
+std::optional<billing_api::MonoFopInvoiceStatus> getStatusOf(std::string_view text) noexcept
 {
   const std::optional<billing_api::MonoFopInvoiceStatus> status = boxpp::fromString<billing_api::MonoFopInvoiceStatus>(text);
   if (!status || billing_api::toStringStd(*status) != text)
@@ -27,15 +27,15 @@ std::optional<billing_api::MonoFopInvoiceStatus> statusOf(std::string_view text)
 
 } // namespace
 
-std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view status) noexcept
+std::optional<billing_api::TransactionType> getTransactionType(std::string_view status) noexcept
 {
-  const std::optional<billing_api::MonoFopInvoiceStatus> known = statusOf(status);
-  if (!known)
+  const std::optional<billing_api::MonoFopInvoiceStatus> statusOf = getStatusOf(status);
+  if (!statusOf)
   {
     return std::nullopt;
   }
 
-  switch (*known)
+  switch (*statusOf)
   {
     case billing_api::MonoFopInvoiceStatus::Created:
       return billing_api::TransactionType::DepositWebhookAwaitFiatSent;

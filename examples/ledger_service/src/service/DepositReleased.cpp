@@ -15,32 +15,32 @@
 
 Receipt LedgerService::depositReleased(const DepositReleased& request) noexcept
 {
-  return receiptOfPosting(planDepositReleased(request));
+  return getReceiptOfPosting(planDepositReleased(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planDepositReleased(const DepositReleased& request) noexcept
 {
   const MoneyConfig& moneyConfig   = request.money_config();
-  const ledger::IdempotencyKey key = ledger::operations::payments::idempotencyKey(request.transaction_id(), "deposit_released");
+  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transaction_id(), "deposit_released");
   const std::string transaction    = request.transaction_id().value();
-  const Account holdAccount        = ledger::operations::playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  const Account debtAccount        = ledger::operations::playerDebtAccount(request.player_id(), moneyConfig);
-  const Account availableAccount   = ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig);
-  return ledger::operations::journalEntrySpec(
+  const Account holdAccount        = ledger::operations::getPlayerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
+  const Account debtAccount        = ledger::operations::getPlayerDebtAccount(request.player_id(), moneyConfig);
+  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::DepositReleased,
       .operation_version = ledger::chart::version1(),
       .reason_id         = ledger::UpdateBalanceReason::DepositReleased,
       .idempotency_key   = key,
-      .links             = ledger::operations::payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
+      .links             = ledger::operations::payments::getLinks(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
       .reads             = {holdAccount, debtAccount, availableAccount},
-      .planner_input     = ledger::operations::payments::plannerInput({request.player_id().toString(), transaction}),
+      .planner_input     = ledger::operations::payments::getPlannerInput({request.player_id().toString(), transaction}),
       .close_after       = {holdAccount},
     },
     [holdAccount, debtAccount, availableAccount, transaction](const ledger::BalanceView& balances) noexcept
     {
       // Nothing held (0 or less) is no PositiveCents.
-      const ledger::Result<ledger::PositiveCents> held = ledger::asResult(ledger::PositiveCents::create(balances.balance(holdAccount).value()));
+      const ledger::Result<ledger::PositiveCents> held = ledger::asResult(ledger::PositiveCents::create(balances.getBalance(holdAccount).value()));
 
       return held.value ? ledger::operations::payments::creditRepayingDebt(balances, holdAccount, debtAccount, availableAccount, *held.value)
                         : ledger::rejected("nothing held for " + transaction);

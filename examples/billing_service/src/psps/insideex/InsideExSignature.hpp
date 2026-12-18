@@ -17,9 +17,9 @@ namespace billing::psps::insideex
 /// parsed. std::nullopt only when OpenSSL fails.
 /// TODO(billing): the signature is over our re-serialisation of the parsed JSON, not the bytes InsideEx
 /// signed: a number nlohmann prints differently (321.0 → 321.0, 1e2 → 100.0) breaks it; kept as today.
-std::optional<std::string> callbackSignature(const nlohmann::json& data, std::string_view apiKey) noexcept;
+std::optional<std::string> getCallbackSignature(const nlohmann::json& data, std::string_view apiKey) noexcept;
 
-/// The text callbackSignature() hashes, for the tests and for a support engineer comparing signatures.
-std::string signedText(const nlohmann::json& data, std::string_view apiKey) noexcept;
+/// The text getCallbackSignature() hashes, for the tests and for a support engineer comparing signatures.
+std::string getSignedText(const nlohmann::json& data, std::string_view apiKey) noexcept;
 
 } // namespace billing::psps::insideex

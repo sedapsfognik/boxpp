@@ -46,7 +46,7 @@ std::vector<std::string> texts(const std::vector<billing_api::CardMask>& masks)
   return values;
 }
 
-PlayerPaymentMethodData method(std::int64_t id, billing_api::PspId psp, const std::optional<std::string>& account)
+PlayerPaymentMethodData getMethod(std::int64_t id, billing_api::PspId psp, const std::optional<std::string>& account)
 {
   return billing::expectValid(
     PlayerPaymentMethodDataValidator::create({
@@ -70,9 +70,9 @@ PaymentTransactionData approvedRow(std::int64_t id, billing_api::TransactionType
                                 .type_id                  = type,
                                 .money_type_id            = billing_api::MoneyType::RealMoney,
                                 .currency_id              = currency,
-                                .amount                   = billing::deposits::anyCents(amount),
-                                .fee                      = billing::deposits::nonNegativeCents(0),
-                                .country_tax              = billing::deposits::nonNegativeCents(0),
+                                .amount                   = billing::deposits::getAnyCents(amount),
+                                .fee                      = billing::deposits::getNonNegativeCents(0),
+                                .country_tax              = billing::deposits::getNonNegativeCents(0),
                                 .resolution_id            = std::nullopt,
                                 .psp_id                   = billing_api::PspId::Payplay,
                                 .player_payment_method_id = std::nullopt,
@@ -94,20 +94,21 @@ TEST(CardMaskOrder, LatestDepositCardFirst)
     typed<billing_api::CardMask>(std::string("333333+3333")),
   };
 
-  EXPECT_EQ(texts(billing::accounts::orderedCardMasks(masks, std::string(R"({"bin":"222222","last-four-digits":"2222"})"))),
+  EXPECT_EQ(texts(billing::accounts::getOrderedCardMasks(masks, std::string(R"({"bin":"222222","last-four-digits":"2222"})"))),
             (std::vector<std::string>{"222222+2222", "111111+1111", "333333+3333"}));
-  EXPECT_EQ(texts(billing::accounts::orderedCardMasks(masks, std::string(R"({"bin":"999999","last-four-digits":"2222"})"))),
+  EXPECT_EQ(texts(billing::accounts::getOrderedCardMasks(masks, std::string(R"({"bin":"999999","last-four-digits":"2222"})"))),
             (std::vector<std::string>{"111111+1111", "222222+2222", "333333+3333"}));
-  EXPECT_EQ(texts(billing::accounts::orderedCardMasks(masks, std::string("[1,2]"))), (std::vector<std::string>{"111111+1111", "222222+2222", "333333+3333"}));
-  EXPECT_EQ(texts(billing::accounts::orderedCardMasks(masks, std::nullopt)), (std::vector<std::string>{"111111+1111", "222222+2222", "333333+3333"}));
+  EXPECT_EQ(texts(billing::accounts::getOrderedCardMasks(masks, std::string("[1,2]"))),
+            (std::vector<std::string>{"111111+1111", "222222+2222", "333333+3333"}));
+  EXPECT_EQ(texts(billing::accounts::getOrderedCardMasks(masks, std::nullopt)), (std::vector<std::string>{"111111+1111", "222222+2222", "333333+3333"}));
 }
 
 TEST(PaymentAccountList, IbansMaskedApart)
 {
-  const PaymentAccounts accounts = BillingService::paymentAccountsOf({
-    method(1, billing_api::PspId::PayplaceCard, std::string("512381+0000")),
-    method(2, billing_api::PspId::PayplaceIban, std::string("UA21 3223 1300 0002 6007 2335 6600 1")),
-    method(3, billing_api::PspId::P2Pay, std::nullopt),
+  const PaymentAccounts accounts = BillingService::getPaymentAccountsOf({
+    getMethod(1, billing_api::PspId::PayplaceCard, std::string("512381+0000")),
+    getMethod(2, billing_api::PspId::PayplaceIban, std::string("UA21 3223 1300 0002 6007 2335 6600 1")),
+    getMethod(3, billing_api::PspId::P2Pay, std::nullopt),
   });
 
   ASSERT_EQ(accounts.cards().size(), 1U);
@@ -119,9 +120,9 @@ TEST(PaymentAccountList, IbansMaskedApart)
 
 TEST(CardValidations, Mask)
 {
-  EXPECT_EQ(BillingService::cardMaskOf("4111111111111111"), std::optional<std::string>("411111+1111"));
-  EXPECT_FALSE(BillingService::cardMaskOf("411111111111111").has_value());
-  EXPECT_FALSE(BillingService::cardMaskOf("41111a1111111111").has_value());
+  EXPECT_EQ(BillingService::getCardMask("4111111111111111"), std::optional<std::string>("411111+1111"));
+  EXPECT_FALSE(BillingService::getCardMask("411111111111111").has_value());
+  EXPECT_FALSE(BillingService::getCardMask("41111a1111111111").has_value());
 }
 
 TEST(DepositApprovals, Comment)
@@ -133,7 +134,7 @@ TEST(DepositApprovals, Comment)
                                                               }),
                                                               "DepositApproveByPrm");
 
-  EXPECT_EQ(BillingService::approvalComment(byTelegram), "Deposit approved by Telegram user id: 42");
+  EXPECT_EQ(BillingService::getApprovalComment(byTelegram), "Deposit approved by Telegram user id: 42");
 
   const DepositApproveByPrm byText = billing::expectValid(DepositApproveByPrmValidator::create({
                                                             .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
@@ -142,7 +143,7 @@ TEST(DepositApprovals, Comment)
                                                           }),
                                                           "DepositApproveByPrm");
 
-  EXPECT_EQ(BillingService::approvalComment(byText), "paid by hand");
+  EXPECT_EQ(BillingService::getApprovalComment(byText), "paid by hand");
 }
 
 TEST(NetDeposits, DepositsPlusWithdrawals)
@@ -154,7 +155,7 @@ TEST(NetDeposits, DepositsPlusWithdrawals)
                                                      }),
                                                      "NetDepositQuery");
 
-  const NetDeposit net = BillingService::netDepositOf(
+  const NetDeposit net = BillingService::getNetDepositOf(
     {
       approvedRow(1, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::Currency::USD, 1000, 300),
       approvedRow(2, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider, billing_api::Currency::USD, 400, 100),
@@ -168,7 +169,7 @@ TEST(NetDeposits, DepositsPlusWithdrawals)
   ASSERT_TRUE(net.to().has_value());
   EXPECT_EQ(*net.from(), std::chrono::system_clock::time_point(std::chrono::seconds(100)));
   EXPECT_EQ(*net.to(), std::chrono::system_clock::time_point(std::chrono::seconds(300)));
-  EXPECT_FALSE(BillingService::netDepositOf({}, query).from().has_value());
+  EXPECT_FALSE(BillingService::getNetDepositOf({}, query).from().has_value());
 }
 
 } // namespace

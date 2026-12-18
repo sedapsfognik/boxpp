@@ -32,7 +32,7 @@ http/api/post/transaction/pay:
     200: json::FourBillCreatePayoutResponse
 
 http/api/post/transaction/find:
-  operationId: findTransaction
+  operationId: getTransaction
   body: json::FourBillFindRequest
   responses:
     200: json::FourBillFindResponse

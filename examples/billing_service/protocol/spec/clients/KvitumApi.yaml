@@ -16,7 +16,7 @@ resources:
   http: [api]
 
 http/api/get/{lang}/pay:
-  operationId: paymentPage
+  operationId: getPaymentPage
   query: KvitumPaymentPageQuery
   responses:
     200: none # an HTML page, for the player's browser

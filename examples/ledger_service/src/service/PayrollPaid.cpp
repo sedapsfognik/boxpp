@@ -8,24 +8,24 @@
 
 Receipt LedgerService::payrollPaid(const PayrollPaid& request) noexcept
 {
-  return receiptOfPosting(planPayrollPaid(request));
+  return getReceiptOfPosting(planPayrollPaid(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planPayrollPaid(const PayrollPaid& request) noexcept
 {
-  const MoneyConfig moneyConfig = ledger::operations::moneyConfigOf(request.funds());
+  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.funds());
 
   const ledger::Result<TransferLine> payment =
-    ledger::operations::other::signedTransfer(ledger::operations::housePayrollExpenseAccount(moneyConfig, request.player_id()),
-                                              ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig),
-                                              request.funds());
+    ledger::operations::other::getSignedTransfer(ledger::operations::getHousePayrollExpenseAccount(moneyConfig, request.player_id()),
+                                                 ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig),
+                                                 request.funds());
 
   if (!payment.value)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(payment.error);
   }
 
-  return ledger::operations::journalEntrySpec({
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::PayrollPaid,
     .operation_version = ledger::chart::version1(),
     .reason_id         = request.reason_id(),

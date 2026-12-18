@@ -18,7 +18,7 @@
 
 Receipt LedgerService::casinoBonusActivated(const CasinoBonusActivated& request) noexcept
 {
-  return receiptOfPosting(planCasinoBonusActivated(request));
+  return getReceiptOfPosting(planCasinoBonusActivated(request));
 }
 
 namespace ledger::operations::casino
@@ -33,12 +33,12 @@ Planner reservationIntoBonus(const CasinoWallet& wallet, const std::optional<Acc
 {
   return [wallet, depositAccount](const BalanceView& balances) noexcept
   {
-    if (balances.status(wallet.live()) != AccountStatus::Open)
+    if (balances.getStatus(wallet.live()) != AccountStatus::Open)
     {
       return rejected("the bonus already settled");
     }
 
-    if (balances.balance(wallet.slot()) > 0)
+    if (balances.getBalance(wallet.slot()) > 0)
     {
       return rejected("another casino bonus of the player is live");
     }
@@ -48,8 +48,8 @@ Planner reservationIntoBonus(const CasinoWallet& wallet, const std::optional<Acc
       return planned({});
     }
 
-    return balances.status(*depositAccount) == AccountStatus::Open
-             ? moves({transferIfAny(*depositAccount, wallet.restricted(), balances.balance(*depositAccount))})
+    return balances.getStatus(*depositAccount) == AccountStatus::Open
+             ? moves({transferIfAny(*depositAccount, wallet.restricted(), balances.getBalance(*depositAccount))})
              : rejected("the deposit's reservation was released or used by another bonus");
   };
 }
@@ -74,14 +74,14 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusActivated
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
-  const CasinoWallet wallet = ledger::operations::casino::walletOf(request.player_id(), moneyConfig, request.bonus_id());
+  const CasinoWallet wallet = ledger::operations::casino::getWallet(request.player_id(), moneyConfig, request.bonus_id());
 
   const std::optional<Account> depositAccount =
-    depositId ? std::optional<Account>(ledger::operations::playerBonusDepositAccount(request.player_id(), moneyConfig, *depositId)) : std::nullopt;
+    depositId ? std::optional<Account>(ledger::operations::getPlayerBonusDepositAccount(request.player_id(), moneyConfig, *depositId)) : std::nullopt;
 
   const std::vector<JournalEntryLink> links =
-    depositId ? std::vector<JournalEntryLink>{ledger::operations::bonusLink(request.bonus_id()), ledger::operations::paymentTransactionLink(*depositId)}
-              : std::vector<JournalEntryLink>{ledger::operations::bonusLink(request.bonus_id())};
+    depositId ? std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonus_id()), ledger::operations::getPaymentTransactionLink(*depositId)}
+              : std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonus_id())};
 
   const std::vector<TransferLine> transfers =
     cap ? std::vector<TransferLine>{ledger::operations::transfer(wallet.slot_source(), wallet.slot(), ledger::operations::one()),
@@ -90,7 +90,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusActivated
         : std::vector<TransferLine>{ledger::operations::transfer(wallet.slot_source(), wallet.slot(), ledger::operations::one()),
                                     ledger::operations::transfer(wallet.slot_source(), wallet.live(), ledger::operations::one())};
 
-  return ledger::operations::journalEntrySpec(
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::CasinoBonusActivated,
       .operation_version = ledger::chart::version1(),
@@ -98,7 +98,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusActivated
       .idempotency_key   = *key.value,
       .links             = links,
       .transfers         = transfers,
-      .reads         = depositAccount ? ledger::operations::casino::walletReads(wallet, {*depositAccount}) : ledger::operations::casino::walletReads(wallet),
+      .reads = depositAccount ? ledger::operations::casino::getWalletReads(wallet, {*depositAccount}) : ledger::operations::casino::getWalletReads(wallet),
       .planner_input = depositId ? depositId->value() : std::string(),
       .close_after   = depositAccount ? std::vector<Account>{*depositAccount} : std::vector<Account>{},
     },

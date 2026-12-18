@@ -20,12 +20,17 @@ Result<JournalEntrySpec> boughtIn(const PlayerId& playerId,
                                   const MoneyConfig& moneyConfig,
                                   const ExternalRefId& waitlistEntryId,
                                   const ExternalRefId& tableId,
-                                  const IdempotencyKey& idempotencyKey) noexcept
+                                  const IdempotencyKey& getIdempotencyKey) noexcept
 {
-  const Account waitlistAccount = playerInWaitlistAccount(playerId, moneyConfig, waitlistEntryId);
-  const Account inPlayAccount   = playerInPlayAccount(playerId, moneyConfig, tableId);
-  return drainAndClose(
-    LedgerOperation::PokerBoughtIn, UpdateBalanceReason::BuyIn, idempotencyKey, {gameSessionLink(tableId)}, waitlistAccount, inPlayAccount, "waitlist entry");
+  const Account playerInWaitlistAccount = getPlayerInWaitlistAccount(playerId, moneyConfig, waitlistEntryId);
+  const Account playerInPlayAccount     = getPlayerInPlayAccount(playerId, moneyConfig, tableId);
+  return drainAndClose(LedgerOperation::PokerBoughtIn,
+                       UpdateBalanceReason::BuyIn,
+                       idempotencyKey,
+                       {getGameSessionLink(tableId)},
+                       playerInWaitlistAccount,
+                       playerInPlayAccount,
+                       "waitlist entry");
 }
 
 } // namespace ledger::operations::poker

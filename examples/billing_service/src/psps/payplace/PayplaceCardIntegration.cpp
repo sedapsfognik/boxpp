@@ -9,7 +9,7 @@ PayplaceCardIntegration::PayplaceCardIntegration(BillingService& billing) noexce
 {
 }
 
-billing_api::PspId PayplaceCardIntegration::psp() const noexcept
+billing_api::PspId PayplaceCardIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::PayplaceCard;
 }

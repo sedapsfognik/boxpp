@@ -9,7 +9,7 @@
 namespace billing::psps::house
 {
 
-std::string cardWithoutSpaces(const std::string& cardNumber) noexcept
+std::string getCardWithoutSpaces(const std::string& cardNumber) noexcept
 {
   std::string digits;
   for (const char character : cardNumber)
@@ -23,7 +23,7 @@ std::string cardWithoutSpaces(const std::string& cardNumber) noexcept
   return digits;
 }
 
-std::string maskedCard(const std::string& cardNumber) noexcept
+std::string getMaskedCard(const std::string& cardNumber) noexcept
 {
   const std::uint64_t size = cardNumber.size();
   if (size < 10)
@@ -34,7 +34,7 @@ std::string maskedCard(const std::string& cardNumber) noexcept
   return std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, size - 4, 4));
 }
 
-std::string payoutRequestText(std::int64_t uahCents, const std::string& cardNumber, const std::string& paymentUuid) noexcept
+std::string getPayoutRequestText(std::int64_t uahCents, const std::string& cardNumber, const std::string& paymentUuid) noexcept
 {
   // TODO(billing): the amount is sent in whole hryvnias, the kopecks cut off (integer division, bug M12);
   // kept. Today: InternalPp.cpp:92.
@@ -44,7 +44,7 @@ std::string payoutRequestText(std::int64_t uahCents, const std::string& cardNumb
   const nlohmann::json parameters = {
     {"amount", std::to_string(uahCents / 100)},
     {"currency", billing_api::toStringStd(billing_api::Currency::UAH)},
-    {"details[card]", maskedCard(cardWithoutSpaces(cardNumber))},
+    {"details[card]", getMaskedCard(getCardWithoutSpaces(cardNumber))},
     {"method", "card"},
     {"paymentNo", paymentUuid},
   };

@@ -21,7 +21,7 @@ bool isSpace(char character) noexcept
 }
 
 /// How many digits start at `position`.
-std::uint64_t digitsAt(std::string_view text, std::uint64_t position) noexcept
+std::uint64_t getDigitsAt(std::string_view text, std::uint64_t position) noexcept
 {
   std::uint64_t count = 0;
   while (position + count < text.size() && isDigit(boxpp::charAt(text, position + count)))
@@ -34,13 +34,13 @@ std::uint64_t digitsAt(std::string_view text, std::uint64_t position) noexcept
 
 } // namespace
 
-std::string ibanInPurpose(std::string_view purpose) noexcept
+std::string getIbanInPurpose(std::string_view purpose) noexcept
 {
   constexpr std::uint64_t ibanDigits = 27;
   std::uint64_t position             = purpose.find("UA");
   while (position != std::string_view::npos)
   {
-    if (digitsAt(purpose, position + 2) >= ibanDigits)
+    if (getDigitsAt(purpose, position + 2) >= ibanDigits)
     {
       return std::string(boxpp::slice(purpose, position, 2 + ibanDigits));
     }
@@ -51,25 +51,25 @@ std::string ibanInPurpose(std::string_view purpose) noexcept
   return {};
 }
 
-std::string taxIdInPurpose(std::string_view purpose) noexcept
+std::string getTaxIdInPurpose(std::string_view purpose) noexcept
 {
   constexpr std::uint64_t taxIdDigits = 10;
   std::uint64_t position              = 0;
   while (position < purpose.size())
   {
-    const std::uint64_t run = digitsAt(purpose, position);
-    if (run == taxIdDigits)
+    const std::uint64_t digitsAt = getDigitsAt(purpose, position);
+    if (digitsAt == taxIdDigits)
     {
       return std::string(boxpp::slice(purpose, position, taxIdDigits));
     }
 
-    position += run > 0 ? run : 1;
+    position += digitsAt > 0 ? digitsAt : 1;
   }
 
   return {};
 }
 
-std::string fullNameInPurpose(std::string_view purpose, std::string_view storedName) noexcept
+std::string getFullNameInPurpose(std::string_view purpose, std::string_view storedName) noexcept
 {
   constexpr std::string_view payerMarker = "Платник ";
   constexpr std::string_view taxIdMarker = "ІПН ";

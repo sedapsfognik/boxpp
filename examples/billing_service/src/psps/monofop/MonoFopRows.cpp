@@ -16,23 +16,23 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
                                                                      const std::optional<std::string>& request,
                                                                      const std::string& errorText) noexcept
 {
-  const std::optional<billing_api::Cents> amount      = payments::cents(cents);
-  const std::optional<billing_api::CentsOrZero> noFee = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount      = payments::getCents(cents);
+  const std::optional<billing_api::CentsOrZero> noFee = payments::getCentsOrZero(0);
   if (!amount || !noFee)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("MonoFop: a conversion failure's amount breaks its type: " + std::to_string(cents)));
   }
 
   // The row being built: the previous row's fields with what this step changes.
-  NewPaymentTransactionData::Fields fields                  = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
-  fields.money_type_id                                      = moneyType;
-  fields.currency_id                                        = currency;
-  fields.amount                                             = *amount;
-  fields.fee                                                = *noFee;
-  fields.player_payment_method_id                           = std::nullopt;
-  fields.request_to_psp                                     = request ? std::optional<billing_api::PspPayload>(payments::payload(*request)) : std::nullopt;
-  fields.psp_response                                       = payments::payload(errorText);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
+  fields.money_type_id                     = moneyType;
+  fields.currency_id                       = currency;
+  fields.amount                            = *amount;
+  fields.fee                               = *noFee;
+  fields.player_payment_method_id          = std::nullopt;
+  fields.request_to_psp                    = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt;
+  fields.psp_response                      = payments::getPayload(errorText);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);

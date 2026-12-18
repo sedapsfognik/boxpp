@@ -8,20 +8,20 @@
 
 Receipt LedgerService::tournamentCashedOut(const TournamentCashedOut& request) noexcept
 {
-  return receiptOfPosting(planTournamentCashedOut(request));
+  return getReceiptOfPosting(planTournamentCashedOut(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentCashedOut(const TournamentCashedOut& request) noexcept
 {
-  const Account heldAccount       = ledger::operations::playerInPlayAccount(request.player_id(), request.money_config(), request.session_id());
-  const Account chipIssuerAccount = ledger::operations::tournamentChipIssuerAccount(request.tournament_id(), request.money_config());
-  return ledger::operations::journalEntrySpec(
+  const Account heldAccount       = ledger::operations::getPlayerInPlayAccount(request.player_id(), request.money_config(), request.session_id());
+  const Account chipIssuerAccount = ledger::operations::getTournamentChipIssuerAccount(request.tournament_id(), request.money_config());
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::TournamentCashedOut,
       .operation_version = ledger::chart::version1(),
       .reason_id         = ledger::UpdateBalanceReason::TournamentCashout,
       .idempotency_key   = request.idempotency_key(),
-      .links             = {ledger::operations::competitionLink(request.tournament_id())},
+      .links             = {ledger::operations::getCompetitionLink(request.tournament_id())},
       .reads             = {heldAccount, chipIssuerAccount},
       .planner_input     = "burn:" + heldAccount.toJson(),
     },

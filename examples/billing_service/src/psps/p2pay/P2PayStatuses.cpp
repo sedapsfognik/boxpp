@@ -7,7 +7,7 @@
 namespace billing::psps::p2pay
 {
 
-billing_api::TransactionType depositRowType(std::string_view status) noexcept
+billing_api::TransactionType getDepositRowType(std::string_view status) noexcept
 {
   const std::optional<billing_api::P2PayStatus> known = boxpp::fromString<billing_api::P2PayStatus>(status);
   if (!known)

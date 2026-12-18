@@ -17,7 +17,7 @@ namespace billing::psps::interkassa
 
 /// What Interkassa's deposit webhook records (today's POST /public/interkassa/deposit_webhook:
 /// DepositAPI.cpp:1243-1314, InterkassaP2PPp.cpp:222-401), once InterkassaIntegration has decoded the form
-/// (decodedBodyForm), checked its signature over every received field and validated `notification`: in one
+/// (getDecodedBodyForm), checked its signature over every received field and validated `notification`: in one
 /// transaction with the payment `uuid` locked, the payment's latest row, the duplicate guard, the `ua`
 /// checkout's id, the paid amount in the base currency less the latest row's fee, and the new row: `success`
 /// approves and credits it, any other state declines; the player's notification; the ledger posting after

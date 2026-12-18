@@ -41,7 +41,7 @@ auto identifiedBy(const db::ledger::LedgerAccount& table, const Account& account
 }
 
 // A journal entry as stored, before its links, transfers and postings are added.
-JournalEntryData::Fields journalEntryFields(const JournalEntryHeaderData& header) noexcept
+JournalEntryData::Fields getJournalEntryFields(const JournalEntryHeaderData& header) noexcept
 {
   return JournalEntryData::Fields{
     .operation_id              = header.operation_id(),
@@ -141,7 +141,7 @@ boxpp::StorageResult<void> addPostings(sqlpp::postgresql::connection& connection
 }
 
 // Each journal entry built from its fields, in id order; one its model refuses is Corrupt.
-boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesFrom(const std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById) noexcept
+boxpp::StorageResult<std::vector<JournalEntryData>> getJournalEntriesFrom(const std::map<JournalEntryId, JournalEntryData::Fields>& fieldsById) noexcept
 {
   std::vector<JournalEntryData> journalEntries;
   for (const auto& [id, fields] : fieldsById)
@@ -223,7 +223,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql:
   std::map<JournalEntryId, JournalEntryData::Fields> fieldsById;
   for (const JournalEntryHeaderData& header : headers)
   {
-    fieldsById.insert_or_assign(header.id(), journalEntryFields(header));
+    fieldsById.insert_or_assign(header.id(), getJournalEntryFields(header));
   }
 
   if (const boxpp::StorageResult<void> failed = addLinks(connection, lowestId, highestId, fieldsById); !failed.ok())
@@ -241,7 +241,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql:
     return boxpp::StorageResult<std::vector<JournalEntryData>>::ofError(errorOf(failed));
   }
 
-  return journalEntriesFrom(fieldsById);
+  return getJournalEntriesFrom(fieldsById);
 }
 
 boxpp::StorageResult<std::optional<JournalEntryData>> journalEntryWhereId(sqlpp::postgresql::connection& connection, const JournalEntryId& id)

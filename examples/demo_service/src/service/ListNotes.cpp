@@ -1,6 +1,6 @@
 #include "service/DemoService.hpp"
 
-boxpp::ServiceResult<NoteList> DemoService::listNotes() noexcept
+boxpp::ServiceResult<NoteList> DemoService::getNotes() noexcept
 {
-  return boxpp::ServiceResult<NoteList>::of(storage_.listNotes());
+  return boxpp::ServiceResult<NoteList>::of(storage_.getNotes());
 }

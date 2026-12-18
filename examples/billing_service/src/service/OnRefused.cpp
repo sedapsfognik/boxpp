@@ -13,5 +13,5 @@ std::optional<boxpp::ServiceError>
 BillingService::onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept
 {
   billing::BillingTx inside = storage_.inside(tx);
-  return closeRefusedHold(inside, settings(), call, refusal);
+  return closeRefusedHold(inside, getSettings(), call, refusal);
 }

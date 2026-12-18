@@ -27,7 +27,7 @@
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings(), request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customer_ip()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
   }
@@ -35,29 +35,29 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
   const boxpp::Uuid& uuid    = request.withdrawal_request_uuid();
   const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
 
-  const boxpp::ServiceResult<PspAnswer> paid = storage().write<PspAnswer>(
+  const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
     [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
-      if (!latest.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      if (!latestRowLocked.ok())
       {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latest)));
+        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
       }
 
-      if (!*latest.value)
+      if (!*latestRowLocked.value)
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
       if (const std::optional<boxpp::ServiceError> refused =
-            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, *latest.value))
+            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, *latestRowLocked.value))
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
       }
 
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+        tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
 
       if (!original.ok())
       {
@@ -73,27 +73,27 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
       // TODO(billing): the legacy approval row has no fee (V2 copies the latest row's); kept. Today:
       // WithdrawalAPI.cpp:1094-1098.
       const boxpp::ServiceResult<NewPaymentTransactionData> row =
-        billing::withdrawals::decisionRow(**latest.value, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
+        billing::withdrawals::getDecisionRow(**latestRowLocked.value, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
 
       if (!row.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
       }
 
-      const boxpp::ServiceResult<PaymentTransactionData> approval = billing::payments::record(tx, settings(), *row.value);
+      const boxpp::ServiceResult<PaymentTransactionData> approval = billing::payments::record(tx, getSettings(), *row.value);
       if (!approval.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*approval.error);
       }
 
-      return payOutLegacy(tx, players(), integrations(), *approval.value, **original.value, request);
+      return payOutLegacy(tx, getPlayers(), getIntegrations(), *approval.value, **original.value, request);
     });
 
   return answered(paid, as400Or502Or503);
 }
 
-boxpp::ServiceResult<WithdrawalRequest> BillingService::legacyRequestOfRow(const PaymentTransactionData& original,
-                                                                           const std::optional<billing_api::IpAddress>& approverIp) noexcept
+boxpp::ServiceResult<WithdrawalRequest> BillingService::getLegacyRequestOfRow(const PaymentTransactionData& original,
+                                                                              const std::optional<billing_api::IpAddress>& approverIp) noexcept
 {
   const std::optional<billing_api::PositiveCents> amount = billing_api::PositiveCents::create(original.amount().value()).value;
   if (!amount)
@@ -156,22 +156,22 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
 
   // TODO(billing): the legacy InterKassa payout gets the approver's IP, not the player's (V2 sends the
   // player's); kept. Today: WithdrawalAPI.cpp:1146.
-  const boxpp::ServiceResult<WithdrawalRequest> payout = legacyRequestOfRow(original, request.customer_ip());
-  if (!payout.ok())
+  const boxpp::ServiceResult<WithdrawalRequest> legacyRequestOfRow = getLegacyRequestOfRow(original, request.customer_ip());
+  if (!legacyRequestOfRow.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*payout.error);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*legacyRequestOfRow.error);
   }
 
   // TODO(billing): review — changed from today: the context carries account_service's profile, so the
   // legacy approval waits for account_service too (today it read nothing about the player).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.profile(original.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
-    .request                     = *payout.value,
+    .request                     = *legacyRequestOfRow.value,
     .original_row                = original,
     .approval_row                = approval,
     .profile                     = *profile.value,

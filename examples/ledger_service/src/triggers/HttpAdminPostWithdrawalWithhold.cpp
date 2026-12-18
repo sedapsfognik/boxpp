@@ -9,5 +9,5 @@
 
 BOXPP_HTTP(LedgerService, LedgerService& service, WithdrawalWithheld items)
 {
-  return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::withdrawalWithheld));
+  return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::getWithdrawalWithheld));
 }

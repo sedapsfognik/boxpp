@@ -5,7 +5,7 @@
 namespace billing::psps::payplay
 {
 
-std::string signedText(const nlohmann::ordered_json& payload) noexcept
+std::string getSignedText(const nlohmann::ordered_json& payload) noexcept
 {
   // TODO(billing): today's dump() throws on invalid UTF-8 (a 500); here it is replaced, and the signature
   // then fails to match (a 400).
@@ -27,14 +27,14 @@ std::string signedText(const nlohmann::ordered_json& payload) noexcept
   return escaped;
 }
 
-std::optional<std::string> callbackSignature(const nlohmann::ordered_json& payload, std::string_view key) noexcept
+std::optional<std::string> getCallbackSignature(const nlohmann::ordered_json& payload, std::string_view key) noexcept
 {
   if (payload.empty())
   {
     return std::nullopt;
   }
 
-  return crypto::hmacSha256Hex(key, signedText(payload));
+  return crypto::hmacSha256Hex(key, getSignedText(payload));
 }
 
 } // namespace billing::psps::payplay

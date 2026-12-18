@@ -14,11 +14,12 @@ namespace billing::psps::gumballpay
 
 /// The sale form's: group_id + client_orderid + the amount in minor units ("1000", not "10.00") + email +
 /// the merchant control key (GumBallPayPp.cpp:183-185).
-std::optional<std::string> saleFormControl(
+std::optional<std::string> getSaleFormControl(
   std::string_view groupId, std::string_view clientOrderId, std::int64_t amountCents, std::string_view email, std::string_view controlKey) noexcept;
 
 /// The order status's and create-card-ref's: login + client_orderid + orderid + control key
 /// (GumBallPayPp.cpp:308-309, 443-444).
-std::optional<std::string> orderControl(std::string_view login, std::string_view clientOrderId, std::string_view orderId, std::string_view controlKey) noexcept;
+std::optional<std::string>
+getOrderControl(std::string_view login, std::string_view clientOrderId, std::string_view orderId, std::string_view controlKey) noexcept;
 
 } // namespace billing::psps::gumballpay

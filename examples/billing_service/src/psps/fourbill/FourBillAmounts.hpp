@@ -13,22 +13,22 @@ namespace billing::psps::fourbill
 
 /// The fee a deposit adds to the converted amount: the provider's deposit fee, grossed up and rounded up,
 /// ceil(x / (1 − ratio) − x) (Pix.cpp:100, BasePp.cpp:61-67).
-std::int64_t depositFee(const PspData& psp, std::int64_t convertedCents) noexcept;
+std::int64_t getDepositFee(const PspData& psp, std::int64_t convertedCents) noexcept;
 
 /// What a deposit asks 4bill for: the converted amount plus its fee (Pix.cpp:101-102).
-std::optional<std::int64_t> depositTotal(std::int64_t convertedCents, std::int64_t feeCents) noexcept;
+std::optional<std::int64_t> getDepositTotal(std::int64_t convertedCents, std::int64_t feeCents) noexcept;
 
 /// The fee taken from a payout. TODO(billing): computed as a deposit's (bug 1: isDeposit=true): the deposit
 /// ratio and the gross-up formula, so Mercado Pago takes 7% grossed up instead of its 3.5% withdrawal fee,
 /// and Pix the right ratio by coincidence with the wrong formula; kept. Today: Pix.cpp:318, MP.cpp:329.
-std::int64_t payoutFee(const PspData& psp, std::int64_t convertedCents) noexcept;
+std::int64_t getPayoutFee(const PspData& psp, std::int64_t convertedCents) noexcept;
 
 /// What a payout sends: the converted amount less its fee (Pix.cpp:319-320).
-std::optional<std::int64_t> payoutTotal(std::int64_t convertedCents, std::int64_t feeCents) noexcept;
+std::optional<std::int64_t> getPayoutTotal(std::int64_t convertedCents, std::int64_t feeCents) noexcept;
 
 /// What a paid deposit credits, in the base currency: what 4bill says was paid less the link's fee, both
 /// converted at the callback's rate (Pix.cpp:570-571). TODO(billing): rates move between the link and the
 /// callback, so the credit moves with them (nuance 13); kept.
-std::optional<std::int64_t> depositCredit(std::int64_t paidBaseCents, std::int64_t feeBaseCents) noexcept;
+std::optional<std::int64_t> getDepositCredit(std::int64_t paidBaseCents, std::int64_t feeBaseCents) noexcept;
 
 } // namespace billing::psps::fourbill

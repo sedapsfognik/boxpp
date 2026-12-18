@@ -7,7 +7,7 @@ namespace
 {
 
 /// The member `key` of an object, nullptr when the value isn't an object or has no such member.
-const nlohmann::json* memberOf(const nlohmann::json* object, std::string_view key) noexcept
+const nlohmann::json* getMember(const nlohmann::json* object, std::string_view key) noexcept
 {
   if (object == nullptr || !object->is_object())
   {
@@ -20,12 +20,12 @@ const nlohmann::json* memberOf(const nlohmann::json* object, std::string_view ke
 
 } // namespace
 
-std::optional<std::string> relationshipId(const nlohmann::json& document, std::string_view relationship) noexcept
+std::optional<std::string> getRelationshipId(const nlohmann::json& document, std::string_view relationship) noexcept
 {
-  const nlohmann::json* data          = memberOf(&document, "data");
-  const nlohmann::json* relationships = memberOf(data, "relationships");
-  const nlohmann::json* related       = memberOf(memberOf(relationships, relationship), "data");
-  const nlohmann::json* id            = memberOf(related, "id");
+  const nlohmann::json* member        = getMember(&document, "data");
+  const nlohmann::json* relationships = getMember(member, "relationships");
+  const nlohmann::json* related       = getMember(getMember(relationships, relationship), "data");
+  const nlohmann::json* id            = getMember(related, "id");
   if (id == nullptr || !id->is_string())
   {
     return std::nullopt;
@@ -34,10 +34,10 @@ std::optional<std::string> relationshipId(const nlohmann::json& document, std::s
   return id->get<std::string>();
 }
 
-std::optional<std::string> payoutCardNumber(const nlohmann::json& document) noexcept
+std::optional<std::string> getPayoutCardNumber(const nlohmann::json& document) noexcept
 {
-  const nlohmann::json* attributes = memberOf(memberOf(&document, "data"), "attributes");
-  const nlohmann::json* number     = memberOf(memberOf(attributes, "fields"), "card_number");
+  const nlohmann::json* member = getMember(getMember(&document, "data"), "attributes");
+  const nlohmann::json* number = getMember(getMember(member, "fields"), "card_number");
   if (number == nullptr || !number->is_string())
   {
     return std::nullopt;
@@ -46,10 +46,10 @@ std::optional<std::string> payoutCardNumber(const nlohmann::json& document) noex
   return number->get<std::string>();
 }
 
-std::optional<nlohmann::json> storedAttribute(const nlohmann::json& document, std::string_view name) noexcept
+std::optional<nlohmann::json> getStoredAttribute(const nlohmann::json& document, std::string_view name) noexcept
 {
-  const nlohmann::json* attributes = memberOf(memberOf(&document, "data"), "attributes");
-  const nlohmann::json* value      = memberOf(attributes, name);
+  const nlohmann::json* member = getMember(getMember(&document, "data"), "attributes");
+  const nlohmann::json* value  = getMember(member, name);
   if (value == nullptr || value->is_null())
   {
     return std::nullopt;

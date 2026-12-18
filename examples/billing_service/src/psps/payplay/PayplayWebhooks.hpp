@@ -22,10 +22,10 @@ namespace billing::psps::payplay
 // committed row is answered as today's 500.
 
 /// The body's `transaction` (which must be there) as a top-up's fields.
-boxpp::ServiceResult<PayplayDepositTransaction> depositTransactionOf(const nlohmann::ordered_json& body) noexcept;
+boxpp::ServiceResult<PayplayDepositTransaction> getDepositTransaction(const nlohmann::ordered_json& body) noexcept;
 
 /// The body's `transaction` (which must be there) as a payout's fields.
-boxpp::ServiceResult<PayplayWithdrawalTransaction> withdrawalTransactionOf(const nlohmann::ordered_json& body) noexcept;
+boxpp::ServiceResult<PayplayWithdrawalTransaction> getWithdrawalTransaction(const nlohmann::ordered_json& body) noexcept;
 
 /// The deposit `uuid`'s next row for the top-up `transaction`; `body` is stored as the row's response.
 std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing,

@@ -32,7 +32,7 @@ namespace
 // The payment method an approved deposit is paid with: today's savePaymentMethod(db, "") on
 // (player, MonoFop, data ""), MonoFopPp.cpp:211-241. Other rows have none.
 boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>
-paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool approved) noexcept
+getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool approved) noexcept
 {
   if (!approved)
   {
@@ -44,7 +44,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
   const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
                                                                                                        .player_id       = previous.player_id(),
                                                                                                        .psp_id          = billing_api::PspId::MonoFop,
-                                                                                                       .data            = payments::payload(""),
+                                                                                                       .data            = payments::getPayload(""),
                                                                                                        .payment_account = std::nullopt,
                                                                                                      }),
                                                                                                      "NewPlayerPaymentMethodData"));
@@ -80,7 +80,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx, const BillingSett
     return std::nullopt;
   }
 
-  const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
+  const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(row.amount().value());
   if (!credited)
   {
     return internal("MonoFop: an approved amount is negative: " + std::to_string(row.amount().value()));
@@ -117,18 +117,18 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
                                                               const MonoFopInvoiceWebhook& webhook,
                                                               const std::string& body) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
-  if (!latest.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
+  if (!latestRowLocked.ok())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(latest));
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(latestRowLocked));
   }
 
-  if (!*latest.value)
+  if (!*latestRowLocked.value)
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(badRequest("No transaction found by uuid: " + transactionUuid.value()));
   }
 
-  const PaymentTransactionData& previous = **latest.value;
+  const PaymentTransactionData& previous = **latestRowLocked.value;
   // Webhooks may come out of order: the strict table refuses any step it doesn't expect.
   if (!isTrueDepositStatusOrder(previous.type_id(), newType))
   {
@@ -142,13 +142,13 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
   // Monobank reports what was paid in UAH whatever the invoice's currency, and its rate isn't ours: the player
   // is credited the amount they requested (today's comment, MonoFopPp.cpp:124-130), in the latest row's money.
   // TODO(billing): Monobank's amount is never compared with it (bug #6): a partial payment credits in full; kept.
-  const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().toBase(requestedCents, previous.currency_id());
+  const boxpp::ServiceResult<std::int64_t> converted = billing.getExchange().toBase(requestedCents, previous.currency_id());
   if (!converted.ok())
   {
     const std::string errorText = "to base currency funds: " + converted.error->message();
 
     const boxpp::ServiceResult<PaymentTransactionData> recorded = recordConversionFailure(
-      tx, billing.settings(), previous, previous.money_type_id(), previous.currency_id(), requestedCents, std::optional<std::string>(body), errorText);
+      tx, billing.getSettings(), previous, previous.money_type_id(), previous.currency_id(), requestedCents, std::optional<std::string>(body), errorText);
 
     if (!recorded.ok())
     {
@@ -168,49 +168,49 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
   }
 
   const bool approved                            = newType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-  const std::optional<billing_api::Cents> amount = payments::cents(*converted.value);
-  const boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>> method = paymentMethodOf(tx, previous, approved);
+  const std::optional<billing_api::Cents> amount = payments::getCents(*converted.value);
+  const boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>> paymentMethodOf = getPaymentMethodOf(tx, previous, approved);
   if (!amount)
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(
       internal("MonoFop: a converted amount breaks its type: " + std::to_string(*converted.value)));
   }
 
-  if (!method.ok())
+  if (!paymentMethodOf.ok())
   {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(*method.error);
+    return boxpp::ServiceResult<std::optional<std::string>>::ofError(*paymentMethodOf.error);
   }
 
   // The row being built: the latest row's fields (its fee included, as today) with what the webhook says.
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, *newType);
-  fields.currency_id                       = billing.exchange().baseCurrency();
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, *newType);
+  fields.currency_id                       = billing.getExchange().getBaseCurrency();
   fields.amount                            = *amount;
-  fields.player_payment_method_id          = *method.value;
+  fields.player_payment_method_id          = *paymentMethodOf.value;
   // TODO(billing): today an absent invoiceId is stored as ""; here no provider id.
-  fields.psp_transaction_id = payments::pspTxId(webhook.invoiceId().value_or(""));
+  fields.psp_transaction_id = payments::getPspTxId(webhook.invoiceId().value_or(""));
   // Today the body re-serialised from its parsed JSON (MonoFopPp.cpp:196, 255); here as received.
-  fields.psp_response                                        = payments::payload(body);
-  const boxpp::ServiceResult<NewPaymentTransactionData> next = payments::newRow(fields);
+  fields.psp_response                                        = payments::getPayload(body);
+  const boxpp::ServiceResult<NewPaymentTransactionData> next = payments::getNewRow(fields);
   if (!next.ok())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(*next.error);
   }
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                            billing.settings(),
+                                                                                            billing.getSettings(),
                                                                                             *next.value,
                                                                                             [](const PaymentTransactionData& row)
                                                                                             {
                                                                                               return ledger::depositApproved(row, row.amount().value());
                                                                                             })
-                                                                         : payments::record(tx, billing.settings(), *next.value);
+                                                                         : payments::record(tx, billing.getSettings(), *next.value);
 
   if (!recorded.ok())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(*recorded.error);
   }
 
-  if (const std::optional<boxpp::ServiceError> notified = notifyPlayer(tx, billing.settings(), *recorded.value))
+  if (const std::optional<boxpp::ServiceError> notified = notifyPlayer(tx, billing.getSettings(), *recorded.value))
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(*notified);
   }
@@ -220,21 +220,21 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
 
 } // namespace
 
-boxpp::ServiceResult<MonoFopInvoiceWebhook> invoiceOf(const std::string& body) noexcept
+boxpp::ServiceResult<MonoFopInvoiceWebhook> getInvoice(const std::string& body) noexcept
 {
   if (nlohmann::json::parse(body, nullptr, false).is_discarded())
   {
     return boxpp::ServiceResult<MonoFopInvoiceWebhook>::ofError(badRequest("the body is not JSON"));
   }
 
-  const boxpp::CreateResult<MonoFopInvoiceWebhook> webhook = modelOfJson<MonoFopInvoiceWebhook, MonoFopInvoiceWebhookValidator>(body);
-  if (!webhook.model)
+  const boxpp::CreateResult<MonoFopInvoiceWebhook> modelOfJson = getModelOfJson<MonoFopInvoiceWebhook, MonoFopInvoiceWebhookValidator>(body);
+  if (!modelOfJson.model)
   {
     // Today a JSON body that isn't an object, or a field that isn't a string, threw: 500.
-    return boxpp::ServiceResult<MonoFopInvoiceWebhook>::ofError(internal("MonoFop webhook: " + webhook.error.value_or("not an invoice")));
+    return boxpp::ServiceResult<MonoFopInvoiceWebhook>::ofError(internal("MonoFop webhook: " + modelOfJson.error.value_or("not an invoice")));
   }
 
-  return boxpp::ServiceResult<MonoFopInvoiceWebhook>::of(*webhook.model);
+  return boxpp::ServiceResult<MonoFopInvoiceWebhook>::of(*modelOfJson.model);
 }
 
 std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing,
@@ -243,12 +243,12 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                          const MonoFopInvoiceWebhook& invoice,
                                                          const std::string& body) noexcept
 {
-  const std::optional<billing_api::TransactionType> newType = transactionTypeOf(invoice.status().value_or(""));
+  const std::optional<billing_api::TransactionType> transactionType = getTransactionType(invoice.status().value_or(""));
 
-  const boxpp::ServiceResult<std::optional<std::string>> written = billing.storage().write<std::optional<std::string>>(
+  const boxpp::ServiceResult<std::optional<std::string>> written = billing.getStorage().write<std::optional<std::string>>(
     [&](BillingTx& tx)
     {
-      return appendStatus(billing, tx, transactionUuid, requestedCents, newType, invoice, body);
+      return appendStatus(billing, tx, transactionUuid, requestedCents, transactionType, invoice, body);
     });
 
   if (!written.ok())

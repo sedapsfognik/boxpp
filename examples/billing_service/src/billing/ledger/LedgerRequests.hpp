@@ -13,7 +13,7 @@ namespace billing::ledger
 {
 
 /// A ledger operation billing owes for a status row: written, in the transaction `tx` that records the
-/// row, as an at-least-once call to the ledger's admin server (tx.ledgerAtLeastOnce(payment),
+/// row, as an at-least-once call to the ledger's admin server (tx.getLedgerAtLeastOnce(payment),
 /// docs/proposals/OUTBOX.md), delivered once that transaction commits. Its failure is the write's.
 /// Empty: the row moves no money.
 using LedgerPosting = std::function<std::optional<boxpp::ServiceError>(BillingTx& tx)>;
@@ -36,7 +36,7 @@ LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t ce
 LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_t totalCents) noexcept;
 
 /// WithdrawalWebhookApprovedByPaymentProvider (reason 44, WithdrawalApproveByPp): pending → the
-/// provider; `feeCents` and `taxCents` are the parts of the total the house keeps and withholds.
+/// provider; `getFeeCents` and `taxCents` are the parts of the total the house keeps and withholds.
 LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::int64_t feeCents, std::int64_t taxCents) noexcept;
 
 /// A withdrawal back to available (cancels, provider declines, failed conversions): pending → available,
@@ -45,6 +45,6 @@ LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t
 
 /// PRM declines, the Risk Manager rejects (reasons 8, 91): pending → withheld. Today the money leaves
 /// the player's rows (a confiscation); the ledger keeps it the player's, unplayable (COMPATIBILITY.md).
-LedgerPosting withdrawalWithheld(const PaymentTransactionData& row, std::int64_t cents, billing_api::UpdateBalanceReason reason) noexcept;
+LedgerPosting getWithdrawalWithheld(const PaymentTransactionData& row, std::int64_t cents, billing_api::UpdateBalanceReason reason) noexcept;
 
 } // namespace billing::ledger

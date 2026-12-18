@@ -16,7 +16,7 @@ namespace billing::storage
 {
 
 template<typename Row>
-boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
+boxpp::StorageResult<PlayerPaymentMethodData> getPaymentMethodOf(const Row& row)
 {
   const std::optional<billing_api::PlayerPaymentMethodId> id =
     boxpp::strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.id.value()));

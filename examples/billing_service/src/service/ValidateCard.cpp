@@ -22,24 +22,24 @@
 
 boxpp::ServiceResult<CardValidated> BillingService::validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> refused = cardValidationRefusal(validation))
+  if (const std::optional<boxpp::ServiceError> cardValidationRefusal = getCardValidationRefusal(validation))
   {
-    return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(*refused));
+    return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(*cardValidationRefusal));
   }
 
-  const boxpp::StorageResult<std::vector<KycCardData>> cards = storage().kycCards(player);
-  if (!cards.ok())
+  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = getStorage().getKycCards(player);
+  if (!kycCards.ok())
   {
-    return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(cards))));
+    return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(kycCards))));
   }
 
   // TODO(account_service): today a mask KYC doesn't know goes by e-mail (CardMask.csv, subject "Whitelist") to
   // payments.gum_ball_pay.whitelist_emails from a detached thread (DA:935-960); billing sends no e-mail. It should
   // be an event account_service mails; nothing is sent, the answer is today's.
-  return boxpp::ServiceResult<CardValidated>::of(cardValidatedOf(validation, *cards.value, std::chrono::system_clock::now()));
+  return boxpp::ServiceResult<CardValidated>::of(getCardValidated(validation, *kycCards.value, std::chrono::system_clock::now()));
 }
 
-std::optional<std::string> BillingService::cardMaskOf(const std::string& cardNumber) noexcept
+std::optional<std::string> BillingService::getCardMask(const std::string& cardNumber) noexcept
 {
   if (cardNumber.size() != 16)
   {
@@ -57,7 +57,7 @@ std::optional<std::string> BillingService::cardMaskOf(const std::string& cardNum
   return std::string(first) + "+" + std::string(last);
 }
 
-std::optional<boxpp::ServiceError> BillingService::cardValidationRefusal(const CardValidation& validation) noexcept
+std::optional<boxpp::ServiceError> BillingService::getCardValidationRefusal(const CardValidation& validation) noexcept
 {
   if (validation.psp_id() != billing_api::PspId::GumBallPay)
   {
@@ -72,7 +72,7 @@ std::optional<boxpp::ServiceError> BillingService::cardValidationRefusal(const C
     return billing::badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid card_number: " + cardNumber);
   }
 
-  if (!cardMaskOf(cardNumber))
+  if (!getCardMask(cardNumber))
   {
     return billing::badRequest(billing_api::DepositErrorCode::InvalidCardNumber,
                                "invalid card mask: " + std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12)));
@@ -81,12 +81,12 @@ std::optional<boxpp::ServiceError> BillingService::cardValidationRefusal(const C
   return std::nullopt;
 }
 
-CardValidated BillingService::cardValidatedOf(const CardValidation& validation,
-                                              const std::vector<KycCardData>& cardsOldestFirst,
-                                              const std::chrono::system_clock::time_point now) noexcept
+CardValidated BillingService::getCardValidated(const CardValidation& validation,
+                                               const std::vector<KycCardData>& cardsOldestFirst,
+                                               const std::chrono::system_clock::time_point now) noexcept
 {
   // The first card with this mask (DA:925-933), else now. The validation was checked: the card has a mask.
-  const std::string mask = cardMaskOf(validation.card_number()).value_or("");
+  const std::string mask = getCardMask(validation.card_number()).value_or("");
 
   const auto first = std::find_if(cardsOldestFirst.begin(),
                                   cardsOldestFirst.end(),
@@ -96,7 +96,7 @@ CardValidated BillingService::cardValidatedOf(const CardValidation& validation,
                                   });
 
   const std::chrono::system_clock::time_point at = first != cardsOldestFirst.end() ? first->created_at() : now;
-  return billing::expectValid(CardValidatedValidator::create({.requested_at = microsecondsSinceEpoch(at)}), "CardValidated");
+  return billing::expectValid(CardValidatedValidator::create({.requested_at = getMicrosecondsSinceEpoch(at)}), "CardValidated");
 }
 
 bool BillingService::allDigits(const std::string_view text) noexcept
@@ -109,7 +109,7 @@ bool BillingService::allDigits(const std::string_view text) noexcept
                      });
 }
 
-std::int64_t BillingService::microsecondsSinceEpoch(const std::chrono::system_clock::time_point time) noexcept
+std::int64_t BillingService::getMicrosecondsSinceEpoch(const std::chrono::system_clock::time_point time) noexcept
 {
   return std::chrono::duration_cast<std::chrono::microseconds>(time.time_since_epoch()).count();
 }

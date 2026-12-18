@@ -13,7 +13,7 @@ namespace
 {
 
 // What a posting needs of the journal entry posted under its key.
-PostedEntryData postedEntryOf(const JournalEntryHeaderData& header) noexcept
+PostedEntryData getPostedEntry(const JournalEntryHeaderData& header) noexcept
 {
   return expectValid(PostedEntryDataValidator::create({
                        .id           = header.id(),
@@ -33,14 +33,14 @@ boxpp::StorageResult<LockedAccountsData> StorageTx::lockAccountsAndFindPosted(co
     return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(locked));
   }
 
-  const boxpp::StorageResult<std::optional<JournalEntryHeaderData>> found = findByIdempotencyKey(key);
-  const std::optional<JournalEntryHeaderData>* const header               = valueOf(found);
+  const boxpp::StorageResult<std::optional<JournalEntryHeaderData>> byIdempotencyKey = getByIdempotencyKey(key);
+  const std::optional<JournalEntryHeaderData>* const header                          = valueOf(byIdempotencyKey);
   if (!header)
   {
-    return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(found));
+    return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(byIdempotencyKey));
   }
 
-  const std::optional<PostedEntryData> postedBefore = *header ? std::optional<PostedEntryData>(postedEntryOf(**header)) : std::nullopt;
+  const std::optional<PostedEntryData> postedBefore = *header ? std::optional<PostedEntryData>(getPostedEntry(**header)) : std::nullopt;
   return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
                                                                     .accounts      = *lockedRows,
                                                                     .posted_before = postedBefore,

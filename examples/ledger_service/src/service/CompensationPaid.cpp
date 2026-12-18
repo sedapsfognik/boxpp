@@ -8,15 +8,15 @@
 
 Receipt LedgerService::compensationPaid(const CompensationPaid& request) noexcept
 {
-  return receiptOfPosting(planCompensationPaid(request));
+  return getReceiptOfPosting(planCompensationPaid(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCompensationPaid(const CompensationPaid& request) noexcept
 {
-  const MoneyConfig moneyConfig  = ledger::operations::moneyConfigOf(request.funds());
-  const Account expenseAccount   = ledger::operations::houseCompensationExpenseAccount(moneyConfig, request.player_id());
-  const Account availableAccount = ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig);
-  return ledger::operations::journalEntrySpec({
+  const MoneyConfig moneyConfig  = ledger::operations::getMoneyConfig(request.funds());
+  const Account expenseAccount   = ledger::operations::getHouseCompensationExpenseAccount(moneyConfig, request.player_id());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::CompensationPaid,
     .operation_version = ledger::chart::version1(),
     .reason_id         = request.reason_id(),

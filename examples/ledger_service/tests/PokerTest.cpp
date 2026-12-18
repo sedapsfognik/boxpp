@@ -50,7 +50,7 @@ constexpr std::uint64_t carol = 3;
 
 Account inPlayAccount(const std::uint64_t player, const std::string& table = "t1") noexcept
 {
-  return operations::playerInPlayAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<ExternalRefId>(table));
+  return operations::getPlayerInPlayAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<ExternalRefId>(table));
 }
 
 void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int64_t chips, const std::string& table = "t1") noexcept
@@ -316,40 +316,40 @@ TEST(Poker, CashGameRoundTrip)
   ASSERT_TRUE(settlement.ok()) << settlement.error;
   const PostingOutcome settled = memoryLedger.ledger.post(*settlement.value);
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::refusalWords(settled);
-  EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 50);
-  EXPECT_EQ(memoryLedger.balance(inPlayAccount(bob)), 70);
-  EXPECT_EQ(memoryLedger.balance(inPlayAccount(carol)), 177);
-  EXPECT_EQ(memoryLedger.balance(operations::houseRakeAccount(kEur, test::strong<ExternalRefId>("h1"))), 3);
+  EXPECT_EQ(memoryLedger.getBalance(inPlayAccount(alice)), 50);
+  EXPECT_EQ(memoryLedger.getBalance(inPlayAccount(bob)), 70);
+  EXPECT_EQ(memoryLedger.getBalance(inPlayAccount(carol)), 177);
+  EXPECT_EQ(memoryLedger.getBalance(operations::getHouseRakeAccount(kEur, test::strong<ExternalRefId>("h1"))), 3);
 
   // The journal entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.
-  const std::optional<JournalEntryData> entry = memoryLedger.journalEntry(settled);
-  ASSERT_TRUE(entry);
-  ASSERT_EQ(entry->transfers().size(), 6u);
+  const std::optional<JournalEntryData> journalEntry = memoryLedger.getJournalEntry(settled);
+  ASSERT_TRUE(journalEntry);
+  ASSERT_EQ(journalEntry->transfers().size(), 6u);
   for (std::uint64_t i = 0; i < 4; ++i)
   {
-    const TransferData* const transfer = test::modelAt(entry->transfers(), i);
+    const TransferData* const transfer = test::modelAt(journalEntry->transfers(), i);
     ASSERT_TRUE(transfer);
     EXPECT_EQ(test::plainValue(transfer->group_ref()), "0");
   }
 
   for (std::uint64_t i = 4; i < 6; ++i)
   {
-    const TransferData* const transfer = test::modelAt(entry->transfers(), i);
+    const TransferData* const transfer = test::modelAt(journalEntry->transfers(), i);
     ASSERT_TRUE(transfer);
     EXPECT_EQ(test::plainValue(transfer->group_ref()), std::nullopt);
   }
 
-  const std::optional<MoneyConfig> pointsMoneyConfig = rakePointsMoneyConfig(kEur);
-  ASSERT_TRUE(pointsMoneyConfig);
+  const std::optional<MoneyConfig> rakePointsMoneyConfig = getRakePointsMoneyConfig(kEur);
+  ASSERT_TRUE(rakePointsMoneyConfig);
   std::int64_t issued = 0;
   for (const std::uint64_t player : {alice, bob, carol})
   {
-    issued += memoryLedger.balance(operations::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *pointsMoneyConfig)).value();
+    issued += memoryLedger.getBalance(operations::getPlayerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *rakePointsMoneyConfig)).value();
   }
 
   EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
-  EXPECT_EQ(memoryLedger.journalEntriesByLink(operations::gameRoundLink(test::strong<ExternalRefId>("h1"))).size(), 1u);
+  EXPECT_EQ(memoryLedger.getJournalEntriesByLink(operations::getGameRoundLink(test::strong<ExternalRefId>("h1"))).size(), 1u);
   EXPECT_EQ(memoryLedger.ledger.post(*settlement.value).result(), PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
   ASSERT_EQ(memoryLedger.ledger
@@ -358,7 +358,7 @@ TEST(Poker, CashGameRoundTrip)
               .result(),
             PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(carol), 177);
-  EXPECT_EQ(test::statusOf(memoryLedger.account(inPlayAccount(carol))), AccountStatus::Closed);
+  EXPECT_EQ(test::getStatusOf(memoryLedger.getAccount(inPlayAccount(carol))), AccountStatus::Closed);
   const ReconcileReport report = memoryLedger.reconcile();
   EXPECT_TRUE(ledger::isClean(report)) << test::findingsText(report);
 }
@@ -396,9 +396,9 @@ TEST(Poker, WaitlistToSeatAndRestore)
                              test::strong<IdempotencyKey>("seat")))
               .result(),
             PostingResult::Posted);
-  EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice, "t9")), 60);
-  EXPECT_EQ(test::statusOf(
-              memoryLedger.account(operations::playerInWaitlistAccount(test::strong<ledger_api::PlayerId>(alice), kEur, test::strong<ExternalRefId>("w1")))),
+  EXPECT_EQ(memoryLedger.getBalance(inPlayAccount(alice, "t9")), 60);
+  EXPECT_EQ(test::getStatusOf(memoryLedger.getAccount(
+              operations::getPlayerInWaitlistAccount(test::strong<ledger_api::PlayerId>(alice), kEur, test::strong<ExternalRefId>("w1")))),
             AccountStatus::Closed);
 
   // Game server crash: the API restart returns hanging chips, once per restore run.

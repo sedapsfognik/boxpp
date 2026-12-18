@@ -2,7 +2,7 @@
 
 // The ledger's own row reading, beside boxpp's generic one (<boxpp/service/storage/postgres/PostgresRows.hpp>:
 // modelFrom, modelsFrom, firstModel, idFrom, corrupt). It reads query results, which throws: call it
-// only inside boxpp::guardedPostgres().
+// only inside boxpp::getGuardedPostgres().
 
 #include "logic/core/ProtocolTypes.hpp"
 

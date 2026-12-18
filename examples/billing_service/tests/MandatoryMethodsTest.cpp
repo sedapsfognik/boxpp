@@ -38,7 +38,7 @@ billing_api::PlayerPaymentMethodId methodId(std::int64_t value)
   return *made;
 }
 
-WithdrawalMethod method(std::int64_t id, const std::string& data, std::int64_t amount)
+WithdrawalMethod getMethod(std::int64_t id, const std::string& data, std::int64_t amount)
 {
   const std::optional<billing_api::CentsOrZero> cents = billing_api::CentsOrZero::create(amount).value;
   if (!cents)
@@ -114,7 +114,7 @@ TEST(MandatoryMethodsTest, DepositsLessPayoutsFromTheFront)
     row(15, TransactionType::WithdrawalWebhookApprovedByPaymentProvider, 2, 500, billing_api::Currency::USD), // front is method 1: ignored
   };
 
-  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::mandatoryMethods(rows, data, usd);
+  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::getMandatoryMethods(rows, data, usd);
   ASSERT_TRUE(methods.ok());
   EXPECT_EQ(amountsOf(*methods.value), (std::vector<std::int64_t>{1800, 2000}));
   EXPECT_EQ(methods.value->at(0).deposit_id()->value(), 10);
@@ -130,17 +130,17 @@ TEST(MandatoryMethodsTest, APayoutConsumesWholeDeposits)
     row(12, TransactionType::WithdrawalWebhookApprovedByPaymentProvider, 1, 1500, billing_api::Currency::USD),
   };
 
-  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::mandatoryMethods(rows, data, usd);
+  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::getMandatoryMethods(rows, data, usd);
   ASSERT_TRUE(methods.ok());
   EXPECT_EQ(amountsOf(*methods.value), (std::vector<std::int64_t>{500}));
 }
 
 TEST(MandatoryMethodsTest, RemainingAndCover)
 {
-  const std::vector<WithdrawalMethod> methods{method(1, "{}", 1000), method(2, "{}", 2000), method(3, "{}", 500)};
-  EXPECT_EQ(billing::withdrawals::remainingAmount(methods, 5000), 1500);
-  EXPECT_EQ(billing::withdrawals::remainingAmount(methods, 2000), -1500);
-  EXPECT_EQ(billing::withdrawals::remainingAmount({}, 700), 700);
+  const std::vector<WithdrawalMethod> methods{getMethod(1, "{}", 1000), getMethod(2, "{}", 2000), getMethod(3, "{}", 500)};
+  EXPECT_EQ(billing::withdrawals::getRemainingAmount(methods, 5000), 1500);
+  EXPECT_EQ(billing::withdrawals::getRemainingAmount(methods, 2000), -1500);
+  EXPECT_EQ(billing::withdrawals::getRemainingAmount({}, 700), 700);
   EXPECT_EQ(amountsOf(billing::withdrawals::coverAmount(methods, 2500)), (std::vector<std::int64_t>{1000, 1500}));
   EXPECT_EQ(amountsOf(billing::withdrawals::coverAmount(methods, 1000)), (std::vector<std::int64_t>{1000}));
   EXPECT_EQ(amountsOf(billing::withdrawals::coverAmount(methods, 3500)), (std::vector<std::int64_t>{1000, 2000, 500}));
@@ -149,19 +149,19 @@ TEST(MandatoryMethodsTest, RemainingAndCover)
 
 TEST(MandatoryMethodsTest, AccountsOfData)
 {
-  EXPECT_EQ(billing::withdrawals::accountOfData(R"({"account":"4441+1111"})"), std::optional<std::string>("4441+1111"));
-  EXPECT_EQ(billing::withdrawals::accountOfData(""), std::nullopt);
-  EXPECT_EQ(billing::withdrawals::accountOfData(R"({"account":5})"), std::nullopt);
-  EXPECT_EQ(billing::withdrawals::accountOfData(R"({"card":"x"})"), std::nullopt);
+  EXPECT_EQ(billing::withdrawals::getAccountOfData(R"({"account":"4441+1111"})"), std::optional<std::string>("4441+1111"));
+  EXPECT_EQ(billing::withdrawals::getAccountOfData(""), std::nullopt);
+  EXPECT_EQ(billing::withdrawals::getAccountOfData(R"({"account":5})"), std::nullopt);
+  EXPECT_EQ(billing::withdrawals::getAccountOfData(R"({"card":"x"})"), std::nullopt);
 }
 
 TEST(MandatoryMethodsTest, NeighboursWithOneAccountMerge)
 {
   const std::vector<WithdrawalMethod> methods{
-    method(1, R"({"account":"a"})", 1000),
-    method(2, R"({"account":"a"})", 500),
-    method(3, R"({"account":"b"})", 700),
-    method(4, R"({"account":"a"})", 300),
+    getMethod(1, R"({"account":"a"})", 1000),
+    getMethod(2, R"({"account":"a"})", 500),
+    getMethod(3, R"({"account":"b"})", 700),
+    getMethod(4, R"({"account":"a"})", 300),
   };
 
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> compressed = billing::withdrawals::compressByAccount(methods);
@@ -174,6 +174,6 @@ TEST(MandatoryMethodsTest, NeighboursWithOneAccountMerge)
 TEST(MandatoryMethodsTest, DataWithoutAnAccountFails)
 {
   // Kept bug B17: today a 500 for such a player.
-  EXPECT_FALSE(billing::withdrawals::compressByAccount({method(1, "", 1000)}).ok());
-  EXPECT_FALSE(billing::withdrawals::withParsedAccounts({method(1, "not json", 1000)}).ok());
+  EXPECT_FALSE(billing::withdrawals::compressByAccount({getMethod(1, "", 1000)}).ok());
+  EXPECT_FALSE(billing::withdrawals::withParsedAccounts({getMethod(1, "not json", 1000)}).ok());
 }

@@ -12,7 +12,7 @@ namespace billing::psps::payplace
 {
 
 std::shared_ptr<billing_api::PayplaceApiApiClient>
-clientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSettings& settings, const PayplaceCredentials& account) noexcept
+getClientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSettings& settings, const PayplaceCredentials& account) noexcept
 {
   const std::string credentials = account.account_id() + ":" + account.auth_api_key();
 
@@ -21,7 +21,7 @@ clientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSet
                                                                  {"authorization", "Basic " + crypto::base64Encode(credentials)},
                                                                });
 
-  return std::make_shared<billing_api::PayplaceApiApiClient>(authenticated, pspClientSettings(settings.base_url(), std::chrono::milliseconds(10000)));
+  return std::make_shared<billing_api::PayplaceApiApiClient>(authenticated, getPspClientSettings(settings.base_url(), std::chrono::milliseconds(10000)));
 }
 
 } // namespace billing::psps::payplace

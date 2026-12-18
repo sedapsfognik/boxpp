@@ -13,7 +13,7 @@ resources:
   http: [api]
 
 http/api/get/v1/latest:
-  operationId: latest
+  operationId: getLatestRates
   query: ExchangeRatesQuery
   responses:
     200: json::ExchangeRatesAnswer

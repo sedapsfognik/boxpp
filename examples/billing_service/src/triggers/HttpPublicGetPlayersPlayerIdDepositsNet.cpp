@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, NetDepositQuery query)
 {
-  return Result::of(service.netDeposit(*query));
+  return Result::of(service.getNetDeposit(*query));
 }

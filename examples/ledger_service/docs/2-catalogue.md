@@ -163,7 +163,7 @@ PostgreSQL, where a posting holds its locks for a dozen network round trips, dep
 
 **The counts are rules of the chart, not settings**: 16 for `house_rake` and
 `house_rake_points_issuer` (always the same, a hand's rake and its points share a shard), 64 for
-the clearing accounts and every house account sharded by player, 1 for every other type (`chart::shardCount`). A count decides which
+the clearing accounts and every house account sharded by player, 1 for every other type (`chart::getShardCount`). A count decides which
 account a request books to, so it is part of the rule: changed at runtime, a retried request would
 book to another shard and be refused as a conflict (its request differs from the first), a round's
 win could miss its bet's shard, and two instances could disagree. A count changes only with the

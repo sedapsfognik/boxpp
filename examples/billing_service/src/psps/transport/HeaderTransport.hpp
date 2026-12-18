@@ -17,7 +17,7 @@ public:
   HeaderTransport(std::shared_ptr<boxpp::HttpTransport> shared, std::map<std::string, std::string> headers) noexcept;
 
 protected:
-  std::map<std::string, std::string> signedHeaders(const std::string& method, const std::string& url, const std::string& body) const noexcept override;
+  std::map<std::string, std::string> getSignedHeaders(const std::string& method, const std::string& url, const std::string& body) const noexcept override;
 
 private:
   std::map<std::string, std::string> headers_;

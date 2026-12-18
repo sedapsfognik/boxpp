@@ -47,7 +47,7 @@ const std::string vectorSignature = "1f472657fc6f1144ecac49ce1667cd2da5fb5adb0c3
 
 TEST(InsideExTest, SignatureMatchesTodaysVector)
 {
-  const std::optional<std::string> signature = billing::psps::insideex::callbackSignature(vectorData(), vectorKey);
+  const std::optional<std::string> signature = billing::psps::insideex::getCallbackSignature(vectorData(), vectorKey);
   ASSERT_TRUE(signature.has_value());
   EXPECT_EQ(*signature, vectorSignature);
 }
@@ -64,7 +64,7 @@ TEST(InsideExTest, SignatureSortsKeysAndIgnoresTheBodysLayout)
 
   const nlohmann::json data = nlohmann::json::parse(text, nullptr, false);
   ASSERT_FALSE(data.is_discarded());
-  const std::optional<std::string> signature = billing::psps::insideex::callbackSignature(data, vectorKey);
+  const std::optional<std::string> signature = billing::psps::insideex::getCallbackSignature(data, vectorKey);
   ASSERT_TRUE(signature.has_value());
   EXPECT_EQ(*signature, vectorSignature);
 }
@@ -77,10 +77,10 @@ TEST(InsideExTest, SignedTextIsTheCompactSortedArrayWithoutAnyWhitespace)
   };
 
   // Whitespace inside values and the key goes too; '/' is not escaped.
-  EXPECT_EQ(billing::psps::insideex::signedText(data, "a key"), R"([{"a":"x/y","b":"twowords"},"akey"])");
+  EXPECT_EQ(billing::psps::insideex::getSignedText(data, "a key"), R"([{"a":"x/y","b":"twowords"},"akey"])");
   const std::optional<std::string> digest = billing::crypto::sha256Hex(R"([{"a":"x/y","b":"twowords"},"akey"])");
   ASSERT_TRUE(digest.has_value());
-  EXPECT_EQ(billing::psps::insideex::callbackSignature(data, "a key"), digest);
+  EXPECT_EQ(billing::psps::insideex::getCallbackSignature(data, "a key"), digest);
 }
 
 TEST(InsideExTest, StatusesAreReadOnlyAsInsideExSpellsThem)
@@ -94,40 +94,40 @@ TEST(InsideExTest, StatusesAreReadOnlyAsInsideExSpellsThem)
 
 TEST(InsideExTest, DepositStatuses)
 {
-  using billing::psps::insideex::depositRowType;
-  EXPECT_EQ(depositRowType(InsideExStatus::Paid), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(depositRowType(InsideExStatus::Canceled), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType(InsideExStatus::Pending), TransactionType::DepositWebhookAwaitFiatSent);
-  EXPECT_EQ(depositRowType(InsideExStatus::Processing), TransactionType::DepositWebhookAwaitFiatReceived);
-  EXPECT_EQ(depositRowType(InsideExStatus::Expired), TransactionType::DepositLinkExpired);
-  EXPECT_EQ(depositRowType(InsideExStatus::Dispute), TransactionType::DepositWebhookDispute);
-  EXPECT_FALSE(depositRowType(InsideExStatus::Confirmed).has_value());
+  using billing::psps::insideex::getDepositRowType;
+  EXPECT_EQ(getDepositRowType(InsideExStatus::Paid), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType(InsideExStatus::Canceled), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType(InsideExStatus::Pending), TransactionType::DepositWebhookAwaitFiatSent);
+  EXPECT_EQ(getDepositRowType(InsideExStatus::Processing), TransactionType::DepositWebhookAwaitFiatReceived);
+  EXPECT_EQ(getDepositRowType(InsideExStatus::Expired), TransactionType::DepositLinkExpired);
+  EXPECT_EQ(getDepositRowType(InsideExStatus::Dispute), TransactionType::DepositWebhookDispute);
+  EXPECT_FALSE(getDepositRowType(InsideExStatus::Confirmed).has_value());
 }
 
 TEST(InsideExTest, PayoutStatuses)
 {
-  using billing::psps::insideex::withdrawalRowType;
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::Confirmed), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::Canceled), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::Pending), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
+  using billing::psps::insideex::getWithdrawalRowType;
+  EXPECT_EQ(getWithdrawalRowType(InsideExStatus::Confirmed), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getWithdrawalRowType(InsideExStatus::Canceled), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getWithdrawalRowType(InsideExStatus::Pending), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
   // Bug B6, kept: an expired payout is a deposit type.
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::Expired), TransactionType::DepositLinkExpired);
-  EXPECT_FALSE(withdrawalRowType(InsideExStatus::Processing).has_value());
-  EXPECT_FALSE(withdrawalRowType(InsideExStatus::Paid).has_value());
-  EXPECT_FALSE(withdrawalRowType(InsideExStatus::Dispute).has_value());
+  EXPECT_EQ(getWithdrawalRowType(InsideExStatus::Expired), TransactionType::DepositLinkExpired);
+  EXPECT_FALSE(getWithdrawalRowType(InsideExStatus::Processing).has_value());
+  EXPECT_FALSE(getWithdrawalRowType(InsideExStatus::Paid).has_value());
+  EXPECT_FALSE(getWithdrawalRowType(InsideExStatus::Dispute).has_value());
 }
 
 TEST(InsideExTest, PocketAddressIsStoredMasked)
 {
-  using billing::psps::insideex::maskedPocketAddress;
-  EXPECT_EQ(maskedPocketAddress("4111111111111111"), "411111+1111");
-  EXPECT_EQ(maskedPocketAddress("0000003100012345678901"), "000000+8901");
-  EXPECT_EQ(maskedPocketAddress("12345"), "*****");
-  EXPECT_EQ(maskedPocketAddress(""), "");
+  using billing::psps::insideex::getMaskedPocketAddress;
+  EXPECT_EQ(getMaskedPocketAddress("4111111111111111"), "411111+1111");
+  EXPECT_EQ(getMaskedPocketAddress("0000003100012345678901"), "000000+8901");
+  EXPECT_EQ(getMaskedPocketAddress("12345"), "*****");
+  EXPECT_EQ(getMaskedPocketAddress(""), "");
 }
 
 TEST(InsideExTest, ErrorJsonIsTodaysErrorObject)
 {
-  EXPECT_EQ(billing::psps::insideex::errorJson(16, "to payment currency funds: no rate"),
+  EXPECT_EQ(billing::psps::insideex::getErrorJson(16, "to payment currency funds: no rate"),
             R"({"error":{"code":16,"description":"to payment currency funds: no rate"}})");
 }

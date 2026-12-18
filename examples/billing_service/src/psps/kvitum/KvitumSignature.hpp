@@ -20,7 +20,7 @@ namespace billing::psps::kvitum
 /// parameters in alphabetical order, "{amount}:{currency}:{shop_id}:{shop_order_id}{secretKey}".
 /// TODO(billing): callback_url, success_url, failed_url, customer_id and lang are not signed, so the player
 /// can change them in the browser (bug 10); kept. Today: KvitumPp.cpp:412.
-std::optional<std::string> pageSignature(
+std::optional<std::string> getPageSignature(
   std::int64_t amount, billing_api::KvitumCurrencyCode currency, std::uint16_t shopId, std::string_view orderId, std::string_view secretKey) noexcept;
 
 /// A callback's expected `sign` (today's createWebhookSignature, KvitumPp.cpp:432-465): every field of a
@@ -28,10 +28,10 @@ std::optional<std::string> pageSignature(
 /// ':'; that text percent-decoded once more, every '+' made a space, and the key appended. std::nullopt as
 /// well when no listed field has a value. TODO(billing): today that case pops from an empty string
 /// (undefined behaviour, bug 7); here it signs nothing, so the check fails. Today: KvitumPp.cpp:456.
-std::optional<std::string> callbackSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept;
+std::optional<std::string> getCallbackSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept;
 
 /// Whether a callback's fields carry Kvitum's signature (today's checkSignatures, KvitumPp.cpp:350-361):
-/// a non-empty `sign` equal to callbackSignature() with `secretKey`.
+/// a non-empty `sign` equal to getCallbackSignature() with `secretKey`.
 /// TODO(billing): review — changed from today: a callback with is_test=true was checked against the
 /// literal key "DummySecretKey", so anyone could sign one and credit any amount (bug 1). Here is_test=true
 /// is refused unless `allowTestMode` (billing's test builds), and then checked with the configured key like

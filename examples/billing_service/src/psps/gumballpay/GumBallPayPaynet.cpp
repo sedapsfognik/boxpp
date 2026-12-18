@@ -40,7 +40,7 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& b
   const std::string url = std::string(settings.base_url().value()) + "/" + std::string(operation) + "/group/" + settings.group_id();
 
   const boxpp::HttpClientResponse response = transport->post(url,
-                                                             multipartBody(fields, multipartBoundary),
+                                                             getMultipartBody(fields, multipartBoundary),
                                                              "multipart/form-data; boundary=" + std::string(multipartBoundary),
                                                              std::map<std::string, std::string>{},
                                                              settings.timeout());
@@ -53,7 +53,7 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& b
   return boxpp::ServiceResult<boxpp::HttpClientResponse>::of(response);
 }
 
-std::string multipartBody(const std::map<std::string, std::string>& fields, std::string_view boundary) noexcept
+std::string getMultipartBody(const std::map<std::string, std::string>& fields, std::string_view boundary) noexcept
 {
   std::string body;
   for (const auto& [name, value] : fields)
@@ -97,7 +97,7 @@ boxpp::ServiceResult<std::map<std::string, std::string>> parseAnswer(std::string
   return boxpp::ServiceResult<std::map<std::string, std::string>>::of(fields);
 }
 
-std::map<std::string, std::string> modelKeys(const std::map<std::string, std::string>& answer) noexcept
+std::map<std::string, std::string> getModelKeys(const std::map<std::string, std::string>& answer) noexcept
 {
   std::map<std::string, std::string> fields;
   for (const auto& [key, value] : answer)

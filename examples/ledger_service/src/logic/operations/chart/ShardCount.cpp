@@ -3,7 +3,7 @@
 namespace ledger::chart
 {
 
-std::uint32_t shardCount(const AccountType type) noexcept
+std::uint32_t getShardCount(const AccountType type) noexcept
 {
   switch (type)
   {

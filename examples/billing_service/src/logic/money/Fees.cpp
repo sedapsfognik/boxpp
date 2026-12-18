@@ -5,7 +5,7 @@
 namespace billing::money
 {
 
-std::int64_t pspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept
+std::int64_t getPspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept
 {
   const std::optional<billing_api::PspFeeRatio>& ratio = isDeposit ? psp.deposit_fee_ratio() : psp.withdrawal_fee_ratio();
   const std::int64_t fixed                             = isDeposit ? psp.deposit_fee_cents().value() : psp.withdrawal_fee_cents().value();
@@ -17,18 +17,18 @@ std::int64_t pspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool
   return rounded + (addsFixed ? fixed : 0);
 }
 
-std::int64_t countryTax(const std::vector<CountryTaxData>& taxes, std::int64_t cents, bool roundUp) noexcept
+std::int64_t getCountryTax(const std::vector<CountryTaxData>& taxes, std::int64_t cents, bool roundUp) noexcept
 {
   std::int64_t total = 0;
   for (const CountryTaxData& tax : taxes)
   {
-    total += taxPart(tax, cents, roundUp);
+    total += getTaxPart(tax, cents, roundUp);
   }
 
   return total;
 }
 
-std::int64_t taxPart(const CountryTaxData& tax, std::int64_t cents, bool roundUp) noexcept
+std::int64_t getTaxPart(const CountryTaxData& tax, std::int64_t cents, bool roundUp) noexcept
 {
   const double part = static_cast<double>(cents) * tax.ratio().value();
   return static_cast<std::int64_t>(roundUp ? std::ceil(part) : std::trunc(part));

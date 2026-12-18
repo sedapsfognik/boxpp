@@ -10,6 +10,6 @@ namespace billing::psps::insideex
 /// today's InsideExPp returned or threw (its exception's text is this JSON), kept where that text lands on a row
 /// or in an answer. TODO(billing): one copy per provider until the foundation has it
 /// (docs/requests/insideex-payplay.md).
-std::string errorJson(std::uint32_t code, const std::string& description) noexcept;
+std::string getErrorJson(std::uint32_t code, const std::string& description) noexcept;
 
 } // namespace billing::psps::insideex

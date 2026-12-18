@@ -39,59 +39,59 @@ BillingService::BillingService(const BillingSettings& settings) noexcept
             std::string(billing::billingDatabase),
             [this]() noexcept
             {
-              return billingPostgres().acquireConnection();
+              return getBillingPostgres().acquireConnection();
             },
             settings.outbox(),
             {&ledgerAdminSender_})
   , storage_(
       [this]() noexcept
       {
-        return billingPostgres().acquireConnection();
+        return getBillingPostgres().acquireConnection();
       },
       outbox_,
       ledgerAdmin_,
       [this]() noexcept -> boxpp::RmqClient&
       {
-        return eventsRmq();
+        return getEventsRmq();
       })
   , ledger_(ledgerPublic_)
   , players_(accountService_)
   , exchange_(settings, exchangeRates_, settings.exchange_rates())
   , integrations_()
 {
-  integrations_ = billing::psps::allIntegrations(*this);
+  integrations_ = billing::psps::getAllIntegrations(*this);
 }
 
 BillingService::~BillingService() noexcept = default;
 
-const billing::BillingStorage& BillingService::storage() const noexcept
+const billing::BillingStorage& BillingService::getStorage() const noexcept
 {
   return storage_;
 }
 
-const billing::ledger::LedgerPort& BillingService::ledger() const noexcept
+const billing::ledger::LedgerPort& BillingService::getLedger() const noexcept
 {
   return ledger_;
 }
 
-const billing::PlayerDirectory& BillingService::players() const noexcept
+const billing::PlayerDirectory& BillingService::getPlayers() const noexcept
 {
   return players_;
 }
 
-billing::money::Exchange& BillingService::exchange() noexcept
+billing::money::Exchange& BillingService::getExchange() noexcept
 {
   return exchange_;
 }
 
-billing::PspIntegration* BillingService::integration(const billing_api::PspId psp) const noexcept
+billing::PspIntegration* BillingService::getIntegration(const billing_api::PspId psp) const noexcept
 {
   return billing::PspIntegration::find(integrations_, psp);
 }
 
 bool BillingService::onInit() noexcept
 {
-  spdlog::info("[billing] started: ledger at {}, account_service at {}", settings().ledger_admin().base_url(), settings().account_service().base_url());
+  spdlog::info("[billing] started: ledger at {}, account_service at {}", getSettings().ledger_admin().base_url(), getSettings().account_service().base_url());
   return true;
 }
 
@@ -146,7 +146,7 @@ boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::S
   return boxpp::ServiceResult<void>::of();
 }
 
-PspRef BillingService::pspRefOf(const billing_api::PspId id) noexcept
+PspRef BillingService::getPspRef(const billing_api::PspId id) noexcept
 {
   return billing::expectValid(PspRefValidator::create({.id = id}), "PspRef");
 }
@@ -154,7 +154,7 @@ PspRef BillingService::pspRefOf(const billing_api::PspId id) noexcept
 void BillingService::logDroppedStatuses(const TransactionSearch& search) noexcept
 {
   std::string dropped;
-  for (const billing_api::TransactionType type : billing::transactions::droppedStatuses(search.statuses()))
+  for (const billing_api::TransactionType type : billing::transactions::getDroppedStatuses(search.statuses()))
   {
     dropped += billing_api::toStringStd(type) + " ";
   }
@@ -165,7 +165,7 @@ void BillingService::logDroppedStatuses(const TransactionSearch& search) noexcep
   }
 }
 
-const billing::PspIntegrations& BillingService::integrations() const noexcept
+const billing::PspIntegrations& BillingService::getIntegrations() const noexcept
 {
   return integrations_;
 }

@@ -17,7 +17,7 @@ class PayplaceAppleGooglePayIntegration : public PayplaceIntegration
 public:
   explicit PayplaceAppleGooglePayIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's PayplacePp::requestDeposit (PayplaceGateway::requestDeposit).
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;

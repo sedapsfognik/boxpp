@@ -9,12 +9,12 @@
 namespace billing::psps::kvitum
 {
 
-std::map<std::string, std::string> callbackFields(std::string_view body) noexcept
+std::map<std::string, std::string> getCallbackFields(std::string_view body) noexcept
 {
   // TODO(billing): today's uri::decode throws on a '%' without two hex digits (a 500); here it stays as it
   // is. Today: DepositAPI.cpp:1121.
   const std::string decoded = percentDecode(body, false);
-  const std::string_view text(decoded);
+  const std::string_view getText(decoded);
   std::map<std::string, std::string> fields;
   std::uint64_t position = 0;
   bool more              = true;

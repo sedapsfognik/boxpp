@@ -8,15 +8,15 @@
 
 Receipt LedgerService::p2pTransferred(const P2pTransferred& request) noexcept
 {
-  return receiptOfPosting(planP2pTransferred(request));
+  return getReceiptOfPosting(planP2pTransferred(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planP2pTransferred(const P2pTransferred& request) noexcept
 {
-  const MoneyConfig moneyConfig = ledger::operations::moneyConfigOf(request.funds());
-  const Account senderAccount   = ledger::operations::playerAvailableAccount(request.from_player_id(), moneyConfig);
-  const Account receiverAccount = ledger::operations::playerAvailableAccount(request.to_player_id(), moneyConfig);
-  return ledger::operations::journalEntrySpec({
+  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.funds());
+  const Account senderAccount   = ledger::operations::getPlayerAvailableAccount(request.from_player_id(), moneyConfig);
+  const Account receiverAccount = ledger::operations::getPlayerAvailableAccount(request.to_player_id(), moneyConfig);
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::P2pTransferred,
     .operation_version = ledger::chart::version1(),
     .reason_id         = ledger::UpdateBalanceReason::TransferMoneyP2P,

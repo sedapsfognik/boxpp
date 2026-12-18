@@ -42,10 +42,10 @@ SQLPP_ALIAS_PROVIDER(latest)
 
 // --- verifyCatalog: a catalog table as id → its columns, joined by '|' ---------------------------
 
-std::map<std::int64_t, std::string> ownerTypeRows(const Catalog& catalog) noexcept
+std::map<std::int64_t, std::string> getOwnerTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, definition] : catalog.ownerTypes())
+  for (const auto& [id, definition] : catalog.getOwnerTypes())
   {
     rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value() + "|" + (definition.has_owner_id() ? "1" : "0"));
   }
@@ -65,10 +65,10 @@ std::map<std::int64_t, std::string> storedOwnerTypeRows(sqlpp::postgresql::conne
   return rows;
 }
 
-std::map<std::int64_t, std::string> accountRefTypeRows(const Catalog& catalog) noexcept
+std::map<std::int64_t, std::string> getAccountRefTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, definition] : catalog.accountRefTypes())
+  for (const auto& [id, definition] : catalog.getAccountRefTypes())
   {
     rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value());
   }
@@ -88,10 +88,10 @@ std::map<std::int64_t, std::string> storedAccountRefTypeRows(sqlpp::postgresql::
   return rows;
 }
 
-std::map<std::int64_t, std::string> linkTypeRows(const Catalog& catalog) noexcept
+std::map<std::int64_t, std::string> getLinkTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, definition] : catalog.linkTypes())
+  for (const auto& [id, definition] : catalog.getLinkTypes())
   {
     rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value());
   }
@@ -111,12 +111,12 @@ std::map<std::int64_t, std::string> storedLinkTypeRows(sqlpp::postgresql::connec
   return rows;
 }
 
-std::map<std::int64_t, std::string> accountTypeRows(const Catalog& catalog) noexcept
+std::map<std::int64_t, std::string> getAccountTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, definition] : catalog.accountTypes())
+  for (const auto& [id, definition] : catalog.getAccountTypes())
   {
-    const std::optional<AccountRefType>& accountRefType = definition.ref_type_id();
+    const std::optional<AccountRefType>& getAccountRefType = definition.ref_type_id();
     rows.insert_or_assign(boxpp::enumColumn(id),
                           definition.code().value() + "|" + std::to_string(boxpp::enumColumn(definition.owner_type_id())) + "|" +
                             (accountRefType ? std::to_string(boxpp::enumColumn(*accountRefType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") +
@@ -197,7 +197,7 @@ std::unique_ptr<StorageTx> PostgresStorage::join(sqlpp::postgresql::connection& 
   return std::make_unique<PostgresTx>(callerConnection);
 }
 
-boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::findAccount(const Account& account) noexcept
+boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::getAccount(const Account& account) noexcept
 {
   return boxpp::onLentConnection<std::optional<AccountData>>(ledgerDatabase,
                                                              lend_,
@@ -207,7 +207,7 @@ boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::findAccount(co
                                                              });
 }
 
-boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::account(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::getAccount(const AccountId& id) noexcept
 {
   return boxpp::onLentConnection<std::optional<AccountData>>(ledgerDatabase,
                                                              lend_,
@@ -217,7 +217,7 @@ boxpp::StorageResult<std::optional<AccountData>> PostgresStorage::account(const 
                                                              });
 }
 
-boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
+boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::getAccountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
 {
   if (types.empty())
   {
@@ -245,7 +245,7 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(
     });
 }
 
-boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::getJournalEntry(const JournalEntryId& id) noexcept
 {
   return boxpp::onLentConnection<std::optional<JournalEntryData>>(ledgerDatabase,
                                                                   lend_,
@@ -255,7 +255,7 @@ boxpp::StorageResult<std::optional<JournalEntryData>> PostgresStorage::journalEn
                                                                   });
 }
 
-boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::getJournalEntriesByLink(const JournalEntryLink& link) noexcept
 {
   return boxpp::onLentConnection<std::vector<JournalEntryId>>(
     ledgerDatabase,
@@ -270,8 +270,8 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntrie
     });
 }
 
-boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                          const LedgerOperation ledgerOperation) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::getLatestJournalEntry(const std::vector<AccountId>& accounts,
+                                                                                           const LedgerOperation ledgerOperation) noexcept
 {
   if (accounts.empty())
   {
@@ -303,7 +303,7 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJourn
     });
 }
 
-boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::getTransfers(const AccountId& account, const std::uint64_t limit) noexcept
 {
   return boxpp::onLentConnection<std::vector<TransferData>>(ledgerDatabase,
                                                             lend_,
@@ -323,7 +323,7 @@ boxpp::StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(con
                                                             });
 }
 
-boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::getAccountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
 {
   return boxpp::onLentConnection<std::vector<AccountData>>(ledgerDatabase,
                                                            lend_,
@@ -340,8 +340,8 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(co
                                                            });
 }
 
-boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
-                                                                                         const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::getJournalEntriesAfter(const std::optional<JournalEntryId>& afterId,
+                                                                                            const std::uint64_t limit) noexcept
 {
   return boxpp::onLentConnection<std::vector<JournalEntryData>>(
     ledgerDatabase,
@@ -362,7 +362,7 @@ boxpp::StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntr
     });
 }
 
-boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMoneyConfig() noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::getBalanceSumsByMoneyConfig() noexcept
 {
   return boxpp::onLentConnection<std::vector<MoneyConfigSumData>>(
     ledgerDatabase,
@@ -380,7 +380,7 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSu
     });
 }
 
-boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfType(const AccountType type) noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::getBalanceSumsOfType(const AccountType type) noexcept
 {
   return boxpp::onLentConnection<std::vector<MoneyConfigSumData>>(
     ledgerDatabase,
@@ -398,7 +398,7 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSu
     });
 }
 
-boxpp::StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<CheckpointData>> PostgresStorage::getCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
   if (accounts.empty())
   {
@@ -417,7 +417,7 @@ boxpp::StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf
     });
 }
 
-boxpp::StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<PostingData>> PostgresStorage::getPostingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
   if (accounts.empty())
   {
@@ -476,10 +476,10 @@ boxpp::StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(co
     [&](sqlpp::postgresql::connection& connection)
     {
       std::vector<std::string> differences;
-      addDifferences(differences, "owner type", ownerTypeRows(catalog), storedOwnerTypeRows(connection));
-      addDifferences(differences, "account ref type", accountRefTypeRows(catalog), storedAccountRefTypeRows(connection));
-      addDifferences(differences, "link type", linkTypeRows(catalog), storedLinkTypeRows(connection));
-      addDifferences(differences, "account type", accountTypeRows(catalog), storedAccountTypeRows(connection));
+      addDifferences(differences, "owner type", getOwnerTypeRows(catalog), storedOwnerTypeRows(connection));
+      addDifferences(differences, "account ref type", getAccountRefTypeRows(catalog), storedAccountRefTypeRows(connection));
+      addDifferences(differences, "link type", getLinkTypeRows(catalog), storedLinkTypeRows(connection));
+      addDifferences(differences, "account type", getAccountTypeRows(catalog), storedAccountTypeRows(connection));
       return boxpp::StorageResult<std::vector<std::string>>::of(std::move(differences));
     });
 }

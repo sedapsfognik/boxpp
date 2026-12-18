@@ -18,7 +18,7 @@
 
 Receipt LedgerService::casinoBetPlaced(const CasinoBetPlaced& request) noexcept
 {
-  return receiptOfPosting(planCasinoBetPlaced(request));
+  return getReceiptOfPosting(planCasinoBetPlaced(request));
 }
 
 namespace ledger::operations::casino
@@ -34,23 +34,23 @@ Planner stakeFromBonusWallet(
 {
   return [stakeAmount, partial, wallet, availableAccount, clearingAccount](const BalanceView& balances) noexcept
   {
-    if (bonusStateOf(balances, wallet) != CasinoBonusState::Active)
+    if (getBonusState(balances, wallet) != CasinoBonusState::Active)
     {
       return rejected("the bonus is not active");
     }
 
-    const Cents principal = balances.balance(wallet.restricted());
-    const Cents free      = std::max(asCents(0), balances.balance(availableAccount));
-    const Cents held      = balances.balance(wallet.winnings());
+    const Cents balance = balances.getBalance(wallet.restricted());
+    const Cents free    = std::max(asCents(0), balances.getBalance(availableAccount));
+    const Cents held    = balances.getBalance(wallet.winnings());
     // Three balances can add up past int64; the stake can't, so the minimum fits.
-    const __int128 spendable = static_cast<__int128>(principal.value()) + free.value() + held.value();
+    const __int128 spendable = static_cast<__int128>(balance.value()) + free.value() + held.value();
     const Cents wanted       = partial ? asCents(static_cast<std::int64_t>(std::min<__int128>(stakeAmount.value(), spendable))) : stakeAmount;
     if (wanted == 0)
     {
       return rejected("no money for the stake");
     }
 
-    const Cents fromPrincipal = std::min(wanted, principal);
+    const Cents fromPrincipal = std::min(wanted, balance);
     const Cents fromFree      = std::min(asCents(wanted - fromPrincipal), free);
     const Cents fromHeld      = std::min(asCents(wanted - fromPrincipal - fromFree), held);
     const Cents rest          = asCents(wanted - fromPrincipal - fromFree - fromHeld);
@@ -65,7 +65,7 @@ Planner partialStakeFromAvailable(const Cents& stakeAmount, const Account& avail
 {
   return [stakeAmount, availableAccount, clearingAccount](const BalanceView& balances) noexcept
   {
-    const Cents taken = std::min(stakeAmount, std::max(asCents(0), balances.balance(availableAccount)));
+    const Cents taken = std::min(stakeAmount, std::max(asCents(0), balances.getBalance(availableAccount)));
     return taken == 0 ? rejected("no money for the stake") : moves({transferIfAny(availableAccount, clearingAccount, taken)});
   };
 }
@@ -73,66 +73,66 @@ Planner partialStakeFromAvailable(const Cents& stakeAmount, const Account& avail
 // A stake on a live bonus.
 Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, const bool partial, const ExternalRefId& bonusId) noexcept
 {
-  const Result<IdempotencyKey> key = roundKey(round);
-  if (!key.value)
+  const Result<IdempotencyKey> roundKey = getRoundKey(round);
+  if (!roundKey.value)
   {
-    return Result<JournalEntrySpec>::fail(key.error);
+    return Result<JournalEntrySpec>::fail(roundKey.error);
   }
 
-  const MoneyConfig moneyConfig  = moneyConfigOf(stake);
-  const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
-  const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  return journalEntrySpec(
+  const MoneyConfig moneyConfig                 = getMoneyConfig(stake);
+  const CasinoWallet wallet                     = getWallet(round.player_id(), moneyConfig, bonusId);
+  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.player_id(), moneyConfig);
+  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
+  return getJournalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoBetPlaced,
       .operation_version = chart::version1(),
       .reason_id         = round.reason_id(),
-      .idempotency_key   = *key.value,
-      .links             = roundLinks(round),
-      .reads             = walletReads(wallet, {availableAccount, clearingAccount}),
+      .idempotency_key   = *roundKey.value,
+      .links             = getRoundLinks(round),
+      .reads             = getWalletReads(wallet, {playerAvailableAccount, casinoAggregatorClearingAccount}),
       .planner_input     = stake.amount().toString() + (partial ? ";partial" : ""),
     },
-    stakeFromBonusWallet(asCents(stake.amount()), partial, wallet, availableAccount, clearingAccount));
+    stakeFromBonusWallet(asCents(stake.amount()), partial, wallet, playerAvailableAccount, casinoAggregatorClearingAccount));
 }
 
 // A stake without a bonus: available → the aggregator; `partial`, what available holds.
 Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, const bool partial) noexcept
 {
-  const Result<IdempotencyKey> key = roundKey(round);
-  if (!key.value)
+  const Result<IdempotencyKey> roundKey = getRoundKey(round);
+  if (!roundKey.value)
   {
-    return Result<JournalEntrySpec>::fail(key.error);
+    return Result<JournalEntrySpec>::fail(roundKey.error);
   }
 
-  const MoneyConfig moneyConfig  = moneyConfigOf(stake);
-  const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const std::string plannerInput = round.player_id().toString() + ";" + round.aggregator_id().value() + ";" + stake.amount().toString();
+  const MoneyConfig moneyConfig                 = getMoneyConfig(stake);
+  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.player_id(), moneyConfig);
+  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
+  const std::string plannerInput                = round.player_id().toString() + ";" + round.aggregator_id().value() + ";" + stake.amount().toString();
   if (!partial)
   {
-    return journalEntrySpec({
+    return getJournalEntrySpec({
       .operation_id      = LedgerOperation::CasinoBetPlaced,
       .operation_version = chart::version1(),
       .reason_id         = round.reason_id(),
-      .idempotency_key   = *key.value,
-      .links             = roundLinks(round),
-      .transfers         = {transfer(availableAccount, clearingAccount, stake.amount())},
+      .idempotency_key   = *roundKey.value,
+      .links             = getRoundLinks(round),
+      .transfers         = {transfer(playerAvailableAccount, casinoAggregatorClearingAccount, stake.amount())},
       .planner_input     = plannerInput,
     });
   }
 
-  return journalEntrySpec(
+  return getJournalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoBetPlaced,
       .operation_version = chart::version1(),
       .reason_id         = round.reason_id(),
-      .idempotency_key   = *key.value,
-      .links             = roundLinks(round),
-      .reads             = {availableAccount, clearingAccount},
+      .idempotency_key   = *roundKey.value,
+      .links             = getRoundLinks(round),
+      .reads             = {playerAvailableAccount, casinoAggregatorClearingAccount},
       .planner_input     = plannerInput + ";partial",
     },
-    partialStakeFromAvailable(asCents(stake.amount()), availableAccount, clearingAccount));
+    partialStakeFromAvailable(asCents(stake.amount()), playerAvailableAccount, casinoAggregatorClearingAccount));
 }
 
 } // namespace

@@ -36,8 +36,8 @@ public:
 
   const std::optional<boxpp::StorageError>& error() const noexcept;
   TestConnection connect() const noexcept;
-  std::shared_ptr<pg::PostgresStorage> storage() const noexcept;
-  const std::string& name() const noexcept;
+  std::shared_ptr<pg::PostgresStorage> getStorage() const noexcept;
+  const std::string& getName() const noexcept;
 
 private:
   void migrate() noexcept;

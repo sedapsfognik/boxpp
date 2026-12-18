@@ -40,14 +40,14 @@ public:
   // Locks the accounts (ids in ascending order) and returns them, same order.
   virtual boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept = 0;
   // The committed journal entry with this idempotency key (locking read), if any.
-  virtual boxpp::StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept = 0;
-  // resolveAndLockAccounts, then, under those locks, findByIdempotencyKey: a keyed posting's first
+  virtual boxpp::StorageResult<std::optional<JournalEntryHeaderData>> getByIdempotencyKey(const IdempotencyKey& key) noexcept = 0;
+  // resolveAndLockAccounts, then, under those locks, getByIdempotencyKey: a keyed posting's first
   // step. This default makes the two calls; a storage that can sends them in one round trip.
   virtual boxpp::StorageResult<LockedAccountsData> lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept;
   // The committed journal entry reversing `id` (locking read), if any.
-  virtual boxpp::StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept = 0;
+  virtual boxpp::StorageResult<std::optional<JournalEntryId>> getReversal(const JournalEntryId& id) noexcept = 0;
   // Committed journal entries carrying this link (locking read).
-  virtual boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<JournalEntryId>> getJournalEntriesWithLink(const JournalEntryLink& link) noexcept = 0;
   // Everything one posting writes, in one call, so a storage can do it in one round trip while the
   // accounts are locked: the journal entry, its links, its transfers and their postings, and each
   // account's new balance and seq (written only if its stored seq is still the expected one) and close.
@@ -57,8 +57,8 @@ public:
   virtual boxpp::StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept = 0;
   virtual boxpp::StorageResult<void> closeAccount(const AccountId& id) noexcept                                        = 0;
   // The journal entry with its links, transfers and postings, read inside this transaction.
-  virtual boxpp::StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept = 0;
-  virtual boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept                = 0;
+  virtual boxpp::StorageResult<std::optional<JournalEntryData>> getJournalEntry(const JournalEntryId& id) noexcept = 0;
+  virtual boxpp::StorageResult<std::optional<AccountData>> getAccount(const AccountId& id) noexcept                = 0;
 
   // Only for transactions the ledger owns (Storage::begin). A joined transaction belongs to the
   // caller, who commits or rolls back: here both are an Unavailable failure.

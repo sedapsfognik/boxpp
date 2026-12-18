@@ -9,7 +9,7 @@
 namespace ledger
 {
 
-PostingOutcome outcomeOf(const PostingOutcome::Fields& fields) noexcept
+PostingOutcome getOutcomeOf(const PostingOutcome::Fields& fields) noexcept
 {
   const boxpp::CreateResult<PostingOutcome> built = PostingOutcomeValidator::create(fields);
   if (built.model)
@@ -24,18 +24,18 @@ PostingOutcome outcomeOf(const PostingOutcome::Fields& fields) noexcept
                      "a refused posting");
 }
 
-PostingOutcome outcome(const PostingResult result, const std::string& why, const std::optional<JournalEntryId>& journalEntryId) noexcept
+PostingOutcome getOutcome(const PostingResult result, const std::string& why, const std::optional<JournalEntryId>& journalEntryId) noexcept
 {
-  return outcomeOf({
+  return getOutcomeOf({
     .result           = result,
     .journal_entry_id = journalEntryId,
     .error            = why.empty() ? std::nullopt : std::optional<Refusal>(asRefusal(why)),
   });
 }
 
-PostingOutcome storageOutcome(const boxpp::StorageError& failure) noexcept
+PostingOutcome getStorageOutcome(const boxpp::StorageError& failure) noexcept
 {
-  return outcome(failure.type() == boxpp::StorageErrorType::Retryable ? PostingResult::RetryTransaction : PostingResult::Unavailable, failure.message());
+  return getOutcome(failure.type() == boxpp::StorageErrorType::Retryable ? PostingResult::RetryTransaction : PostingResult::Unavailable, failure.message());
 }
 
 } // namespace ledger

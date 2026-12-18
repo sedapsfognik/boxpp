@@ -64,22 +64,22 @@ public:
   PostingResult closeAccount(const Account& account) noexcept;
 
   // Reads (committed data).
-  boxpp::StorageResult<Cents> balanceOf(const Account& account) const noexcept; // 0 for an account not created yet
-  boxpp::StorageResult<std::optional<AccountData>> account(const Account& account) const noexcept;
+  boxpp::StorageResult<Cents> getBalanceOf(const Account& account) const noexcept; // 0 for an account not created yet
+  boxpp::StorageResult<std::optional<AccountData>> getAccount(const Account& account) const noexcept;
   // Every account the owner has of the owner type's account types, in one money config or all.
   boxpp::StorageResult<std::vector<AccountData>>
-  balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
-  boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
-  boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
+  getBalances(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
+  boxpp::StorageResult<std::optional<JournalEntryData>> getJournalEntry(const JournalEntryId& id) const noexcept;
+  boxpp::StorageResult<std::vector<JournalEntryData>> getJournalEntriesByLink(const JournalEntryLink& link) const noexcept;
   // The newest journal entry of `ledgerOperation` that posted to any account of `type` the owner has
   // (any money config), e.g. the player's latest withdrawal request.
   boxpp::StorageResult<std::optional<JournalEntryId>>
-  latestJournalEntryOf(const OwnerId& owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
+  getLatestJournalEntry(const OwnerId& owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
 
   // Whether the ledger can work: a catalog without errors and a storage.
   bool ready() const noexcept;
-  const Catalog& catalog() const noexcept; // ready() only: without a catalog it stops the process
-  const LedgerOptions& options() const noexcept;
+  const Catalog& getCatalog() const noexcept; // ready() only: without a catalog it stops the process
+  const LedgerOptions& getOptions() const noexcept;
 
 private:
   // The self-contained calls (post, reverse, closeAccount): `postOnce` runs in a transaction of its own,
@@ -93,7 +93,7 @@ private:
   PostingOutcome postReversal(
     StorageTx& tx, const JournalEntryId& id, UpdateBalanceReason reason, const std::optional<Actor>& actor, const std::optional<Comment>& comment) noexcept;
   // The storage when the ledger is ready(), else nullptr.
-  Storage* liveStorage() const noexcept;
+  Storage* getLiveStorage() const noexcept;
 
   std::shared_ptr<const Catalog> catalog_;
   std::shared_ptr<Storage> storage_;

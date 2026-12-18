@@ -8,7 +8,7 @@ namespace billing
 {
 
 template<typename Model, typename Validator>
-std::string jsonOf(const Model& model) noexcept
+std::string getJson(const Model& model) noexcept
 {
   const boxpp::WriteResult<std::string> written = boxpp::serializeModel<Model, Validator>(model, "application/json");
   if (!written.data)
@@ -20,7 +20,7 @@ std::string jsonOf(const Model& model) noexcept
 }
 
 template<typename Model, typename Validator>
-boxpp::CreateResult<Model> modelOfJson(const std::string& json) noexcept
+boxpp::CreateResult<Model> getModelOfJson(const std::string& json) noexcept
 {
   return boxpp::modelFromJson<Model, Validator>(json);
 }

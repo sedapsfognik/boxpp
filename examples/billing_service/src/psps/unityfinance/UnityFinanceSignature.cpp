@@ -48,7 +48,7 @@ std::map<std::string, std::string> withSpaces(const std::map<std::string, std::s
 
 } // namespace
 
-std::optional<std::string> unityFinanceSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept
+std::optional<std::string> getUnityFinanceSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept
 {
   std::string signedText;
   for (const auto& [key, value] : fields)
@@ -71,9 +71,9 @@ bool unityFinanceWebhookSigned(const std::map<std::string, std::string>& fields,
     return false;
   }
 
-  const std::optional<std::string> expected = unityFinanceSignature(withSpaces(fields), secretKey);
+  const std::optional<std::string> unityFinanceSignature = getUnityFinanceSignature(withSpaces(fields), secretKey);
   // TODO(billing): today's comparison is `==`, not constant-time (bug 9); the answer is the same.
-  return expected.has_value() && crypto::sameSignature(billing::percentDecode(received->second, false), *expected);
+  return unityFinanceSignature.has_value() && crypto::sameSignature(billing::percentDecode(received->second, false), *unityFinanceSignature);
 }
 
 } // namespace billing::psps::unityfinance

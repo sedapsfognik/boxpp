@@ -12,5 +12,5 @@
 
 BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)
 {
-  return Result::of(service.findNote(query->public_id()));
+  return Result::of(service.getNote(query->public_id()));
 }

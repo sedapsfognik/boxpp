@@ -22,7 +22,7 @@ http/api/post/sale-form/group/{group_id}:
     200: none
 
 http/api/post/status/group/{group_id}:
-  operationId: orderStatus
+  operationId: getOrderStatus
   query: GumBallPayGroupPath
   responses:
     200: none

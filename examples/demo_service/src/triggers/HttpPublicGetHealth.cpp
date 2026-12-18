@@ -11,5 +11,5 @@
 
 BOXPP_HTTP(DemoService, DemoService& service)
 {
-  return Result::of(service.health());
+  return Result::of(service.getHealth());
 }

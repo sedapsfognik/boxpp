@@ -19,7 +19,7 @@ namespace billing::psps::gumballpay
 /// The order's status answer, its fields as Paynet sent them (today's getGumBallPayTransactionById,
 /// GumBallPayPp.cpp:296-345, used only by the poller). Any status but 200 is DepositPreparationFailed.
 boxpp::ServiceResult<std::map<std::string, std::string>>
-orderStatus(const BillingService& billing, const GumBallPaySettings& settings, const boxpp::Uuid& clientOrderId, const std::string& orderId) noexcept;
+getOrderStatus(const BillingService& billing, const GumBallPaySettings& settings, const boxpp::Uuid& clientOrderId, const std::string& orderId) noexcept;
 
 /// A card reference for the order's card (today's requestGumBallPayCardRefId, GumBallPayPp.cpp:430-486).
 /// TODO(billing): never called today; kept, uncalled. Today a non-numeric error-code made it throw a

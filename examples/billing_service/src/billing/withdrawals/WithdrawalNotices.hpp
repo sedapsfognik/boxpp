@@ -19,6 +19,6 @@ namespace billing::withdrawals
 std::optional<boxpp::ServiceError> notifyBalanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& fields) noexcept;
 
 /// A row's money config and amount as a notice's `delta`.
-std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept;
+std::optional<FundsOrZero> getDelta(const PaymentTransactionData& row) noexcept;
 
 } // namespace billing::withdrawals

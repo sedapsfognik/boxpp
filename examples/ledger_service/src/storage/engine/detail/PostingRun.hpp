@@ -36,7 +36,7 @@ public:
   // operation's journal entry. Everything is borrowed for the run.
   PostingRun(StorageTx& tx,
              const Catalog& catalog,
-             const LedgerOperationDef& operationDef,
+             const LedgerOperationDef& getOperationDef,
              const JournalEntrySpec& spec,
              const ServiceName& service,
              const std::optional<JournalEntryId>& reverses) noexcept;
@@ -73,22 +73,22 @@ private:
   // 5. Writes the journal entry, its links, transfers and postings, the account balances and the
   // closes, in one storage call (one round trip on PostgreSQL), and answers Posted.
   PostingOutcome write() noexcept;
-  Result<NewJournalEntryData> newJournalEntry() const noexcept;
+  Result<NewJournalEntryData> getNewJournalEntry() const noexcept;
   // The answer when the journal entry couldn't be written: a concurrent twin's, or the failure's.
   PostingOutcome answerToFailedInsert(const boxpp::StorageError& failure) noexcept;
   // Everything the posting writes, for the storage's one call: the journal entry, its links (the
   // spec's and one per journal entry it acts on), its transfers with their postings, the accounts.
-  Result<JournalEntryWriteData> journalEntryWrite() const noexcept;
-  Result<std::vector<AccountWriteData>> accountWrites() const noexcept;
+  Result<JournalEntryWriteData> getJournalEntryWrite() const noexcept;
+  Result<std::vector<AccountWriteData>> getAccountWrites() const noexcept;
   // postedTransfers_ from the transfers and the ids the storage gave them, in order.
   std::optional<PostingOutcome> recordPostedTransfers(const std::vector<TransferId>& transferIds) noexcept;
   PostingOutcome posted(const JournalEntryId& journalEntryId) const noexcept;
 
   // The answer to this request if it was posted before (by key, or as the reversal of reverses_),
   // or nullopt: read again, for a write that found a concurrent twin.
-  boxpp::StorageResult<std::optional<PostingOutcome>> postedBefore() noexcept;
+  boxpp::StorageResult<std::optional<PostingOutcome>> getPostedBefore() noexcept;
   // The reversal part of it: AlreadyPosted when reverses_ was reversed before.
-  boxpp::StorageResult<std::optional<PostingOutcome>> reversedBefore() noexcept;
+  boxpp::StorageResult<std::optional<PostingOutcome>> getReversedBefore() noexcept;
 
   StorageTx& tx_;
   const Catalog& catalog_;

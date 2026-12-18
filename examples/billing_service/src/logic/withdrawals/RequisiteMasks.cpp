@@ -9,7 +9,7 @@
 namespace billing::withdrawals
 {
 
-std::string maskIban(const std::string& iban) noexcept
+std::string getMaskIban(const std::string& iban) noexcept
 {
   std::string clean;
   for (const char character : iban)
@@ -29,9 +29,9 @@ std::string maskIban(const std::string& iban) noexcept
   return std::string(boxpp::slice(clean, 0, 8)) + "+" + std::string(boxpp::slice(clean, size - 4));
 }
 
-bool ibanMaskMatchesIban(const std::string& storedAccount, const std::string& iban) noexcept
+bool ibanMaskMatchesIban(const std::string& getStoredAccount, const std::string& iban) noexcept
 {
-  return maskIban(storedAccount) == maskIban(iban);
+  return getMaskIban(storedAccount) == getMaskIban(iban);
 }
 
 bool cardMaskMatchesPrefixSuffix(const std::string& storedMask, const std::string& prefix, const std::string& suffix) noexcept

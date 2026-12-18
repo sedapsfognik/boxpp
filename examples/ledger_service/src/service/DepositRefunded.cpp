@@ -14,32 +14,33 @@
 
 Receipt LedgerService::depositRefunded(const DepositRefunded& request) noexcept
 {
-  return receiptOfPosting(planDepositRefunded(request));
+  return getReceiptOfPosting(planDepositRefunded(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planDepositRefunded(const DepositRefunded& request) noexcept
 {
   const MoneyConfig& moneyConfig   = request.money_config();
-  const ledger::IdempotencyKey key = ledger::operations::payments::idempotencyKey(request.transaction_id(), "deposit_refunded");
+  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transaction_id(), "deposit_refunded");
   const std::string transaction    = request.transaction_id().value();
-  const Account holdAccount        = ledger::operations::playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  const Account clearingAccount    = ledger::operations::pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
-  return ledger::operations::journalEntrySpec(
+  const Account holdAccount        = ledger::operations::getPlayerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
+  const Account clearingAccount    = ledger::operations::getPspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::DepositRefunded,
       .operation_version = ledger::chart::version1(),
       .reason_id         = request.reason_id(),
       .idempotency_key   = key,
-      .links             = ledger::operations::payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
+      .links             = ledger::operations::payments::getLinks(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
       .reads             = {holdAccount, clearingAccount},
-      .planner_input = ledger::operations::payments::plannerInput({request.player_id().toString(), transaction, ledger_api::toStringStd(request.provider())}),
-      .close_after   = {holdAccount},
+      .planner_input =
+        ledger::operations::payments::getPlannerInput({request.player_id().toString(), transaction, ledger_api::toStringStd(request.provider())}),
+      .close_after = {holdAccount},
     },
     [holdAccount, clearingAccount, transaction](const ledger::BalanceView& balances) noexcept
     {
-      const ledger::Cents held = balances.balance(holdAccount);
+      const ledger::Cents balance = balances.getBalance(holdAccount);
 
-      return held <= 0 ? ledger::rejected("nothing held for " + transaction)
-                       : ledger::operations::moves({ledger::operations::transferIfAny(holdAccount, clearingAccount, held)});
+      return balance <= 0 ? ledger::rejected("nothing held for " + transaction)
+                          : ledger::operations::moves({ledger::operations::transferIfAny(holdAccount, clearingAccount, balance)});
     });
 }

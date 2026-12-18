@@ -10,7 +10,7 @@
 
 boxpp::ServiceResult<void> BillingService::setReceipt(const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
 {
-  const boxpp::ServiceResult<std::uint64_t> updated = storage().write<std::uint64_t>(
+  const boxpp::ServiceResult<std::uint64_t> updated = getStorage().write<std::uint64_t>(
     [&uuid, &receipt](billing::BillingTx& tx)
     {
       return boxpp::ServiceResult<std::uint64_t>::of(tx.setReceipt(uuid, receipt));

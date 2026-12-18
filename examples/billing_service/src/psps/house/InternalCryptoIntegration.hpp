@@ -15,7 +15,7 @@ class InternalCryptoIntegration : public PspIntegration
 public:
   explicit InternalCryptoIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's InternalCryptoPp::requestDeposit (InternalCryptoPp.cpp:105-112): the ids, nothing written.
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;

@@ -22,7 +22,7 @@ class MonoFopIntegration : public billing::PspIntegration
 public:
   explicit MonoFopIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's requestDeposit (MonoFopPp.cpp:439-604): the amount plus the fee, in the base currency, as a
   /// form to CastaPay, which answers the Monobank invoice page.

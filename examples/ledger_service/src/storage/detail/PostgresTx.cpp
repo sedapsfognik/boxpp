@@ -53,32 +53,32 @@ namespace
 using Parameters = std::vector<std::optional<std::string>>;
 
 // A new parameter holding `value`: its placeholder in the statement, cast to `type`.
-std::string parameter(Parameters& parameters, const std::optional<std::string>& value, const std::string& type) noexcept
+std::string getParameter(Parameters& parameters, const std::optional<std::string>& value, const std::string& type) noexcept
 {
   parameters.push_back(value);
   return "$" + std::to_string(parameters.size()) + "::" + type;
 }
 
-std::string number(Parameters& parameters, const std::int64_t value) noexcept
+std::string getNumber(Parameters& parameters, const std::int64_t value) noexcept
 {
-  return parameter(parameters, std::to_string(value), "bigint");
+  return getParameter(parameters, std::to_string(value), "bigint");
 }
 
-std::string text(Parameters& parameters, const std::string& value) noexcept
+std::string getText(Parameters& parameters, const std::string& value) noexcept
 {
-  return parameter(parameters, value, "text");
+  return getParameter(parameters, value, "text");
 }
 
-std::string flag(Parameters& parameters, const bool value) noexcept
+std::string getFlag(Parameters& parameters, const bool value) noexcept
 {
-  return parameter(parameters, std::string(value ? "true" : "false"), "boolean");
+  return getParameter(parameters, std::string(value ? "true" : "false"), "boolean");
 }
 
 // A libpq result, cleared when it goes.
 using PgResult = std::unique_ptr<PGresult, void (*)(PGresult*)>;
 
 // A prepared statement's name: its text's FNV-1a, so one text is one statement on a connection.
-std::string preparedName(const std::string& sql) noexcept
+std::string getPreparedName(const std::string& sql) noexcept
 {
   boxpp::Fnv1a hash;
   for (const std::uint8_t byte : sql)
@@ -129,7 +129,7 @@ bool prepareOnce(PGconn* const handle, const std::string& name, const std::strin
 }
 
 // The next result of a pipeline, and the null that ends it; null when the connection broke.
-PgResult nextPipelineResult(PGconn* const handle) noexcept
+PgResult getNextPipelineResult(PGconn* const handle) noexcept
 {
   PgResult result(PQgetResult(handle), PQclear);
   if (result)
@@ -157,9 +157,9 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
   for (const auto& [sql, parameters] : statements)
   {
     // libpq counts parameters in an int: a posting has a few dozen values, far below its limit.
-    const std::uint64_t count = parameters.size();
-    const std::string name    = preparedName(sql);
-    if (count > 65535 || !prepareOnce(handle, name, sql, count))
+    const std::uint64_t count      = parameters.size();
+    const std::string preparedName = getPreparedName(sql);
+    if (count > 65535 || !prepareOnce(handle, preparedName, sql, count))
     {
       return {};
     }
@@ -171,7 +171,7 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
       statementValues.push_back(value ? value->c_str() : nullptr);
     }
 
-    names.push_back(name);
+    names.push_back(preparedName);
     values.push_back(std::move(statementValues));
   }
 
@@ -206,29 +206,29 @@ std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
   {
     for (std::uint64_t index = 0; index < before.size(); ++index)
     {
-      PgResult result = nextPipelineResult(handle);
-      if (!failed && (!result || PQresultStatus(result.get()) != PGRES_COMMAND_OK))
+      PgResult nextPipelineResult = getNextPipelineResult(handle);
+      if (!failed && (!nextPipelineResult || PQresultStatus(nextPipelineResult.get()) != PGRES_COMMAND_OK))
       {
         failed = true;
-        answers.push_back(std::move(result));
+        answers.push_back(std::move(nextPipelineResult));
       }
     }
 
     for (std::uint64_t index = 0; index < statements.size(); ++index)
     {
-      PgResult result = nextPipelineResult(handle);
+      PgResult nextPipelineResult = getNextPipelineResult(handle);
       if (!failed)
       {
-        failed = !result || PQresultStatus(result.get()) != PGRES_TUPLES_OK;
-        answers.push_back(std::move(result));
+        failed = !nextPipelineResult || PQresultStatus(nextPipelineResult.get()) != PGRES_TUPLES_OK;
+        answers.push_back(std::move(nextPipelineResult));
       }
     }
 
     afterOk = !failed;
     for (std::uint64_t index = 0; index < after.size(); ++index)
     {
-      const PgResult afterResult = nextPipelineResult(handle);
-      afterOk                    = afterOk && afterResult && PQresultStatus(afterResult.get()) == PGRES_COMMAND_OK;
+      const PgResult nextPipelineResult = getNextPipelineResult(handle);
+      afterOk                           = afterOk && nextPipelineResult && PQresultStatus(nextPipelineResult.get()) == PGRES_COMMAND_OK;
     }
 
     const PgResult sync(PQgetResult(handle), PQclear); // PGRES_PIPELINE_SYNC, which no null follows
@@ -258,35 +258,35 @@ const PGresult* answerAt(const std::vector<PgResult>& answers, const std::uint64
 }
 
 template<typename Text>
-std::optional<std::string> textOf(const std::optional<Text>& value) noexcept
+std::optional<std::string> getTextOf(const std::optional<Text>& value) noexcept
 {
   return value ? std::optional<std::string>(value->value()) : std::nullopt;
 }
 
-std::optional<std::string> numberOf(const std::optional<JournalEntryId>& value) noexcept
+std::optional<std::string> getNumberOf(const std::optional<JournalEntryId>& value) noexcept
 {
   return value ? std::optional<std::string>(std::to_string(boxpp::bigintOf(*value))) : std::nullopt;
 }
 
 // The journal entry's INSERT, inserting nothing on a duplicate key or reversal.
-std::string journalEntryPart(const NewJournalEntryData& entry, Parameters& parameters) noexcept
+std::string getJournalEntryPart(const NewJournalEntryData& entry, Parameters& parameters) noexcept
 {
   return "je AS (INSERT INTO ledger_journal_entry (operation_id, operation_version, reason_id, service, idempotency_key, request_hash, metadata, "
          "reverses_journal_entry_id, actor, comment) VALUES (" +
-         number(parameters, boxpp::enumColumn(entry.operation_id())) + ", " + number(parameters, std::int64_t{entry.operation_version().value()}) + ", " +
-         number(parameters, boxpp::enumColumn(entry.reason_id())) + ", " + text(parameters, entry.service().value()) + ", " +
-         parameter(parameters, textOf(entry.idempotency_key()), "text") + ", " + text(parameters, entry.request_hash().value()) + ", " +
-         parameter(parameters, entry.metadata(), "jsonb") + ", " + parameter(parameters, numberOf(entry.reverses_journal_entry_id()), "bigint") + ", " +
-         parameter(parameters, textOf(entry.actor()), "text") + ", " + parameter(parameters, textOf(entry.comment()), "text") +
+         getNumber(parameters, boxpp::enumColumn(entry.operation_id())) + ", " + getNumber(parameters, std::int64_t{entry.operation_version().value()}) + ", " +
+         getNumber(parameters, boxpp::enumColumn(entry.reason_id())) + ", " + getText(parameters, entry.service().value()) + ", " +
+         getParameter(parameters, getTextOf(entry.idempotency_key()), "text") + ", " + getText(parameters, entry.request_hash().value()) + ", " +
+         getParameter(parameters, entry.metadata(), "jsonb") + ", " + getParameter(parameters, getNumberOf(entry.reverses_journal_entry_id()), "bigint") +
+         ", " + getParameter(parameters, getTextOf(entry.actor()), "text") + ", " + getParameter(parameters, getTextOf(entry.comment()), "text") +
          ") ON CONFLICT DO NOTHING RETURNING id)";
 }
 
-std::string linksPart(const std::vector<JournalEntryLink>& links, Parameters& parameters) noexcept
+std::string getLinksPart(const std::vector<JournalEntryLink>& links, Parameters& parameters) noexcept
 {
   std::string rows;
   for (const JournalEntryLink& link : links)
   {
-    rows += (rows.empty() ? "(" : ", (") + number(parameters, boxpp::enumColumn(link.type_id())) + ", " + text(parameters, link.ref().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, boxpp::enumColumn(link.type_id())) + ", " + getText(parameters, link.ref().value()) + ")";
   }
 
   return "lk AS (INSERT INTO ledger_journal_entry_link (journal_entry_id, type_id, ref) SELECT je.id, v.type_id, v.ref FROM je, (VALUES " + rows +
@@ -294,7 +294,7 @@ std::string linksPart(const std::vector<JournalEntryLink>& links, Parameters& pa
 }
 
 // The transfers' ids from their sequence, numbered in order, then the transfers and their postings.
-std::string transfersPart(const std::vector<TransferWriteData>& transfers, Parameters& parameters) noexcept
+std::string getTransfersPart(const std::vector<TransferWriteData>& transfers, Parameters& parameters) noexcept
 {
   std::string transferRows;
   std::string postingRows;
@@ -302,14 +302,15 @@ std::string transfersPart(const std::vector<TransferWriteData>& transfers, Param
   for (const TransferWriteData& transfer : transfers)
   {
     ++order;
-    transferRows += (transferRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, boxpp::bigintOf(transfer.from_account_id())) +
-                    ", " + number(parameters, boxpp::bigintOf(transfer.to_account_id())) + ", " + number(parameters, transfer.amount().value()) + ", " +
-                    parameter(parameters, textOf(transfer.group_ref()), "text") + ")";
+    transferRows += (transferRows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " +
+                    getNumber(parameters, boxpp::bigintOf(transfer.from_account_id())) + ", " +
+                    getNumber(parameters, boxpp::bigintOf(transfer.to_account_id())) + ", " + getNumber(parameters, transfer.amount().value()) + ", " +
+                    getParameter(parameters, getTextOf(transfer.group_ref()), "text") + ")";
     for (const PostingLegData* const leg : {&transfer.debit(), &transfer.credit()})
     {
-      postingRows += (postingRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, boxpp::bigintOf(leg->account_id())) + ", " +
-                     number(parameters, boxpp::bigintOf(leg->seq())) + ", " + number(parameters, leg->amount().value()) + ", " +
-                     number(parameters, leg->balance_after().value()) + ")";
+      postingRows += (postingRows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " + getNumber(parameters, boxpp::bigintOf(leg->account_id())) +
+                     ", " + getNumber(parameters, boxpp::bigintOf(leg->seq())) + ", " + getNumber(parameters, leg->amount().value()) + ", " +
+                     getNumber(parameters, leg->balance_after().value()) + ")";
     }
   }
 
@@ -325,14 +326,14 @@ std::string transfersPart(const std::vector<TransferWriteData>& transfers, Param
 }
 
 // Every account's balance, seq and close in one UPDATE, each row guarded by the seq the engine locked.
-std::string accountsPart(const std::vector<AccountWriteData>& accounts, Parameters& parameters) noexcept
+std::string getAccountsPart(const std::vector<AccountWriteData>& accounts, Parameters& parameters) noexcept
 {
   std::string rows;
   for (const AccountWriteData& account : accounts)
   {
-    rows += (rows.empty() ? "(" : ", (") + number(parameters, boxpp::bigintOf(account.account_id())) + ", " + number(parameters, account.balance().value()) +
-            ", " + number(parameters, boxpp::bigintOf(account.seq())) + ", " + number(parameters, boxpp::bigintOf(account.expected_seq())) + ", " +
-            flag(parameters, account.close()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, boxpp::bigintOf(account.account_id())) + ", " +
+            getNumber(parameters, account.balance().value()) + ", " + getNumber(parameters, boxpp::bigintOf(account.seq())) + ", " +
+            getNumber(parameters, boxpp::bigintOf(account.expected_seq())) + ", " + getFlag(parameters, account.close()) + ")";
   }
 
   const std::string open   = std::to_string(boxpp::enumColumn(AccountStatus::Open));
@@ -346,7 +347,7 @@ std::string accountsPart(const std::vector<AccountWriteData>& accounts, Paramete
          ") AS v (id, balance, seq, expected_seq, close) WHERE account.id = v.id AND account.seq = v.expected_seq RETURNING account.id)";
 }
 
-std::optional<std::uint64_t> numberIn(const std::string_view text) noexcept
+std::optional<std::uint64_t> getNumberIn(const std::string_view text) noexcept
 {
   std::uint64_t number    = 0;
   const char* const last  = text.data() + text.size(); // safe: from_chars reads [data, data + size)
@@ -354,7 +355,7 @@ std::optional<std::uint64_t> numberIn(const std::string_view text) noexcept
   return error == std::errc{} && end == last ? std::optional<std::uint64_t>(number) : std::nullopt;
 }
 
-boxpp::StorageError failureOfResult(const PGresult* const result, const PGconn* const connection) noexcept
+boxpp::StorageError getFailureOfResult(const PGresult* const result, const PGconn* const connection) noexcept
 {
   const char* const state   = result ? PQresultErrorField(result, PG_DIAG_SQLSTATE) : nullptr;
   const std::string code    = state ? state : "";
@@ -374,7 +375,7 @@ boxpp::StorageError failureOfResult(const PGresult* const result, const PGconn* 
 
 // Reads the statement's one row: the journal entry's id (NULL on a duplicate), how many accounts the
 // seq guards let through, and the transfers' ids in order.
-boxpp::StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result, const std::uint64_t accounts) noexcept
+boxpp::StorageResult<WrittenJournalEntryData> getWrittenFrom(const PGresult* const result, const std::uint64_t accounts) noexcept
 {
   if (PQntuples(result) != 1 || PQnfields(result) != 3)
   {
@@ -387,9 +388,9 @@ boxpp::StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const 
                                                                   "the idempotency key or the reversed journal entry is already recorded");
   }
 
-  const std::optional<std::uint64_t> journalEntry = numberIn(PQgetvalue(result, 0, 0));
-  const std::optional<std::uint64_t> updated      = numberIn(PQgetvalue(result, 0, 1));
-  if (!journalEntry || !updated)
+  const std::optional<std::uint64_t> numberIn = getNumberIn(PQgetvalue(result, 0, 0));
+  const std::optional<std::uint64_t> updated  = getNumberIn(PQgetvalue(result, 0, 1));
+  if (!numberIn || !updated)
   {
     return boxpp::StorageResult<WrittenJournalEntryData>::ofError(boxpp::StorageErrorType::Corrupt, "the posting's write answered an id that isn't a number");
   }
@@ -405,7 +406,7 @@ boxpp::StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const 
   for (std::uint64_t start = 0; start < ids.size();)
   {
     const std::uint64_t comma                  = ids.find(',', start) == std::string::npos ? ids.size() : ids.find(',', start);
-    const std::optional<std::uint64_t> id      = numberIn(boxpp::slice(ids, start, comma - start));
+    const std::optional<std::uint64_t> id      = getNumberIn(boxpp::slice(ids, start, comma - start));
     const std::optional<TransferId> transferId = id ? TransferId::create(*id).value : std::nullopt;
     if (!transferId)
     {
@@ -417,7 +418,7 @@ boxpp::StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const 
     start = comma + 1;
   }
 
-  const std::optional<JournalEntryId> journalEntryId = JournalEntryId::create(*journalEntry).value;
+  const std::optional<JournalEntryId> journalEntryId = JournalEntryId::create(*numberIn).value;
   if (!journalEntryId)
   {
     return boxpp::StorageResult<WrittenJournalEntryData>::ofError(boxpp::StorageErrorType::Corrupt,
@@ -443,9 +444,9 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
   for (const Account& account : accounts)
   {
     ++order;
-    rows += (rows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, boxpp::enumColumn(account.type_id())) + ", " +
-            number(parameters, boxpp::bigintOf(account.owner_id())) + ", " + number(parameters, boxpp::enumColumn(account.money_type_id())) + ", " +
-            number(parameters, boxpp::enumColumn(account.currency_id())) + ", " + text(parameters, account.ref().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " + getNumber(parameters, boxpp::enumColumn(account.type_id())) + ", " +
+            getNumber(parameters, boxpp::bigintOf(account.owner_id())) + ", " + getNumber(parameters, boxpp::enumColumn(account.money_type_id())) + ", " +
+            getNumber(parameters, boxpp::enumColumn(account.currency_id())) + ", " + getText(parameters, account.ref().value()) + ")";
   }
 
   const std::string sameAccount =
@@ -467,7 +468,7 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
          sameAccount + " ORDER BY w.ord";
 }
 
-std::optional<std::int64_t> signedIn(const std::string_view text) noexcept
+std::optional<std::int64_t> getSignedIn(const std::string_view text) noexcept
 {
   std::int64_t number     = 0;
   const char* const last  = text.data() + text.size(); // safe: from_chars reads [data, data + size)
@@ -477,22 +478,22 @@ std::optional<std::int64_t> signedIn(const std::string_view text) noexcept
 
 // Row `row` of the statement above, for `account`: nullopt when the account was created by another
 // posting after this statement's snapshot (its id is NULL here; the caller runs the statement again).
-boxpp::StorageResult<std::optional<AccountData>> accountRow(const PGresult* const result, const std::int32_t row, const Account& account) noexcept
+boxpp::StorageResult<std::optional<AccountData>> getAccountRow(const PGresult* const result, const std::int32_t row, const Account& account) noexcept
 {
   if (PQgetisnull(result, row, 1) == 1)
   {
     return boxpp::StorageResult<std::optional<AccountData>>::of(std::nullopt);
   }
 
-  const std::optional<std::int64_t> id      = signedIn(PQgetvalue(result, row, 1));
-  const std::optional<std::int64_t> balance = signedIn(PQgetvalue(result, row, 2));
-  const std::optional<std::int64_t> seq     = signedIn(PQgetvalue(result, row, 3));
-  const std::optional<std::int64_t> status  = signedIn(PQgetvalue(result, row, 4));
+  const std::optional<std::int64_t> signedIn = getSignedIn(PQgetvalue(result, row, 1));
+  const std::optional<std::int64_t> balance  = getSignedIn(PQgetvalue(result, row, 2));
+  const std::optional<std::int64_t> seq      = getSignedIn(PQgetvalue(result, row, 3));
+  const std::optional<std::int64_t> status   = getSignedIn(PQgetvalue(result, row, 4));
 
   const std::optional<AccountStatus> statusId =
     status && *status >= 0 && *status <= 255 ? ledger_api::fromInt<AccountStatus>(static_cast<std::uint8_t>(*status)) : std::nullopt;
 
-  const std::optional<AccountId> accountId = id && *id > 0 ? AccountId::create(static_cast<std::uint64_t>(*id)).value : std::nullopt;
+  const std::optional<AccountId> accountId = signedIn && *signedIn > 0 ? AccountId::create(static_cast<std::uint64_t>(*signedIn)).value : std::nullopt;
   const std::optional<Cents> cents         = balance ? Cents::create(*balance).value : std::nullopt;
   const std::optional<Seq> version         = seq && *seq >= 0 ? Seq::create(static_cast<std::uint64_t>(*seq)).value : std::nullopt;
   if (!accountId || !cents || !version || !statusId)
@@ -519,7 +520,7 @@ boxpp::StorageResult<std::optional<AccountData>> accountRow(const PGresult* cons
 
 // The rows of resolveAndLockStatement's answer, in the order of `accounts`; nullopt when one was
 // created by another posting after the statement's snapshot (the caller runs it again).
-boxpp::StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(const PGresult* const result, const std::vector<Account>& accounts) noexcept
+boxpp::StorageResult<std::optional<std::vector<AccountData>>> getLockedRowsFrom(const PGresult* const result, const std::vector<Account>& accounts) noexcept
 {
   if (static_cast<std::uint64_t>(PQntuples(result)) != accounts.size())
   {
@@ -530,11 +531,11 @@ boxpp::StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(con
   std::vector<AccountData> rows;
   for (std::uint64_t index = 0; index < accounts.size(); ++index)
   {
-    const boxpp::StorageResult<std::optional<AccountData>> row = accountRow(result, static_cast<std::int32_t>(index), accounts.at(index));
-    const std::optional<AccountData>* const read               = valueOf(row);
+    const boxpp::StorageResult<std::optional<AccountData>> accountRow = getAccountRow(result, static_cast<std::int32_t>(index), accounts.at(index));
+    const std::optional<AccountData>* const read                      = valueOf(accountRow);
     if (!read)
     {
-      return boxpp::StorageResult<std::optional<std::vector<AccountData>>>::ofError(errorOf(row));
+      return boxpp::StorageResult<std::optional<std::vector<AccountData>>>::ofError(errorOf(accountRow));
     }
 
     if (!*read)
@@ -549,22 +550,25 @@ boxpp::StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(con
 }
 
 // The journal entry posted under a key, locked: its id and request hash ($1, the key).
-std::string postedUnderKeyStatement(const IdempotencyKey& key, Parameters& parameters) noexcept
+std::string getPostedUnderKeyStatement(const IdempotencyKey& key, Parameters& parameters) noexcept
 {
-  return "SELECT id, request_hash FROM ledger_journal_entry WHERE idempotency_key = " + text(parameters, key.value()) + " FOR UPDATE";
+  return "SELECT id, request_hash FROM ledger_journal_entry WHERE idempotency_key = " + getText(parameters, key.value()) + " FOR UPDATE";
 }
 
-// postedUnderKeyStatement's answer: the entry, or nullopt when the key is new.
-boxpp::StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* const result) noexcept
+// getPostedUnderKeyStatement's answer: the entry, or nullopt when the key is new.
+boxpp::StorageResult<std::optional<PostedEntryData>> getPostedEntryFrom(const PGresult* const result) noexcept
 {
   if (PQntuples(result) == 0)
   {
     return boxpp::StorageResult<std::optional<PostedEntryData>>::of(std::nullopt);
   }
 
-  const std::optional<std::int64_t> id               = signedIn(PQgetvalue(result, 0, 0));
-  const std::optional<JournalEntryId> journalEntryId = id && *id > 0 ? JournalEntryId::create(static_cast<std::uint64_t>(*id)).value : std::nullopt;
-  const std::optional<ledger_api::RequestHash> hash  = ledger_api::RequestHash::create(std::string(PQgetvalue(result, 0, 1))).value;
+  const std::optional<std::int64_t> signedIn = getSignedIn(PQgetvalue(result, 0, 0));
+
+  const std::optional<JournalEntryId> journalEntryId =
+    signedIn && *signedIn > 0 ? JournalEntryId::create(static_cast<std::uint64_t>(*signedIn)).value : std::nullopt;
+
+  const std::optional<ledger_api::RequestHash> hash = ledger_api::RequestHash::create(std::string(PQgetvalue(result, 0, 1))).value;
   if (!journalEntryId || !hash)
   {
     return boxpp::StorageResult<std::optional<PostedEntryData>>::ofError(boxpp::StorageErrorType::Corrupt, "ledger_journal_entry row breaks its model");
@@ -634,14 +638,14 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccount
     begun_                = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
     if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
     {
-      return boxpp::StorageResult<std::vector<AccountData>>::ofError(failureOfResult(result.get(), handle));
+      return boxpp::StorageResult<std::vector<AccountData>>::ofError(getFailureOfResult(result.get(), handle));
     }
 
-    const boxpp::StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(result.get(), accounts);
-    const std::optional<std::vector<AccountData>>* const read                = valueOf(rows);
+    const boxpp::StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom = getLockedRowsFrom(result.get(), accounts);
+    const std::optional<std::vector<AccountData>>* const read                          = valueOf(lockedRowsFrom);
     if (!read)
     {
-      return boxpp::StorageResult<std::vector<AccountData>>::ofError(errorOf(rows));
+      return boxpp::StorageResult<std::vector<AccountData>>::ofError(errorOf(lockedRowsFrom));
     }
 
     if (*read)
@@ -668,24 +672,24 @@ boxpp::StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(c
     Parameters lockParameters;
     const std::string lockSql = resolveAndLockStatement(accounts, lockParameters);
     Parameters keyParameters;
-    const std::string keySql = postedUnderKeyStatement(key, keyParameters);
-    bool unused              = false;
+    const std::string postedUnderKeyStatement = getPostedUnderKeyStatement(key, keyParameters);
+    bool unused                               = false;
 
     const std::vector<PgResult> answers = executePipelinedStatements(
-      handle, begun_ ? std::vector<std::string>{} : beginStatements_, {{lockSql, lockParameters}, {keySql, keyParameters}}, {}, unused);
+      handle, begun_ ? std::vector<std::string>{} : beginStatements_, {{lockSql, lockParameters}, {postedUnderKeyStatement, keyParameters}}, {}, unused);
 
     begun_                       = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
     const PGresult* const locked = answerAt(answers, 0);
     if (!locked || PQresultStatus(locked) != PGRES_TUPLES_OK)
     {
-      return boxpp::StorageResult<LockedAccountsData>::ofError(failureOfResult(locked, handle));
+      return boxpp::StorageResult<LockedAccountsData>::ofError(getFailureOfResult(locked, handle));
     }
 
-    const boxpp::StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(locked, accounts);
-    const std::optional<std::vector<AccountData>>* const read                = valueOf(rows);
+    const boxpp::StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom = getLockedRowsFrom(locked, accounts);
+    const std::optional<std::vector<AccountData>>* const read                          = valueOf(lockedRowsFrom);
     if (!read)
     {
-      return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(rows));
+      return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(lockedRowsFrom));
     }
 
     if (!*read)
@@ -696,14 +700,14 @@ boxpp::StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(c
     const PGresult* const found = answerAt(answers, 1);
     if (!found || PQresultStatus(found) != PGRES_TUPLES_OK)
     {
-      return boxpp::StorageResult<LockedAccountsData>::ofError(failureOfResult(found, handle));
+      return boxpp::StorageResult<LockedAccountsData>::ofError(getFailureOfResult(found, handle));
     }
 
-    const boxpp::StorageResult<std::optional<PostedEntryData>> posted = postedEntryFrom(found);
-    const std::optional<PostedEntryData>* const postedBefore          = valueOf(posted);
+    const boxpp::StorageResult<std::optional<PostedEntryData>> postedEntryFrom = getPostedEntryFrom(found);
+    const std::optional<PostedEntryData>* const postedBefore                   = valueOf(postedEntryFrom);
     if (!postedBefore)
     {
-      return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(posted));
+      return boxpp::StorageResult<LockedAccountsData>::ofError(errorOf(postedEntryFrom));
     }
 
     return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
@@ -742,7 +746,7 @@ boxpp::StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const st
                                                           });
 }
 
-boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
+boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::getByIdempotencyKey(const IdempotencyKey& key) noexcept
 {
   if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
@@ -760,7 +764,7 @@ boxpp::StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findById
     });
 }
 
-boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::getReversal(const JournalEntryId& id) noexcept
 {
   if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
@@ -788,7 +792,7 @@ boxpp::StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(c
     });
 }
 
-boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::getJournalEntriesWithLink(const JournalEntryLink& link) noexcept
 {
   if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
@@ -815,25 +819,25 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWith
 boxpp::StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
   Parameters parameters;
-  std::string parts = journalEntryPart(write.journal_entry(), parameters);
+  std::string journalEntryPart = getJournalEntryPart(write.journal_entry(), parameters);
   if (!write.links().empty())
   {
-    parts += ", " + linksPart(write.links(), parameters);
+    journalEntryPart += ", " + getLinksPart(write.links(), parameters);
   }
 
   if (!write.transfers().empty())
   {
-    parts += ", " + transfersPart(write.transfers(), parameters);
+    journalEntryPart += ", " + getTransfersPart(write.transfers(), parameters);
   }
 
   if (!write.accounts().empty())
   {
-    parts += ", " + accountsPart(write.accounts(), parameters);
+    journalEntryPart += ", " + getAccountsPart(write.accounts(), parameters);
   }
 
   const std::string updated     = write.accounts().empty() ? "0" : "(SELECT count(*) FROM up)";
   const std::string transferIds = write.transfers().empty() ? "NULL::text" : "(SELECT string_agg(id::text, ',' ORDER BY ord) FROM tid)";
-  const std::string sql         = "WITH " + parts + " SELECT (SELECT id FROM je), " + updated + ", " + transferIds;
+  const std::string sql         = "WITH " + journalEntryPart + " SELECT (SELECT id FROM je), " + updated + ", " + transferIds;
 
   // The write is the posting's last statement, so an owned transaction commits with it: the accounts'
   // locks go a round trip sooner, and commit() then has nothing left to do.
@@ -851,18 +855,18 @@ boxpp::StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(cons
   begun_ = true;
   if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
   {
-    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(failureOfResult(result.get(), handle));
+    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(getFailureOfResult(result.get(), handle));
   }
 
   if (commits && !committed)
   {
     done_ = true; // a failed COMMIT ends the transaction
-    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(failureOfResult(nullptr, handle));
+    return boxpp::StorageResult<WrittenJournalEntryData>::ofError(getFailureOfResult(nullptr, handle));
   }
 
   committed_ = commits;
   done_      = commits;
-  return writtenFrom(result.get(), write.accounts().size());
+  return getWrittenFrom(result.get(), write.accounts().size());
 }
 
 boxpp::StorageResult<void> PostgresTx::closeAccount(const AccountId& id) noexcept
@@ -884,7 +888,7 @@ boxpp::StorageResult<void> PostgresTx::closeAccount(const AccountId& id) noexcep
     });
 }
 
-boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::getJournalEntry(const JournalEntryId& id) noexcept
 {
   if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {
@@ -898,7 +902,7 @@ boxpp::StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEnt
                                                                  });
 }
 
-boxpp::StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> PostgresTx::getAccount(const AccountId& id) noexcept
 {
   if (const boxpp::StorageResult<void> failure = beginIfNeeded(); !failure.ok())
   {

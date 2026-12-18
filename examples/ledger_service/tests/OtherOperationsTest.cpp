@@ -59,8 +59,8 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
     ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planTournamentBoughtIn(buyIn)).result(), PostingResult::Posted);
   }
 
-  const Account poolAccount = tournamentPoolAccount(test::strong<ExternalRefId>("T1"), kEur);
-  EXPECT_EQ(memoryLedger.balance(poolAccount), 30);
+  const Account tournamentPoolAccount = getTournamentPoolAccount(test::strong<ExternalRefId>("T1"), kEur);
+  EXPECT_EQ(memoryLedger.getBalance(tournamentPoolAccount), 30);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 3);
 
   // Player 3 is refunded: buy-in and fee back, chips burned.
@@ -77,7 +77,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
     R"({"player_id":1,"tournament_id":"T1","prize_id":"1","funds":{"money_type_id":1,"currency_id":978,"amount":15}})");
 
   ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planTournamentPrizeAwarded(prize)).result(), PostingResult::Posted);
-  EXPECT_EQ(memoryLedger.balance(poolAccount), 5);
+  EXPECT_EQ(memoryLedger.getBalance(tournamentPoolAccount), 5);
 
   // Closing with chips still in play is refused; after the cashouts the pool's rest goes to the house.
   const TournamentClosed close = test::request<TournamentClosedValidator>(kCloseT1);
@@ -92,7 +92,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   }
 
   ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planTournamentClosed(close)).result(), PostingResult::Posted);
-  EXPECT_EQ(test::statusOf(memoryLedger.account(poolAccount)), AccountStatus::Closed);
+  EXPECT_EQ(test::getStatusOf(memoryLedger.getAccount(tournamentPoolAccount)), AccountStatus::Closed);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 2 + 5);
   EXPECT_EQ(memoryLedger.available(1), 15); // paid 11 to register, won 15
   EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
@@ -136,7 +136,7 @@ TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
   ASSERT_EQ(transferred.result(), PostingResult::Posted);
   EXPECT_EQ(transferred.transfers().size(), 1u);
   EXPECT_EQ(memoryLedger.available(2), 15);
-  EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, test::strong<ExternalRefId>("daily"))), -10);
+  EXPECT_EQ(memoryLedger.getBalance(getHouseBonusExpenseAccount(kEur, test::strong<ExternalRefId>("daily"))), -10);
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HousePayrollExpense), -17);
 }
 
@@ -160,9 +160,9 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
   EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"actor":"admin:7")"))) << "needs comment";
   const PostingOutcome adjusted = memoryLedger.ledger.post(LedgerService::planBalanceAdjusted(adjustment("m1", 10)));
   ASSERT_EQ(adjusted.result(), PostingResult::Posted);
-  const std::optional<JournalEntryData> entry = memoryLedger.journalEntry(adjusted);
-  ASSERT_TRUE(entry);
-  EXPECT_EQ(test::plainValue(entry->actor()), "admin:7");
+  const std::optional<JournalEntryData> journalEntry = memoryLedger.getJournalEntry(adjusted);
+  ASSERT_TRUE(journalEntry);
+  EXPECT_EQ(test::plainValue(journalEntry->actor()), "admin:7");
   ASSERT_EQ(memoryLedger.ledger.post(LedgerService::planBalanceAdjusted(adjustment("m2", -4))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 6);
   EXPECT_EQ(memoryLedger.ledger.post(LedgerService::planBalanceAdjusted(adjustment("m3", -7))).result(), PostingResult::InsufficientFunds);
@@ -179,7 +179,7 @@ TEST(Ops, OpeningBalancesForEveryBucket)
   };
 
   ASSERT_EQ(open(test::availableAccount(1), 100), PostingResult::Posted);
-  ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<ExternalRefId>("t1")), 40), PostingResult::Posted);
+  ASSERT_EQ(open(getPlayerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<ExternalRefId>("t1")), 40), PostingResult::Posted);
   EXPECT_EQ(open(test::availableAccount(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";
   EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseOpeningBalance), -140);
 

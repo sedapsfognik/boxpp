@@ -16,7 +16,7 @@ class TestIntegration : public PspIntegration
 public:
   explicit TestIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's prepareTestsPspDeposit (TestsPspAPI.cpp:41-142).
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;

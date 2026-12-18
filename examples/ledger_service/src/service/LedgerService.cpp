@@ -47,7 +47,7 @@ namespace
 
 // How the engine runs here: "ledger_service" on every journal entry it posts, and a database that
 // stays busy retried `maxRetries` times (LedgerSettings).
-LedgerOptions ledgerOptions(const std::uint32_t maxRetries) noexcept
+LedgerOptions getLedgerOptions(const std::uint32_t maxRetries) noexcept
 {
   const std::optional<ledger_api::ServiceName> service = ledger_api::ServiceName::create("ledger_service").value;
   if (!service)
@@ -71,7 +71,7 @@ bool chartIsValid(const ledger::Catalog* catalog) noexcept
     return false;
   }
 
-  for (const std::string& error : catalog->errors())
+  for (const std::string& error : catalog->getErrors())
   {
     spdlog::error("[ledger] chart error: {}", error);
   }
@@ -83,20 +83,20 @@ bool chartIsValid(const ledger::Catalog* catalog) noexcept
 
 LedgerService::LedgerService(const LedgerSettings& settings) noexcept
   : LedgerServiceBase(settings)
-  , catalog_(ledger::chart::standardCatalog())
+  , catalog_(ledger::chart::getStandardCatalog())
   , storage_(std::make_shared<ledger::pg::PostgresStorage>(
       [this]() noexcept
       {
-        return ledgerPostgres().acquireConnection();
+        return getLedgerPostgres().acquireConnection();
       },
       settings.db_lock_timeout()))
   , replica_(std::make_shared<ledger::pg::PostgresStorage>(
       [this]() noexcept
       {
-        return ledgerReplicaPostgres().acquireConnection();
+        return getLedgerReplicaPostgres().acquireConnection();
       },
       settings.db_lock_timeout()))
-  , ledger_(catalog_, storage_, ledgerOptions(settings.max_retries()))
+  , ledger_(catalog_, storage_, getLedgerOptions(settings.max_retries()))
 {
 }
 
@@ -116,7 +116,7 @@ bool LedgerService::onInit() noexcept
   const std::vector<std::string>* const differences             = boxpp::valueOf(verified);
   if (!differences)
   {
-    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageErrorText(boxpp::errorOf(verified)));
+    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", getStorageErrorText(boxpp::errorOf(verified)));
     return false;
   }
 
@@ -132,7 +132,7 @@ bool LedgerService::onInit() noexcept
   }
 
   spdlog::info(
-    "[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog_->accountTypes().size(), catalog_->operations().size());
+    "[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog_->getAccountTypes().size(), catalog_->getOperations().size());
   return true;
 }
 
@@ -140,24 +140,24 @@ void LedgerService::onShutdown() noexcept
 {
 }
 
-ledger::Ledger& LedgerService::engine() noexcept
+ledger::Ledger& LedgerService::getEngine() noexcept
 {
   return ledger_;
 }
 
-boxpp::StorageResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> LedgerService::getStoredAccount(const ledger::AccountId& id) noexcept
 {
-  return storage_->account(id);
+  return storage_->getAccount(id);
 }
 
-Receipt LedgerService::receiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept
+Receipt LedgerService::getReceiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept
 {
-  return receiptOf(engine().post(spec));
+  return getReceipt(getEngine().post(spec));
 }
 
-Receipt LedgerService::receiptOf(const PostingOutcome& outcome) noexcept
+Receipt LedgerService::getReceipt(const PostingOutcome& outcome) noexcept
 {
-  return outcome.result() == ledger::PostingResult::RetryTransaction ? refusedReceipt(ledger::PostingResult::Unavailable, refusalText(outcome))
+  return outcome.result() == ledger::PostingResult::RetryTransaction ? refusedReceipt(ledger::PostingResult::Unavailable, getRefusalText(outcome))
                                                                      : PostingOutcomeValidator::toReceipt(outcome);
 }
 
@@ -170,19 +170,19 @@ Receipt LedgerService::refusedReceipt(const ledger::PostingResult result, const 
                              "a refused item's Receipt");
 }
 
-std::string LedgerService::refusalText(const PostingOutcome& outcome) noexcept
+std::string LedgerService::getRefusalText(const PostingOutcome& outcome) noexcept
 {
   return outcome.error() ? outcome.error()->value() : std::string();
 }
 
-std::string LedgerService::storageErrorText(const boxpp::StorageError& failure) noexcept
+std::string LedgerService::getStorageErrorText(const boxpp::StorageError& failure) noexcept
 {
   return boxpp::toStringStd(failure.type()) + ": " + failure.message();
 }
 
-boxpp::ServiceResult<EntryPosted> LedgerService::entryPostedOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept
+boxpp::ServiceResult<EntryPosted> LedgerService::getEntryPosted(const PostingOutcome& outcome, const std::string& getIdempotencyKey) noexcept
 {
-  const std::string why = ledger_api::toStringStd(outcome.result()) + ": " + refusalText(outcome);
+  const std::string why = ledger_api::toStringStd(outcome.result()) + ": " + getRefusalText(outcome);
   switch (outcome.result())
   {
     case ledger_api::PostingResult::Posted:

@@ -25,10 +25,10 @@ namespace billing::psps::payplace
 std::optional<boxpp::ServiceError>
 saveApprovedAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept;
 
-/// The card account to store for Payplace's mask: normalizedCardMask, except that a full card number (no '*'
+/// The card account to store for Payplace's mask: getNormalizedCardMask, except that a full card number (no '*'
 /// in what Payplace sent) is cut to its first 6 and last 4 digits. TODO(billing): review — changed from today:
 /// today the mask is stored as Payplace sends it; billing never stores a full card number.
-std::string cardAccountOf(std::string_view payplaceMask) noexcept;
+std::string getCardAccount(std::string_view payplaceMask) noexcept;
 
 /// Whether text is an IBAN as today accepts it: "UA" and digits (regex UA\d+), 12 characters or more.
 bool isUkrainianIban(std::string_view iban) noexcept;

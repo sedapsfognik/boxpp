@@ -11,7 +11,7 @@ namespace
 {
 
 // The rake points money type of a raked money type; nullopt for one that is never raked.
-std::optional<MoneyType> rakePointsMoneyType(const MoneyType raked) noexcept
+std::optional<MoneyType> getRakePointsMoneyType(const MoneyType raked) noexcept
 {
   switch (raked)
   {
@@ -32,16 +32,16 @@ std::optional<MoneyType> rakePointsMoneyType(const MoneyType raked) noexcept
 
 } // namespace
 
-std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept
+std::optional<MoneyConfig> getRakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept
 {
-  const std::optional<MoneyType> points = rakePointsMoneyType(rakedMoneyConfig.money_type_id());
-  if (!points)
+  const std::optional<MoneyType> rakePointsMoneyType = getRakePointsMoneyType(rakedMoneyConfig.money_type_id());
+  if (!rakePointsMoneyType)
   {
     return std::nullopt;
   }
 
   return expectValid(MoneyConfigValidator::create({
-                       .money_type_id = *points,
+                       .money_type_id = *rakePointsMoneyType,
                        .currency_id   = rakedMoneyConfig.currency_id(),
                      }),
                      "a rake points money config");

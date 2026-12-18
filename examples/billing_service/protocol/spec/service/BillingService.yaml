@@ -38,7 +38,7 @@ resources:
 
 http/public/get/health:
   summary: "Health check"
-  operationId: handleHealth
+  operationId: handleGetHealth
   responses:
     200: json::BillingHealth
 
@@ -55,7 +55,7 @@ http/public/post/players/{player_id}/deposits:
 
 http/public/get/players/{player_id}/psps:
   summary: "The cashier: providers, bounds, fees and hints (GET /public/psps)"
-  operationId: handlePsps
+  operationId: handleGetPsps
   query: PlayerPath
   responses:
     200: json::CashierPsps
@@ -64,7 +64,7 @@ http/public/get/players/{player_id}/psps:
 
 http/public/get/transactions/{transaction_uuid}:
   summary: "A payment transaction at its latest status (POST /public/transaction)"
-  operationId: handleTransaction
+  operationId: handleGetTransaction
   query: TransactionPath
   responses:
     200: json::TransactionView
@@ -74,7 +74,7 @@ http/public/get/transactions/{transaction_uuid}:
 
 http/public/post/players/{player_id}/transactions:
   summary: "A page of a player's payment transactions (POST /public/transactions)"
-  operationId: handleTransactions
+  operationId: handleGetTransactions
   query: PlayerPath
   body: json::TransactionSearch
   responses:
@@ -85,7 +85,7 @@ http/public/post/players/{player_id}/transactions:
 
 http/public/post/players/{player_id}/transactions/formatted:
   summary: "The CSV report of a player's payment transactions (POST /public/transactions/formatted)"
-  operationId: handleFormattedTransactions
+  operationId: handleGetFormattedTransactions
   query: PlayerPath
   body: json::TransactionSearch
   responses:
@@ -96,7 +96,7 @@ http/public/post/players/{player_id}/transactions/formatted:
 
 http/public/get/transactions/{transaction_uuid}/receipt_id:
   summary: "A payment's fiscal receipt id (GET /public/transactions/:id/receipt-id)"
-  operationId: handleReceiptId
+  operationId: handleGetReceiptId
   query: TransactionPath
   responses:
     200: json::ReceiptRef
@@ -106,7 +106,7 @@ http/public/get/transactions/{transaction_uuid}/receipt_id:
 
 http/public/get/players/{player_id}/card_masks:
   summary: "A player's verified card masks (GET /public/player_card_masks)"
-  operationId: handleCardMasks
+  operationId: handleGetCardMasks
   query: PlayerPath
   responses:
     200: json::CardMasks
@@ -115,7 +115,7 @@ http/public/get/players/{player_id}/card_masks:
 
 http/public/get/players/{player_id}/payment_accounts:
   summary: "A player's saved payment accounts (GET /public/player_payment_accounts)"
-  operationId: handlePaymentAccounts
+  operationId: handleGetPaymentAccounts
   query: PlayerPath
   responses:
     200: json::PaymentAccounts
@@ -135,7 +135,7 @@ http/public/post/players/{player_id}/cards/validate:
 
 http/public/get/players/{player_id}/deposits/net:
   summary: "Approved deposits and paid withdrawals summed (GET /public/deposit/net)"
-  operationId: handleNetDeposit
+  operationId: handleGetNetDeposit
   query: NetDepositQuery
   responses:
     200: json::NetDeposit
@@ -144,7 +144,7 @@ http/public/get/players/{player_id}/deposits/net:
 
 http/public/post/exchange_rate:
   summary: "The rate between two currencies (POST /public/exchange_rate)"
-  operationId: handleExchangeRate
+  operationId: handleGetExchangeRate
   body: json::ExchangeRateQuery
   responses:
     200: json::ExchangeRateAnswer
@@ -153,7 +153,7 @@ http/public/post/exchange_rate:
 
 http/public/get/limits/global:
   summary: "The global deposit and withdrawal limits (GET /public/limits/global_withdrawal_deposit_limits)"
-  operationId: handleGlobalLimits
+  operationId: handleGetGlobalLimits
   responses:
     200: json::GlobalLimits
   auth: key(header x-auth-token)
@@ -182,7 +182,7 @@ http/public/post/players/{player_id}/withdrawals/legacy:
 
 http/public/post/players/{player_id}/withdrawals/hints:
   summary: "What the player may withdraw and where (POST /public/withdrawal/hints)"
-  operationId: handleWithdrawalHints
+  operationId: handleGetWithdrawalHints
   query: PlayerPath
   body: json::WithdrawalHintsRequest
   responses:
@@ -247,7 +247,7 @@ http/admin/put/psps:
 
 http/admin/get/psps/info:
   summary: "Every provider the exposure rule applies to (POST /private/psps_info)"
-  operationId: handlePspsInfo
+  operationId: handleGetPspsInfo
   responses:
     200: json::PspsInfo
     503: json::Error

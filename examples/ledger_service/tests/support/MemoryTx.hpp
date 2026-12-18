@@ -23,20 +23,20 @@ public:
   boxpp::StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
   boxpp::StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
   boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
-  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> getByIdempotencyKey(const IdempotencyKey& key) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> getReversal(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> getJournalEntriesWithLink(const JournalEntryLink& link) noexcept override;
   boxpp::StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
   boxpp::StorageResult<void> closeAccount(const AccountId& id) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
-  boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> getJournalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> getAccount(const AccountId& id) noexcept override;
   boxpp::StorageResult<void> commit() noexcept override;
   boxpp::StorageResult<void> rollback() noexcept override;
 
 private:
   // The steps writeJournalEntry runs, in order; each undoes itself on rollback.
-  boxpp::StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept;
-  boxpp::StorageResult<void> insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept;
+  boxpp::StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& getJournalEntry) noexcept;
+  boxpp::StorageResult<void> insertLinks(const JournalEntryId& getJournalEntry, const std::vector<JournalEntryLink>& links) noexcept;
   boxpp::StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept;
   boxpp::StorageResult<void> insertPostings(const std::vector<PostingData>& postings) noexcept;
   boxpp::StorageResult<bool> updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept;

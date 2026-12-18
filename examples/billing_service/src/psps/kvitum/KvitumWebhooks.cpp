@@ -35,7 +35,7 @@ using Settled = boxpp::ServiceResult<std::optional<boxpp::ServiceError>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings), for the rows' response column.
 /// TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
-std::string callbackJson(const std::map<std::string, std::string>& fields) noexcept
+std::string getCallbackJson(const std::map<std::string, std::string>& fields) noexcept
 {
   const nlohmann::json object(fields);
   return object.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -75,22 +75,22 @@ boxpp::ServiceResult<PaymentTransactionData> recordCallback(BillingTx& tx,
                                                             const std::string& orderId,
                                                             const std::string& callback) noexcept
 {
-  const std::optional<billing_api::Cents> amount = payments::cents(delta);
+  const std::optional<billing_api::Cents> amount = payments::getCents(delta);
   if (!amount)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("a Kvitum delta is not Cents: " + std::to_string(delta)));
   }
 
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, type);
-  fields.currency_id                       = billing.exchange().baseCurrency();
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, type);
+  fields.currency_id                       = billing.getExchange().getBaseCurrency();
   fields.amount                            = *amount;
   fields.psp_id                            = billing_api::PspId::Kvitum;
   fields.player_payment_method_id          = method;
   // TODO(billing): the provider's id column holds our own uuid; Kvitum's payment_id is only in the stored
   // callback (bug 9); kept. Today: KvitumPp.cpp:139, 191.
-  fields.psp_transaction_id                                 = payments::pspTxId(orderId);
-  fields.psp_response                                       = payments::payload(callback);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
+  fields.psp_transaction_id                                 = payments::getPspTxId(orderId);
+  fields.psp_response                                       = payments::getPayload(callback);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
@@ -98,11 +98,11 @@ boxpp::ServiceResult<PaymentTransactionData> recordCallback(BillingTx& tx,
 
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
-    return payments::record(tx, billing.settings(), *row.value);
+    return payments::record(tx, billing.getSettings(), *row.value);
   }
 
   return payments::record(tx,
-                          billing.settings(),
+                          billing.getSettings(),
                           *row.value,
                           [](const PaymentTransactionData& stored)
                           {
@@ -119,18 +119,18 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: a Kvitum callback acts on any payment
   // with this uuid (bug 2); kept. Today: KvitumPp.cpp:43-56.
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
-  if (!latest.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+  if (!latestRowLocked.ok())
   {
-    return Settled::ofError(boxpp::errorOf(latest));
+    return Settled::ofError(boxpp::errorOf(latestRowLocked));
   }
 
-  if (!*latest.value)
+  if (!*latestRowLocked.value)
   {
     return Settled::ofError(badRequest("No transaction found by uuid: " + orderId));
   }
 
-  const PaymentTransactionData& previous = **latest.value;
+  const PaymentTransactionData& previous = **latestRowLocked.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after a decline
   // credits, and a repeated success answers 400, which Kvitum may retry (bugs 4, 11); kept (the lock above
   // is the one change: two concurrent successes no longer both credit). Today: KvitumPp.cpp:66-69.
@@ -141,30 +141,33 @@ Settled settle(BillingTx& tx,
 
   // Payers can change the amount on the page (card_uah, privatbank_uah), so what was paid is credited:
   // client_price in ps_currency, in the payment's money type (KvitumPp.cpp:71-76).
-  const std::optional<billing_api::Currency> paidCurrency = currencyOfCodeText(callback.ps_currency().value_or(""));
-  if (!paidCurrency)
+  const std::optional<billing_api::Currency> currencyOfCodeText = getCurrencyOfCodeText(callback.ps_currency().value_or(""));
+  if (!currencyOfCodeText)
   {
     return Settled::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "No currency exists for this Kvitum code"));
   }
 
-  const std::string clientPrice          = callback.client_price().value_or("");
-  const std::optional<std::int64_t> paid = paidCents(clientPrice);
-  if (!paid)
+  const std::string clientPrice               = callback.client_price().value_or("");
+  const std::optional<std::int64_t> paidCents = getPaidCents(clientPrice);
+  if (!paidCents)
   {
     // TODO(billing): today boost::bad_lexical_cast, a 500 on every retry (bug 3); kept as Internal.
     return Settled::ofError(internal("bad lexical cast: client_price " + clientPrice));
   }
 
-  const std::string stored = callbackJson(fields);
+  const std::string callbackJson = getCallbackJson(fields);
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate
   // needs no call).
-  const boxpp::ServiceResult<std::int64_t> base = billing.exchange().toBase(*paid, *paidCurrency);
+  const boxpp::ServiceResult<std::int64_t> base = billing.getExchange().toBase(*paidCents, *currencyOfCodeText);
   if (!base.ok())
   {
     // TODO(billing): every retry of this callback records another DepositCurrencyConversionFailed row and
     // answers 500; the deposit stays pending (bug 14); kept. Today: KvitumPp.cpp:118-123.
-    const std::string text                                      = "to base currency funds: " + base.error->message();
-    const boxpp::ServiceResult<PaymentTransactionData> recorded = recordConversionFailure(tx, billing.settings(), previous, *paidCurrency, *paid, stored, text);
+    const std::string text = "to base currency funds: " + base.error->message();
+
+    const boxpp::ServiceResult<PaymentTransactionData> recorded =
+      recordConversionFailure(tx, billing.getSettings(), previous, *currencyOfCodeText, *paidCents, callbackJson, text);
+
     if (!recorded.ok())
     {
       return Settled::ofError(*recorded.error);
@@ -175,19 +178,21 @@ Settled settle(BillingTx& tx,
 
   // TODO(billing): the fee is the latest row's, which is 0 when that row is a failed conversion (today a
   // NULL read as a value, bug 16); kept. Today: KvitumPp.cpp:125-126.
-  const std::int64_t delta                = *base.value - previous.fee().value();
-  const billing_api::TransactionType type = depositRowType(callback.status().value_or(""));
+  const std::int64_t delta                          = *base.value - previous.fee().value();
+  const billing_api::TransactionType depositRowType = getDepositRowType(callback.status().value_or(""));
 
-  if (type == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
+  if (depositRowType == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
   {
-    const boxpp::ServiceResult<PaymentTransactionData> declined = recordCallback(tx, billing, previous, type, delta, std::nullopt, orderId, stored);
+    const boxpp::ServiceResult<PaymentTransactionData> declined =
+      recordCallback(tx, billing, previous, depositRowType, delta, std::nullopt, orderId, callbackJson);
+
     if (!declined.ok())
     {
       return Settled::ofError(*declined.error);
     }
 
     if (const std::optional<boxpp::ServiceError> notified =
-          balanceUpdated(tx, billing.settings(), *declined.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
+          balanceUpdated(tx, billing.getSettings(), *declined.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
     {
       return Settled::ofError(*notified);
     }
@@ -205,7 +210,7 @@ Settled settle(BillingTx& tx,
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = previous.player_id(),
     .psp_id          = billing_api::PspId::Kvitum,
-    .data            = payments::payload(""),
+    .data            = payments::getPayload(""),
     .payment_account = std::nullopt,
   });
 
@@ -220,13 +225,15 @@ Settled settle(BillingTx& tx,
     return Settled::ofError(boxpp::errorOf(saved));
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> approved = recordCallback(tx, billing, previous, type, delta, saved.value->id(), orderId, stored);
+  const boxpp::ServiceResult<PaymentTransactionData> approved =
+    recordCallback(tx, billing, previous, depositRowType, delta, saved.value->id(), orderId, callbackJson);
+
   if (!approved.ok())
   {
     return Settled::ofError(*approved.error);
   }
 
-  const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(delta);
+  const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(delta);
   if (!credited)
   {
     return Settled::ofError(internal("a Kvitum delta is not CentsOrZero: " + std::to_string(delta)));
@@ -244,7 +251,7 @@ Settled settle(BillingTx& tx,
   }
 
   if (const std::optional<boxpp::ServiceError> notified =
-        balanceUpdated(tx, billing.settings(), *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
+        balanceUpdated(tx, billing.getSettings(), *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return Settled::ofError(*notified);
   }
@@ -261,7 +268,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
 {
   const std::string orderId = callback.shop_order_id().value_or("");
 
-  const Settled settled = billing.storage().write<std::optional<boxpp::ServiceError>>(
+  const Settled settled = billing.getStorage().write<std::optional<boxpp::ServiceError>>(
     [&](BillingTx& tx) -> Settled
     {
       return settle(tx, billing, callback, fields, uuid, orderId);

@@ -15,12 +15,12 @@ namespace billing::psps::kvitum
 // TODO(billing): the same ISO 4217 table is written again in MonoFop (bug 20); kept per provider.
 
 /// The code Kvitum knows `currency` by, std::nullopt for a currency it doesn't take.
-std::optional<billing_api::KvitumCurrencyCode> kvitumCodeOf(billing_api::Currency currency) noexcept;
+std::optional<billing_api::KvitumCurrencyCode> getKvitumCode(billing_api::Currency currency) noexcept;
 
 /// The currency a Kvitum code names.
-billing_api::Currency currencyOf(billing_api::KvitumCurrencyCode code) noexcept;
+billing_api::Currency getCurrency(billing_api::KvitumCurrencyCode code) noexcept;
 
 /// The currency a callback's `ps_currency` names (decimal text), std::nullopt when it isn't one of Kvitum's.
-std::optional<billing_api::Currency> currencyOfCodeText(std::string_view text) noexcept;
+std::optional<billing_api::Currency> getCurrencyOfCodeText(std::string_view text) noexcept;
 
 } // namespace billing::psps::kvitum

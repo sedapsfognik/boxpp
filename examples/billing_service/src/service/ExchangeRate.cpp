@@ -12,24 +12,27 @@
 // CurrencyErrorCode::InvalidCurrencyType, an enum billing doesn't have; here they carry no code. An unknown
 // currency is the request model's 400.
 
-boxpp::ServiceResult<ExchangeRateAnswer> BillingService::exchangeRate(const ExchangeRateQuery& query) noexcept
+boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRate(const ExchangeRateQuery& query) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> refused = exchangeRefusal(query))
+  if (const std::optional<boxpp::ServiceError> exchangeRefusal = getExchangeRefusal(query))
   {
-    return boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*refused));
+    return boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*exchangeRefusal));
   }
 
-  const boxpp::ServiceResult<ExchangeRateAnswer> answer = exchangeRateAnswerOf(query, exchange().rate(query.from_currency(), query.to_currency()));
-  return answer.ok() ? answer : boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*answer.error));
+  const boxpp::ServiceResult<ExchangeRateAnswer> exchangeRateAnswer =
+    getExchangeRateAnswer(query, getExchange().rate(query.from_currency(), query.to_currency()));
+
+  return exchangeRateAnswer.ok() ? exchangeRateAnswer : boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*exchangeRateAnswer.error));
 }
 
-std::optional<boxpp::ServiceError> BillingService::exchangeRefusal(const ExchangeRateQuery& query) noexcept
+std::optional<boxpp::ServiceError> BillingService::getExchangeRefusal(const ExchangeRateQuery& query) noexcept
 {
   return query.from_currency() == query.to_currency() ? std::optional<boxpp::ServiceError>(billing::badRequest("Similar currency types provided"))
                                                       : std::nullopt;
 }
 
-boxpp::ServiceResult<ExchangeRateAnswer> BillingService::exchangeRateAnswerOf(const ExchangeRateQuery& query, const boxpp::ServiceResult<double>& rate) noexcept
+boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRateAnswer(const ExchangeRateQuery& query,
+                                                                               const boxpp::ServiceResult<double>& rate) noexcept
 {
   const std::optional<billing_api::ExchangeRate> typed =
     rate.ok() ? billing_api::ExchangeRate::create(*rate.value).value : std::optional<billing_api::ExchangeRate>();

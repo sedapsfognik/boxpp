@@ -8,15 +8,15 @@
 
 Receipt LedgerService::managedToppedUp(const ManagedToppedUp& request) noexcept
 {
-  return receiptOfPosting(planManagedToppedUp(request));
+  return getReceiptOfPosting(planManagedToppedUp(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planManagedToppedUp(const ManagedToppedUp& request) noexcept
 {
-  const MoneyConfig moneyConfig  = ledger::operations::moneyConfigOf(request.funds());
-  const Account floatAccount     = ledger::operations::houseManagedFloatAccount(moneyConfig, request.player_id());
-  const Account availableAccount = ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig);
-  return ledger::operations::journalEntrySpec({
+  const MoneyConfig moneyConfig  = ledger::operations::getMoneyConfig(request.funds());
+  const Account floatAccount     = ledger::operations::getHouseManagedFloatAccount(moneyConfig, request.player_id());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::ManagedToppedUp,
     .operation_version = ledger::chart::version1(),
     .reason_id         = ledger::UpdateBalanceReason::ManagedPlayerTopUp,

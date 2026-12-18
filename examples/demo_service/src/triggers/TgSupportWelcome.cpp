@@ -10,6 +10,6 @@
 
 BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, Welcome model)
 {
-  boxpp::TgBotClient& bot = service.supportTgBot();
-  bot.sendMessage(msg.chatId, "Support here, @" + msg.fromUser + ". Commands:" + boxpp::tgMenuText(bot.menu()));
+  boxpp::TgBotClient& supportTgBot = service.getSupportTgBot();
+  supportTgBot.sendMessage(msg.chatId, "Support here, @" + msg.fromUser + ". Commands:" + boxpp::tgMenuText(supportTgBot.menu()));
 }

@@ -981,7 +981,7 @@ class TestServiceAndClients(unittest.TestCase):
         impl = (out / "ItemServiceBase.cpp").read_text()
         self.assertIn('#include "generated/cpp/service/ItemService/ItemServiceBase.hpp"', impl)
         self.assertIn("ItemServiceBase::ItemServiceBase(const ItemServiceSettingsBase& settings) noexcept", impl)
-        self.assertIn("    : BaseService(resourcesOf(settings))", impl)
+        self.assertIn("    : BaseService(getResources(settings))", impl)
         self.assertIn("boxpp::registeredRoutes<ItemServiceBase, boxpp::HttpRoute>()", impl)
         for endpoint in (out / "endpoints").glob("*.hpp"):
             with self.subTest(endpoint=endpoint.name):
@@ -1157,11 +1157,11 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("std::optional<boxpp::ServiceError> approve(const std::vector<Item::Fields>& request) const noexcept;", header)
         # A 207 carries refusals: the service's verdict decides, through the generated interface.
         verdicts = (self.p.out / "LedgerishAdminVerdicts.hpp").read_text()
-        self.assertIn("virtual boxpp::Delivery verdictOf(const std::vector<ItemRef>& answer) const noexcept = 0;", verdicts)
+        self.assertIn("virtual boxpp::Delivery getVerdictOf(const std::vector<ItemRef>& answer) const noexcept = 0;", verdicts)
         sender = (self.p.out / "LedgerishAdminSender.hpp").read_text()
         sent = (self.p.out / "LedgerishAdminSender.cpp").read_text()
         self.assertIn("LedgerishAdminSender(const LedgerishAdminClient& client, const LedgerishAdminVerdicts& verdicts) noexcept;", sender)
-        self.assertIn("    if (answer.statusCode == 207) {\n        return answer.data ? verdicts_.verdictOf(*answer.data)", sent)
+        self.assertIn("    if (answer.statusCode == 207) {\n        return answer.data ? verdicts_.getVerdictOf(*answer.data)", sent)
         self.assertNotIn("sendCharge", sender + sent)
         listed = _run("cpp-client", spec, "-o", self.p.out, "--list").split()
         self.assertIn(str(self.p.out / "LedgerishAdminVerdicts.hpp"), listed)

@@ -3,7 +3,7 @@
 // The one catch of sqlpp11's MySQL connector around a storage's MySQL work: `work` runs inside a try, and
 // what it throws becomes its StorageError (mysqlError()).
 //
-//   std::optional<boxpp::MysqlConnectionGuard> audit = service.auditMysql().acquireConnection();
+//   std::optional<boxpp::MysqlConnectionGuard> audit = service.getAuditMysql().acquireConnection();
 //   if (!audit) { return boxpp::StorageResult<void>::ofError(boxpp::notConnected("mysql 'audit'")); }
 //   return boxpp::guardedMysql<void>("mysql 'audit'", **audit,
 //     [&] { (**audit)(insert_into(…)); return boxpp::StorageResult<void>::of(); });

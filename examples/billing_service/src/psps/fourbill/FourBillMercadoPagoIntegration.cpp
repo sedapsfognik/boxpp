@@ -11,11 +11,11 @@ namespace billing::psps::fourbill
 FourBillMercadoPagoIntegration::FourBillMercadoPagoIntegration(BillingService& billing) noexcept
   : FourBillIntegration(billing)
   , billing_(billing)
-  , gateway_(gatewayOf(billing, billing_api::PspId::FourBillMercadoPago))
+  , gateway_(getGateway(billing, billing_api::PspId::FourBillMercadoPago))
 {
 }
 
-billing_api::PspId FourBillMercadoPagoIntegration::psp() const noexcept
+billing_api::PspId FourBillMercadoPagoIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::FourBillMercadoPago;
 }

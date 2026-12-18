@@ -51,7 +51,7 @@ bool isOk(const std::optional<std::string>& status) noexcept
 
 /// Interkassa's id of the payout, from the latest row's stored answer: data[0].id, a decimal text (the
 /// commented-out queue builder, InterkassaP2PPp.cpp:1213-1233). std::nullopt when it isn't there.
-std::optional<std::uint64_t> interkassaIdOf(const PaymentTransactionData& row) noexcept
+std::optional<std::uint64_t> getInterkassaId(const PaymentTransactionData& row) noexcept
 {
   if (!row.psp_response())
   {
@@ -91,18 +91,18 @@ std::optional<std::uint64_t> interkassaIdOf(const PaymentTransactionData& row) n
 
 /// The latest rows of Interkassa withdrawals with one of `types`, up to withdrawal_poll_count of them.
 boxpp::ServiceResult<std::vector<PaymentTransactionData>>
-pendingWithdrawals(BillingService& billing, const InterkassaSettings& settings, const std::vector<billing_api::TransactionType>& types) noexcept
+getPendingWithdrawals(BillingService& billing, const InterkassaSettings& settings, const std::vector<billing_api::TransactionType>& types) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = billing.storage().latestRowsWithTypes(types);
-  if (!rows.ok())
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> latestRowsWithTypes = billing.getStorage().getLatestRowsWithTypes(types);
+  if (!latestRowsWithTypes.ok())
   {
-    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::ofError(boxpp::errorOf(rows));
+    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::ofError(boxpp::errorOf(latestRowsWithTypes));
   }
 
   // TODO(billing): today's LIMIT applied to every provider's rows before the provider was looked at.
   const std::uint64_t limit = settings.withdrawal_poll_count().value_or(100);
   std::vector<PaymentTransactionData> interkassa;
-  for (const PaymentTransactionData& row : *rows.value)
+  for (const PaymentTransactionData& row : *latestRowsWithTypes.value)
   {
     if (row.psp_id() == billing_api::PspId::InterKassa && interkassa.size() < limit)
     {
@@ -115,19 +115,21 @@ pendingWithdrawals(BillingService& billing, const InterkassaSettings& settings, 
 
 /// GET by paymentNo with the `br` checkout's headers, required ok (approveWithdrawalRequestByPp's and
 /// declineWithdrawalRequestByPp's first step): the answer as JSON text.
-boxpp::ServiceResult<std::string> withdrawalAnswer(billing_api::InterkassaApiApiClient& api,
-                                                   const InterkassaSettings& settings,
-                                                   const InterkassaCheckout& checkout,
-                                                   const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<std::string> getWithdrawalAnswer(billing_api::InterkassaApiApiClient& api,
+                                                      const InterkassaSettings& settings,
+                                                      const InterkassaCheckout& checkout,
+                                                      const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::ClientResult<InterkassaWithdrawalList> found = api.withdrawalsByPaymentNo({.paymentNo = uuid}, settings.api_key(), checkout.id());
-  if (!found.data || !isOk(found.data->status()))
+  const boxpp::ClientResult<InterkassaWithdrawalList> withdrawalsByPaymentNo =
+    api.getWithdrawalsByPaymentNo({.paymentNo = uuid}, settings.api_key(), checkout.id());
+
+  if (!withdrawalsByPaymentNo.data || !isOk(withdrawalsByPaymentNo.data->status()))
   {
     return boxpp::ServiceResult<std::string>::ofError(
       internal("failed to get withdrawal transaction information from InterKassa by " + std::string(uuid.value()) + " payment No"));
   }
 
-  return boxpp::ServiceResult<std::string>::of(jsonOf<InterkassaWithdrawalList, InterkassaWithdrawalListValidator>(*found.data));
+  return boxpp::ServiceResult<std::string>::of(getJson<InterkassaWithdrawalList, InterkassaWithdrawalListValidator>(*withdrawalsByPaymentNo.data));
 }
 
 /// Today's savePaymentMethod of the poller: the GET's answer kept as a payment method's data, found again by
@@ -137,7 +139,7 @@ boxpp::ServiceResult<PlayerPaymentMethodData> answerAsMethod(BillingTx& tx, cons
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = row.player_id(),
     .psp_id          = billing_api::PspId::InterKassa,
-    .data            = payments::payload(answer),
+    .data            = payments::getPayload(answer),
     .payment_account = std::nullopt,
   });
 
@@ -150,21 +152,21 @@ boxpp::ServiceResult<PlayerPaymentMethodData> answerAsMethod(BillingTx& tx, cons
 }
 
 /// The next row of a polled withdrawal: `pending`'s payment, player and money, the new type.
-boxpp::ServiceResult<NewPaymentTransactionData> polledRow(const PaymentTransactionData& pending,
-                                                          billing_api::TransactionType type,
-                                                          std::int64_t cents,
-                                                          const billing_api::PlayerPaymentMethodId& method,
-                                                          const std::optional<std::string>& request,
-                                                          const std::string& response) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> getPolledRow(const PaymentTransactionData& pending,
+                                                             billing_api::TransactionType type,
+                                                             std::int64_t cents,
+                                                             const billing_api::PlayerPaymentMethodId& method,
+                                                             const std::optional<std::string>& request,
+                                                             const std::string& response) noexcept
 {
-  const std::optional<billing_api::Cents> amount     = payments::cents(cents);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(cents);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("an Interkassa withdrawal amount is out of range"));
   }
 
-  return payments::newRow(NewPaymentTransactionData::Fields{
+  return payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                     = pending.uuid(),
     .player_id                = pending.player_id(),
     .type_id                  = type,
@@ -177,8 +179,8 @@ boxpp::ServiceResult<NewPaymentTransactionData> polledRow(const PaymentTransacti
     .psp_id                   = billing_api::PspId::InterKassa,
     .player_payment_method_id = method,
     .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = request ? std::optional<billing_api::PspPayload>(payments::payload(*request)) : std::nullopt,
-    .psp_response             = payments::payload(response),
+    .request_to_psp           = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt,
+    .psp_response             = payments::getPayload(response),
     .commentary               = std::nullopt,
   });
 }
@@ -187,13 +189,13 @@ boxpp::ServiceResult<NewPaymentTransactionData> polledRow(const PaymentTransacti
 /// it). TODO(billing): review — changed from today: today's poller wrote without a lock or a check.
 boxpp::ServiceResult<bool> stillPending(BillingTx& tx, const PaymentTransactionData& pending) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(pending.uuid());
-  if (!latest.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(pending.uuid());
+  if (!latestRowLocked.ok())
   {
-    return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(latest));
+    return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(latestRowLocked));
   }
 
-  return boxpp::ServiceResult<bool>::of(latest.value->has_value() && (*latest.value)->id() == pending.id());
+  return boxpp::ServiceResult<bool>::of(latestRowLocked.value->has_value() && (*latestRowLocked.value)->id() == pending.id());
 }
 
 /// Today's approveWithdrawalRequestByPp (InterkassaP2PPp.cpp:806-975): the payout made.
@@ -203,15 +205,15 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
                                                  const InterkassaCheckout& checkout,
                                                  const PaymentTransactionData& pending) noexcept
 {
-  const boxpp::ServiceResult<std::string> answer = withdrawalAnswer(api, settings, checkout, pending.uuid());
-  if (!answer.ok())
+  const boxpp::ServiceResult<std::string> withdrawalAnswer = getWithdrawalAnswer(api, settings, checkout, pending.uuid());
+  if (!withdrawalAnswer.ok())
   {
-    return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalApprovalFailed, answer.error->message());
+    return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalApprovalFailed, withdrawalAnswer.error->message());
   }
 
-  const boxpp::ServiceResult<std::int64_t> converted = billing.exchange().toBase(pending.amount().value(), pending.currency_id());
+  const boxpp::ServiceResult<std::int64_t> converted = billing.getExchange().toBase(pending.amount().value(), pending.currency_id());
 
-  const boxpp::ServiceResult<bool> written = billing.storage().write<bool>(
+  const boxpp::ServiceResult<bool> written = billing.getStorage().write<bool>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
       const boxpp::ServiceResult<bool> pendingStill = stillPending(tx, pending);
@@ -220,7 +222,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
         return pendingStill;
       }
 
-      const boxpp::ServiceResult<PlayerPaymentMethodData> method = answerAsMethod(tx, pending, *answer.value);
+      const boxpp::ServiceResult<PlayerPaymentMethodData> method = answerAsMethod(tx, pending, *withdrawalAnswer.value);
       if (!method.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(*method.error);
@@ -230,12 +232,12 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
       {
         // Recorded (pending → available, WithdrawalCurrencyFromPpCurrencyConversionFail) and the approval fails.
         const boxpp::ServiceResult<NewPaymentTransactionData> failed =
-          polledRow(pending,
-                    billing_api::TransactionType::WithdrawalConversionFromPaymentProviderCurrencyFailed,
-                    pending.amount().value(),
-                    method.value->id(),
-                    std::nullopt,
-                    *answer.value);
+          getPolledRow(pending,
+                       billing_api::TransactionType::WithdrawalConversionFromPaymentProviderCurrencyFailed,
+                       pending.amount().value(),
+                       method.value->id(),
+                       std::nullopt,
+                       *withdrawalAnswer.value);
 
         if (!failed.ok())
         {
@@ -244,7 +246,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
 
         const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(
           tx,
-          billing.settings(),
+          billing.getSettings(),
           *failed.value,
           [](const PaymentTransactionData& row)
           {
@@ -254,17 +256,21 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
         return recorded.ok() ? boxpp::ServiceResult<bool>::of(false) : boxpp::ServiceResult<bool>::ofError(*recorded.error);
       }
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> paid = polledRow(
-        pending, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider, *converted.value, method.value->id(), std::nullopt, *answer.value);
+      const boxpp::ServiceResult<NewPaymentTransactionData> polledRow = getPolledRow(pending,
+                                                                                     billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
+                                                                                     *converted.value,
+                                                                                     method.value->id(),
+                                                                                     std::nullopt,
+                                                                                     *withdrawalAnswer.value);
 
-      if (!paid.ok())
+      if (!polledRow.ok())
       {
-        return boxpp::ServiceResult<bool>::ofError(*paid.error);
+        return boxpp::ServiceResult<bool>::ofError(*polledRow.error);
       }
 
       const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx,
-                                                                                     billing.settings(),
-                                                                                     *paid.value,
+                                                                                     billing.getSettings(),
+                                                                                     *polledRow.value,
                                                                                      [](const PaymentTransactionData& row)
                                                                                      {
                                                                                        return ledger::withdrawalPaid(row, row.amount().value(), 0, 0);
@@ -275,7 +281,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
         return boxpp::ServiceResult<bool>::ofError(*recorded.error);
       }
 
-      const std::optional<billing_api::CentsOrZero> delta = payments::centsOrZero(recorded.value->amount().value());
+      const std::optional<billing_api::CentsOrZero> delta = payments::getCentsOrZero(recorded.value->amount().value());
 
       const boxpp::CreateResult<FundsOrZero> funds = delta ? FundsOrZeroValidator::create({
                                                                .money_type_id = recorded.value->money_type_id(),
@@ -286,7 +292,7 @@ std::optional<boxpp::ServiceError> approvePayout(BillingService& billing,
 
       const std::optional<boxpp::ServiceError> noticed =
         withdrawals::notifyBalanceUpdated(tx,
-                                          billing.settings(),
+                                          billing.getSettings(),
                                           BalanceUpdated::Fields{
                                             .player_id        = pending.player_id(),
                                             .reason           = billing_api::UpdateBalanceReason::WithdrawalApproveByPp,
@@ -322,13 +328,13 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
                                                  billing_api::TransactionType type,
                                                  const std::string& reason) noexcept
 {
-  const boxpp::ServiceResult<std::string> answer = withdrawalAnswer(api, settings, checkout, pending.uuid());
-  if (!answer.ok())
+  const boxpp::ServiceResult<std::string> withdrawalAnswer = getWithdrawalAnswer(api, settings, checkout, pending.uuid());
+  if (!withdrawalAnswer.ok())
   {
-    return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalDeclinationFailed, answer.error->message());
+    return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalDeclinationFailed, withdrawalAnswer.error->message());
   }
 
-  const boxpp::ServiceResult<bool> written = billing.storage().write<bool>(
+  const boxpp::ServiceResult<bool> written = billing.getStorage().write<bool>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
       const boxpp::ServiceResult<bool> pendingStill = stillPending(tx, pending);
@@ -337,7 +343,7 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
         return pendingStill;
       }
 
-      const boxpp::ServiceResult<PlayerPaymentMethodData> method = answerAsMethod(tx, pending, *answer.value);
+      const boxpp::ServiceResult<PlayerPaymentMethodData> method = answerAsMethod(tx, pending, *withdrawalAnswer.value);
       if (!method.ok())
       {
         return boxpp::ServiceResult<bool>::ofError(*method.error);
@@ -345,7 +351,7 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
 
       // The GET's answer is the request column and the reason the response, as today.
       const boxpp::ServiceResult<NewPaymentTransactionData> declined =
-        polledRow(pending, type, pending.amount().value(), method.value->id(), *answer.value, reason);
+        getPolledRow(pending, type, pending.amount().value(), method.value->id(), *withdrawalAnswer.value, reason);
 
       if (!declined.ok())
       {
@@ -354,7 +360,7 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
 
       const boxpp::ServiceResult<PaymentTransactionData> recorded =
         payments::record(tx,
-                         billing.settings(),
+                         billing.getSettings(),
                          *declined.value,
                          [](const PaymentTransactionData& row)
                          {
@@ -368,7 +374,7 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
 
       const std::optional<boxpp::ServiceError> noticed =
         withdrawals::notifyBalanceUpdated(tx,
-                                          billing.settings(),
+                                          billing.getSettings(),
                                           BalanceUpdated::Fields{
                                             .player_id        = pending.player_id(),
                                             .reason           = billing_api::UpdateBalanceReason::WithdrawalRequestDeclineByPp,
@@ -392,21 +398,21 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
 
 std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings              = billing.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& settings              = billing.getSettings().psps().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
   if (!settings || !api)
   {
     return internal("InterKassa is not configured");
   }
 
-  const std::optional<InterkassaCheckout> checkout = checkoutFor(*settings, pollerGeo);
-  if (!checkout)
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(*settings, pollerGeo);
+  if (!checkoutFor)
   {
     return internal("no such 'br' geo found in Interkassa settings");
   }
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> pending =
-    pendingWithdrawals(billing, *settings, {billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider});
+    getPendingWithdrawals(billing, *settings, {billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider});
 
   if (!pending.ok())
   {
@@ -415,26 +421,28 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
 
   for (const PaymentTransactionData& row : *pending.value)
   {
-    const std::optional<std::uint64_t> interkassaId = interkassaIdOf(row);
+    const std::optional<std::uint64_t> interkassaId = getInterkassaId(row);
     if (!interkassaId)
     {
       spdlog::error("[billing] Interkassa withdrawal {}: no data[0].id in its stored answer", std::string(row.uuid().value()));
       continue;
     }
 
-    const boxpp::ClientResult<InterkassaWithdrawalInfo> info = api->withdrawal({.transaction_id = *interkassaId}, settings->api_key(), checkout->id());
-    if (!info.data)
+    const boxpp::ClientResult<InterkassaWithdrawalInfo> withdrawal =
+      api->getWithdrawal({.transaction_id = *interkassaId}, settings->api_key(), checkoutFor->id());
+
+    if (!withdrawal.data)
     {
-      spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), info.error.value_or(""));
+      spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), withdrawal.error.value_or(""));
       continue;
     }
 
-    if (!isOk(info.data->status()))
+    if (!isOk(withdrawal.data->status()))
     {
       continue;
     }
 
-    const std::int64_t code = info.data->code().value_or(0);
+    const std::int64_t code = withdrawal.data->code().value_or(0);
     // TODO(billing): today a missing code read as 0, a payout made; kept.
     const bool paid    = code == static_cast<std::int64_t>(billing_api::toInt(billing_api::InterkassaWithdrawalCode::Paid));
     const bool waiting = code == static_cast<std::int64_t>(billing_api::toInt(billing_api::InterkassaWithdrawalCode::Pending));
@@ -443,11 +451,11 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
       continue;
     }
 
-    const std::optional<boxpp::ServiceError> settled = paid ? approvePayout(billing, *api, *settings, *checkout, row)
+    const std::optional<boxpp::ServiceError> settled = paid ? approvePayout(billing, *api, *settings, *checkoutFor, row)
                                                             : declinePayout(billing,
                                                                             *api,
                                                                             *settings,
-                                                                            *checkout,
+                                                                            *checkoutFor,
                                                                             row,
                                                                             billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
                                                                             "Withdrawal transaction request got declined by InterKassa");
@@ -463,15 +471,15 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
 
 std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings              = billing.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& settings              = billing.getSettings().psps().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
   if (!settings || !api)
   {
     return internal("InterKassa is not configured");
   }
 
-  const std::optional<InterkassaCheckout> checkout = checkoutFor(*settings, pollerGeo);
-  if (!checkout)
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(*settings, pollerGeo);
+  if (!checkoutFor)
   {
     return internal("no such 'br' geo found in Interkassa settings");
   }
@@ -489,13 +497,13 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
   const std::chrono::system_clock::time_point to = std::chrono::floor<std::chrono::days>(now) + std::chrono::days(1);
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> pending =
-    pendingWithdrawals(billing,
-                       *settings,
-                       {
-                         billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                         billing_api::TransactionType::WithdrawalRequestedByPlayer,
-                         billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider,
-                       });
+    getPendingWithdrawals(billing,
+                          *settings,
+                          {
+                            billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                            billing_api::TransactionType::WithdrawalRequestedByPlayer,
+                            billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider,
+                          });
 
   if (!pending.ok())
   {
@@ -510,7 +518,7 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
     }
 
     // Today's queue builder required Interkassa's id in the row's answer for these too.
-    if (!interkassaIdOf(row))
+    if (!getInterkassaId(row))
     {
       spdlog::error("[billing] Interkassa withdrawal {}: no data[0].id in its stored answer", std::string(row.uuid().value()));
       continue;
@@ -519,7 +527,7 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
     const std::optional<boxpp::ServiceError> declined = declinePayout(billing,
                                                                       *api,
                                                                       *settings,
-                                                                      *checkout,
+                                                                      *checkoutFor,
                                                                       row,
                                                                       billing_api::TransactionType::WithdrawalRequestApprovalPeriodExpired,
                                                                       "InterKassa did not approve withdrawal transaction for allowed number of days");

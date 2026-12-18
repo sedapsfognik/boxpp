@@ -11,9 +11,9 @@
 namespace billing::psps::payplace
 {
 
-billing_api::Cents centsOf(std::int64_t cents) noexcept
+billing_api::Cents getCentsOf(std::int64_t cents) noexcept
 {
-  const std::optional<billing_api::Cents> made = payments::cents(cents);
+  const std::optional<billing_api::Cents> made = payments::getCents(cents);
   if (!made)
   {
     boxpp::fatal("every int64 is Cents");
@@ -22,9 +22,9 @@ billing_api::Cents centsOf(std::int64_t cents) noexcept
   return *made;
 }
 
-billing_api::CentsOrZero zeroOrMore(std::int64_t cents) noexcept
+billing_api::CentsOrZero getZeroOrMore(std::int64_t cents) noexcept
 {
-  const std::optional<billing_api::CentsOrZero> made = payments::centsOrZero(cents < 0 ? 0 : cents);
+  const std::optional<billing_api::CentsOrZero> made = payments::getCentsOrZero(cents < 0 ? 0 : cents);
   if (!made)
   {
     boxpp::fatal("0 or more is CentsOrZero");
@@ -33,12 +33,12 @@ billing_api::CentsOrZero zeroOrMore(std::int64_t cents) noexcept
   return *made;
 }
 
-std::optional<billing_api::PspTxId> invoiceIdOf(const std::optional<std::string>& id) noexcept
+std::optional<billing_api::PspTxId> getInvoiceId(const std::optional<std::string>& id) noexcept
 {
-  return id ? payments::pspTxId(*id) : std::nullopt;
+  return id ? payments::getPspTxId(*id) : std::nullopt;
 }
 
-std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::string>& text) noexcept
+std::optional<billing_api::ManagerComment> getComment(const std::optional<std::string>& text) noexcept
 {
   if (!text)
   {
@@ -51,7 +51,7 @@ std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::st
 boxpp::ServiceResult<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);

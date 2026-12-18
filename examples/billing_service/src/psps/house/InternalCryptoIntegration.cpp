@@ -12,7 +12,7 @@ InternalCryptoIntegration::InternalCryptoIntegration(BillingService& billing) no
 {
 }
 
-billing_api::PspId InternalCryptoIntegration::psp() const noexcept
+billing_api::PspId InternalCryptoIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::InternalCrypto;
 }
@@ -33,7 +33,7 @@ boxpp::ServiceResult<PspAnswer> InternalCryptoIntegration::approveWithdrawalByPr
 {
   // Today's card number without spaces is computed and never used (InternalCryptoPp.cpp:28-29): not ported.
   if (const std::optional<boxpp::ServiceError> refused = checkPspCurrency(
-        tx, billing_api::PspId::InternalCrypto, billing_.settings().base_currency(), "no payment provider currency match for player's withdrawal currency"))
+        tx, billing_api::PspId::InternalCrypto, billing_.getSettings().base_currency(), "no payment provider currency match for player's withdrawal currency"))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }
@@ -41,7 +41,7 @@ boxpp::ServiceResult<PspAnswer> InternalCryptoIntegration::approveWithdrawalByPr
   // TODO(billing): no conversion and no check that the request is in the base currency (only the provider's
   // currencies are checked): the payout is the original request's amount as it is, as today.
   // Today: InternalCryptoPp.cpp:36-86.
-  return recordManualPayout(tx, billing_.settings(), context, billing_api::PspId::InternalCrypto, std::nullopt);
+  return recordManualPayout(tx, billing_.getSettings(), context, billing_api::PspId::InternalCrypto, std::nullopt);
 }
 
 } // namespace billing::psps::house

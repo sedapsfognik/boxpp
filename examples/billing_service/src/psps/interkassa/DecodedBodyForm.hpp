@@ -15,6 +15,6 @@ namespace billing::psps::interkassa
 /// values, so the decoding is kept. TODO(billing): an encoded '&' or '=' in a value breaks the split
 /// (Interkassa bug B12, UnityFinance bug 7); kept. Shared with UnityFinance, which speaks the same protocol;
 /// TODO(billing): belongs in psps/transport/FormEncoding (docs/requests/unityfinance-interkassa.md).
-std::map<std::string, std::string> decodedBodyForm(std::string_view body) noexcept;
+std::map<std::string, std::string> getDecodedBodyForm(std::string_view body) noexcept;
 
 } // namespace billing::psps::interkassa

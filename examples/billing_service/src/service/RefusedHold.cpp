@@ -25,22 +25,24 @@ std::optional<boxpp::ServiceError> BillingService::closeRefusedHold(billing::Bil
     return std::nullopt;
   }
 
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
-  if (!latest.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(*uuid);
+  if (!latestRowLocked.ok())
   {
-    return boxpp::asServiceError(boxpp::errorOf(latest));
+    return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
   }
 
   // Only a request still waiting: a manager may have acted on it meanwhile (the ledger then refuses that
   // action's posting too, and the outbox logs it).
-  if (!*latest.value || (*latest.value)->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
+  if (!*latestRowLocked.value || (*latestRowLocked.value)->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
   {
     return std::nullopt;
   }
 
-  NewPaymentTransactionData::Fields fields = billing::payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.psp_response                      = billing::payments::payload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields =
+    billing::payments::getNextRowFields(**latestRowLocked.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
+
+  fields.psp_response = billing::payments::getPayload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::payments::getNewRow(fields);
   if (!row.ok())
   {
     return row.error;

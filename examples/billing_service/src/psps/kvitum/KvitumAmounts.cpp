@@ -8,12 +8,12 @@
 namespace billing::psps::kvitum
 {
 
-std::int64_t pageAmount(std::int64_t convertedCents, std::int64_t feeCents) noexcept
+std::int64_t getPageAmount(std::int64_t convertedCents, std::int64_t feeCents) noexcept
 {
   return static_cast<std::int64_t>(std::ceil(static_cast<double>(convertedCents) / 100.0 + static_cast<double>(feeCents) / 100.0));
 }
 
-std::optional<std::int64_t> paidCents(std::string_view clientPrice) noexcept
+std::optional<std::int64_t> getPaidCents(std::string_view clientPrice) noexcept
 {
   double price                        = 0;
   const char* const end               = clientPrice.data() + clientPrice.size(); // NOLINT: from_chars takes a pointer range

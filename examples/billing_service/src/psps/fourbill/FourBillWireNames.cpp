@@ -28,13 +28,13 @@ void renameKey(nlohmann::json& object, const std::string& from, const std::strin
   object.emplace(to, std::move(value));
 }
 
-std::string textOf(const nlohmann::json& document) noexcept
+std::string getTextOf(const nlohmann::json& document) noexcept
 {
   return document.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 // The JSON's `response` member with its key `from` renamed `to`; the text as it is when it isn't JSON.
-std::string renamedInResponse(const std::string& json, const std::string& from, const std::string& to) noexcept
+std::string getRenamedInResponse(const std::string& json, const std::string& from, const std::string& to) noexcept
 {
   nlohmann::json document = nlohmann::json::parse(json, nullptr, false);
   if (document.is_discarded() || !document.is_object())
@@ -49,7 +49,7 @@ std::string renamedInResponse(const std::string& json, const std::string& from, 
   }
 
   renameKey(*response, from, to);
-  return textOf(document);
+  return getTextOf(document);
 }
 
 } // namespace
@@ -63,17 +63,17 @@ std::string requestToWire(const std::string& modelJson) noexcept
   }
 
   renameKey(document, "payer", "fields");
-  return textOf(document);
+  return getTextOf(document);
 }
 
 std::string answerFromWire(const std::string& wireJson) noexcept
 {
-  return renamedInResponse(wireJson, "fields", "payer");
+  return getRenamedInResponse(wireJson, "fields", "payer");
 }
 
 std::string answerToWire(const std::string& modelJson) noexcept
 {
-  return renamedInResponse(modelJson, "payer", "fields");
+  return getRenamedInResponse(modelJson, "payer", "fields");
 }
 
 } // namespace billing::psps::fourbill

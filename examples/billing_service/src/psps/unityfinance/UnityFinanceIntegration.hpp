@@ -22,7 +22,7 @@ class UnityFinanceIntegration : public billing::PspIntegration
 public:
   explicit UnityFinanceIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's requestDeposit (UnityFinancePp.cpp:49-207): the requested amount in EUR plus the provider's fee,
   /// an invoice at UnityFinance, the DepositLinkGeneratedByPaymentProvider row, the Location to send the
@@ -33,7 +33,7 @@ public:
 
 private:
   /// POST /unityfinance/deposit_webhook (DepositAPI.cpp:1482-1553): the form decoded as today
-  /// (decodedBodyForm), `ik_sign` checked over every received `ik_` field with the configured key.
+  /// (getDecodedBodyForm), `ik_sign` checked over every received `ik_` field with the configured key.
   std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's UnityFinancePp::processDepositWebhook (UnityFinancePp.cpp:209-444): the row the notification's

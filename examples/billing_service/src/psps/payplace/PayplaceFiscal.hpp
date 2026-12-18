@@ -19,10 +19,10 @@ namespace billing::psps::payplace
 // rabbitmq.fiscal_processor_service_requests_queue, DepositAPI.cpp:1794-1813, WithdrawalAPI.cpp:2157-2170).
 
 /// An amount as today's engine Funds JSON: money type, currency, its symbol, minor units (Funds.cpp:122-128).
-PayplaceFiscalFunds fiscalFunds(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents) noexcept;
+PayplaceFiscalFunds getFiscalFunds(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents) noexcept;
 
 /// A currency's symbol as today's CurrencyTools::currencyToSymbol (engine Currency.cpp:66-76).
-std::string currencySymbol(billing_api::Currency currency) noexcept;
+std::string getCurrencySymbol(billing_api::Currency currency) noexcept;
 
 /// Asks for the receipt in the caller's transaction (events::fiscalReceiptRequested).
 /// TODO(billing): review — changed from today: today a failed push is only logged CRITICAL and the payment

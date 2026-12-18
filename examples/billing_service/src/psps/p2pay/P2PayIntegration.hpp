@@ -28,7 +28,7 @@ class P2PayIntegration : public PspIntegration
 public:
   explicit P2PayIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's P2PayPp::requestDeposit (P2PayPp.cpp:46-199): converts the request to UAH, adds the fee,
   /// creates the search request and records DepositLinkGeneratedByPaymentProvider with P2Pay's id, the

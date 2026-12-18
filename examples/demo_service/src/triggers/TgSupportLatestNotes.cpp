@@ -8,5 +8,5 @@
 
 BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, LatestNotes model)
 {
-  service.supportTgBot().sendMessage(msg.chatId, service.latestNotesText(model.limit()));
+  service.getSupportTgBot().sendMessage(msg.chatId, service.getLatestNotesText(model.limit()));
 }

@@ -96,13 +96,13 @@ class TestResolve(unittest.TestCase):
 
 class TestAccessorName(unittest.TestCase):
     def test_names(self):
-        self.assertEqual(accessor_name("cache", "redis"), "cacheRedis")
-        self.assertEqual(accessor_name("user_cache", "redis"), "userCacheRedis")
-        self.assertEqual(accessor_name("orders", "postgres"), "ordersPostgres")
-        self.assertEqual(accessor_name("public", "websocket"), "publicWs")
-        self.assertEqual(accessor_name("main", "tgbot"), "mainTgBot")
-        self.assertEqual(accessor_name("bus", "rabbitmq"), "busRmq")
-        self.assertEqual(accessor_name("admin", "http"), "adminHttp")
+        self.assertEqual(accessor_name("cache", "redis"), "getCacheRedis")
+        self.assertEqual(accessor_name("user_cache", "redis"), "getUserCacheRedis")
+        self.assertEqual(accessor_name("orders", "postgres"), "getOrdersPostgres")
+        self.assertEqual(accessor_name("public", "websocket"), "getPublicWs")
+        self.assertEqual(accessor_name("main", "tgbot"), "getMainTgBot")
+        self.assertEqual(accessor_name("bus", "rabbitmq"), "getBusRmq")
+        self.assertEqual(accessor_name("admin", "http"), "getAdminHttp")
 
 
 class TestGeneratedService(unittest.TestCase):
@@ -145,17 +145,17 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn('.settings = std::shared_ptr<const DbSettings>(settings, &settings->orders_postgres()),', impl)
         self.assertIn('.settings = std::shared_ptr<const RmqSettings>(settings, &settings->partners_rmq()),', impl)
         self.assertIn("      .mysql = {},", impl)
-        self.assertIn("    : BaseService(resourcesOf(settings))", impl)
+        self.assertIn("    : BaseService(getResources(settings))", impl)
         self.assertNotIn("declaredResources", impl)
 
     def test_typed_accessors(self):
         header = gen.generate_header(self.SPEC)
         impl = gen.generate_impl(self.SPEC)
-        for cpp_type, accessor, call in (("boxpp::PostgresClient", "ordersPostgres", 'getPostgres("orders")'),
-                                         ("boxpp::RmqClient", "partnersRmq", 'getRmq("partners")'),
-                                         ("::HttpServiceBase", "adminHttp", 'getHttpServer("admin")'),
-                                         ("boxpp::TgBotClient", "supportTgBot", 'getTgBot("support")'),
-                                         ("boxpp::RedisClient", "cacheRedis", 'getRedis("cache")')):
+        for cpp_type, accessor, call in (("boxpp::PostgresClient", "getOrdersPostgres", 'getPostgres("orders")'),
+                                         ("boxpp::RmqClient", "getPartnersRmq", 'getRmq("partners")'),
+                                         ("::HttpServiceBase", "getAdminHttp", 'getHttpServer("admin")'),
+                                         ("boxpp::TgBotClient", "getSupportTgBot", 'getTgBot("support")'),
+                                         ("boxpp::RedisClient", "getCacheRedis", 'getRedis("cache")')):
             self.assertIn(f"  {cpp_type}& {accessor}() const noexcept;\n", header)
             self.assertIn(f"{cpp_type}& OrdersServiceBase::{accessor}() const noexcept\n{{\n  return {call};\n}}\n", impl)
         self.assertNotIn("#ifdef", header)
@@ -585,7 +585,7 @@ class TestServiceSettings(unittest.TestCase):
         header, impl = gen.generate_header(spec), gen.generate_impl(spec)
         self.assertIn('#include "generated/cpp/models/OrdersServiceSettingsBase.hpp"', header)
         self.assertIn("  using SettingsModel = OrdersServiceSettingsBase;", header)
-        self.assertIn("  const OrdersServiceSettingsBase& settings() const noexcept;", header)
+        self.assertIn("  const OrdersServiceSettingsBase& getSettings() const noexcept;", header)
         self.assertIn(" protected:\n  explicit OrdersServiceBase(const OrdersServiceSettingsBase& settings) noexcept;", header)
         for gone in ("ValidSettings", "validate(", "serviceSettings", "declaredResources", "settingsProblems"):
             self.assertNotIn(gone, header + impl)
@@ -597,7 +597,7 @@ class TestServiceSettings(unittest.TestCase):
         impl = gen.generate_impl(spec)
         self.assertIn('#include "generated/cpp/models/OrdersSettings.hpp"', header)
         self.assertIn("  using SettingsModel = OrdersSettings;", header)
-        self.assertIn("  const OrdersSettings& settings() const noexcept;", header)
+        self.assertIn("  const OrdersSettings& getSettings() const noexcept;", header)
         self.assertIn("  std::shared_ptr<const OrdersSettings> settings_;", header)
         self.assertNotIn("return", header)
         self.assertIn("    : OrdersServiceBase(std::make_shared<const OrdersSettings>(settings))", impl)

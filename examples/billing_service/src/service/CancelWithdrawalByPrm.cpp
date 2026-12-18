@@ -16,11 +16,11 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const Withdrawa
   const boxpp::Uuid& uuid   = request.withdrawal_request_uuid();
   const std::string comment = request.comment() ? std::string(request.comment()->value()) : std::string();
 
-  const boxpp::ServiceResult<PaymentTransactionData> cancelled = storage().write<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
     [this, &uuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+        tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
 
       if (!original.ok())
       {
@@ -34,7 +34,7 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const Withdrawa
       }
 
       return cancelWithdrawal(tx,
-                              settings(),
+                              getSettings(),
                               (*original.value)->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPrm,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,

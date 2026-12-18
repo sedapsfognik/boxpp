@@ -55,21 +55,21 @@ public:
   std::optional<std::string> restrictServices(const LedgerOperationRef& ref, const std::vector<ServiceName>& services) noexcept;
 
   // Every error registration hit; a catalog is usable only when there are none.
-  const std::vector<std::string>& errors() const noexcept;
+  const std::vector<std::string>& getErrors() const noexcept;
   bool ok() const noexcept;
 
-  const OwnerTypeDef* ownerType(OwnerType id) const noexcept;
-  const AccountRefTypeDef* accountRefType(AccountRefType id) const noexcept;
-  const LinkTypeDef* linkType(LinkType id) const noexcept;
-  const AccountTypeDef* accountType(AccountType id) const noexcept;
-  const LedgerOperationDef* operationDef(const LedgerOperationRef& ref) const noexcept;
+  const OwnerTypeDef* getOwnerType(OwnerType id) const noexcept;
+  const AccountRefTypeDef* getAccountRefType(AccountRefType id) const noexcept;
+  const LinkTypeDef* getLinkType(LinkType id) const noexcept;
+  const AccountTypeDef* getAccountType(AccountType id) const noexcept;
+  const LedgerOperationDef* getOperationDef(const LedgerOperationRef& ref) const noexcept;
 
-  const std::map<OwnerType, OwnerTypeDef>& ownerTypes() const noexcept;
-  const std::map<AccountRefType, AccountRefTypeDef>& accountRefTypes() const noexcept;
-  const std::map<LinkType, LinkTypeDef>& linkTypes() const noexcept;
-  const std::map<AccountType, AccountTypeDef>& accountTypes() const noexcept;
-  const std::map<LedgerOperationRef, LedgerOperationDef>& operations() const noexcept;
-  const std::vector<BalanceLink>& balanceLinks() const noexcept;
+  const std::map<OwnerType, OwnerTypeDef>& getOwnerTypes() const noexcept;
+  const std::map<AccountRefType, AccountRefTypeDef>& getAccountRefTypes() const noexcept;
+  const std::map<LinkType, LinkTypeDef>& getLinkTypes() const noexcept;
+  const std::map<AccountType, AccountTypeDef>& getAccountTypes() const noexcept;
+  const std::map<LedgerOperationRef, LedgerOperationDef>& getOperations() const noexcept;
+  const std::vector<BalanceLink>& getBalanceLinks() const noexcept;
 
   // Shape check of an account against its type (invariant I10): an owner id where the owner type
   // has ids (0 where it has none), a ref where the type takes one (empty where it doesn't). Returns

@@ -9,7 +9,7 @@
 namespace ledger::operations::other
 {
 
-Result<TransferLine> signedTransfer(const Account& houseAccount, const Account& availableAccount, const FundsChange& funds) noexcept
+Result<TransferLine> getSignedTransfer(const Account& houseAccount, const Account& availableAccount, const FundsChange& funds) noexcept
 {
   const Cents amount               = asCents(funds.amount());
   const std::optional<Cents> taken = checked::neg(amount);

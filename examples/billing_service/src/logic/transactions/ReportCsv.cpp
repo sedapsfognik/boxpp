@@ -22,7 +22,7 @@ std::string padded(std::int64_t value, std::uint64_t width) noexcept
 
 } // namespace
 
-std::string utcTimestampText(std::chrono::system_clock::time_point time) noexcept
+std::string getUtcTimestampText(std::chrono::system_clock::time_point time) noexcept
 {
   const std::chrono::sys_time<std::chrono::microseconds> micros = std::chrono::floor<std::chrono::microseconds>(time);
   const std::chrono::sys_days day                               = std::chrono::floor<std::chrono::days>(micros);
@@ -36,12 +36,12 @@ std::string utcTimestampText(std::chrono::system_clock::time_point time) noexcep
          ":" + padded(clock.seconds().count(), 2) + "." + padded(clock.subseconds().count(), 6);
 }
 
-std::string reportTypeName(billing_api::TransactionType type) noexcept
+std::string getReportTypeName(billing_api::TransactionType type) noexcept
 {
   return type == billing_api::TransactionType::DepositLinkExpired ? std::string("ExpireDepositLink") : billing_api::toStringStd(type);
 }
 
-std::string transactionsCsv(const std::vector<TransactionView>& views) noexcept
+std::string getTransactionsCsv(const std::vector<TransactionView>& views) noexcept
 {
   std::map<std::string, std::vector<const TransactionView*>> groups;
   for (const TransactionView& view : views)
@@ -61,8 +61,8 @@ std::string transactionsCsv(const std::vector<TransactionView>& views) noexcept
   {
     for (const TransactionView* const view : group)
     {
-      csv += view->uuid().value() + "," + reportTypeName(view->type_id()) + "," + view->psp() + "," + billing_api::toStringStd(view->currency_id()) + "," +
-             money::decimalText(view->amount().value()) + "," + utcTimestampText(view->date()) + "\n";
+      csv += view->uuid().value() + "," + getReportTypeName(view->type_id()) + "," + view->psp() + "," + billing_api::toStringStd(view->currency_id()) + "," +
+             money::getDecimalText(view->amount().value()) + "," + getUtcTimestampText(view->date()) + "\n";
     }
 
     csv += "\n";

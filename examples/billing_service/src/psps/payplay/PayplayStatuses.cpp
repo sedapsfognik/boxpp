@@ -7,7 +7,7 @@
 namespace billing::psps::payplay
 {
 
-std::optional<billing_api::TransactionType> depositRowType(billing_api::PayplayStatus status) noexcept
+std::optional<billing_api::TransactionType> getDepositRowType(billing_api::PayplayStatus status) noexcept
 {
   switch (status)
   {
@@ -25,7 +25,7 @@ std::optional<billing_api::TransactionType> depositRowType(billing_api::PayplayS
   return std::nullopt;
 }
 
-std::optional<billing_api::TransactionType> withdrawalRowType(billing_api::PayplayStatus status) noexcept
+std::optional<billing_api::TransactionType> getWithdrawalRowType(billing_api::PayplayStatus status) noexcept
 {
   switch (status)
   {

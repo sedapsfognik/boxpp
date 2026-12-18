@@ -11,9 +11,9 @@
 namespace
 {
 
+using billing::psps::monofop::getTransactionType;
+using billing::psps::monofop::getTransactionUuidText;
 using billing::psps::monofop::isTrueDepositStatusOrder;
-using billing::psps::monofop::transactionTypeOf;
-using billing::psps::monofop::transactionUuidText;
 using billing::psps::monofop::verifySignature;
 using billing_api::TransactionType;
 
@@ -29,21 +29,21 @@ constexpr std::string_view signedBody =
 
 TEST(MonoFopTest, statusesMapToTodaysRows)
 {
-  EXPECT_EQ(transactionTypeOf("created"), TransactionType::DepositWebhookAwaitFiatSent);
-  EXPECT_EQ(transactionTypeOf("processing"), TransactionType::DepositWebhookAwaitFiatReceived);
-  EXPECT_EQ(transactionTypeOf("hold"), TransactionType::DepositWebhookDispute);
-  EXPECT_EQ(transactionTypeOf("reversed"), TransactionType::DepositWebhookDispute);
-  EXPECT_EQ(transactionTypeOf("success"), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(transactionTypeOf("failure"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(transactionTypeOf("expired"), TransactionType::DepositLinkExpired);
+  EXPECT_EQ(getTransactionType("created"), TransactionType::DepositWebhookAwaitFiatSent);
+  EXPECT_EQ(getTransactionType("processing"), TransactionType::DepositWebhookAwaitFiatReceived);
+  EXPECT_EQ(getTransactionType("hold"), TransactionType::DepositWebhookDispute);
+  EXPECT_EQ(getTransactionType("reversed"), TransactionType::DepositWebhookDispute);
+  EXPECT_EQ(getTransactionType("success"), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getTransactionType("failure"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getTransactionType("expired"), TransactionType::DepositLinkExpired);
 }
 
 TEST(MonoFopTest, anOtherStatusIsNone)
 {
-  EXPECT_FALSE(transactionTypeOf("").has_value());
-  EXPECT_FALSE(transactionTypeOf("refunded").has_value());
+  EXPECT_FALSE(getTransactionType("").has_value());
+  EXPECT_FALSE(getTransactionType("refunded").has_value());
   // Only Monobank's spelling: the enum value's own name is not a status.
-  EXPECT_FALSE(transactionTypeOf("Success").has_value());
+  EXPECT_FALSE(getTransactionType("Success").has_value());
 }
 
 TEST(MonoFopTest, theOnlySuccessPathIsLinkCreatedProcessingSuccess)
@@ -78,10 +78,10 @@ TEST(MonoFopTest, anUnknownStatusPassesTheOrderCheck)
 
 TEST(MonoFopTest, theUuidIsTheLastWordOfDestination)
 {
-  EXPECT_EQ(transactionUuidText("CastaGPT tokens a31e410c-9c7f-4713-9f4b-396843129f62"), "a31e410c-9c7f-4713-9f4b-396843129f62");
-  EXPECT_EQ(transactionUuidText("a31e410c-9c7f-4713-9f4b-396843129f62"), "a31e410c-9c7f-4713-9f4b-396843129f62");
-  EXPECT_EQ(transactionUuidText("CastaGPT tokens "), "");
-  EXPECT_EQ(transactionUuidText(""), "");
+  EXPECT_EQ(getTransactionUuidText("CastaGPT tokens a31e410c-9c7f-4713-9f4b-396843129f62"), "a31e410c-9c7f-4713-9f4b-396843129f62");
+  EXPECT_EQ(getTransactionUuidText("a31e410c-9c7f-4713-9f4b-396843129f62"), "a31e410c-9c7f-4713-9f4b-396843129f62");
+  EXPECT_EQ(getTransactionUuidText("CastaGPT tokens "), "");
+  EXPECT_EQ(getTransactionUuidText(""), "");
 }
 
 TEST(MonoFopTest, xSignVerifiesTheBodyAsReceived)

@@ -47,7 +47,7 @@ writes its own row and answers `internal(DepositCurrencyConversionFailed, …)`:
 
 ## 4. Card masking (optional)
 
-`psps/house/InternalPayoutRequest` has `maskedCard()` (first 6 + `+` + last 4, CardMask's form) for
+`psps/house/InternalPayoutRequest` has `getMaskedCard()` (first 6 + `+` + last 4, CardMask's form) for
 the Internal payout's stored request. If other providers need to mask a PAN where today's code stores or logs one,
 it belongs in the foundation (e.g. `billing/money/` or a `billing/cards/CardMasking`); move it there and the
 Internal code calls it from there.

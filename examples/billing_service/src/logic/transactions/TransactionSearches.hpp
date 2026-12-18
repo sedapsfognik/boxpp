@@ -21,20 +21,20 @@ namespace billing::transactions
 /// day that isn't a date is a BadRequest. TODO(billing): today an impossible date is read by std::get_time into
 /// whatever mktime makes of it (UT:59-65); here it is a 400.
 boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>>
-searchBound(const std::optional<billing_api::DateText>& day, bool end, const std::optional<std::chrono::system_clock::time_point>& otherwise) noexcept;
+getBound(const std::optional<billing_api::DateText>& day, bool end, const std::optional<std::chrono::system_clock::time_point>& otherwise) noexcept;
 
 /// A time range that ends before it starts is a BadRequest. TODO(billing): today
 /// RequestTransactionsErrorCode::InvalidTimerange, an enum billing doesn't have; the 400 carries no code.
-std::optional<boxpp::ServiceError> timeRangeRefusal(const std::optional<std::chrono::system_clock::time_point>& from,
-                                                    const std::optional<std::chrono::system_clock::time_point>& to) noexcept;
+std::optional<boxpp::ServiceError> getTimeRangeRefusal(const std::optional<std::chrono::system_clock::time_point>& from,
+                                                       const std::optional<std::chrono::system_clock::time_point>& to) noexcept;
 
 /// The search's limit, 10 when it names none.
-std::uint64_t searchedLimit(const TransactionSearch& search) noexcept;
+std::uint64_t getSearchedLimit(const TransactionSearch& search) noexcept;
 
 /// The search's offset, 0 when it names none.
-std::uint64_t searchedOffset(const TransactionSearch& search) noexcept;
+std::uint64_t getSearchedOffset(const TransactionSearch& search) noexcept;
 
 /// The views of `latest` from `offset`, at most `limit` (the list's rows, no failure reason).
-std::vector<TransactionView> pageOf(const std::vector<PaymentTransactionData>& latest, std::uint64_t offset, std::uint64_t limit) noexcept;
+std::vector<TransactionView> getPage(const std::vector<PaymentTransactionData>& latest, std::uint64_t offset, std::uint64_t limit) noexcept;
 
 } // namespace billing::transactions

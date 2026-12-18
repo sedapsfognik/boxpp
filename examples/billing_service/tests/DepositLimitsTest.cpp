@@ -26,14 +26,14 @@
 namespace
 {
 
-using billing::deposits::accountLimit;
 using billing::deposits::decideDepositLimits;
-using billing::deposits::globalDepositLimit;
-using billing::deposits::globalLimitUsage;
+using billing::deposits::getAccountLimit;
+using billing::deposits::getGlobalDepositLimit;
+using billing::deposits::getGlobalLimitUsage;
+using billing::deposits::getPspLimit;
+using billing::deposits::getRefusalText;
+using billing::deposits::getTrafficMinimumLimit;
 using billing::deposits::isCriticalFailure;
-using billing::deposits::pspLimit;
-using billing::deposits::refusalText;
-using billing::deposits::trafficMinimumLimit;
 using billing_api::LimitCheckResult;
 using billing_api::TransactionType;
 
@@ -58,23 +58,23 @@ PspHintsData bounds(std::int64_t minimum, std::int64_t maximum)
   return billing::expectValid(PspHintsDataValidator::create({
                                 .psp_id             = billing_api::PspId::Payplay,
                                 .currency_id        = billing_api::Currency::USD,
-                                .min_deposit        = billing::deposits::nonNegativeCents(minimum),
-                                .max_deposit        = billing::deposits::nonNegativeCents(maximum),
-                                .default_deposit    = billing::deposits::nonNegativeCents(0),
+                                .min_deposit        = billing::deposits::getNonNegativeCents(minimum),
+                                .max_deposit        = billing::deposits::getNonNegativeCents(maximum),
+                                .default_deposit    = billing::deposits::getNonNegativeCents(0),
                                 .deposit_hints      = {},
                                 .withdrawal_steps   = {},
-                                .max_withdrawal     = billing::deposits::nonNegativeCents(0),
-                                .default_withdrawal = billing::deposits::nonNegativeCents(0),
+                                .max_withdrawal     = billing::deposits::getNonNegativeCents(0),
+                                .default_withdrawal = billing::deposits::getNonNegativeCents(0),
                                 .withdrawal_hints   = {},
                               }),
                               "PspHintsData");
 }
 
-LimitCheckAnswer account(LimitCheckResult result, std::int64_t allowed)
+LimitCheckAnswer getAccount(LimitCheckResult result, std::int64_t allowed)
 {
   return billing::expectValid(LimitCheckAnswerValidator::create({
                                 .result  = result,
-                                .allowed = billing::deposits::nonNegativeCents(allowed),
+                                .allowed = billing::deposits::getNonNegativeCents(allowed),
                               }),
                               "LimitCheckAnswer");
 }
@@ -82,9 +82,9 @@ LimitCheckAnswer account(LimitCheckResult result, std::int64_t allowed)
 GlobalLimitSettings limits(std::optional<std::int64_t> daily, std::optional<std::int64_t> weekly, std::optional<std::int64_t> monthly)
 {
   return billing::expectValid(GlobalLimitSettingsValidator::create({
-                                .daily   = daily ? std::optional<billing_api::CentsOrZero>(billing::deposits::nonNegativeCents(*daily)) : std::nullopt,
-                                .weekly  = weekly ? std::optional<billing_api::CentsOrZero>(billing::deposits::nonNegativeCents(*weekly)) : std::nullopt,
-                                .monthly = monthly ? std::optional<billing_api::CentsOrZero>(billing::deposits::nonNegativeCents(*monthly)) : std::nullopt,
+                                .daily   = daily ? std::optional<billing_api::CentsOrZero>(billing::deposits::getNonNegativeCents(*daily)) : std::nullopt,
+                                .weekly  = weekly ? std::optional<billing_api::CentsOrZero>(billing::deposits::getNonNegativeCents(*weekly)) : std::nullopt,
+                                .monthly = monthly ? std::optional<billing_api::CentsOrZero>(billing::deposits::getNonNegativeCents(*monthly)) : std::nullopt,
                               }),
                               "GlobalLimitSettings");
 }
@@ -92,8 +92,8 @@ GlobalLimitSettings limits(std::optional<std::int64_t> daily, std::optional<std:
 GlobalLimitUsageData usage(std::int64_t approved, std::int64_t pending)
 {
   return billing::expectValid(GlobalLimitUsageDataValidator::create({
-                                .approved = billing::deposits::anyCents(approved),
-                                .pending  = billing::deposits::anyCents(pending),
+                                .approved = billing::deposits::getAnyCents(approved),
+                                .pending  = billing::deposits::getAnyCents(pending),
                               }),
                               "GlobalLimitUsageData");
 }
@@ -130,9 +130,9 @@ PaymentTransactionData row(std::int64_t id,
                                 .type_id                  = type,
                                 .money_type_id            = billing_api::MoneyType::RealMoney,
                                 .currency_id              = currency,
-                                .amount                   = billing::deposits::anyCents(amount),
-                                .fee                      = billing::deposits::nonNegativeCents(0),
-                                .country_tax              = billing::deposits::nonNegativeCents(0),
+                                .amount                   = billing::deposits::getAnyCents(amount),
+                                .fee                      = billing::deposits::getNonNegativeCents(0),
+                                .country_tax              = billing::deposits::getNonNegativeCents(0),
                                 .resolution_id            = std::nullopt,
                                 .psp_id                   = billing_api::PspId::Payplay,
                                 .player_payment_method_id = std::nullopt,
@@ -163,47 +163,54 @@ TEST(DepositLimits, CriticalFailures)
 
 TEST(DepositLimits, PspBounds)
 {
-  const DepositLimitVerdict below = pspLimit(bounds(1000, 5000), 999);
-  EXPECT_EQ(below.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
-  EXPECT_EQ(below.crossed_limit()->value(), 1000);
-  EXPECT_EQ(below.allowed().value(), 0);
-  const DepositLimitVerdict above = pspLimit(bounds(1000, 5000), 6000);
+  const DepositLimitVerdict pspLimit = getPspLimit(bounds(1000, 5000), 999);
+  EXPECT_EQ(pspLimit.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
+  EXPECT_EQ(pspLimit.crossed_limit()->value(), 1000);
+  EXPECT_EQ(pspLimit.allowed().value(), 0);
+  const DepositLimitVerdict above = getPspLimit(bounds(1000, 5000), 6000);
   EXPECT_EQ(above.result(), LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit);
   EXPECT_EQ(above.allowed().value(), 5000);
-  const DepositLimitVerdict inside = pspLimit(bounds(1000, 5000), 5000);
+  const DepositLimitVerdict inside = getPspLimit(bounds(1000, 5000), 5000);
   EXPECT_EQ(inside.result(), LimitCheckResult::Updated);
   EXPECT_EQ(inside.allowed().value(), 5000);
-  const DepositLimitVerdict none = pspLimit(std::nullopt, 5000);
+  const DepositLimitVerdict none = getPspLimit(std::nullopt, 5000);
   EXPECT_EQ(none.result(), LimitCheckResult::FailedInternally);
   EXPECT_FALSE(none.crossed_limit().has_value());
 }
 
 TEST(DepositLimits, TrafficMinimumOnlyInTheSameMoneyConfig)
 {
-  ASSERT_TRUE(trafficMinimumLimit(usd(2000), usd(1999)).has_value());
-  EXPECT_EQ(trafficMinimumLimit(usd(2000), usd(1999))->result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
-  EXPECT_FALSE(trafficMinimumLimit(usd(2000), usd(2000)).has_value());
-  EXPECT_FALSE(trafficMinimumLimit(std::nullopt, usd(1)).has_value());
+  ASSERT_TRUE(getTrafficMinimumLimit(usd(2000), usd(1999)).has_value());
+  EXPECT_EQ(getTrafficMinimumLimit(usd(2000), usd(1999))->result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
+  EXPECT_FALSE(getTrafficMinimumLimit(usd(2000), usd(2000)).has_value());
+  EXPECT_FALSE(getTrafficMinimumLimit(std::nullopt, usd(1)).has_value());
 }
 
 TEST(DepositLimits, GlobalWindowExhausted)
 {
-  const std::optional<DepositLimitVerdict> verdict = globalDepositLimit(limits(10000, 50000, 100000), usage(6000, 4000), usage(0, 0), usage(0, 0), 100);
-  ASSERT_TRUE(verdict.has_value());
-  EXPECT_EQ(verdict->result(), LimitCheckResult::FailedDueToGlobalDepositLimit);
-  EXPECT_EQ(verdict->crossed_limit()->value(), 10000);
-  EXPECT_EQ(verdict->allowed().value(), 0);
+  const std::optional<DepositLimitVerdict> globalDepositLimit =
+    getGlobalDepositLimit(limits(10000, 50000, 100000), usage(6000, 4000), usage(0, 0), usage(0, 0), 100);
+
+  ASSERT_TRUE(globalDepositLimit.has_value());
+  EXPECT_EQ(globalDepositLimit->result(), LimitCheckResult::FailedDueToGlobalDepositLimit);
+  EXPECT_EQ(globalDepositLimit->crossed_limit()->value(), 10000);
+  EXPECT_EQ(globalDepositLimit->allowed().value(), 0);
 }
 
 TEST(DepositLimits, GlobalSmallestRemainderDecides)
 {
   // daily leaves 9000, weekly 2000, monthly 50000: the weekly limit decides.
-  const std::optional<DepositLimitVerdict> fits = globalDepositLimit(limits(10000, 20000, 100000), usage(1000, 0), usage(18000, 0), usage(50000, 0), 1500);
-  ASSERT_TRUE(fits.has_value());
-  EXPECT_EQ(fits->result(), LimitCheckResult::Updated);
-  EXPECT_EQ(fits->crossed_limit()->value(), 20000);
-  EXPECT_EQ(fits->allowed().value(), 1500);
-  const std::optional<DepositLimitVerdict> partial = globalDepositLimit(limits(10000, 20000, 100000), usage(1000, 0), usage(18000, 0), usage(50000, 0), 2000);
+  const std::optional<DepositLimitVerdict> globalDepositLimit =
+    getGlobalDepositLimit(limits(10000, 20000, 100000), usage(1000, 0), usage(18000, 0), usage(50000, 0), 1500);
+
+  ASSERT_TRUE(globalDepositLimit.has_value());
+  EXPECT_EQ(globalDepositLimit->result(), LimitCheckResult::Updated);
+  EXPECT_EQ(globalDepositLimit->crossed_limit()->value(), 20000);
+  EXPECT_EQ(globalDepositLimit->allowed().value(), 1500);
+
+  const std::optional<DepositLimitVerdict> partial =
+    getGlobalDepositLimit(limits(10000, 20000, 100000), usage(1000, 0), usage(18000, 0), usage(50000, 0), 2000);
+
   ASSERT_TRUE(partial.has_value());
   // Exactly the remainder is not more than it: a partial result allowing the remainder (BC:3304-3312).
   EXPECT_EQ(partial->result(), LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit);
@@ -212,10 +219,10 @@ TEST(DepositLimits, GlobalSmallestRemainderDecides)
 
 TEST(DepositLimits, GlobalWithoutLimits)
 {
-  EXPECT_FALSE(globalDepositLimit(limits(std::nullopt, std::nullopt, std::nullopt), usage(0, 0), usage(0, 0), usage(0, 0), 100).has_value());
+  EXPECT_FALSE(getGlobalDepositLimit(limits(std::nullopt, std::nullopt, std::nullopt), usage(0, 0), usage(0, 0), usage(0, 0), 100).has_value());
 
   const std::optional<DepositLimitVerdict> monthlyOnly =
-    globalDepositLimit(limits(std::nullopt, std::nullopt, 500), usage(0, 0), usage(0, 0), usage(400, 50), 100);
+    getGlobalDepositLimit(limits(std::nullopt, std::nullopt, 500), usage(0, 0), usage(0, 0), usage(400, 50), 100);
 
   ASSERT_TRUE(monthlyOnly.has_value());
   EXPECT_EQ(monthlyOnly->result(), LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit);
@@ -225,9 +232,9 @@ TEST(DepositLimits, GlobalWithoutLimits)
 TEST(DepositLimits, LudomanFirst)
 {
   const DepositLimitVerdict decided = decideDepositLimits(1000,
-                                                          accountLimit(account(LimitCheckResult::FailedDueToLudomanDatabase, 0)),
-                                                          trafficMinimumLimit(usd(5000), usd(1000)),
-                                                          pspLimit(bounds(2000, 9000), 1000),
+                                                          getAccountLimit(getAccount(LimitCheckResult::FailedDueToLudomanDatabase, 0)),
+                                                          getTrafficMinimumLimit(usd(5000), usd(1000)),
+                                                          getPspLimit(bounds(2000, 9000), 1000),
                                                           std::nullopt);
 
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToLudomanDatabase);
@@ -235,8 +242,11 @@ TEST(DepositLimits, LudomanFirst)
 
 TEST(DepositLimits, TrafficMinimumBeforePsp)
 {
-  const DepositLimitVerdict decided = decideDepositLimits(
-    1000, accountLimit(account(LimitCheckResult::Updated, 1000)), trafficMinimumLimit(usd(5000), usd(1000)), pspLimit(bounds(2000, 9000), 1000), std::nullopt);
+  const DepositLimitVerdict decided = decideDepositLimits(1000,
+                                                          getAccountLimit(getAccount(LimitCheckResult::Updated, 1000)),
+                                                          getTrafficMinimumLimit(usd(5000), usd(1000)),
+                                                          getPspLimit(bounds(2000, 9000), 1000),
+                                                          std::nullopt);
 
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
   EXPECT_EQ(decided.crossed_limit()->value(), 5000);
@@ -245,7 +255,7 @@ TEST(DepositLimits, TrafficMinimumBeforePsp)
 TEST(DepositLimits, PspFailureBeforePlayerLimits)
 {
   const DepositLimitVerdict decided = decideDepositLimits(
-    1000, accountLimit(account(LimitCheckResult::FailedDueToPlayerDepositLimit, 0)), std::nullopt, pspLimit(bounds(2000, 9000), 1000), std::nullopt);
+    1000, getAccountLimit(getAccount(LimitCheckResult::FailedDueToPlayerDepositLimit, 0)), std::nullopt, getPspLimit(bounds(2000, 9000), 1000), std::nullopt);
 
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
 }
@@ -253,10 +263,13 @@ TEST(DepositLimits, PspFailureBeforePlayerLimits)
 TEST(DepositLimits, LeastAllowedWins)
 {
   const std::optional<DepositLimitVerdict> global =
-    globalDepositLimit(limits(10000, std::nullopt, std::nullopt), usage(7000, 0), usage(0, 0), usage(0, 0), 5000);
+    getGlobalDepositLimit(limits(10000, std::nullopt, std::nullopt), usage(7000, 0), usage(0, 0), usage(0, 0), 5000);
 
-  const DepositLimitVerdict decided = decideDepositLimits(
-    5000, accountLimit(account(LimitCheckResult::PartiallyUpdatedDueToPlayerDepositLimit, 4000)), std::nullopt, pspLimit(bounds(100, 4500), 5000), global);
+  const DepositLimitVerdict decided = decideDepositLimits(5000,
+                                                          getAccountLimit(getAccount(LimitCheckResult::PartiallyUpdatedDueToPlayerDepositLimit, 4000)),
+                                                          std::nullopt,
+                                                          getPspLimit(bounds(100, 4500), 5000),
+                                                          global);
 
   EXPECT_EQ(decided.result(), LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit);
   EXPECT_EQ(decided.allowed().value(), 3000);
@@ -265,27 +278,27 @@ TEST(DepositLimits, LeastAllowedWins)
 TEST(DepositLimits, EverythingAllows)
 {
   const DepositLimitVerdict decided =
-    decideDepositLimits(5000, accountLimit(account(LimitCheckResult::Updated, 5000)), std::nullopt, pspLimit(bounds(100, 9000), 5000), std::nullopt);
+    decideDepositLimits(5000, getAccountLimit(getAccount(LimitCheckResult::Updated, 5000)), std::nullopt, getPspLimit(bounds(100, 9000), 5000), std::nullopt);
 
   EXPECT_EQ(decided.result(), LimitCheckResult::Updated);
   EXPECT_EQ(decided.allowed().value(), 5000);
-  const boxpp::ServiceResult<std::optional<std::string>> text = refusalText(decided, usd(5000));
-  ASSERT_TRUE(text.ok());
-  EXPECT_FALSE(text.value->has_value());
+  const boxpp::ServiceResult<std::optional<std::string>> refusalText = getRefusalText(decided, usd(5000));
+  ASSERT_TRUE(refusalText.ok());
+  EXPECT_FALSE(refusalText.value->has_value());
 }
 
 TEST(DepositLimits, RefusalTextAsToday)
 {
-  const boxpp::ServiceResult<std::optional<std::string>> text = refusalText(pspLimit(bounds(1000, 5000), 6000), usd(6000));
-  ASSERT_TRUE(text.ok());
-  ASSERT_TRUE(text.value->has_value());
-  EXPECT_EQ(**text.value, "request failed due to deposit limit[PartiallyUpdatedDueToPaymentProviderLimit -> $50.00], requested: 6000, allowed: 5000");
+  const boxpp::ServiceResult<std::optional<std::string>> refusalText = getRefusalText(getPspLimit(bounds(1000, 5000), 6000), usd(6000));
+  ASSERT_TRUE(refusalText.ok());
+  ASSERT_TRUE(refusalText.value->has_value());
+  EXPECT_EQ(**refusalText.value, "request failed due to deposit limit[PartiallyUpdatedDueToPaymentProviderLimit -> $50.00], requested: 6000, allowed: 5000");
 }
 
 TEST(DepositLimits, RefusalWithoutCrossedLimitIsInternal)
 {
-  const boxpp::ServiceResult<std::optional<std::string>> text = refusalText(pspLimit(std::nullopt, 6000), usd(6000));
-  EXPECT_FALSE(text.ok());
+  const boxpp::ServiceResult<std::optional<std::string>> refusalText = getRefusalText(getPspLimit(std::nullopt, 6000), usd(6000));
+  EXPECT_FALSE(refusalText.ok());
 }
 
 TEST(GlobalLimitUsage, ApprovedInTheWindowAndPendingForever)
@@ -313,10 +326,10 @@ TEST(GlobalLimitUsage, ApprovedInTheWindowAndPendingForever)
     row(7, "44444444-4444-4444-8444-444444444444", TransactionType::DepositRequestedByPlayer, billing_api::Currency::EUR, 70, now),
   };
 
-  const GlobalLimitUsageData weekly = globalLimitUsage(rows, usdConfig, now - std::chrono::hours(24 * 7));
-  EXPECT_EQ(weekly.approved().value(), 1000);
-  EXPECT_EQ(weekly.pending().value(), 300);
-  const GlobalLimitUsageData daily = globalLimitUsage(rows, usdConfig, now - std::chrono::hours(23));
+  const GlobalLimitUsageData globalLimitUsage = getGlobalLimitUsage(rows, usdConfig, now - std::chrono::hours(24 * 7));
+  EXPECT_EQ(globalLimitUsage.approved().value(), 1000);
+  EXPECT_EQ(globalLimitUsage.pending().value(), 300);
+  const GlobalLimitUsageData daily = getGlobalLimitUsage(rows, usdConfig, now - std::chrono::hours(23));
   EXPECT_EQ(daily.approved().value(), 0);
   EXPECT_EQ(daily.pending().value(), 300);
 }

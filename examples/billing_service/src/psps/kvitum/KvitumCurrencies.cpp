@@ -10,7 +10,7 @@
 namespace billing::psps::kvitum
 {
 
-std::optional<billing_api::KvitumCurrencyCode> kvitumCodeOf(billing_api::Currency currency) noexcept
+std::optional<billing_api::KvitumCurrencyCode> getKvitumCode(billing_api::Currency currency) noexcept
 {
   if (currency == billing_api::Currency::UAH)
   {
@@ -30,7 +30,7 @@ std::optional<billing_api::KvitumCurrencyCode> kvitumCodeOf(billing_api::Currenc
   return std::nullopt;
 }
 
-billing_api::Currency currencyOf(billing_api::KvitumCurrencyCode code) noexcept
+billing_api::Currency getCurrency(billing_api::KvitumCurrencyCode code) noexcept
 {
   switch (code)
   {
@@ -45,7 +45,7 @@ billing_api::Currency currencyOf(billing_api::KvitumCurrencyCode code) noexcept
   return billing_api::Currency::UAH;
 }
 
-std::optional<billing_api::Currency> currencyOfCodeText(std::string_view text) noexcept
+std::optional<billing_api::Currency> getCurrencyOfCodeText(std::string_view text) noexcept
 {
   // TODO(billing): today boost::lexical_cast<uint_fast16_t> reads it, and a text that isn't a number throws
   // (a 500 like an unknown code's); here both are std::nullopt. Today: KvitumPp.cpp:75.
@@ -63,7 +63,7 @@ std::optional<billing_api::Currency> currencyOfCodeText(std::string_view text) n
     return std::nullopt;
   }
 
-  return currencyOf(*code);
+  return getCurrency(*code);
 }
 
 } // namespace billing::psps::kvitum

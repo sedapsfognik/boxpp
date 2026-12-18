@@ -8,11 +8,11 @@
 
 boxpp::ServiceResult<void> BillingService::withdrawalWebhook(const billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept
 {
-  billing::PspIntegration* const found = integration(psp);
-  if (found == nullptr)
+  billing::PspIntegration* const integration = getIntegration(psp);
+  if (integration == nullptr)
   {
     return boxpp::ServiceResult<void>::ofError(as503(billing::internal("no integration for " + billing_api::toStringStd(psp))));
   }
 
-  return answered(found->receiveWithdrawalWebhook(request), as400Or503);
+  return answered(integration->receiveWithdrawalWebhook(request), as400Or503);
 }

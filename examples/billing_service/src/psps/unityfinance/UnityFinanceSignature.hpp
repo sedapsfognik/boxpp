@@ -15,9 +15,9 @@ namespace billing::psps::unityfinance
 
 /// The signature over `fields` (createUnityFinanceSignature; `is_test` is not signed either). std::nullopt
 /// only when OpenSSL fails.
-std::optional<std::string> unityFinanceSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept;
+std::optional<std::string> getUnityFinanceSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept;
 
-/// Whether a webhook's fields (decodedBodyForm) carry a valid `ik_sign` (checkUnityFinanceSignature): '+'
+/// Whether a webhook's fields (getDecodedBodyForm) carry a valid `ik_sign` (checkUnityFinanceSignature): '+'
 /// becomes ' ' in the ten fields UnityFinance sends with spaces, every received `ik_` field is signed (known
 /// to billing or not), and the received `ik_sign` is percent-decoded a second time before the comparison.
 /// False when `ik_sign` is missing. TODO(billing): the second decode can mangle a signature (bug 8), and a

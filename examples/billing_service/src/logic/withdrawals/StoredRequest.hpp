@@ -17,7 +17,7 @@ namespace billing::withdrawals
 /// TODO(billing): today the row keeps the raw body plus "X-Real-Ip" and the resolved "iban" and
 /// "card_number" (WithdrawalAPI.cpp:729-734); here it is the request model. requestOfRow() still reads
 /// today's form, for the withdrawals migrated in flight.
-std::string storedRequestJson(const WithdrawalRequest& request) noexcept;
+std::string getStoredRequestJson(const WithdrawalRequest& request) noexcept;
 
 /// The request a WithdrawalRequestedByPlayer row keeps: the model's JSON, or today's form (its keys
 /// read as getWithdrawalParametersV2 reads them; money, provider and method from the row). BadRequest

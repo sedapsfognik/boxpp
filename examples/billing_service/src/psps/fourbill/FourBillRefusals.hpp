@@ -16,6 +16,6 @@ namespace billing::psps::fourbill
 bool isRefusal(const std::optional<FourBillError>& error) noexcept;
 
 /// Today's text of a refused call: "response code: '<status>', reason: '<reason>', response body: '<body>'".
-std::string refusalText(std::int32_t statusCode, const std::string& reason, const std::string& body) noexcept;
+std::string getRefusalText(std::int32_t statusCode, const std::string& reason, const std::string& body) noexcept;
 
 } // namespace billing::psps::fourbill

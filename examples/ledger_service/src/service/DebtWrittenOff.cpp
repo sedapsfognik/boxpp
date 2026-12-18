@@ -11,15 +11,15 @@
 
 Receipt LedgerService::debtWrittenOff(const DebtWrittenOff& request) noexcept
 {
-  return receiptOfPosting(planDebtWrittenOff(request));
+  return getReceiptOfPosting(planDebtWrittenOff(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planDebtWrittenOff(const DebtWrittenOff& request) noexcept
 {
   const MoneyConfig& moneyConfig = request.money_config();
-  const Account debtAccount      = ledger::operations::playerDebtAccount(request.player_id(), moneyConfig);
-  const Account badDebtAccount   = ledger::operations::houseBadDebtExpenseAccount(moneyConfig, request.player_id());
-  return ledger::operations::journalEntrySpec(
+  const Account debtAccount      = ledger::operations::getPlayerDebtAccount(request.player_id(), moneyConfig);
+  const Account badDebtAccount   = ledger::operations::getHouseBadDebtExpenseAccount(moneyConfig, request.player_id());
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::DebtWrittenOff,
       .operation_version = ledger::chart::version1(),
@@ -32,7 +32,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planDebtWrittenOff(const
     },
     [debtAccount, badDebtAccount](const ledger::BalanceView& balances) noexcept
     {
-      const ledger::Cents owed = ledger::operations::payments::debtOf(balances, debtAccount);
+      const ledger::Cents owed = ledger::operations::payments::getDebt(balances, debtAccount);
 
       return owed == 0 ? ledger::rejected("no debt to write off")
                        : ledger::operations::moves({ledger::operations::transferIfAny(badDebtAccount, debtAccount, owed)});

@@ -9,7 +9,7 @@
 namespace billing
 {
 
-ClientSettings pspClientSettings(const billing_api::Url& baseUrl, const std::chrono::milliseconds timeout) noexcept
+ClientSettings getPspClientSettings(const billing_api::Url& baseUrl, const std::chrono::milliseconds timeout) noexcept
 {
   const boxpp::CreateResult<ClientSettings> settings = ClientSettingsValidator::create({
     .base_url = baseUrl.value(),

@@ -19,9 +19,9 @@ bool isFourBill(billing_api::PspId psp) noexcept
 
 } // namespace
 
-std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billing_api::PspId method) noexcept
+std::shared_ptr<FourBillGateway> getGateway(const BillingService& billing, billing_api::PspId method) noexcept
 {
-  const std::optional<FourBillSettings>& settings = billing.settings().psps().fourbill();
+  const std::optional<FourBillSettings>& settings = billing.getSettings().psps().fourbill();
   if (!settings || !isFourBill(method))
   {
     return nullptr;
@@ -30,14 +30,14 @@ std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billin
   return std::make_shared<FourBillGateway>(billing.clientTransport(), *settings, method);
 }
 
-boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> gatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept
+boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> getGatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept
 {
   if (!isFourBill(psp))
   {
     return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::ofError(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
   }
 
-  std::shared_ptr<FourBillGateway> gateway = gatewayOf(billing, psp);
+  std::shared_ptr<FourBillGateway> gateway = getGateway(billing, psp);
   if (!gateway)
   {
     return boxpp::ServiceResult<std::shared_ptr<FourBillGateway>>::ofError(internal("4bill has no settings (psps.fourbill)"));

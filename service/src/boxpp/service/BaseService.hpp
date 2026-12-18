@@ -105,7 +105,7 @@ public:
   // -------------------------------------------------------------------------
   // Named resources. `name` is one the service spec declares in `resources:`;
   // the generated service also has a typed accessor per name (e.g.
-  // notesPostgres() for getPostgres("notes")). An unknown name is a
+  // getNotesPostgres() for getPostgres("notes")). An unknown name is a
   // programming error: boxpp::fatal aborts.
   // -------------------------------------------------------------------------
 

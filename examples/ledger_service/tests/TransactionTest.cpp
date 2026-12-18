@@ -66,9 +66,9 @@ using Snapshot = std::tuple<std::map<Account, std::tuple<std::int64_t, std::uint
 Snapshot snapshot(StorageReader& storage) noexcept
 {
   std::map<Account, std::tuple<std::int64_t, std::uint64_t, AccountStatus>> accounts;
-  const boxpp::StorageResult<std::vector<AccountData>> stored = storage.accountsAfter(std::nullopt, 100000);
-  EXPECT_TRUE(stored.ok());
-  if (const std::vector<AccountData>* const rows = valueOf(stored))
+  const boxpp::StorageResult<std::vector<AccountData>> accountsAfter = storage.getAccountsAfter(std::nullopt, 100000);
+  EXPECT_TRUE(accountsAfter.ok());
+  if (const std::vector<AccountData>* const rows = valueOf(accountsAfter))
   {
     for (const AccountData& account : *rows)
     {
@@ -77,9 +77,9 @@ Snapshot snapshot(StorageReader& storage) noexcept
     }
   }
 
-  const boxpp::StorageResult<std::vector<JournalEntryData>> entries = storage.journalEntriesAfter(std::nullopt, 100000);
-  EXPECT_TRUE(entries.ok());
-  const std::vector<JournalEntryData>* const journal = valueOf(entries);
+  const boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesAfter = storage.getJournalEntriesAfter(std::nullopt, 100000);
+  EXPECT_TRUE(journalEntriesAfter.ok());
+  const std::vector<JournalEntryData>* const journal = valueOf(journalEntriesAfter);
   return {accounts, journal ? journal->size() : 0};
 }
 
@@ -122,8 +122,8 @@ std::string daveRound(const std::string& roundId, const std::string& callbackId,
 Result<JournalEntrySpec>
 rollbackOf(const MemoryLedger& memoryLedger, const std::string& roundId, const std::string& callbackId, const std::string& target) noexcept
 {
-  const std::vector<JournalEntryData> entries = memoryLedger.journalEntriesByLink(aggregatorTxLink(test::strong<ExternalRefId>(target)));
-  const JournalEntryData* const entry         = test::modelAt(entries, 0);
+  const std::vector<JournalEntryData> journalEntriesByLink = memoryLedger.getJournalEntriesByLink(getAggregatorTxLink(test::strong<ExternalRefId>(target)));
+  const JournalEntryData* const entry                      = test::modelAt(journalEntriesByLink, 0);
   return LedgerService::planCasinoRolledBack(test::request<CasinoRolledBackValidator>(daveRound(roundId, callbackId, UpdateBalanceReason::CasinoRollback) +
                                                                                       R"(,"money_config":)" + kEurConfig + R"(,"target_tx_ids":[")" + target +
                                                                                       R"("]})"),
@@ -237,7 +237,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
       {
         MemoryLedger memoryLedger;
         const auto faulty = std::make_shared<FaultyStorage>(memoryLedger.storage);
-        Ledger ledger(memoryLedger.catalog, faulty, test::testOptions());
+        Ledger getLedger(memoryLedger.catalog, faulty, test::testOptions());
         for (std::uint64_t before = 0; before < step; ++before)
         {
           const Step* const earlier = boxpp::elementAt(steps, before);

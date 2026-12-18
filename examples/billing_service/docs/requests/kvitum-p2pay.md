@@ -5,14 +5,14 @@ src/triggers/HttpCallbacksPostKvitumDepositWebhook.cpp, src/HttpCallbacksPostP2p
 written as if 1 were merged; it does not compile without it. 2 is needed for any deposit to work at run
 time; 3-5 are clean-ups that change nothing today.
 
-## 1. `storage::latestRowByPspTxId` (needed: P2PayWebhooks.cpp calls it)
+## 1. `storage::getLatestRowByPspTxId` (needed: P2PayWebhooks.cpp calls it)
 
 - **What**: in `src/storage/PaymentRows.hpp/.cpp`:
   ```cpp
   /// The latest row (any payment, any provider) whose psp_transaction_id is `id`,
   /// std::nullopt when none has it (ORDER BY id DESC LIMIT 1). Not locked: the caller locks the payment
-  /// with latestRowLocked(row.uuid()).
-  ServiceResult<std::optional<PaymentTransactionData>> latestRowByPspTxId(BillingTx& tx, const billing_api::PspTxId& id) noexcept;
+  /// with getLatestRowLocked(row.uuid()).
+  ServiceResult<std::optional<PaymentTransactionData>> getLatestRowByPspTxId(BillingTx& tx, const billing_api::PspTxId& id) noexcept;
   ```
   An index on `payment_transaction (psp_transaction_id, id)` would keep it cheap.
 - **Why**: P2Pay's webhook names the payment only by P2Pay's own id (`searchRequestId`, the create call's
@@ -39,8 +39,8 @@ time; 3-5 are clean-ups that change nothing today.
 
 ## 3. One form reader for the decode-then-split webhooks (clean-up)
 
-- **What**: `KvitumForm::callbackFields` (src/psps/kvitum/KvitumForm) is the same function as
-  Interkassa's `decodedBodyForm` (src/psps/interkassa/DecodedBodyForm, which already asks for
+- **What**: `KvitumForm::getCallbackFields` (src/psps/kvitum/KvitumForm) is the same function as
+  Interkassa's `getDecodedBodyForm` (src/psps/interkassa/DecodedBodyForm, which already asks for
   this): cpprest's `split_query(uri::decode(body))`. One copy in `psps/transport/FormEncoding`
   (`decodeThenSplitForm(body)`), and both providers (and UnityFinance) call it.
 - **Why**: one implementation of today's quirk (bug 6 in the Kvitum notes), instead of three.
@@ -51,8 +51,8 @@ time; 3-5 are clean-ups that change nothing today.
   provider: today's `depositCurrencyConversionFail` lambda (copied into every provider, Kvitum bug 19). One
   `payments::recordConversionFailure(tx, settings, previous, provider, currency, cents, request, errorText)`
   in `billing/payments/` would replace both (and the other providers' copies). The same goes for each
-  provider's "currencies include UAH, then the catalog row" check (`kvitumPsp` / `p2payPsp` in the
-  two integrations) and for `pageAmount` / `searchAmount` (ceil(converted / 100.0 + fee / 100.0)).
+  provider's "currencies include UAH, then the catalog row" check (`getKvitumPsp` / `getP2payPsp` in the
+  two integrations) and for `getPageAmount` / `getAmount` (ceil(converted / 100.0 + fee / 100.0)).
 
 ## 5. Example settings (for whoever owns config/)
 

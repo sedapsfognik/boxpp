@@ -51,13 +51,13 @@ src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing
 
 ## 4. Shared helpers now copied per provider (clean-up)
 
-- `errorJson(code, description)` — today's `{"error":{"code","description"}}` text — is in
+- `getErrorJson(code, description)` — today's `{"error":{"code","description"}}` text — is in
   `insideex/InsideExErrorJson` and `payplay/PayplayErrorJson`; one copy in `logic/core/` would serve every
   provider that keeps today's exception texts.
-- `maskedPocketAddress` (`insideex/InsideExCardMask`) is Internal's `maskedCard`
+- `getMaskedPocketAddress` (`insideex/InsideExCardMask`) is Internal's `getMaskedCard`
   (`internal/InternalPayoutRequest`): one `billing/payments/CardMask` (first 6 + `+` + last 4).
-- `linkFeeOf` (the link row's fee, today's scalar subquery `a`), `approvalOf` (today's
-  `getLatestWithdrawalApprovalAmounts`), `callbackRow`, `deltaOf` and `notifyPlayer` are the same in
+- `getLinkFee` (the link row's fee, today's scalar subquery `a`), `getApproval` (today's
+  `getLatestWithdrawalApprovalAmounts`), `getCallbackRow`, `getDelta` and `notifyPlayer` are the same in
   `InsideExWebhooks.cpp` and `PayplayWebhooks.cpp` (and, by the notes, in FourBill's and Payplace's): a
   `storage::latestApprovalRow(tx, uuid)` and a `storage::linkFee(tx, uuid)` in `PaymentRows`, and an
   `events::balanceUpdatedFor(tx, settings, row, reason, withDelta)` in `Events`, would remove the copies.

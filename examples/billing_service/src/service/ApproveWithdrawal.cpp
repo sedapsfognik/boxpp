@@ -16,7 +16,7 @@
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings(), request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customer_ip()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
   }
@@ -27,25 +27,31 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
   const boxpp::Uuid& uuid    = request.withdrawal_request_uuid();
   const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
 
-  const boxpp::ServiceResult<PspAnswer> paid = storage().write<PspAnswer>(
+  const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
     [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
       // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
       // payment's row lock, taken before the latest row is read (today read first, then locked).
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
-      if (!latest.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      if (!latestRowLocked.ok())
       {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latest)));
+        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
       }
 
-      if (!*latest.value)
+      if (!*latestRowLocked.value)
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
-      return approveLocked(
-        tx, players(), settings(), integrations(), **latest.value, response, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
+      return approveLocked(tx,
+                           getPlayers(),
+                           getSettings(),
+                           getIntegrations(),
+                           **latestRowLocked.value,
+                           response,
+                           request.fail_funds_conversion(),
+                           request.fail_withdrawal_preparation());
     });
 
   return answered(paid, as400Or502Or503);

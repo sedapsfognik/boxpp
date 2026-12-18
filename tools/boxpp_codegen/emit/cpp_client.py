@@ -16,9 +16,9 @@ At least once (docs/proposals/OUTBOX.md), per server, beside the client:
                               an `idempotent: false` endpoint (and a multipart one) is `= delete`
     <C>Sender.hpp/.cpp        a boxpp::OutboxSender: reads a stored call back into the request models
                               and sends it through the client; the verdict is boxpp::deliveryOf(status),
-                              or for a 207 the service's verdictOf(answer)
+                              or for a 207 the service's getVerdictOf(answer)
     <C>Verdicts.hpp           only for a server with a 207 endpoint: the interface the service
-                              implements, one verdictOf per 207 answer type
+                              implements, one getVerdictOf per 207 answer type
 """
 
 
@@ -439,7 +439,7 @@ def _at_least_once(op: Dict) -> bool:
 
 
 def _has_verdict(op: Dict) -> bool:
-    """A 207 answers item by item, so its 2xx can carry refusals: the service's verdictOf decides."""
+    """A 207 answers item by item, so its 2xx can carry refusals: the service's getVerdictOf decides."""
     return op.get("successStatus") == 207 and bool(op.get("responseModel"))
 
 
@@ -621,7 +621,7 @@ def _verdicts_header(spec: Dict, class_name: str, client_class: str, operations:
     types = _verdict_types(operations)
     models = [op["responseModel"] for op in operations if _has_verdict(op)]
     includes = "\n".join(sorted({_model_include(spec, m) for m in models}))
-    declarations = "\n".join(f"    virtual boxpp::Delivery verdictOf(const {t}& answer) const noexcept = 0;" for t in types)
+    declarations = "\n".join(f"    virtual boxpp::Delivery getVerdictOf(const {t}& answer) const noexcept = 0;" for t in types)
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
 #pragma once
@@ -675,7 +675,7 @@ namespace {namespace} {{
 
 /// Sends the at-least-once calls {client_class[:-len("Client")]}AtLeastOnce wrote (docs/proposals/OUTBOX.md):
 /// reads each back into its request models and calls the client's endpoint, whose settings apply (where
-/// the server is, its key, its timeout). The verdict is boxpp::deliveryOf(status){" or, for a 207, the service's verdictOf(answer)" if verdicts_class else ""}.
+/// the server is, its key, its timeout). The verdict is boxpp::deliveryOf(status){" or, for a 207, the service's getVerdictOf(answer)" if verdicts_class else ""}.
 /// A stored call that doesn't read back is refused. The service builds one in its constructor and gives it
 /// to its boxpp::Outbox.
 class {class_name} final : public boxpp::OutboxSender {{
@@ -753,7 +753,7 @@ def _sender_send_impl(op: Dict, class_name: str) -> str:
     if _has_verdict(op):
         lines += [
             f"    if (answer.statusCode == {op['successStatus']}) {{",
-            '        return answer.data ? verdicts_.verdictOf(*answer.data) : boxpp::retry("the answer doesn\'t read: " + answer.error.value_or("no body"));',
+            '        return answer.data ? verdicts_.getVerdictOf(*answer.data) : boxpp::retry("the answer doesn\'t read: " + answer.error.value_or("no body"));',
             "    }",
         ]
     lines.append("    return boxpp::deliveryOf(answer.statusCode, answer.error);")

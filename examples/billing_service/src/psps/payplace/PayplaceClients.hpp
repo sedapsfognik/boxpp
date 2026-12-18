@@ -15,6 +15,6 @@ namespace billing::psps::payplace
 /// HTTP Basic auth (account id, auth API key) to every call (today's prepareBasicAuth, PayplacePp.cpp:1663-1674:
 /// timeout 10 s). One per credential set: payin and payout, IBAN and card.
 std::shared_ptr<billing_api::PayplaceApiApiClient>
-clientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSettings& settings, const PayplaceCredentials& account) noexcept;
+getClientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSettings& settings, const PayplaceCredentials& account) noexcept;
 
 } // namespace billing::psps::payplace

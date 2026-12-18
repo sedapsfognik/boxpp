@@ -37,7 +37,7 @@ bool transitionAllowed(billing_api::TransactionType next, std::optional<billing_
   }
 }
 
-std::string refusedTransitionText(std::optional<billing_api::TransactionType> previous) noexcept
+std::string getRefusedTransitionText(std::optional<billing_api::TransactionType> previous) noexcept
 {
   const std::uint32_t number = previous ? billing_api::toInt(*previous) : 0;
   return "inappropriate previous transaction type state id: " + std::to_string(number);

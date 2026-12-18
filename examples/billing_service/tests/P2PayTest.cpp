@@ -13,12 +13,12 @@
 namespace
 {
 
-using billing::psps::p2pay::depositRowType;
-using billing::psps::p2pay::searchAmount;
-using billing::psps::p2pay::sellCurrencyId;
+using billing::psps::p2pay::getAmount;
+using billing::psps::p2pay::getDepositRowType;
+using billing::psps::p2pay::getSellCurrencyId;
+using billing::psps::p2pay::getWidgetLanguage;
+using billing::psps::p2pay::getWidgetUrl;
 using billing::psps::p2pay::signedByP2Pay;
-using billing::psps::p2pay::widgetLanguage;
-using billing::psps::p2pay::widgetUrl;
 using billing_api::Currency;
 using billing_api::TransactionType;
 
@@ -74,42 +74,42 @@ TEST(P2PayTest, withoutAKeyNothingVerifies)
 
 TEST(P2PayTest, statusesMapToTheirRows)
 {
-  EXPECT_EQ(depositRowType("DONE"), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(depositRowType("AWAIT_FIAT_SENT"), TransactionType::DepositWebhookAwaitFiatSent);
-  EXPECT_EQ(depositRowType("AWAIT_FIAT_RECEIVED"), TransactionType::DepositWebhookAwaitFiatReceived);
-  EXPECT_EQ(depositRowType("DISPUTE"), TransactionType::DepositWebhookDispute);
-  EXPECT_EQ(depositRowType("CANCELLED"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType("done"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("DONE"), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("AWAIT_FIAT_SENT"), TransactionType::DepositWebhookAwaitFiatSent);
+  EXPECT_EQ(getDepositRowType("AWAIT_FIAT_RECEIVED"), TransactionType::DepositWebhookAwaitFiatReceived);
+  EXPECT_EQ(getDepositRowType("DISPUTE"), TransactionType::DepositWebhookDispute);
+  EXPECT_EQ(getDepositRowType("CANCELLED"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("done"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
   // Only P2Pay's spelling: the enum value's own name is not a status.
-  EXPECT_EQ(depositRowType("Done"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType(""), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("Done"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType(""), TransactionType::DepositWebhookDeclinedByPaymentProvider);
 }
 
 TEST(P2PayTest, theAmountIsWholeHryvniasRoundedUp)
 {
   // The notes' worked example: 10.00 USD at 41.50 = 41500 UAH cents, fee ceil(41500 / 0.92 - 41500) = 3609.
-  EXPECT_EQ(searchAmount(41500, 3609), 452);
-  EXPECT_EQ(searchAmount(41500, 0), 415);
+  EXPECT_EQ(getAmount(41500, 3609), 452);
+  EXPECT_EQ(getAmount(41500, 0), 415);
 }
 
 TEST(P2PayTest, everyCurrencySellsAsUah)
 {
-  EXPECT_EQ(sellCurrencyId(Currency::UAH), "2484c217-7a56-477e-b533-1c29e5e04269");
-  EXPECT_EQ(sellCurrencyId(Currency::USD), "2484c217-7a56-477e-b533-1c29e5e04269"); // bug 6, kept
+  EXPECT_EQ(getSellCurrencyId(Currency::UAH), "2484c217-7a56-477e-b533-1c29e5e04269");
+  EXPECT_EQ(getSellCurrencyId(Currency::USD), "2484c217-7a56-477e-b533-1c29e5e04269"); // bug 6, kept
 }
 
 TEST(P2PayTest, theWidgetLanguageFallsBackToEnglish)
 {
   const std::vector<billing_api::LanguageCode> languages{language("ru"), language("uk"), language("kk"), language("uz"), language("ky")};
-  EXPECT_EQ(widgetLanguage(languages, language("uk")).value(), "uk");
-  EXPECT_EQ(widgetLanguage(languages, language("pl")).value(), "en");
-  EXPECT_EQ(widgetLanguage(languages, std::nullopt).value(), "en");
+  EXPECT_EQ(getWidgetLanguage(languages, language("uk")).value(), "uk");
+  EXPECT_EQ(getWidgetLanguage(languages, language("pl")).value(), "en");
+  EXPECT_EQ(getWidgetLanguage(languages, std::nullopt).value(), "en");
 }
 
 TEST(P2PayTest, theWidgetUrlAppendsTheLanguage)
 {
-  EXPECT_EQ(widgetUrl("https://p2p-widget2.cc/?searchRequestId=abc", language("uk")), "https://p2p-widget2.cc/?searchRequestId=abc&lang=uk");
-  EXPECT_EQ(widgetUrl("", language("en")), "&lang=en"); // bug 9, kept
+  EXPECT_EQ(getWidgetUrl("https://p2p-widget2.cc/?searchRequestId=abc", language("uk")), "https://p2p-widget2.cc/?searchRequestId=abc&lang=uk");
+  EXPECT_EQ(getWidgetUrl("", language("en")), "&lang=en"); // bug 9, kept
 }
 
 } // namespace

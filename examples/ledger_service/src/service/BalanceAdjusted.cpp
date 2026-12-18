@@ -8,24 +8,24 @@
 
 Receipt LedgerService::balanceAdjusted(const BalanceAdjusted& request) noexcept
 {
-  return receiptOfPosting(planBalanceAdjusted(request));
+  return getReceiptOfPosting(planBalanceAdjusted(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planBalanceAdjusted(const BalanceAdjusted& request) noexcept
 {
-  const MoneyConfig moneyConfig = ledger::operations::moneyConfigOf(request.funds());
+  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.funds());
 
   const ledger::Result<TransferLine> adjustment =
-    ledger::operations::other::signedTransfer(ledger::operations::houseManualAdjustmentAccount(moneyConfig, request.player_id()),
-                                              ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig),
-                                              request.funds());
+    ledger::operations::other::getSignedTransfer(ledger::operations::getHouseManualAdjustmentAccount(moneyConfig, request.player_id()),
+                                                 ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig),
+                                                 request.funds());
 
   if (!adjustment.value)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(adjustment.error);
   }
 
-  return ledger::operations::journalEntrySpec({
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::BalanceAdjusted,
     .operation_version = ledger::chart::version1(),
     .reason_id         = request.reason_id(),

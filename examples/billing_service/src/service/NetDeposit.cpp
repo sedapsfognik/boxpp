@@ -14,27 +14,27 @@
 
 // Today's GET /public/deposit/net (requestNetDeposit, GE:1282-1326). Every failure answers 503.
 
-boxpp::ServiceResult<NetDeposit> BillingService::netDeposit(const NetDepositQuery& query) noexcept
+boxpp::ServiceResult<NetDeposit> BillingService::getNetDeposit(const NetDepositQuery& query) noexcept
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
-    storage().playerRows(query.player_id(),
-                         {
-                           billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
-                           billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
-                         },
-                         std::nullopt);
+    getStorage().getPlayerRows(query.player_id(),
+                               {
+                                 billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
+                                 billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
+                               },
+                               std::nullopt);
 
   if (!rows.ok())
   {
     return boxpp::ServiceResult<NetDeposit>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(rows))));
   }
 
-  return boxpp::ServiceResult<NetDeposit>::of(netDepositOf(*rows.value, query));
+  return boxpp::ServiceResult<NetDeposit>::of(getNetDepositOf(*rows.value, query));
 }
 
-NetDeposit BillingService::netDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept
+NetDeposit BillingService::getNetDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept
 {
   std::int64_t sum = 0;
   std::optional<std::chrono::system_clock::time_point> from;
@@ -56,7 +56,7 @@ NetDeposit BillingService::netDepositOf(const std::vector<PaymentTransactionData
   }
 
   return billing::expectValid(NetDepositValidator::create({
-                                .value = billing::deposits::anyCents(sum),
+                                .value = billing::deposits::getAnyCents(sum),
                                 .from  = from,
                                 .to    = to,
                               }),

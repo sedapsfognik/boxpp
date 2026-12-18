@@ -8,5 +8,5 @@
 
 BOXPP_HTTP(LedgerService, LedgerService& service, JournalEntryRef query)
 {
-  return Result::of(service.journalEntry(query->journal_entry_id()));
+  return Result::of(service.getJournalEntry(query->journal_entry_id()));
 }

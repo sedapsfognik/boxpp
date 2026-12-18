@@ -51,7 +51,7 @@ public:
   // One method per operation, named like the trigger's operationId.
   Receipt casinoBetPlaced(const CasinoBetPlaced& request) noexcept;
   Receipt depositApproved(const DepositApproved& request) noexcept;
-  boxpp::ServiceResult<PlayerBalances> playerBalances(const PlayerId& player) noexcept;
+  boxpp::ServiceResult<PlayerBalances> getPlayerBalances(const PlayerId& player) noexcept;
   // …
 
 protected:
@@ -63,7 +63,7 @@ private:
 };
 ```
 
-- `settings()` is the base's (from the spec's `settings: <Model>`), never a global. Billing's second
+- `getSettings()` is the base's (from the spec's `settings: <Model>`), never a global. Billing's second
   settings file goes into its spec's `settings:` model.
 - Members are built in the constructor and never "before start": the storage holds the service's
   resource handle and takes a connection per call, so there is no nullable engine and no
@@ -103,7 +103,7 @@ public:
   explicit LedgerStorage(boxpp::PostgresResource& database) noexcept;
 
   boxpp::ServiceResult<std::optional<AccountData>> account(const AccountId& id) noexcept;
-  boxpp::ServiceResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept;
+  boxpp::ServiceResult<std::vector<TransferData>> getTransfers(const AccountId& account, std::uint64_t limit) noexcept;
   // … every read, one class, however long
 
   boxpp::ServiceResult<LedgerStorageTx> begin() noexcept;   // the writes that commit together

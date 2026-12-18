@@ -24,50 +24,50 @@
 
 boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositApproveByPrm& approval) noexcept
 {
-  const boxpp::Uuid& uuid   = approval.transaction_uuid();
-  const std::string comment = approvalComment(approval);
+  const boxpp::Uuid& uuid           = approval.transaction_uuid();
+  const std::string approvalComment = getApprovalComment(approval);
 
   // TODO(billing): review — changed from today: today a process-wide mutex serialised approvals of one replica only
-  // (DA:1936, bugs B9, B34); here the payment's rows are locked (latestRowLocked) for the whole approval.
-  const boxpp::ServiceResult<PspAnswer> approved = storage().write<PspAnswer>(
-    [this, &uuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+  // (DA:1936, bugs B9, B34); here the payment's rows are locked (getLatestRowLocked) for the whole approval.
+  const boxpp::ServiceResult<PspAnswer> approved = getStorage().write<PspAnswer>(
+    [this, &uuid, &approvalComment](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
-      if (!latest.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      if (!latestRowLocked.ok())
       {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latest)));
+        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
       }
 
-      if (const std::optional<boxpp::ServiceError> refused = prmApprovalRefusal(uuid, *latest.value))
+      if (const std::optional<boxpp::ServiceError> prmApprovalRefusal = getPrmApprovalRefusal(uuid, *latestRowLocked.value))
       {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
+        return boxpp::ServiceResult<PspAnswer>::ofError(*prmApprovalRefusal);
       }
 
-      const billing_api::PspId psp                  = (*latest.value)->psp_id();
-      billing::PspIntegration* const pspIntegration = integration(psp);
-      if (!pspIntegration)
+      const billing_api::PspId psp               = (*latestRowLocked.value)->psp_id();
+      billing::PspIntegration* const integration = getIntegration(psp);
+      if (!integration)
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(billing::badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
       }
 
-      const boxpp::ServiceResult<PspAnswer> answer = pspIntegration->approveDepositByPrm(tx, uuid, comment);
+      const boxpp::ServiceResult<PspAnswer> answer = integration->approveDepositByPrm(tx, uuid, approvalComment);
       if (!answer.ok())
       {
         return answer;
       }
 
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> credited = tx.latestRow(uuid);
-      if (!credited.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRow = tx.getLatestRow(uuid);
+      if (!latestRow.ok())
       {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(credited)));
+        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRow)));
       }
 
-      if (!*credited.value)
+      if (!*latestRow.value)
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("deposit " + uuid.value() + " has no row after its approval"));
       }
 
-      if (const std::optional<boxpp::ServiceError> announced = announceDepositApproval(tx, settings(), psp, **credited.value, *answer.value))
+      if (const std::optional<boxpp::ServiceError> announced = announceDepositApproval(tx, getSettings(), psp, **latestRow.value, *answer.value))
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*announced);
       }
@@ -80,7 +80,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
   return approved.ok() ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(as400Or503(*approved.error));
 }
 
-std::string BillingService::approvalComment(const DepositApproveByPrm& approval) noexcept
+std::string BillingService::getApprovalComment(const DepositApproveByPrm& approval) noexcept
 {
   if (approval.telegram_user_id())
   {
@@ -90,7 +90,7 @@ std::string BillingService::approvalComment(const DepositApproveByPrm& approval)
   return approval.comment() ? std::string(approval.comment()->value()) : std::string();
 }
 
-std::optional<boxpp::ServiceError> BillingService::prmApprovalRefusal(const boxpp::Uuid& uuid, const std::optional<PaymentTransactionData>& latest) noexcept
+std::optional<boxpp::ServiceError> BillingService::getPrmApprovalRefusal(const boxpp::Uuid& uuid, const std::optional<PaymentTransactionData>& latest) noexcept
 {
   if (!latest)
   {
@@ -113,7 +113,7 @@ std::optional<boxpp::ServiceError> BillingService::announceDepositApproval(
   const FundsOrZero delta = billing::expectValid(FundsOrZeroValidator::create({
                                                    .money_type_id = approved.money_type_id(),
                                                    .currency_id   = approved.currency_id(),
-                                                   .amount        = billing::deposits::nonNegativeCents(approved.amount().value()),
+                                                   .amount        = billing::deposits::getNonNegativeCents(approved.amount().value()),
                                                  }),
                                                  "FundsOrZero");
 

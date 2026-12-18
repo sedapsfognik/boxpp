@@ -36,71 +36,71 @@ boxpp::StorageResult<std::unique_ptr<StorageTx>> FaultyStorage::begin() noexcept
   return boxpp::StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<FaultyTx>(std::move(*transaction.value), calls_, failAt, fault_));
 }
 
-boxpp::StorageResult<std::optional<AccountData>> FaultyStorage::findAccount(const Account& account) noexcept
+boxpp::StorageResult<std::optional<AccountData>> FaultyStorage::getAccount(const Account& account) noexcept
 {
-  return inner_->findAccount(account);
+  return inner_->getAccount(account);
 }
 
-boxpp::StorageResult<std::optional<AccountData>> FaultyStorage::account(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> FaultyStorage::getAccount(const AccountId& id) noexcept
 {
-  return inner_->account(id);
+  return inner_->getAccount(id);
 }
 
-boxpp::StorageResult<std::vector<AccountData>> FaultyStorage::accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
+boxpp::StorageResult<std::vector<AccountData>> FaultyStorage::getAccountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept
 {
-  return inner_->accountsOfOwner(owner, types);
+  return inner_->getAccountsOfOwner(owner, types);
 }
 
-boxpp::StorageResult<std::optional<JournalEntryData>> FaultyStorage::journalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> FaultyStorage::getJournalEntry(const JournalEntryId& id) noexcept
 {
-  return inner_->journalEntry(id);
+  return inner_->getJournalEntry(id);
 }
 
-boxpp::StorageResult<std::vector<JournalEntryId>> FaultyStorage::journalEntriesByLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> FaultyStorage::getJournalEntriesByLink(const JournalEntryLink& link) noexcept
 {
-  return inner_->journalEntriesByLink(link);
+  return inner_->getJournalEntriesByLink(link);
 }
 
-boxpp::StorageResult<std::vector<TransferData>> FaultyStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<TransferData>> FaultyStorage::getTransfers(const AccountId& account, const std::uint64_t limit) noexcept
 {
-  return inner_->transfersOf(account, limit);
+  return inner_->getTransfers(account, limit);
 }
 
-boxpp::StorageResult<std::optional<JournalEntryId>> FaultyStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                        const LedgerOperation ledgerOperation) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> FaultyStorage::getLatestJournalEntry(const std::vector<AccountId>& accounts,
+                                                                                         const LedgerOperation ledgerOperation) noexcept
 {
-  return inner_->latestJournalEntryOf(accounts, ledgerOperation);
+  return inner_->getLatestJournalEntry(accounts, ledgerOperation);
 }
 
-boxpp::StorageResult<std::vector<AccountData>> FaultyStorage::accountsAfter(const std::optional<AccountId>& after, const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<AccountData>> FaultyStorage::getAccountsAfter(const std::optional<AccountId>& after, const std::uint64_t limit) noexcept
 {
-  return inner_->accountsAfter(after, limit);
+  return inner_->getAccountsAfter(after, limit);
 }
 
-boxpp::StorageResult<std::vector<JournalEntryData>> FaultyStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after,
-                                                                                       const std::uint64_t limit) noexcept
+boxpp::StorageResult<std::vector<JournalEntryData>> FaultyStorage::getJournalEntriesAfter(const std::optional<JournalEntryId>& after,
+                                                                                          const std::uint64_t limit) noexcept
 {
-  return inner_->journalEntriesAfter(after, limit);
+  return inner_->getJournalEntriesAfter(after, limit);
 }
 
-boxpp::StorageResult<std::vector<MoneyConfigSumData>> FaultyStorage::balanceSumsByMoneyConfig() noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> FaultyStorage::getBalanceSumsByMoneyConfig() noexcept
 {
-  return inner_->balanceSumsByMoneyConfig();
+  return inner_->getBalanceSumsByMoneyConfig();
 }
 
-boxpp::StorageResult<std::vector<MoneyConfigSumData>> FaultyStorage::balanceSumsOfType(const AccountType type) noexcept
+boxpp::StorageResult<std::vector<MoneyConfigSumData>> FaultyStorage::getBalanceSumsOfType(const AccountType type) noexcept
 {
-  return inner_->balanceSumsOfType(type);
+  return inner_->getBalanceSumsOfType(type);
 }
 
-boxpp::StorageResult<std::vector<CheckpointData>> FaultyStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<CheckpointData>> FaultyStorage::getCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
-  return inner_->checkpointsOf(accounts);
+  return inner_->getCheckpoints(accounts);
 }
 
-boxpp::StorageResult<std::vector<PostingData>> FaultyStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
+boxpp::StorageResult<std::vector<PostingData>> FaultyStorage::getPostingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
-  return inner_->postingsSinceCheckpoints(accounts);
+  return inner_->getPostingsSinceCheckpoints(accounts);
 }
 
 boxpp::StorageResult<void> FaultyStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept

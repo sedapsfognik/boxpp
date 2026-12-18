@@ -46,7 +46,7 @@ std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = player,
     .psp_id          = psp,
-    .data            = payments::payload(""),
+    .data            = payments::getPayload(""),
     .payment_account = paymentAccount,
   });
 
@@ -71,28 +71,28 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
     return std::nullopt;
   }
 
-  const std::string mask = cardAccountOf(*rawMask);
-  if (mask.empty())
+  const std::string cardAccount = getCardAccount(*rawMask);
+  if (cardAccount.empty())
   {
     spdlog::error("[payplace] failed to normalize card mask for player: {}", player.value());
     return std::nullopt;
   }
 
-  if (const std::optional<boxpp::ServiceError> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
+  if (const std::optional<boxpp::ServiceError> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, cardAccount))
   {
     return failed;
   }
 
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
-  if (!cards.ok())
+  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(player);
+  if (!kycCards.ok())
   {
-    return boxpp::asServiceError(boxpp::errorOf(cards));
+    return boxpp::asServiceError(boxpp::errorOf(kycCards));
   }
 
-  for (const KycCardData& card : *cards.value)
+  for (const KycCardData& card : *kycCards.value)
   {
-    if (card.card_mask() && cardMaskMatches(card.card_mask()->value(), maskPrefix(mask), maskSuffix(mask)))
+    if (card.card_mask() && cardMaskMatches(card.card_mask()->value(), getMaskPrefix(cardAccount), getMaskSuffix(cardAccount)))
     {
       if (!card.iban_mask())
       {
@@ -103,7 +103,7 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
     }
   }
 
-  spdlog::warn("[payplace] no KYC record found for card mask: {}, player: {}", mask, player.value());
+  spdlog::warn("[payplace] no KYC record found for card mask: {}, player: {}", cardAccount, player.value());
   return std::nullopt;
 }
 
@@ -117,7 +117,7 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
 
   // The IBAN in the purpose text first: some banks put a technical account in sender_iban (PayplacePp.cpp:876-890).
   const std::string purpose     = attributes.payload()->platpurpose().value_or("");
-  const std::string fromPurpose = purpose.empty() ? std::string() : ibanInPurpose(purpose);
+  const std::string fromPurpose = purpose.empty() ? std::string() : getIbanInPurpose(purpose);
   if (fromPurpose.empty() && !attributes.payload()->sender_iban())
   {
     spdlog::error("[payplace] no sender_iban found in PayplaceIban deposit webhook for player: {}", player.value());
@@ -138,23 +138,23 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
   }
 
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
-  const std::string ibanMask                                 = maskedIban(iban);
-  const boxpp::StorageResult<std::vector<KycCardData>> cards = tx.kycCards(player);
-  if (!cards.ok())
+  const std::string maskedIban                                  = getMaskedIban(iban);
+  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(player);
+  if (!kycCards.ok())
   {
-    return boxpp::asServiceError(boxpp::errorOf(cards));
+    return boxpp::asServiceError(boxpp::errorOf(kycCards));
   }
 
-  for (const KycCardData& card : *cards.value)
+  for (const KycCardData& card : *kycCards.value)
   {
-    if (card.iban_mask() && card.iban_mask()->value() == ibanMask)
+    if (card.iban_mask() && card.iban_mask()->value() == maskedIban)
     {
       // A KYC row without a card is normal: nothing to link.
       return card.card_mask() ? saveAccount(tx, billing_api::PspId::PayplaceCard, player, std::string(card.card_mask()->value())) : std::nullopt;
     }
   }
 
-  spdlog::warn("[payplace] no KYC record found for IBAN mask: {}, player: {}", ibanMask, player.value());
+  spdlog::warn("[payplace] no KYC record found for IBAN mask: {}, player: {}", maskedIban, player.value());
   return std::nullopt;
 }
 
@@ -176,15 +176,15 @@ saveApprovedAccount(BillingTx& tx, billing_api::PspId psp, const billing_api::Pl
   return std::nullopt;
 }
 
-std::string cardAccountOf(std::string_view payplaceMask) noexcept
+std::string getCardAccount(std::string_view payplaceMask) noexcept
 {
-  const std::string mask = normalizedCardMask(payplaceMask);
-  if (mask.find('+') == std::string::npos && mask.size() > 10 && onlyDigits(mask))
+  const std::string normalizedCardMask = getNormalizedCardMask(payplaceMask);
+  if (normalizedCardMask.find('+') == std::string::npos && normalizedCardMask.size() > 10 && onlyDigits(normalizedCardMask))
   {
-    return std::string(boxpp::slice(mask, 0, 6)) + "+" + std::string(boxpp::slice(mask, mask.size() - 4));
+    return std::string(boxpp::slice(normalizedCardMask, 0, 6)) + "+" + std::string(boxpp::slice(normalizedCardMask, normalizedCardMask.size() - 4));
   }
 
-  return mask;
+  return normalizedCardMask;
 }
 
 bool isUkrainianIban(std::string_view iban) noexcept

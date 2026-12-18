@@ -11,6 +11,6 @@ namespace billing::psps::p2pay
 /// DepositWebhookApprovedByPaymentProvider; AWAIT_FIAT_SENT, AWAIT_FIAT_RECEIVED and DISPUTE their own
 /// in-flight rows (30, 31, 32); anything else, an empty status included, DepositWebhookDeclinedByPaymentProvider.
 /// TODO(billing): any status may follow any other, and DONE after a decline credits (bug 5); kept.
-billing_api::TransactionType depositRowType(std::string_view status) noexcept;
+billing_api::TransactionType getDepositRowType(std::string_view status) noexcept;
 
 } // namespace billing::psps::p2pay

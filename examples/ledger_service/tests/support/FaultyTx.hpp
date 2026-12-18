@@ -20,13 +20,13 @@ public:
   boxpp::StorageResult<AccountId> resolveAccount(const Account& account) noexcept override;
   boxpp::StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
   boxpp::StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
-  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryHeaderData>> getByIdempotencyKey(const IdempotencyKey& key) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> getReversal(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> getJournalEntriesWithLink(const JournalEntryLink& link) noexcept override;
   boxpp::StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
   boxpp::StorageResult<void> closeAccount(const AccountId& id) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
-  boxpp::StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> getJournalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> getAccount(const AccountId& id) noexcept override;
 
   // A failed commit leaves nothing behind: the in-memory transaction rolls back when dropped.
   boxpp::StorageResult<void> commit() noexcept override;

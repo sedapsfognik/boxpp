@@ -29,7 +29,7 @@ namespace
 /// The body's `transaction_uuid`, "" when it has none or it isn't a string (today's body.value(…, "")).
 /// TODO(billing): a non-string uuid made today's value() throw (a 500); here it is "" (a 400).
 /// Today: InternalPp.cpp:226.
-std::string transactionUuidOf(const std::string& bodyText) noexcept
+std::string getTransactionUuid(const std::string& bodyText) noexcept
 {
   const nlohmann::json body = nlohmann::json::parse(bodyText, nullptr, false);
   if (body.is_discarded() || !body.is_object())
@@ -47,12 +47,12 @@ std::string transactionUuidOf(const std::string& bodyText) noexcept
 }
 
 /// The Internal method a deposit is approved with: today's find-or-insert keyed on the data, "" here.
-boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& tx, const billing_api::PlayerId& player) noexcept
+boxpp::ServiceResult<PlayerPaymentMethodData> getInternalPaymentMethod(BillingTx& tx, const billing_api::PlayerId& player) noexcept
 {
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = player,
     .psp_id          = billing_api::PspId::Internal,
-    .data            = payments::payload(""),
+    .data            = payments::getPayload(""),
     .payment_account = std::nullopt,
   });
 
@@ -66,9 +66,9 @@ boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& t
 }
 
 /// The approved row's money as a notice's delta.
-std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& approved) noexcept
+std::optional<FundsOrZero> getDelta(const PaymentTransactionData& approved) noexcept
 {
-  const std::optional<billing_api::CentsOrZero> amount = payments::centsOrZero(approved.amount().value());
+  const std::optional<billing_api::CentsOrZero> amount = payments::getCentsOrZero(approved.amount().value());
   if (!amount)
   {
     return std::nullopt;
@@ -95,7 +95,7 @@ std::optional<boxpp::ServiceError> notifyApproved(BillingTx& tx, const BillingSe
                                               .reason            = billing_api::UpdateBalanceReason::DepositApproveByPp,
                                               .transaction_uuid  = approved.uuid(),
                                               .psp_id            = billing_api::PspId::Internal,
-                                              .delta             = deltaOf(approved),
+                                              .delta             = getDelta(approved),
                                               .card_holder_name  = std::nullopt,
                                               .phone_number      = std::nullopt,
                                               .crypto_wallet     = std::nullopt,
@@ -112,35 +112,35 @@ std::optional<boxpp::ServiceError> notifyApproved(BillingTx& tx, const BillingSe
 
 std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing, const InternalDepositWebhook& webhook) noexcept
 {
-  const std::string uuidText                 = transactionUuidOf(webhook.body());
-  const std::string notFound                 = "failed to find transaction by uuid: " + uuidText;
-  const boxpp::ValueResult<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText);
+  const std::string transactionUuid          = getTransactionUuid(webhook.body());
+  const std::string notFound                 = "failed to find transaction by uuid: " + transactionUuid;
+  const boxpp::ValueResult<boxpp::Uuid> uuid = boxpp::Uuid::create(transactionUuid);
   if (!uuid.value)
   {
     return badRequest(notFound);
   }
 
-  const std::optional<boxpp::ServiceError> failed = billing.storage().writeStatus(
+  const std::optional<boxpp::ServiceError> failed = billing.getStorage().writeStatus(
     [&billing, &webhook, &uuid, &notFound](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid.value);
-      if (!latest.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(*uuid.value);
+      if (!latestRowLocked.ok())
       {
-        return boxpp::asServiceError(boxpp::errorOf(latest));
+        return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
       }
 
-      if (!latest.value->has_value())
+      if (!latestRowLocked.value->has_value())
       {
         return badRequest(notFound);
       }
 
-      const PaymentTransactionData& previous  = **latest.value;
+      const PaymentTransactionData& previous  = **latestRowLocked.value;
       const billing_api::TransactionType next = billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
       if (!depositOrderAllowed(previous.type_id(), next))
       {
-        return badRequest(depositOrderRefusal(previous.type_id(), next, *uuid.value));
+        return badRequest(getDepositOrderRefusal(previous.type_id(), next, *uuid.value));
       }
 
       // TODO(billing): the payment's provider isn't checked: any deposit at LinkGenerated, of any provider, is
@@ -148,33 +148,33 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
       // reaches it. Today: InternalPp.cpp:248-263.
       // TODO(billing): review — changed from today: today the method's find-or-insert swallows its errors (the
       // row is then written without a method); here an error fails the approval. Today: InternalPp.cpp:265-302.
-      const boxpp::ServiceResult<PlayerPaymentMethodData> method = internalPaymentMethod(tx, previous.player_id());
-      if (!method.ok())
+      const boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod = getInternalPaymentMethod(tx, previous.player_id());
+      if (!internalPaymentMethod.ok())
       {
-        return method.error;
+        return internalPaymentMethod.error;
       }
 
       // TODO(billing): the money type is RealMoney whatever the deposit's is, the currency and amount the latest
       // row's; kept. The provider's transaction id is today's "" (no id here). Today: InternalPp.cpp:261-262, 311.
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
-                                                                              *uuid.value,
-                                                                              previous.player_id(),
-                                                                              next,
-                                                                              billing_api::MoneyType::RealMoney,
-                                                                              previous.currency_id(),
-                                                                              previous.amount().value(),
-                                                                              method.value->id(),
-                                                                              std::nullopt,
-                                                                              webhook.body());
+      const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(billing_api::PspId::Internal,
+                                                                                         *uuid.value,
+                                                                                         previous.player_id(),
+                                                                                         next,
+                                                                                         billing_api::MoneyType::RealMoney,
+                                                                                         previous.currency_id(),
+                                                                                         previous.amount().value(),
+                                                                                         internalPaymentMethod.value->id(),
+                                                                                         std::nullopt,
+                                                                                         webhook.body());
 
-      if (!row.ok())
+      if (!internalRow.ok())
       {
-        return row.error;
+        return internalRow.error;
       }
 
       const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx,
-                                                                                     billing.settings(),
-                                                                                     *row.value,
+                                                                                     billing.getSettings(),
+                                                                                     *internalRow.value,
                                                                                      [](const PaymentTransactionData& stored)
                                                                                      {
                                                                                        return ledger::depositApproved(stored, stored.amount().value());
@@ -185,7 +185,7 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
         return recorded.error;
       }
 
-      return notifyApproved(tx, billing.settings(), *recorded.value);
+      return notifyApproved(tx, billing.getSettings(), *recorded.value);
     });
 
   if (failed)

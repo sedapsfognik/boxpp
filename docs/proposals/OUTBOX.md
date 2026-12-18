@@ -43,7 +43,7 @@ tx.atLeastOnce(ledgerAdmin_).httpAdminPostDepositApprove({…});
   to it at compile time.
 - **What "delivered" means.** By default: a 2xx is delivered, no answer / a timeout / a 5xx is retried, a
   4xx is refused. An endpoint whose 2xx can carry refusals (the ledger's 207 with a Receipt per item) gets
-  a verdict from the service: `boxpp::Delivery verdictOf(const <Answer>&)` → Delivered, Retry or Refused.
+  a verdict from the service: `boxpp::Delivery getVerdictOf(const <Answer>&)` → Delivered, Retry or Refused.
 - **A refusal is a business event.** The service overrides one hook, `onRefused(tx, call, answer)`, run in
   the transaction that records the refusal (billing closes a refused withdrawal hold there).
 

@@ -12,7 +12,7 @@ HeaderTransport::HeaderTransport(std::shared_ptr<boxpp::HttpTransport> shared, s
 }
 
 std::map<std::string, std::string>
-HeaderTransport::signedHeaders(const std::string& /*method*/, const std::string& /*url*/, const std::string& /*body*/) const noexcept
+HeaderTransport::getSignedHeaders(const std::string& /*method*/, const std::string& /*url*/, const std::string& /*body*/) const noexcept
 {
   return headers_;
 }

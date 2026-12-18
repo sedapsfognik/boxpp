@@ -78,7 +78,7 @@ Request body (`GeneratedPpTransactionParams`, all fields required, `swagger.yaml
 | `internalClientId` | string | `std::to_string(playerId)` |
 | `countryId` | string (UUID) | setting `payments.p2_pay.country_id` |
 | `buyCurrencyId` | string (UUID) | setting `payments.p2_pay.buy_currency_id` (what the merchant receives) |
-| `sellCurrencyId` | string (UUID) | `currencyToPpCurrencyIdConverter(UAH)` = `2484c217-7a56-477e-b533-1c29e5e04269` (also the fallback for any currency) |
+| `getSellCurrencyId` | string (UUID) | `currencyToPpCurrencyIdConverter(UAH)` = `2484c217-7a56-477e-b533-1c29e5e04269` (also the fallback for any currency) |
 | `amount` | number (double in the spec) | **whole UAH, rounded up**: `ceil(convertedUAHcents/100.0 + feeUAHcents/100.0)` assigned from an `int64` (`P2PayPp.cpp:118,132`) |
 | `allowAmountChange` | bool | `false` |
 | `webhookUrl` | string (URL) | setting `payments.p2_pay.deposit_webhook_url` = `$API_PUBLIC_HOST/public/p2pay/deposit_webhook` |

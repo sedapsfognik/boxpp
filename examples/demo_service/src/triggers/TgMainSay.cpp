@@ -6,9 +6,9 @@
 // takes the rest of the line: "/say hello  there" gives "hello  there". The
 // text is validated (1–4096 characters) before this body runs; "/say" alone is
 // answered with the error and the usage. The reply goes through the service's
-// accessor of the key's bot (tgbot/main/… → mainTgBot()).
+// accessor of the key's bot (tgbot/main/… → getMainTgBot()).
 
 BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, Say model)
 {
-  service.mainTgBot().sendMessage(msg.chatId, model.text());
+  service.getMainTgBot().sendMessage(msg.chatId, model.text());
 }

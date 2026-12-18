@@ -22,7 +22,7 @@ namespace boxpp
 /// call returns that error string.  The constructor itself never throws.
 ///
 /// Usage:
-///   sw::redis::Redis& redis = cacheRedis().getClient();   // or any sw::redis::Redis
+///   sw::redis::Redis& redis = getCacheRedis().getClient();   // or any sw::redis::Redis
 ///   boxpp::RedisHashReader reader(redis, "player:123");
 ///   auto [model, err] = SomeValidator::read(reader);
 class RedisHashReader : public DataReader

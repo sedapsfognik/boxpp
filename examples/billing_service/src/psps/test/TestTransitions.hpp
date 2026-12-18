@@ -19,6 +19,6 @@ namespace billing::psps::test
 bool transitionAllowed(billing_api::TransactionType next, std::optional<billing_api::TransactionType> previous) noexcept;
 
 /// Today's refusal text: "inappropriate previous transaction type state id: <number>", 0 for no row.
-std::string refusedTransitionText(std::optional<billing_api::TransactionType> previous) noexcept;
+std::string getRefusedTransitionText(std::optional<billing_api::TransactionType> previous) noexcept;
 
 } // namespace billing::psps::test

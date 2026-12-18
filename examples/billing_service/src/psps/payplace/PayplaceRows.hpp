@@ -24,17 +24,17 @@ namespace billing::psps::payplace
 // player's balance notifications (today's notifyBalanceUpdated), in the caller's transaction.
 
 /// Cents from minor units (any value is one).
-billing_api::Cents centsOf(std::int64_t cents) noexcept;
+billing_api::Cents getCentsOf(std::int64_t cents) noexcept;
 
 /// A fee or a tax: a negative amount is stored as 0. TODO(billing): today's columns take a negative fee as
 /// is (only a callback's `fee` could be one); kept as 0 here, CentsOrZero refuses less.
-billing_api::CentsOrZero zeroOrMore(std::int64_t cents) noexcept;
+billing_api::CentsOrZero getZeroOrMore(std::int64_t cents) noexcept;
 
 /// Payplace's invoice id as a row's provider transaction id; none for an empty or missing one (today '').
-std::optional<billing_api::PspTxId> invoiceIdOf(const std::optional<std::string>& id) noexcept;
+std::optional<billing_api::PspTxId> getInvoiceId(const std::optional<std::string>& id) noexcept;
 
 /// A row's commentary; none for none, longer text cut to the column's 4096 characters.
-std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::string>& text) noexcept;
+std::optional<billing_api::ManagerComment> getComment(const std::optional<std::string>& text) noexcept;
 
 /// Appends the row the fields make, with its balance effect (none when `effect` is empty).
 boxpp::ServiceResult<PaymentTransactionData>

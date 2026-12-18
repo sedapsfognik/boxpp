@@ -20,31 +20,31 @@ boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const W
   const boxpp::Uuid& uuid   = request.withdrawal_request_uuid();
   const std::string comment = request.comment() ? std::string(request.comment()->value()) : std::string();
 
-  const boxpp::ServiceResult<PaymentTransactionData> declined = storage().write<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> declined = getStorage().write<PaymentTransactionData>(
     [this, &uuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       // TODO(billing): review — changed from today: the decline checked the transition before its
       // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
       // first. Today: WithdrawalAPI.cpp:2258-2270.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
-      if (!latest.ok())
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      if (!latestRowLocked.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(latest)));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
       }
 
-      if (!*latest.value)
+      if (!*latestRowLocked.value)
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
       if (const std::optional<boxpp::ServiceError> refused =
-            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latestRowLocked.value))
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
       }
 
-      return recordDecline(tx, settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
+      return recordDecline(tx, getSettings(), **latestRowLocked.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
     });
 
   if (!declined.ok())

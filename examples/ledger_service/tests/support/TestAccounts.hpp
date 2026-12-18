@@ -1,7 +1,7 @@
 #pragma once
 
 // Accounts the tests name that no account builder makes as such. A test names any other account
-// through logic/operations/Accounts.hpp (operations::playerInPlayAccount(…)).
+// through logic/operations/Accounts.hpp (operations::getPlayerInPlayAccount(…)).
 
 #include "Account.hpp"
 #include "MoneyConfig.hpp"
@@ -23,10 +23,10 @@ Account availableAccount(std::uint64_t playerId, const MoneyConfig& moneyConfig 
 // shape the catalog refuses.
 Account anyAccount(AccountType type, std::uint64_t ownerId, const MoneyConfig& moneyConfig = kEur, const std::string& ref = {}) noexcept;
 
-// Every clearing account of aggregator `aggregatorId`, one per shard (chart::shardCount): its balance is their sum.
+// Every clearing account of aggregator `aggregatorId`, one per shard (chart::getShardCount): its balance is their sum.
 std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId, const MoneyConfig& moneyConfig = kEur) noexcept;
 
-// Every clearing account of payment provider `provider`, one per shard (chart::shardCount): its balance is their sum.
+// Every clearing account of payment provider `provider`, one per shard (chart::getShardCount): its balance is their sum.
 std::vector<Account> pspClearingAccounts(PspId provider, const MoneyConfig& moneyConfig = kEur) noexcept;
 
 } // namespace ledger::test

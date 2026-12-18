@@ -27,14 +27,14 @@ std::string refusalWords(const PostingOutcome& outcome) noexcept
   return outcome.error() ? outcome.error()->value() : std::string();
 }
 
-std::optional<AccountStatus> statusOf(const std::optional<AccountData>& account) noexcept
+std::optional<AccountStatus> getStatusOf(const std::optional<AccountData>& account) noexcept
 {
   return account ? std::optional<AccountStatus>(account->status_id()) : std::nullopt;
 }
 
 std::string firstError(const Catalog& catalog) noexcept
 {
-  const std::string* const error = boxpp::firstOf(catalog.errors());
+  const std::string* const error = boxpp::firstOf(catalog.getErrors());
   return error ? *error : std::string();
 }
 

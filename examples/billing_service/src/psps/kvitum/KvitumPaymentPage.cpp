@@ -25,8 +25,8 @@ billing_api::LanguageCode ukrainian() noexcept
 
 } // namespace
 
-billing_api::LanguageCode pageLanguage(const std::vector<billing_api::LanguageCode>& pageLanguages,
-                                       const std::optional<billing_api::LanguageCode>& appLanguage) noexcept
+billing_api::LanguageCode getPageLanguage(const std::vector<billing_api::LanguageCode>& pageLanguages,
+                                          const std::optional<billing_api::LanguageCode>& appLanguage) noexcept
 {
   if (!appLanguage || appLanguage->value() == "ua")
   {
@@ -37,7 +37,7 @@ billing_api::LanguageCode pageLanguage(const std::vector<billing_api::LanguageCo
   return listed ? *appLanguage : ukrainian();
 }
 
-std::string pageUrl(const billing_api::Url& baseUrl, const KvitumPaymentPageQuery& query) noexcept
+std::string getPageUrl(const billing_api::Url& baseUrl, const KvitumPaymentPageQuery& query) noexcept
 {
   return baseUrl.value() + "/" + query.lang().value() + "/pay?amount=" + std::to_string(query.amount()) +
          "&currency=" + std::to_string(billing_api::toInt(query.currency())) + "&shop_id=" + std::to_string(query.shop_id()) + "&sign=" + query.sign() +
