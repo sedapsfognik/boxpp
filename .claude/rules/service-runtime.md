@@ -185,10 +185,10 @@ a status in a service: it is `errorStatus`'s.
 docs/proposals/ERROR_MACROS.md). A call that may fail is one line, its status written where it is decided:
 `const auto rows = OR_503(getStorage().getAllPlayerRows(player));`,
 `const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), [code,] "transaction not found …");`,
-`const auto answer = TRY(integration->approve(…));`, `RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));`,
+`const auto answer = OR_RETURN(integration->approve(…));`, `RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));`,
 `RETURN_400_IF(cond, [code,] "…");`. A call that didn't get through (a storage call that failed) always
 answers 503; the number is what the line answers when the call gave no value (an empty optional); `OR_503`
-keeps the value as it is (an optional stays optional). `TRY` / `RETURN_IF_FAILED` pass our own
+keeps the value as it is (an optional stays optional). `OR_RETURN` / `RETURN_IF_FAILED` pass our own
 function's failure on with the status it chose. They return a `boxpp::Failure` (`Failure.hpp`), which
 becomes the enclosing `ServiceResult<T>` or `std::optional<ServiceError>`; inside a transaction's work
 that return rolls it back. The value macros are GCC/Clang statement expressions (`({ … })`), so boxpp

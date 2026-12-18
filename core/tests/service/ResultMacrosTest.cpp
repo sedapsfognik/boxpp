@@ -1,4 +1,4 @@
-// boxpp/service/ResultMacros.hpp — one line per call that may fail: OR_503, OR_<status>, TRY,
+// boxpp/service/ResultMacros.hpp — one line per call that may fail: OR_503, OR_<status>, OR_RETURN,
 // RETURN_IF_FAILED, RETURN_503_IF_FAILED and RETURN_<status>_IF, over storage results, our own
 // operations' results and a step's refusal.
 
@@ -82,7 +82,7 @@ boxpp::ServiceResult<std::int64_t> findRowWithCode(const bool found) noexcept
 
 boxpp::ServiceResult<std::int64_t> passOwn(const bool succeeds) noexcept
 {
-  const auto own = TRY(getOwn(succeeds));
+  const auto own = OR_RETURN(getOwn(succeeds));
   return boxpp::ServiceResult<std::int64_t>::of(own + 1);
 }
 
@@ -163,7 +163,7 @@ TEST(ResultMacrosTest, OrStatusCarriesAServicesErrorCode)
   EXPECT_EQ(*findRowWithCode(true).value, 7);
 }
 
-TEST(ResultMacrosTest, TryPassesOurOwnFailureOnAsItChoseIt)
+TEST(ResultMacrosTest, OrReturnPassesOurOwnFailureOnAsItChoseIt)
 {
   EXPECT_EQ(*passOwn(true).value, 6);
   EXPECT_EQ(passOwn(false).error->type(), boxpp::ServiceErrorType::Conflict);

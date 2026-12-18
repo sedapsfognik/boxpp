@@ -5,7 +5,7 @@
 //
 //   const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
 //   const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());
-//   const auto answer          = TRY(integration->approveDepositByPrm(tx, uuid, comment));
+//   const auto answer          = OR_RETURN(integration->approveDepositByPrm(tx, uuid, comment));
 //   RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));
 //   RETURN_400_IF(!profile.kyc(), billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing KYC personal data");
 //
@@ -13,7 +13,7 @@
 // - The number is what the line answers when the call got through but gave no value: an empty
 //   optional. OR_503 is the one that keeps the value as it is (an optional stays optional): only the
 //   call may fail.
-// - TRY and RETURN_IF_FAILED pass our own function's failure on with the status it chose.
+// - OR_RETURN and RETURN_IF_FAILED pass our own function's failure on with the status it chose.
 // - A message (and a service's error code before it) is evaluated only when the line fails.
 //
 // The value macros are GCC/Clang statement expressions, `({ … })`: the block's last expression is its
@@ -61,7 +61,7 @@
 #define OR_502(expr, ...) BOXPP_OR_STATUS_(502, expr, __VA_ARGS__)
 
 /// Our own function's result: its failure passes on as it chose it; its value as it is.
-#define TRY(expr)                                                                                                                                              \
+#define OR_RETURN(expr)                                                                                                                                        \
   ({                                                                                                                                                           \
     auto boxppResult = (expr);                                                                                                                                 \
     if (!boxpp::detail::gotThrough(boxppResult))                                                                                                               \

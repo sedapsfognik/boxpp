@@ -1683,7 +1683,7 @@ boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noe
 | --- | --- |
 | `const auto x = OR_503(call[, "what it reads"]);` | a storage call that must get through (503 otherwise); its value as it is, an optional stays optional |
 | `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | the call must get through (503) and give a value: an empty optional answers that status |
-| `const auto x = TRY(call);` / `RETURN_IF_FAILED(call);` | our own operation or step: its failure passes on with the status it chose |
+| `const auto x = OR_RETURN(call);` / `RETURN_IF_FAILED(call);` | our own operation or step: its failure passes on with the status it chose |
 | `RETURN_503_IF_FAILED(write);` | a storage call with no value |
 | `RETURN_400_IF(cond, [code,] "message");` (and 404, 409, 500, 502, 503) | a refusal |
 
