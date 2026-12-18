@@ -91,9 +91,9 @@ initialisation and follows the variable-naming rule (`cpp-code.md`, "Names": a v
 of the getter it is initialised from):
 
 ```cpp
-const auto latestRowLocked = FIND_OR_404(tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());
+const auto latestRowLocked = FIND_OR_404(tx.getLatestRowLocked(transactionUuid), "transaction not found by uuid: " + transactionUuid.value());
 const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
-const auto answer          = TRY(pspIntegration->approveDepositByPrm(tx, uuid, comment));   // the callee's status
+const auto answer          = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));   // the callee's status
 RETURN_400_IF(!prmApproves(latestRowLocked.pspId()), "payment provider does not support deposit approval");
 ```
 
@@ -119,7 +119,7 @@ This is a well-known pattern:
 | Macro (expression form) | Gives | Failure |
 | --- | --- | --- |
 | `OR_<status>(expr)` | the value | that status, the callee's message |
-| `OR_<status>(expr, [code,] message)` | the pointer or the optional's value | that status, this message |
+| `OR_<status>(expr, [code,] message)` | the value, the checked pointer or the optional's value | that status; `message: <the callee's message>`, or the message alone for a pointer or an optional |
 | `FIND_OR_404` / `FIND_OR_500(expr, [code,] message)` | the found value | read failed → 503, missing → 404 / 500 |
 | `TRY(expr)` | the value | the callee's status and message (our own functions) |
 
@@ -135,23 +135,59 @@ What it costs, to decide with it:
 
 ## Each shape
 
-| Shape | Write |
-| --- | --- |
-| a storage read of one value, or an array (an empty array is a normal answer) | `ASSIGN_OR_503(allPlayerRows, getStorage().getAllPlayerRows(player));` |
-| a storage read that may find nothing (`Result<std::optional<T>>`, 119 in billing) | `FIND_OR_404(latestRowLocked, tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());` |
-| the same, where the row must exist | `FIND_OR_500(latestRow, tx.getLatestRow(uuid), "deposit " + uuid.value() + " has no row after its approval");` |
-| an empty array that is a refusal (a business rule, not a storage outcome) | `RETURN_400_IF(deposits.empty(), "player has no approved deposits");` |
-| a write | `ASSIGN_OR_503(stored, payments::record(tx, getSettings(), row));` / `RETURN_503_IF_FAILED(tx.markDelivered(id));` |
-| our own function | `ASSIGN_OR_RETURN(answer, pspIntegration->approveDepositByPrm(tx, uuid, comment));` |
-| a transaction | inside the lambda, any macro's `return` rolls back. Outside: `ASSIGN_OR_RETURN(answer, getStorage().write<PspAnswer>(…));` |
-| our own service (ledger, account_service): down | `ASSIGN_OR_503(playerBalances, ledger.getPlayerBalances({.playerId = player}));` |
-| our own service: "no such thing" | `FIND_OR_404(billingProfile, accounts.getBillingProfile({.playerId = player}), "player not found");` |
-| a provider | `ASSIGN_OR_502(invoice, payin.createPaymentInvoice(fields));` |
-| a provider failure that is business logic (write a failure row, then answer: Payplace `creationFailed`, P2Pay `thrown`, InsideEx refunds) | a plain `if`. Macros cover a bare return, not "do something, then return". |
-| a model from input | `ASSIGN_OR_400(search, TransactionSearchValidator::create(fields));` (the message is the validator's refusal) |
-| a model from our own valid parts | `billing::expectValid(…)` stays (`boxpp::fatal` on refusal: a bug) |
-| a pointer (`getIntegration(psp)`) | `ASSIGN_OR_400(integration, getIntegration(psp), "can't handle payment provider: " + toStringStd(psp));`. The name is the checked, non-null pointer, used with `->`. |
-| commit, then fail (5 in billing's webhooks) | a named return, `return committedThenFail(internal(code, text));`. It's rare and deliberate, so it gets no macro. |
+Every row is a real call site on `develop`, as it reads after the change (expression form), with
+today's code beside it. Paths are under `examples/billing_service/src/`.
+
+**Storage**
+
+| Shape | Today | With the macros |
+| --- | --- | --- |
+| A read of a value or an array; an empty array is a normal answer (`service/Transactions.cpp:38`) | `getAllPlayerRows(player)`, then `if (!allPlayerRows.ok())` → `ofError(as400Or503(asServiceError(errorOf(…))))` | `const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(player));` |
+| A read that may find nothing, `Result<std::optional<T>>` (`service/RequestWithdrawal.cpp:190`) | `getPaymentMethod(id)`, `if (!paymentMethod.ok())`, then `if (!*paymentMethod.value …)` → 400 | `const auto paymentMethod = FIND_OR_404(storage.getPaymentMethod(paymentMethodId), code, "payment method not found for this player");` |
+| The same, where the row must exist: we just wrote it (`service/ApproveDepositByPrm.cpp:59`) | `tx.getLatestRow(uuid)`, two `if`s, `internal("… has no row after its approval")` | `const auto latestRow = FIND_OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");` |
+| A write with no value (`service/RequestDeposit.cpp:322`) | `if (const StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())` → `ofError(asServiceError(errorOf(locked)))` | `RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));` |
+| A transaction: `getStorage().write<T>(lambda)` (`service/ApproveDepositByPrm.cpp:32`) | the lambda returns `ofError(…)` to roll back | inside the lambda, every macro's `return` rolls back; outside, `RETURN_IF_FAILED(getStorage().write<PspAnswer>(…));` |
+
+**Our own functions** (their errors already carry a status)
+
+| Shape | Today | With the macros |
+| --- | --- | --- |
+| A function that records a row (`psps/payplay/PayplayWebhooks.cpp:303`) | `const ServiceResult<PaymentTransactionData> recorded = payments::record(…)`, `if (!recorded.ok()) return rolledBack(*recorded.error);` | `const auto recorded = TRY(payments::record(tx, billing.getSettings(), callbackRow));` |
+| An operation step (`service/ApproveDepositByPrm.cpp:53`) | `if (!answer.ok()) return answer;` | `const auto answer = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));` |
+| A step that answers only a refusal, `std::optional<ServiceError>` (`service/ApproveDepositByPrm.cpp:41`) | `if (const std::optional<ServiceError> refused = getPrmApprovalRefusal(…)) return ofError(*refused);` | `RETURN_IF_FAILED(getPrmApprovalRefusal(transactionUuid, latestRowLocked));` |
+| A pointer that may be null (`service/ApproveDepositByPrm.cpp:47`) | `if (!integration) return ofError(badRequest("can't handle payment provider: …"));` | `const auto integration = OR_400(getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));` (the checked pointer, used with `->`) |
+
+**Refusals** (a condition, not a call)
+
+| Shape | Today | With the macros |
+| --- | --- | --- |
+| A rule the request breaks, with today's error code (`service/RequestWithdrawal.cpp:203`) | `if (found.pspId() != request.pspId()) return ofError(badRequest(code, "…"));` | `RETURN_400_IF(paymentMethod.pspId() != request.pspId(), code, "payment method's provider does not match \"psp_id\"");` |
+| Missing data the operation needs (`service/FinalizeApproval.cpp:28`) | `if (!profile.kyc()) return ofError(badRequest(WithdrawalInsufficientData, "missing KYC personal data …"));` | `RETURN_400_IF(!profile.kyc(), billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing KYC personal data for playerId: " + std::to_string(profile.playerId().value()));` |
+| An empty result that is a business outcome, not an error (`service/WithdrawalLimits.cpp:167`) | `if (rows.value->empty()) return getVerdictOf(FailedDueToNoDeposits, …);` | stays a plain `if`: it answers a verdict, not a failure |
+
+**Other services and providers**
+
+| Shape | Today | With the macros |
+| --- | --- | --- |
+| Our own service, down (`billing/ledger/LedgerPort.cpp:17`) | `if (!playerBalances.ok() …) return ofError(unavailable("the ledger's balances: " + error));` | `const auto playerBalances = OR_503(reads_.getPlayerBalances({.playerId = player}), "the ledger's balances");` |
+| Our own service, "no such thing" (`billing/players/PlayerDirectory.cpp:17`) | `if (billingProfile.statusCode == 404) → notFound(…)`, then `if (!billingProfile.ok() …) → unavailable("account_service: …")` | `const auto billingProfile = FIND_OR_404(client_.getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");` (call failed → 503, the client's 404 → 404) |
+| A provider that answered wrong (`psps/payplace/PayplaceGateway.cpp:605`) | `if (!answered.ok() …) return ofError(badGateway("failed to create Payplace withdrawal transaction: " + error));` | `const auto createdPayout = OR_502(payout_->createPayoutInvoice({…}), "failed to create Payplace withdrawal transaction");` |
+| A provider failure that is business logic (`psps/payplace/PayplaceGateway.cpp:360`: write a failure row, then answer) | `if (!answered.ok() …) return creationFailed(text, text);` | stays a plain `if`: the macros cover a bare return, not "do something, then return" |
+
+**Models**
+
+| Shape | Today | With the macros |
+| --- | --- | --- |
+| A model built from values its validator may refuse (`service/FinalizeApproval.cpp:40`) | `if (!made.model) return ofError(internal("the payout request breaks its model: " + error));` | `const auto withdrawalRequest = OR_500(WithdrawalRequestValidator::create(fields), "the payout request breaks its model");` |
+| A model built only from valid parts (`service/BillingService.cpp`, `getPspRef`) | `billing::expectValid(PspRefValidator::create({.id = id}), "PspRef")` | unchanged: a refusal is a bug, `boxpp::fatal` |
+
+**Commit, then fail** (`psps/payplay/PayplayWebhooks.cpp:310`, 5 in billing's webhooks): `return committed(internal(DepositCurrencyConversionFailed, errorJson));`
+stays a named return. It is rare and deliberate. Every `rolledBack(*x.error)` around it (26) becomes a
+macro, because a macro's return rolls back.
+
+With a message, `OR_<status>(expr, message)` answers `message: <the callee's own message>`
+("the ledger's balances: HTTP 503 …"). For a pointer or an optional, which carry no message, the
+message is all there is.
 
 ## Before and after
 
