@@ -54,6 +54,8 @@ can't tell from the call site what the client gets.
 8. **`OR_<status>` is `TRY` and then a value.** The number is only ever what the line answers when the
    call got through and gave nothing. There is no `OR_503`: it read as "503 when empty" while it never
    checked for a value. `OR_RETURN`, `RETURN_IF_FAILED` and `RETURN_503_IF_FAILED` are `TRY` too.
+   A storage read answers an optional or an array, so "no value" is an empty optional **or an empty
+   array**: `const auto hintsOf = OR_500(tx.getHintsOf(psp), "…")`. `TRY` keeps an empty array as it is.
 9. **Pistache's `TRY` gives way.** `<pistache/common.h>` defines a `TRY` for its socket calls, and a
    service's files read it first, through the runtime's precompiled headers. `ResultMacros.hpp`
    undefines it, the `#undef min` after `<windows.h>` pattern: Pistache uses it only in its own headers,
