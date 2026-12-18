@@ -2269,7 +2269,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : model.{camel_case(fld)}()) {{\n")
             lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::DataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
             lines.append(f"            if (elementError.has_value()) {{\n")
             lines.append(f"                return {{ *elementError }};\n")
@@ -2280,9 +2280,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
-            lines.append(f"    if (model.{fld}().has_value()) {{\n")
+            lines.append(f"    if (model.{camel_case(fld)}().has_value()) {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : *model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : *model.{camel_case(fld)}()) {{\n")
             lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::DataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
             lines.append(f"            if (elementError.has_value()) {{\n")
             lines.append(f"                return {{ *elementError }};\n")
@@ -2311,7 +2311,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : model.{camel_case(fld)}()) {{\n")
             lines.append(f"            items.add({elem_expr});\n")
             lines.append(f"        }}\n")
             lines.append(f"        if (const std::optional<std::string> fieldError = writer.setRawJsonField(\"{fld}\", items.str())) {{\n")
@@ -2319,9 +2319,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
-            lines.append(f"    if (model.{fld}().has_value()) {{\n")
+            lines.append(f"    if (model.{camel_case(fld)}().has_value()) {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : *model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : *model.{camel_case(fld)}()) {{\n")
             lines.append(f"            items.add({elem_expr});\n")
             lines.append(f"        }}\n")
             lines.append(f"        if (const std::optional<std::string> fieldError = writer.setRawJsonField(\"{fld}\", items.str())) {{\n")
@@ -2341,10 +2341,10 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if not _holds_optional(f):
             lines.append(f"    {{\n")
-            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(model.{fld}(), nestedWriter); }});\n")
+            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(model.{camel_case(fld)}(), nestedWriter); }});\n")
         else:
-            lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
+            lines.append(f"    if (model.{camel_case(fld)}().has_value()) {{\n")
+            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{camel_case(fld)}(), nestedWriter); }});\n")
         lines.append(f"        if (nestedResult.error.has_value()) {{\n")
         lines.append(f"            return {{ *nestedResult.error }};\n")
         lines.append(f"        }}\n")
