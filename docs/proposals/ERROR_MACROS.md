@@ -63,10 +63,86 @@ can't tell from the call site what the client gets.
    silently taking either.
 10. **A call to another service that didn't get through answers 502.** No answer, a status other than
     its 2xx, or a body that didn't read: `TRY(client.getX(…))` answers 502 with the client's text. 503
-    then always says *our storage* failed, and 502 *a service we depend on*. `OR_<status>` reads the
-    other service's 404 (and an empty list) as "no value".
+    then always says *our storage* failed, and 502 *a service we depend on*. (Refined by 13: another
+    service's 4xx answers 500. Its 404 is no longer "no value": 14.)
 11. **RabbitMQ retries a 502 as well as a 503.** A consumer whose dependency failed requeues the message
     (`RmqResult::ofError`) instead of dropping it.
+
+## Decided (the owner, 2026-12-18): the contract between our services
+
+boxpp is the base for 30+ services built from scratch, so the contract between them is ours to
+choose. Third-party APIs (the payment providers, the exchange-rate API) are left for later (17).
+
+12. **One status per cause, the same in every boxpp service:**
+
+    | What happened | Status |
+    | --- | --- |
+    | The request fails validation and never reaches the trigger | 400 |
+    | The record the request names isn't there | 404 |
+    | A valid request the current state refuses | 409 |
+    | Our storage failed | 503 |
+    | A service we depend on failed | 502 |
+    | What we didn't expect: an exception, a broken invariant, another service refusing what we sent (13) | 500 |
+
+13. **How a boxpp service reads another one's answer**, through its generated client and `TRY` /
+    `OR_<status>`:
+
+    | Its answer | For the caller |
+    | --- | --- |
+    | 2xx with a value | the value |
+    | 2xx with an empty value (`null`, `[]`) | no value: `TRY` passes it on, `OR_<status>` answers its status, exactly as on a storage read |
+    | any 4xx, 404 included | **500**: we sent something it refuses, or asked for something that had to exist. Our bug, a wrong key, or two versions out of step. Asking again gets the same answer, so RabbitMQ nacks it for good |
+    | 5xx, no answer, a body that doesn't read | **502**: it failed. Asking again may work, so RabbitMQ requeues it (11) |
+
+    The caller doesn't care which 4xx it was: one bucket. Splitting by "would asking again help"
+    keeps a consumer from requeueing a refused message forever (boxpp has no dead-letter queue).
+    This is Google's rule (API design guide, "Errors", on propagating them): a dependency's error
+    is re-attributed, not passed through, and a server that gets `INVALID_ARGUMENT` from a backend
+    answers `INTERNAL` itself. 502 for the rest is the gateways' convention (Envoy, nginx, AWS ALB:
+    the upstream failed).
+
+14. **Between services, 404 is never "no value".** HTTP has no status that tells "no such record"
+    from "no such route" (RFC 9110: nothing at this URL), and our router, the load balancer and the
+    ingress all answer 404 for a path they don't know: a version that lacks the endpoint, a wrong
+    base URL. Read as "missing", that fails silently. So a read that may legitimately find nothing
+    answers **200 with an empty value**, and the caller decides with the macros whether that's an
+    error, as it does for storage. This is the repository pattern: Spring Data's `findById` returns
+    `Optional<T>` and the caller writes `.orElseThrow()`; `OR_404` is our `orElseThrow`. Our
+    services still answer 404 to a browser or the frontend (`OR_404` in an operation). This
+    replaces the 404 half of 10.
+
+15. **A single record that may be missing is `json::optional<Model>`**, a spec dialect addition (below;
+    its details need the owner's yes). A list needs nothing new: `json::array<Model>` answers `[]`.
+
+16. **The macros take the clients of our own services only.** Their result is its own type, so a
+    call to a third party doesn't compile with `TRY` until its rules are decided (17). Its name and
+    how the generator tells the two apart are open (open point 10).
+
+17. **Third-party APIs come later.** Until then a call to one keeps its explicit `if`.
+
+## A record that may be missing: `json::optional<Model>` (proposed)
+
+```yaml
+http/private/get/player/profile:
+  query: PlayerRef
+  responses:
+    200: json::optional<PlayerProfile>   # null: no such player
+```
+
+- **On the wire** the body is the model's JSON or `null`, with status 200. The endpoint keeps exactly
+  one 2xx, so no 204 beside the 200.
+- **The handler** answers `Result::ok(profile)` or `Result::ok(std::nullopt)`, or
+  `Result::of(result)` for a `ServiceResult<std::optional<PlayerProfile>>`. An operation that reads
+  the storage's optional passes it on as it is.
+- **The generated C++ client** returns an optional value, which the macros read like a storage read:
+
+  ```cpp
+  const auto profile = TRY(accountService_.getProfile(player));  // std::optional<PlayerProfile>
+  const auto profile = OR_404(accountService_.getProfile(player), "no player " + …);  // PlayerProfile
+  ```
+
+- **The TypeScript client** types it `PlayerProfile | null`.
+- Only a 2xx may be `json::optional<…>`.
 
 ## How other languages do it
 
@@ -401,6 +477,10 @@ binaries no longer depend on where they were built.
   Today `as400Or503` answers a provider failure as 400.
 - **No behaviour change for storage failures.** They already reach clients as 503, through
   `as400Or503` / `as503`.
+- **Reads other services call that answer 404 for "not found" move to `json::optional<…>`** (or an
+  empty list). Their callers' `OR_404` lines stay as they are.
+- **#64 reworks its client overloads** to 13 and 14, on our services' client type only (16); its one
+  billing conversion, the Payplace payout, is a third-party call and goes back to its `if`.
 
 ## Open points
 
@@ -417,8 +497,8 @@ binaries no longer depend on where they were built.
 4. **Client errors that name their call**: the generated client writes "ledger playerBalances: HTTP 500
    …" itself, so no call site writes a prefix like `"the ledger's balances: " + …`. This is a
    generator change.
-5. **`OR_404` reads a client's 404 as "no value"**. A 404 from a wrong route would then read as
-   "missing" too. Acceptable?
+5. ~~**`OR_404` reads a client's 404 as "no value"**~~. Decided (14): between services a 404 is a
+   failure, and "no value" is 200 with an empty value.
 6. **`Failure`'s implicit conversion** to any `ServiceResult<T>`. The "strong types have no
    conversions" rule is about value types, and `Failure` is a return marker, not a value type. But it
    is the one implicit conversion this adds, so it needs the owner's yes.
@@ -429,3 +509,9 @@ binaries no longer depend on where they were built.
    signature, long with templates).
 9. **Migration order**: boxpp's types, the macros and their tests first; then billing file by file
    (with the spec changes above); then the ledger.
+10. **Our services' client result**: its name (`ServiceClientResult<T>`?) and how the generator tells a
+    boxpp service's spec from a third party's (where the spec lives, `spec/clients/…` or the service's
+    own, or a key).
+11. **Versions out of step during a deploy**: a 4xx nacks the message for good, and boxpp has no
+    dead-letter queue, so a message caught between two versions is lost (logged). The usual answer
+    is deploy order (the service called first); a dead-letter queue is the other.
