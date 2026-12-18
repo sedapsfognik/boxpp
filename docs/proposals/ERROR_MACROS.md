@@ -137,20 +137,20 @@ What it costs, to decide with it:
 
 | Shape | Write |
 | --- | --- |
-| a storage read of one value, or an array (an empty array is a normal answer) | `ASSIGN_OR_503(rows, storage().allPlayerRows(player));` |
-| a storage read that may find nothing (`Result<std::optional<T>>`, 119 in billing) | `FIND_OR_404(row, tx.latestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());` |
-| the same, where the row must exist | `FIND_OR_500(credited, tx.latestRow(uuid), "deposit " + uuid.value() + " has no row after its approval");` |
+| a storage read of one value, or an array (an empty array is a normal answer) | `ASSIGN_OR_503(allPlayerRows, getStorage().getAllPlayerRows(player));` |
+| a storage read that may find nothing (`Result<std::optional<T>>`, 119 in billing) | `FIND_OR_404(latestRowLocked, tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());` |
+| the same, where the row must exist | `FIND_OR_500(latestRow, tx.getLatestRow(uuid), "deposit " + uuid.value() + " has no row after its approval");` |
 | an empty array that is a refusal (a business rule, not a storage outcome) | `RETURN_400_IF(deposits.empty(), "player has no approved deposits");` |
-| a write | `ASSIGN_OR_503(stored, payments::record(tx, settings(), row));` / `RETURN_503_IF_FAILED(tx.markDelivered(id));` |
+| a write | `ASSIGN_OR_503(stored, payments::record(tx, getSettings(), row));` / `RETURN_503_IF_FAILED(tx.markDelivered(id));` |
 | our own function | `ASSIGN_OR_RETURN(answer, pspIntegration->approveDepositByPrm(tx, uuid, comment));` |
-| a transaction | inside the lambda, any macro's `return` rolls back. Outside: `ASSIGN_OR_RETURN(answer, storage().write<PspAnswer>(…));` |
-| our own service (ledger, account_service): down | `ASSIGN_OR_503(balances, ledger.playerBalances({.player_id = player}));` |
-| our own service: "no such thing" | `FIND_OR_404(profile, accounts.getBillingProfile({.player_id = player}), "player not found");` |
+| a transaction | inside the lambda, any macro's `return` rolls back. Outside: `ASSIGN_OR_RETURN(answer, getStorage().write<PspAnswer>(…));` |
+| our own service (ledger, account_service): down | `ASSIGN_OR_503(playerBalances, ledger.getPlayerBalances({.playerId = player}));` |
+| our own service: "no such thing" | `FIND_OR_404(billingProfile, accounts.getBillingProfile({.playerId = player}), "player not found");` |
 | a provider | `ASSIGN_OR_502(invoice, payin.createPaymentInvoice(fields));` |
 | a provider failure that is business logic (write a failure row, then answer: Payplace `creationFailed`, P2Pay `thrown`, InsideEx refunds) | a plain `if`. Macros cover a bare return, not "do something, then return". |
 | a model from input | `ASSIGN_OR_400(search, TransactionSearchValidator::create(fields));` (the message is the validator's refusal) |
 | a model from our own valid parts | `billing::expectValid(…)` stays (`boxpp::fatal` on refusal: a bug) |
-| a pointer (`integration(psp)`) | `ASSIGN_OR_400(pspIntegration, integration(psp), "can't handle payment provider: " + toStringStd(psp));`. The name is the checked, non-null pointer, used with `->`. |
+| a pointer (`getIntegration(psp)`) | `ASSIGN_OR_400(integration, getIntegration(psp), "can't handle payment provider: " + toStringStd(psp));`. The name is the checked, non-null pointer, used with `->`. |
 | commit, then fail (5 in billing's webhooks) | a named return, `return committedThenFail(internal(code, text));`. It's rare and deliberate, so it gets no macro. |
 
 ## Before and after
