@@ -1,3 +1,4 @@
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
@@ -16,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
@@ -175,14 +177,13 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "missed field \"withdrawal_method_id\""));
   }
 
-  const billing_api::PlayerPaymentMethodId& withdrawalMethodId                     = *request.withdrawalMethodId();
-  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = storage.getPaymentMethod(withdrawalMethodId);
-  if (!paymentMethod.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalMethod>::ofError(boxpp::asServiceError(boxpp::errorOf(paymentMethod)));
-  }
+  const billing_api::PlayerPaymentMethodId& withdrawalMethodId = *request.withdrawalMethodId();
 
-  if (!*paymentMethod.value || (*paymentMethod.value)->playerId() != player)
+  const auto paymentMethod = OR_400(storage.getPaymentMethod(withdrawalMethodId),
+                                    billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError,
+                                    "requested payment method and offered by the system differ");
+
+  if (paymentMethod.playerId() != player)
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "requested payment method and offered by the system differ"));
@@ -203,9 +204,9 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
 
   const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
     .depositId             = std::nullopt,
-    .playerPaymentMethodId = (*paymentMethod.value)->id(),
-    .pspId                 = (*paymentMethod.value)->pspId(),
-    .account               = (*paymentMethod.value)->data().value(),
+    .playerPaymentMethodId = paymentMethod.id(),
+    .pspId                 = paymentMethod.pspId(),
+    .account               = paymentMethod.data().value(),
     .funds                 = funds,
   });
 

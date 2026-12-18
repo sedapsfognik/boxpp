@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 
 // The player cancels their withdrawal (today's cancelWithdrawalByPlayer, WithdrawalAPI.cpp:2442-2500). TODO(billing):
@@ -24,13 +25,9 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
   const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
     [this, &player, &withdrawalRequestUuid](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = tx.getHistory(withdrawalRequestUuid);
-      if (!history.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(history)));
-      }
+      const auto history = TRY(tx.getHistory(withdrawalRequestUuid));
 
-      const boxpp::ServiceResult<PaymentTransactionData> playerCancellableRow = getPlayerCancellableRow(player, *history.value);
+      const boxpp::ServiceResult<PaymentTransactionData> playerCancellableRow = getPlayerCancellableRow(player, history);
       if (!playerCancellableRow.ok())
       {
         return playerCancellableRow;

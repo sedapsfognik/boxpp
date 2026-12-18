@@ -30,8 +30,8 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -55,15 +55,11 @@ std::optional<boxpp::ServiceError> expireLink(BillingService& billing, const Pay
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(link.uuid());
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(link.uuid()));
 
       // TODO(billing): review — changed from today: the payment is locked and its latest row read again, so a
       // row written since the round started wins (today no lock: two instances could act twice, bug #17).
-      if (!*latestRowLocked.value || (*latestRowLocked.value)->id() != link.id())
+      if (!latestRowLocked || latestRowLocked->id() != link.id())
       {
         return std::nullopt;
       }
@@ -101,21 +97,16 @@ getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool a
 
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
-  const boxpp::StorageResult<PlayerPaymentMethodData> saved =
-    tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
-                                             .playerId       = previous.playerId(),
-                                             .pspId          = billing_api::PspId::GumBallPay,
-                                             .data           = payments::getPayload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
-                                             .paymentAccount = std::nullopt,
-                                           }),
-                                           "NewPlayerPaymentMethodData"));
+  const auto saved =
+    TRY(tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
+                                                 .playerId       = previous.playerId(),
+                                                 .pspId          = billing_api::PspId::GumBallPay,
+                                                 .data           = payments::getPayload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
+                                                 .paymentAccount = std::nullopt,
+                                               }),
+                                               "NewPlayerPaymentMethodData")));
 
-  if (!saved.ok())
-  {
-    return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::ofError(boxpp::errorOf(saved));
-  }
-
-  return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.value->id());
+  return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.id());
 }
 
 // What the player's apps are told (GumBallPayPp.cpp:709-720, 750-760): an approval with the credited amount
@@ -183,19 +174,10 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
                                                 const boxpp::ServiceResult<std::int64_t>& converted,
                                                 const std::string& response) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
-  }
+  // Today InternalErrorException{2, …}: the round stops.
+  const auto latestRowLocked = OR_500(tx.getLatestRowLocked(transactionUuid), "failed to find transaction id: " + transactionUuid.value());
 
-  if (!*latestRowLocked.value)
-  {
-    // Today InternalErrorException{2, …}: the round stops.
-    return internal("failed to find transaction id: " + transactionUuid.value());
-  }
-
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): review — changed from today: the payment is locked and must still be at its link, so a row
   // written since the round started wins (today no lock, bug #17).
   if (previous.typeId() != billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
@@ -346,20 +328,14 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   // no limit (bug #16: deposit_refresh_thread.transactions_count is never read); kept. Today's query took the
   // uuids whose highest type id is 3, so after the poller's own conversion-failure row (8) a deposit is never
   // polled again (bug #11); the latest row's type does the same.
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> pending =
-    billing.getStorage().getLatestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider});
-
-  if (!pending.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(pending));
-  }
+  const auto pending = TRY(billing.getStorage().getLatestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider}));
 
   const std::chrono::system_clock::time_point expiredBefore =
     std::chrono::system_clock::now() - std::chrono::milliseconds(gumballpay->timeAllowedToUseDepositLinkMs());
 
   // The links still in their window, asked about after every expired one is written (as today).
   std::vector<PaymentTransactionData> polled;
-  for (const PaymentTransactionData& link : *pending.value)
+  for (const PaymentTransactionData& link : pending)
   {
     if (link.pspId() != billing_api::PspId::GumBallPay)
     {

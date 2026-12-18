@@ -1,4 +1,5 @@
 #include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
@@ -15,8 +16,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // The Risk Manager's review (today's riskManagerReview, WithdrawalAPI.cpp:833-1058): APPROVED pays out (as PRM's
 // approval), REJECTED declines, CANCELLED cancels, each with the review's envelope as the row's response. A refusal
@@ -93,19 +94,10 @@ ReviewComment BillingService::noReviewComment() noexcept
 
 boxpp::ServiceResult<PaymentTransactionData> BillingService::getLockedLatestRow(billing::BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(uuid), billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found");
 
-  if (!*latestRowLocked.value)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-  }
-
-  return boxpp::ServiceResult<PaymentTransactionData>::of(**latestRowLocked.value);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(latestRowLocked);
 }
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::BillingStorage& storage,
@@ -189,26 +181,12 @@ boxpp::ServiceResult<PspAnswer> BillingService::cancelReviewed(const billing::Bi
         return lockedLatestRow;
       }
 
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      const auto original = OR_400(tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer),
+                                   billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                   "transaction not found");
 
-      if (!original.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
-      }
-
-      if (!*original.value)
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
-
-      return cancelWithdrawal(tx,
-                              settings,
-                              (*original.value)->id(),
-                              billing_api::TransactionType::WithdrawalCancelledByPrm,
-                              billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
-                              envelope);
+      return cancelWithdrawal(
+        tx, settings, original.id(), billing_api::TransactionType::WithdrawalCancelledByPrm, billing_api::UpdateBalanceReason::WithdrawalCancelByPrm, envelope);
     });
 
   if (!cancelled.ok())

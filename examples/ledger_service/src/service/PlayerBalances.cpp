@@ -7,8 +7,8 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // A read, as the API's models: the engine's reads return the stored `…Data` models, and an
 // AccountBalance or an Account is the stored AccountData's ancestor. A database that is down or
@@ -23,23 +23,18 @@ boxpp::ServiceResult<PlayerBalances> LedgerService::getPlayerBalances(const ledg
     return boxpp::ServiceResult<PlayerBalances>::ofError(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
-  const boxpp::StorageResult<std::vector<AccountData>> read = getEngine().getBalances(ledger::OwnerType::Player, *owner);
-  const std::vector<AccountData>* const accounts            = boxpp::valueOf(read);
-  if (!accounts)
-  {
-    return boxpp::ServiceResult<PlayerBalances>::ofError(boxpp::unavailable(getStorageErrorText(boxpp::errorOf(read))));
-  }
+  const auto balances = TRY(getEngine().getBalances(ledger::OwnerType::Player, *owner));
 
-  std::vector<AccountBalance> balances;
-  balances.reserve(accounts->size());
-  for (const AccountData& account : *accounts)
+  std::vector<AccountBalance> accountBalances;
+  accountBalances.reserve(balances.size());
+  for (const AccountData& account : balances)
   {
-    balances.push_back(AccountDataValidator::toAccountBalance(account));
+    accountBalances.push_back(AccountDataValidator::toAccountBalance(account));
   }
 
   return boxpp::ServiceResult<PlayerBalances>::of(ledger::expectValid(PlayerBalancesValidator::create({
                                                                         .playerId = player,
-                                                                        .accounts = balances,
+                                                                        .accounts = accountBalances,
                                                                       }),
                                                                       "a player's balances"));
 }

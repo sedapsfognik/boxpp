@@ -11,6 +11,7 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -35,14 +36,10 @@ boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const bill
   logDroppedStatuses(search);
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> allPlayerRows = getStorage().getAllPlayerRows(player);
-  if (!allPlayerRows.ok())
-  {
-    return boxpp::ServiceResult<TransactionPage>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(allPlayerRows))));
-  }
+  const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));
 
   return boxpp::ServiceResult<TransactionPage>::of(
-    getTransactionPage(*allPlayerRows.value, search, *from.value, *to.value, getSettings().transactionsHistoryMaxCount()));
+    getTransactionPage(allPlayerRows, search, *from.value, *to.value, getSettings().transactionsHistoryMaxCount()));
 }
 
 TransactionPage BillingService::getTransactionPage(const std::vector<PaymentTransactionData>& rows,

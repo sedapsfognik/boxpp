@@ -20,7 +20,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::monofop
@@ -41,20 +41,15 @@ getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool a
 
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one
   // (MonoFopPp.cpp:233-238); here it fails the webhook.
-  const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
-                                                                                                       .playerId       = previous.playerId(),
-                                                                                                       .pspId          = billing_api::PspId::MonoFop,
-                                                                                                       .data           = payments::getPayload(""),
-                                                                                                       .paymentAccount = std::nullopt,
-                                                                                                     }),
-                                                                                                     "NewPlayerPaymentMethodData"));
+  const auto saved = TRY(tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
+                                                                  .playerId       = previous.playerId(),
+                                                                  .pspId          = billing_api::PspId::MonoFop,
+                                                                  .data           = payments::getPayload(""),
+                                                                  .paymentAccount = std::nullopt,
+                                                                }),
+                                                                "NewPlayerPaymentMethodData")));
 
-  if (!saved.ok())
-  {
-    return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::ofError(boxpp::errorOf(saved));
-  }
-
-  return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.value->id());
+  return boxpp::ServiceResult<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.id());
 }
 
 // What the player's apps are told (today's notifyBalanceUpdated in the handler, DepositAPI.cpp:1338-1362):
@@ -117,18 +112,9 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
                                                               const MonoFopInvoiceWebhook& webhook,
                                                               const std::string& body) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_400(tx.getLatestRowLocked(transactionUuid), "No transaction found by uuid: " + transactionUuid.value());
 
-  if (!*latestRowLocked.value)
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(badRequest("No transaction found by uuid: " + transactionUuid.value()));
-  }
-
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = latestRowLocked;
   // Webhooks may come out of order: the strict table refuses any step it doesn't expect.
   if (!isTrueDepositStatusOrder(previous.typeId(), newType))
   {

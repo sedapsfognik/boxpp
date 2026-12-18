@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -17,13 +18,9 @@
 
 boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptId(const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = getStorage().getHistory(uuid);
-  if (!history.ok())
-  {
-    return boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(history))));
-  }
+  const auto history = TRY(getStorage().getHistory(uuid));
 
-  const boxpp::ServiceResult<ReceiptRef> receiptRef = getReceiptRef(*history.value);
+  const boxpp::ServiceResult<ReceiptRef> receiptRef = getReceiptRef(history);
   return receiptRef.ok() ? receiptRef : boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(*receiptRef.error));
 }
 

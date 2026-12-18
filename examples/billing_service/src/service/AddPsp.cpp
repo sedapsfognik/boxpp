@@ -5,9 +5,9 @@
 
 #include <optional>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Today's POST /private/psp (GE:41-96): the provider (active) and its one hints row in its currency. A refusal
 // answers 400, a database that failed 503. TODO(billing): review — changed from today: today's two inserts ran
@@ -19,21 +19,14 @@ boxpp::ServiceResult<PspRef> BillingService::addPsp(const PspCreate& psp) noexce
   return answered(getStorage().write<PspRef>(
                     [&psp](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const boxpp::StorageResult<std::optional<PspData>> existing = tx.getPsp(psp.id());
-                      if (!existing.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(existing)));
-                      }
+                      const auto existing = TRY(tx.getPsp(psp.id()));
 
-                      if (const std::optional<boxpp::ServiceError> refused = addPspRefusal(psp, *existing.value))
+                      if (const std::optional<boxpp::ServiceError> refused = addPspRefusal(psp, existing))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
 
-                      if (const boxpp::StorageResult<void> added = tx.addPsp(psp); !added.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(added)));
-                      }
+                      TRY(tx.addPsp(psp));
 
                       return boxpp::ServiceResult<PspRef>::of(getPspRef(psp.id()));
                     }),

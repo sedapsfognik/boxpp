@@ -3,6 +3,7 @@
 #include "billing/events/Events.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
@@ -22,7 +23,7 @@
 
 #include <string>
 
-#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -71,19 +72,10 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const WithdrawalRequest& request          = context.request();
   const bool isPix                          = gateway.getMethod() == billing_api::PspId::FourBillPix;
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.getPsp(gateway.getMethod());
-  if (!pspRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(pspRow));
-  }
+  const auto pspRow = OR_500(
+    tx.getPsp(gateway.getMethod()), billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency");
 
-  if (!*pspRow.value)
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(
-      internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
-  }
-
-  const PspData& psp                     = **pspRow.value;
+  const PspData& psp                     = pspRow;
   const billing_api::Currency currencyId = psp.currencyId();
 
   const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =

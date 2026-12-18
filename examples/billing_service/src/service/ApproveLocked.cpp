@@ -1,4 +1,5 @@
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/RealIpRule.hpp"
 #include "logic/withdrawals/StoredRequest.hpp"
@@ -6,6 +7,8 @@
 #include "logic/withdrawals/WithdrawalRows.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
+
+#include <boxpp/service/ResultMacros.hpp>
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx& tx,
                                                               const billing::PlayerDirectory& players,
@@ -21,21 +24,11 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx
     return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }
 
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-    tx.getFirstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
+  const auto original = OR_400(tx.getFirstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer),
+                               billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                               "original withdrawal request not found");
 
-  if (!original.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(original));
-  }
-
-  if (!*original.value)
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(
-      billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "original withdrawal request not found"));
-  }
-
-  const boxpp::ServiceResult<WithdrawalRequest> request = billing::withdrawals::requestOfRow(**original.value);
+  const boxpp::ServiceResult<WithdrawalRequest> request = billing::withdrawals::requestOfRow(original);
   if (!request.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*request.error);
@@ -58,5 +51,5 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx
   }
 
   return finalizeWithdrawalApproval(
-    tx, players, settings, integrations, *approval.value, **original.value, *request.value, failFundsConversion, failWithdrawalPreparation);
+    tx, players, settings, integrations, *approval.value, original, *request.value, failFundsConversion, failWithdrawalPreparation);
 }

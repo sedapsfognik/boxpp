@@ -82,7 +82,8 @@ Code is read far more than it is written; a construct the reader has to decode i
   fixture members a dependent base would hide.
 - A type alias exists only when it names a concept (`Planner`), never to shorten a type.
 - `auto` only where the type is written on the same line (`std::make_shared<Foo>()`, a cast) or is
-  an iterator; elsewhere the type is spelled out.
+  an iterator, or for the value of a result macro (`const auto latestRowLocked = OR_404(…);`,
+  `service-runtime.md`, "Errors in one line"); elsewhere the type is spelled out.
 
 ## Integers have a size you can read
 

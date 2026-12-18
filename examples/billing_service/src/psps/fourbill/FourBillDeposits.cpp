@@ -27,8 +27,8 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::fourbill
@@ -59,18 +59,10 @@ recordAfterRequest(BillingService& billing,
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requestedRowId());
-      if (!rowById.ok())
-      {
-        return boxpp::asServiceError(boxpp::errorOf(rowById));
-      }
+      const auto rowById =
+        OR_500(tx.getRowById(context.requestedRowId()), "the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
 
-      if (!*rowById.value)
-      {
-        return internal("the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
-      }
-
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(**rowById.value);
+      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(rowById);
       if (!row.ok())
       {
         return row.error;
@@ -127,16 +119,10 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
   return billing.getStorage().read<bool>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
-      const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
-        tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+      const auto rows = TRY(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
-      if (!rows.ok())
-      {
-        return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(rows));
-      }
-
-      return boxpp::ServiceResult<bool>::of(std::any_of(rows.value->begin(),
-                                                        rows.value->end(),
+      return boxpp::ServiceResult<bool>::of(std::any_of(rows.begin(),
+                                                        rows.end(),
                                                         [&](const PaymentTransactionData& row)
                                                         {
                                                           return row.moneyTypeId() == moneyType && row.currencyId() == currency;
@@ -220,18 +206,14 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().playerId().value()));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing.getStorage().getPsp(gateway.getMethod());
-  if (!pspRow.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(pspRow));
-  }
+  const auto pspRow = TRY(billing.getStorage().getPsp(gateway.getMethod()));
 
-  if (!*pspRow.value)
+  if (!pspRow)
   {
     return thrown("invalid payment provider currency retrieived from settings");
   }
 
-  const PspData& psp                     = **pspRow.value;
+  const PspData& psp                     = *pspRow;
   const billing_api::Currency currencyId = psp.currencyId();
   const Funds& funds                     = request.funds();
   const std::int64_t requestedCents      = funds.amount().value();

@@ -39,6 +39,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -244,14 +245,10 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = billing_.getStorage().getHintsOf(payplay);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const auto hintsOf = TRY(billing_.getStorage().getHintsOf(payplay));
 
   // The top-up is priced in USD, hard-coded ("TODO: improve this?"). Today: PayplayPp.cpp:131.
-  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(*hintsOf.value, billing_api::Currency::USD, "deposit"))
+  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, billing_api::Currency::USD, "deposit"))
   {
     // TODO(billing): review — changed from today: InternalErrorException(code, text, {}) throws while it
     // builds its JSON (`{}` is null), so the core's failure row carries nlohmann's error instead of this
@@ -259,16 +256,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, *currencyRefusal));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing_.getStorage().getPsp(payplay);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(psp));
-  }
-
-  if (!*psp.value)
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "no psp row for Payplay"));
-  }
+  const auto psp = OR_500(billing_.getStorage().getPsp(payplay), preparationFailed, "no psp row for Payplay");
 
   const DepositRequest& request                          = context.request();
   const Funds& funds                                     = request.funds();
@@ -281,7 +269,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
 
   // The fee grosses the USD amount up (deposit_fee_ratio 0.009), rounded up; the fixed fee is skipped for
   // Payplay (money::getPspFee, today's BasePp.cpp:73-78).
-  const std::int64_t feeUsd                          = money::getPspFee(**psp.value, *fromBaseToPsp.value, true, true);
+  const std::int64_t feeUsd                          = money::getPspFee(psp, *fromBaseToPsp.value, true, true);
   const std::int64_t totalUsd                        = *fromBaseToPsp.value + feeUsd;
   const boxpp::ServiceResult<std::int64_t> baseFunds = billing_.getExchange().toBase(requested, funds.currencyId());
   if (!baseFunds.ok())
@@ -386,16 +374,12 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
       internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "Payplay has no settings (psps.payplay)"));
   }
 
-  const PaymentTransactionData& originalRow                     = context.originalRow();
-  const std::int64_t funds                                      = originalRow.amount().value();
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(payplay);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const PaymentTransactionData& originalRow = context.originalRow();
+  const std::int64_t funds                  = originalRow.amount().value();
+  const auto hintsOf                        = TRY(tx.getHintsOf(payplay));
 
   // The payout is in USDT, hard-coded. Today: PayplayPp.cpp:682.
-  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(*hintsOf.value, billing_api::Currency::USDT, "withdraw"))
+  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, billing_api::Currency::USDT, "withdraw"))
   {
     // TODO(billing): a withdrawal failure with a deposit code (FundsInvalidCurrency); kept. Today:
     // PayplayPp.cpp:674-686.
@@ -418,20 +402,11 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorJson));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(payplay);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(psp));
-  }
-
-  if (!*psp.value)
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "no psp row for Payplay"));
-  }
+  const auto psp = OR_500(tx.getPsp(payplay), billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "no psp row for Payplay");
 
   // withdrawal_fee_ratio 0 and the fixed fee skipped for Payplay: the fee is 0 ("Payplay's crypto net fee
   // is substracted already", BasePp.cpp:73-75).
-  const std::int64_t fee       = money::getPspFee(**psp.value, *fromBaseToPsp.value, false, true);
+  const std::int64_t fee       = money::getPspFee(psp, *fromBaseToPsp.value, false, true);
   const std::int64_t totalUsdt = *fromBaseToPsp.value - fee;
 
   // TODO(billing): the wallet isn't checked and the network is always TRC20; kept. Today: PayplayPp.cpp:888-892.

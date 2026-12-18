@@ -1,8 +1,10 @@
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 #include "service/BillingService.hpp"
 #include "storage/BillingStorage.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 
 // PRM cancels a withdrawal (today's cancelWithdrawalByPrm, WithdrawalAPI.cpp:2400-2440): the money goes back to the
@@ -19,23 +21,13 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const Withdrawa
   const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
     [this, &withdrawalRequestUuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.getFirstRowOfType(withdrawalRequestUuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
-
-      if (!original.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(original)));
-      }
-
-      if (!*original.value)
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
+      const auto original = OR_400(tx.getFirstRowOfType(withdrawalRequestUuid, billing_api::TransactionType::WithdrawalRequestedByPlayer),
+                                   billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                   "transaction not found");
 
       return cancelWithdrawal(tx,
                               getSettings(),
-                              (*original.value)->id(),
+                              original.id(),
                               billing_api::TransactionType::WithdrawalCancelledByPrm,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
                               comment);

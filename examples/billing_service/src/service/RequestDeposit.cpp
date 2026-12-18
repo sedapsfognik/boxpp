@@ -29,9 +29,9 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -289,22 +289,13 @@ boxpp::ServiceResult<DepositLimitVerdict> BillingService::getDepositLimitVerdict
                                                                                    const LimitCheckAnswer& account,
                                                                                    const std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& funds                                            = request.funds();
-  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(request.pspId(), funds.currencyId());
-  if (!hints.ok())
-  {
-    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));
-  }
+  const Funds& funds = request.funds();
+  const auto hints   = TRY(tx.getHints(request.pspId(), funds.currencyId()));
 
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> playerRows = tx.getPlayerRows(player, billing::transactions::getDepositTypes(), std::nullopt);
-  if (!playerRows.ok())
-  {
-    return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(playerRows)));
-  }
+  const auto playerRows = TRY(tx.getPlayerRows(player, billing::transactions::getDepositTypes(), std::nullopt));
 
-  return boxpp::ServiceResult<DepositLimitVerdict>::of(
-    BillingService::getDepositLimitVerdict(settings, request, profile, account, *hints.value, *playerRows.value, now));
+  return boxpp::ServiceResult<DepositLimitVerdict>::of(BillingService::getDepositLimitVerdict(settings, request, profile, account, hints, playerRows, now));
 }
 
 boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDepositRequest(const billing::BillingStorage& storage,
@@ -319,10 +310,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDepositReques
   return storage.write<PaymentTransactionData>(
     [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      if (const boxpp::StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(locked)));
-      }
+      TRY(tx.lockPlayerDeposits(player));
 
       // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
       // LackOfRequestedBalance, but answering 500 without a row, bug B3, DA:326-342). Billing holds no balance;

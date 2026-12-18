@@ -60,6 +60,39 @@ ServiceError internal(const std::string& message, const std::optional<std::strin
   return serviceError(ServiceErrorType::Internal, message, code);
 }
 
+ServiceError statusError(const std::uint16_t status, const std::string& message, const std::optional<std::string>& code) noexcept
+{
+  switch (status)
+  {
+    case 400:
+      return badRequest(message, code);
+    case 404:
+      return notFound(message, code);
+    case 409:
+      return conflict(message, code);
+    case 500:
+      return internal(message, code);
+    case 502:
+      return badGateway(message, code);
+    case 503:
+      return unavailable(message, code);
+    default:
+      fatal("boxpp::statusError: no error answers status " + std::to_string(status));
+  }
+
+  return internal(message, code);
+}
+
+std::string errorCodeText(const std::string& code) noexcept
+{
+  return code;
+}
+
+std::string errorCodeText(const char* const code) noexcept
+{
+  return code;
+}
+
 ServiceError asServiceError(const StorageError& storageError) noexcept
 {
   const std::string code = toStringStd(storageError.type());

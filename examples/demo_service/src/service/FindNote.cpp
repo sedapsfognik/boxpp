@@ -1,23 +1,9 @@
 #include "service/DemoService.hpp"
 
-#include <optional>
-
-#include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 
 boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noexcept
 {
-  const boxpp::StorageResult<std::optional<Note>> found = storage_.getNote(publicId);
-  const std::optional<Note>* const note                 = boxpp::valueOf(found);
-  if (!note)
-  {
-    return boxpp::ServiceResult<Note>::ofError(boxpp::asServiceError(boxpp::errorOf(found)));
-  }
-
-  if (!*note)
-  {
-    return boxpp::ServiceResult<Note>::ofError(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
-  }
-
-  return boxpp::ServiceResult<Note>::of(**note);
+  const auto note = OR_404(storage_.getNote(publicId), "NOTE_NOT_FOUND", "no note with public id " + publicId.value());
+  return boxpp::ServiceResult<Note>::of(note);
 }

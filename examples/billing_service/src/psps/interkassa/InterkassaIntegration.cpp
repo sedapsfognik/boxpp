@@ -3,6 +3,7 @@
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/Funds.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
@@ -41,6 +42,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -123,14 +125,10 @@ std::map<std::string, std::string> getForm(const InterkassaWithdrawRequest& requ
 /// The provider's hints rows' currencies (today's ExchangeCalculator::getPspCurrencies).
 boxpp::ServiceResult<std::vector<billing_api::Currency>> getPspCurrencies(BillingTx& tx) noexcept
 {
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(billing_api::PspId::InterKassa);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<std::vector<billing_api::Currency>>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const auto hintsOf = TRY(tx.getHintsOf(billing_api::PspId::InterKassa));
 
   std::vector<billing_api::Currency> currencies;
-  for (const PspHintsData& row : *hintsOf.value)
+  for (const PspHintsData& row : hintsOf)
   {
     currencies.push_back(row.currencyId());
   }
@@ -143,23 +141,15 @@ boxpp::ServiceResult<std::vector<billing_api::Currency>> getPspCurrencies(Billin
 /// the core stored was nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noexcept
 {
-  const boxpp::ServiceResult<std::vector<billing_api::Currency>> currencies = billing.getStorage().read<std::vector<billing_api::Currency>>(
-    [](BillingTx& tx)
-    {
-      return getPspCurrencies(tx);
-    });
+  const auto currencies = OR_500(billing.getStorage().read<std::vector<billing_api::Currency>>(
+                                   [](BillingTx& tx)
+                                   {
+                                     return getPspCurrencies(tx);
+                                   }),
+                                 billing_api::DepositErrorCode::DepositPreparationFailed,
+                                 "failed to determine payment provider currencies");
 
-  if (!currencies.ok())
-  {
-    return *currencies.error;
-  }
-
-  if (currencies.value->empty())
-  {
-    return preparationFailed("failed to determine payment provider currencies");
-  }
-
-  if (std::find(currencies.value->begin(), currencies.value->end(), depositCurrency) == currencies.value->end())
+  if (std::find(currencies.begin(), currencies.end(), depositCurrency) == currencies.end())
   {
     return preparationFailed("no payment provider currency match for player's deposit currency");
   }
@@ -171,18 +161,10 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// rounded up, plus the flat fee).
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().getPsp(billing_api::PspId::InterKassa);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(psp));
-  }
+  const auto psp =
+    OR_500(billing.getStorage().getPsp(billing_api::PspId::InterKassa), billing_api::DepositErrorCode::DepositPreparationFailed, "no psp row for InterKassa");
 
-  if (!psp.value->has_value())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(preparationFailed("no psp row for InterKassa"));
-  }
-
-  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(**psp.value, cents, true, true));
+  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(psp, cents, true, true));
 }
 
 /// Appends one row of the deposit in its own transaction.
@@ -461,17 +443,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   // the approval (its caller answers 500 without a commit), so the net effect is the same.
   // TODO(billing): today's errors here are deposit codes (FundsInvalidCurrency, DepositCurrencyConversionFailed;
   // bug B20) and lost their text (bug B6); the codes are kept, the texts are today's intended ones.
-  const boxpp::ServiceResult<std::vector<billing_api::Currency>> pspCurrencies = getPspCurrencies(tx);
-  if (!pspCurrencies.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*pspCurrencies.error);
-  }
-
-  if (pspCurrencies.value->empty())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(
-      internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
-  }
+  OR_500(getPspCurrencies(tx), billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies");
 
   // TODO(account_service): the traffic country's letters (today PlayerData::getTrafficCountryCode);
   // BillingPlayerProfile's traffic_country_code is requested (docs/requests/unityfinance-interkassa.md).

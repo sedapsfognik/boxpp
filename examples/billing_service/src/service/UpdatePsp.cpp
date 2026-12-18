@@ -5,9 +5,9 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Today's PUT /private/psp (GE:97-149): the provider and its hints row changed in place (BillingTx::updatePsp;
 // bug B12 fixed there). A refusal answers 400, a database that failed 503.
@@ -17,27 +17,16 @@ boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) 
   return answered(getStorage().write<PspRef>(
                     [&update](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(update.id());
-                      if (!psp.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(psp)));
-                      }
+                      const auto psp = TRY(tx.getPsp(update.id()));
 
-                      const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(update.id());
-                      if (!hintsOf.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(hintsOf)));
-                      }
+                      const auto hintsOf = TRY(tx.getHintsOf(update.id()));
 
-                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(*psp.value, *hintsOf.value))
+                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(psp, hintsOf))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
 
-                      if (const boxpp::StorageResult<void> updated = tx.updatePsp(update); !updated.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(updated)));
-                      }
+                      TRY(tx.updatePsp(update));
 
                       // TODO(billing): review — changed from today: today the answer is the new row's new id (bug
                       // B12); here the id stays the provider's.

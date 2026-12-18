@@ -3,6 +3,7 @@
 #include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/TestDepositWebhookStatusConversions.hpp"
 #include "generated/cpp/enums/TestWithdrawalWebhookStatusConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -20,8 +21,8 @@
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -150,19 +151,11 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       // TODO(billing): the payment is found by any row's id, of any provider, and its next row is written as
       // provider Test whatever the payment's provider is (bug B1); kept. Today: TestsPspAPI.cpp:290-296.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(body.internalTransactionId());
-      if (!rowById.ok())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(rowById));
-      }
+      const auto rowById = OR_400(tx.getRowById(body.internalTransactionId()),
+                                  billing_api::DepositErrorCode::NoRequestedTransactionsToApproveDepositWebhook,
+                                  "no requested transactions to process deposit webhook");
 
-      if (!rowById.value->has_value())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(
-          badRequest(billing_api::DepositErrorCode::NoRequestedTransactionsToApproveDepositWebhook, "no requested transactions to process deposit webhook"));
-      }
-
-      const PaymentTransactionData requested                            = **rowById.value;
+      const PaymentTransactionData requested                            = rowById;
       const std::optional<billing_api::TestDepositWebhookStatus> status = boxpp::fromInt<billing_api::TestDepositWebhookStatus>(body.status());
       if (!status)
       {
@@ -172,14 +165,10 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
 
       // TODO(billing): review — changed from today: the payment is locked before its status is checked, so two
       // concurrent callbacks can't both pass (bug B9; today an unlocked read, TestsPspAPI.cpp:300).
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(requested.uuid());
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(requested.uuid()));
 
       const billing_api::TransactionType depositRowType      = getDepositRowType(*status);
-      const std::optional<billing_api::TransactionType> type = getType(*latestRowLocked.value);
+      const std::optional<billing_api::TransactionType> type = getType(latestRowLocked);
       if (!transitionAllowed(depositRowType, type))
       {
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(
@@ -266,14 +255,10 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
     {
       // TODO(billing): review — changed from today: the payment is locked before its status is checked (bug H8:
       // two approvals could both pay out). Today: TestsPspAPI.cpp:468-503.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(body.withdrawalRequestUuid());
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = TRY(tx.getLatestRowLocked(body.withdrawalRequestUuid()));
 
       const billing_api::TransactionType withdrawalRowType   = getWithdrawalRowType(*status);
-      const std::optional<billing_api::TransactionType> type = getType(*latestRowLocked.value);
+      const std::optional<billing_api::TransactionType> type = getType(latestRowLocked);
       if (!transitionAllowed(withdrawalRowType, type))
       {
         // TODO(billing): a DepositErrorCode in a withdrawal callback, as today. Today: TestsPspAPI.cpp:476.

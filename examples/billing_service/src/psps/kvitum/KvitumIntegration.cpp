@@ -1,6 +1,7 @@
 #include "psps/kvitum/KvitumIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/KvitumDepositCallbackValidator.hpp"
 #include "generated/cpp/models/psps/KvitumPaymentPageQueryValidator.hpp"
@@ -27,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 
@@ -47,22 +49,13 @@ boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
 boxpp::ServiceResult<PspData> getKvitumPsp(BillingTx& tx) noexcept
 {
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(billing_api::PspId::Kvitum);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(hintsOf));
-  }
+  // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
+  // DepositPreparationFailed like any throw; the code is lost there too. Today: KvitumPp.cpp:261-264.
+  const auto hintsOf = OR_500(
+    tx.getHintsOf(billing_api::PspId::Kvitum), billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies");
 
-  if (hintsOf.value->empty())
-  {
-    // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
-    // DepositPreparationFailed like any throw; the code is lost there too. Today: KvitumPp.cpp:261-264.
-    return boxpp::ServiceResult<PspData>::ofError(
-      internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
-  }
-
-  const bool takesUah = std::any_of(hintsOf.value->begin(),
-                                    hintsOf.value->end(),
+  const bool takesUah = std::any_of(hintsOf.begin(),
+                                    hintsOf.end(),
                                     [](const PspHintsData& row)
                                     {
                                       return row.currencyId() == billing_api::Currency::UAH;
@@ -74,35 +67,17 @@ boxpp::ServiceResult<PspData> getKvitumPsp(BillingTx& tx) noexcept
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(billing_api::PspId::Kvitum);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(psp));
-  }
+  const auto psp = OR_500(tx.getPsp(billing_api::PspId::Kvitum), billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider Kvitum");
 
-  if (!*psp.value)
-  {
-    return boxpp::ServiceResult<PspData>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider Kvitum"));
-  }
-
-  return boxpp::ServiceResult<PspData>::of(**psp.value);
+  return boxpp::ServiceResult<PspData>::of(psp);
 }
 
 /// The deposit's latest row, locked (the DepositRequestedByPlayer row the core committed).
 boxpp::ServiceResult<PaymentTransactionData> getDepositRow(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_500(tx.getLatestRowLocked(uuid), "no payment transaction " + uuid.value());
 
-  if (!*latestRowLocked.value)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("no payment transaction " + uuid.value()));
-  }
-
-  return boxpp::ServiceResult<PaymentTransactionData>::of(**latestRowLocked.value);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(latestRowLocked);
 }
 
 /// A failed conversion (today's depositCurrencyConversionFail): its row, then Internal

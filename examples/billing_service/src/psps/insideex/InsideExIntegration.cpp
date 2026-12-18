@@ -40,6 +40,7 @@
 #include <vector>
 
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -353,13 +354,9 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
 
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = billing_.getStorage().getHintsOf(insideEx);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const auto hintsOf = TRY(billing_.getStorage().getHintsOf(insideEx));
 
-  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(*hintsOf.value, "deposit"))
+  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, "deposit"))
   {
     // TODO(billing): review — changed from today: InternalErrorException(code, text, {}) throws while it
     // builds its JSON (`{}` is null, bug B5), so the core's failure row carries nlohmann's error instead of
@@ -367,16 +364,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, *currencyRefusal));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing_.getStorage().getPsp(insideEx);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(psp));
-  }
-
-  if (!*psp.value)
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "no psp row for InsideEx"));
-  }
+  const auto psp = OR_500(billing_.getStorage().getPsp(insideEx), preparationFailed, "no psp row for InsideEx");
 
   const Funds& funds                                     = request.funds();
   const std::int64_t requested                           = funds.amount().value();
@@ -387,7 +375,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
   }
 
   // The fee grosses the ARS amount up (deposit_fee_ratio 0.07), rounded up, in ARS cents.
-  const std::int64_t feeArs                          = money::getPspFee(**psp.value, *fromBaseToPsp.value, true, true);
+  const std::int64_t feeArs                          = money::getPspFee(psp, *fromBaseToPsp.value, true, true);
   const std::int64_t totalArs                        = *fromBaseToPsp.value + feeArs;
   const boxpp::ServiceResult<std::int64_t> baseFunds = billing_.getExchange().toBase(requested, funds.currencyId());
   if (!baseFunds.ok())
@@ -468,15 +456,11 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
       internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
 
-  const PaymentTransactionData& originalRow                     = context.originalRow();
-  const std::int64_t funds                                      = originalRow.amount().value();
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(insideEx);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const PaymentTransactionData& originalRow = context.originalRow();
+  const std::int64_t funds                  = originalRow.amount().value();
+  const auto hintsOf                        = TRY(tx.getHintsOf(insideEx));
 
-  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(*hintsOf.value, "withdraw"))
+  if (const std::optional<std::string> currencyRefusal = getCurrencyRefusal(hintsOf, "withdraw"))
   {
     // TODO(billing): a withdrawal failure with a deposit code (FundsInvalidCurrency); kept. Today:
     // InsideExPp.cpp:708-721.
@@ -496,21 +480,12 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorJson));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(insideEx);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(psp));
-  }
-
-  if (!*psp.value)
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "no psp row for InsideEx"));
-  }
+  const auto psp = OR_500(tx.getPsp(insideEx), billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "no psp row for InsideEx");
 
   // TODO(billing): the fee (withdrawal_fee_ratio 0.035) is computed on the base-currency amount and
   // subtracted from the ARS amount: the payout is barely reduced and the row's fee is in another currency
   // (bug B1); kept. Today: InsideExPp.cpp:801-803.
-  const std::int64_t fee      = money::getPspFee(**psp.value, funds, false, true);
+  const std::int64_t fee      = money::getPspFee(psp, funds, false, true);
   const std::int64_t totalArs = *fromBaseToPsp.value - fee;
   // TODO(billing): pocket_address is the request's card_number, not its cbu_cvu (bug B24); kept. Today:
   // InsideExPp.cpp:931.
