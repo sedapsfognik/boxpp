@@ -4,9 +4,13 @@
     boxpp cpp-client <spec.yaml> -o <dir> [--models <models dir>] [--namespace <ns>] [--list]
 
 Each endpoint is a typed method: it takes the request models' Fields, builds the models
-with their validators (a value they refuse is the call's error, status 0, nothing sent),
-writes them the way the server reads them, reads the response the same way, and returns
-ClientResult<Response> (or ClientVoidResult). Callers inject an HttpTransport
+with their validators (a value they refuse is the call's error, nothing sent), writes them the
+way the server reads them, reads the response the same way, and returns its result. A boxpp
+service's client returns ServiceClientResult<Response> (or ServiceClientVoidResult), which the
+result macros read by boxpp's contract between services, and answers a request it refused to
+send as status 400; a third party's (`third_party: true`) returns ClientResult<Response> (or
+ClientVoidResult), status 0 for a refused request. A `json::optional<Model>` response is a
+std::optional<Model>: empty for the server's `null`. Callers inject an HttpTransport
 (CurlTransport, or a mock).
 
 At least once (docs/proposals/OUTBOX.md), per server, beside the client:
@@ -29,7 +33,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import camel, pascal
-from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec, model_info
+from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec, model_info, third_party
 from boxpp_codegen.spec.models import load_spec
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
 
@@ -223,12 +227,29 @@ def _response_type(op: Dict) -> Optional[str]:
     rm = op.get("responseModel")
     if not rm:
         return None
-    return f"std::vector<{rm}>" if op.get("responseArray") else rm
+    if op.get("responseArray"):
+        return f"std::vector<{rm}>"
+    return f"std::optional<{rm}>" if op.get("responseOptional") else rm
+
+
+def _result_template(spec: Dict) -> str:
+    """The result a call returns: a boxpp service's, which the result macros read, or a third party's."""
+    return "boxpp::ClientResult" if third_party(spec) else "boxpp::ServiceClientResult"
+
+
+def _void_result(spec: Dict) -> str:
+    return "boxpp::ClientVoidResult" if third_party(spec) else "boxpp::ServiceClientVoidResult"
+
+
+def _refused_status(op: Dict) -> str:
+    """The status of a call the client refused to send (a request its validator refused): 400, what the
+    server would answer, for a boxpp service; 0, nothing sent, for a third party."""
+    return op["refusedStatus"]
 
 
 def _make_return_type(op: Dict) -> str:
     rt = _response_type(op)
-    return f"boxpp::ClientResult<{rt}>" if rt else "boxpp::ClientVoidResult"
+    return f"{op['resultTemplate']}<{rt}>" if rt else op["voidResult"]
 
 
 def _make_error_return(op: Dict, message: str, status: str = "response.statusCode") -> str:
@@ -241,7 +262,7 @@ def _gen_model(op: Dict, model: str, fields: str) -> List[str]:
     """`<fields>Model`, the model built from the parameter `<fields>` (its Fields) by its validator.
     A value the validator refuses returns the call's error, named after the parameter, with status
     0: nothing was sent."""
-    error_ret = _make_error_return(op, f'"{fields}: " + {fields}Result.error.value_or("invalid")', "0")
+    error_ret = _make_error_return(op, f'"{fields}: " + {fields}Result.error.value_or("invalid")', _refused_status(op))
     return [
         f"    const boxpp::CreateResult<{model}> {fields}Result = {model}Validator::create({fields});",
         f"    if (!{fields}Result.ok() || !{fields}Result.model) {{",
@@ -255,7 +276,7 @@ def _gen_model_list(op: Dict, model: str) -> List[str]:
     """`requestModels`, the list body's models built from `request` (their Fields), in order. A
     refused element returns the call's error with its index, status 0: nothing was sent."""
     error_ret = _make_error_return(
-        op, '"request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid")', "0")
+        op, '"request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid")', _refused_status(op))
     return [
         f"    std::vector<{model}> requestModels;",
         "    requestModels.reserve(request.size());",
@@ -359,7 +380,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             lines.append("    for (const auto& item : requestModels) {")
             lines.append(f'        const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(item, "{mime}");')
             lines.append("        if (!writeResult.ok() || !writeResult.data.has_value()) {")
-            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
+            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', _refused_status(op))
             lines.append(f"            return {error_ret};")
             lines.append("        }")
             lines.append("        list.push_back(*writeResult.data);")
@@ -369,14 +390,14 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
             lines.append(f'    const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(requestModel, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
-            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
+            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', _refused_status(op))
             lines.append(f"        return {error_ret};")
             lines.append("    }")
             lines.append("    const std::string serializedBody = writeResult.data->dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         else:
             lines.append(f'    const boxpp::WriteResult<std::string> writeResult = {body_model}Validator::write<std::string>(requestModel, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
-            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
+            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', _refused_status(op))
             lines.append(f"        return {error_ret};")
             lines.append("    }")
 
@@ -414,6 +435,8 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     # ── Deserialise response ─────────────────────────────────────────────────
     if response_model and op.get("responseArray"):
         lines.append(f"    return parseJsonListResponse<{response_model}, {response_model}Validator>(response);")
+    elif response_model and op.get("responseOptional"):
+        lines.append(f"    return parseJsonOptionalResponse<{response_model}, {response_model}Validator>(response);")
     elif response_model:
         if produces == "application/x-protobuf":
             lines.append(f"    // NOTE: protobuf response — deserialise via ProtobufReader when available.")
@@ -848,6 +871,10 @@ def generate(spec: Dict, service_name: str, models_dir: Optional[Path],
     operations = http_operations(spec)
     if not operations:
         raise ValueError(f"No HTTP operations found in service spec '{service_name}'")
+    for op in operations:
+        op["resultTemplate"] = _result_template(spec)
+        op["voidResult"] = _void_result(spec)
+        op["refusedStatus"] = "0" if third_party(spec) else "400"
     files: Dict[str, str] = {}
     for server in _servers(operations):
         ops = [op for op in operations if op["server"] == server]
@@ -909,6 +936,10 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
     jwt_token_decl = ("    /// A token of the JWT provider, or \"\" without one.\n"
                       "    std::string jwtToken() const noexcept;\n") if jwt else ""
     jwt_member = "    const JwtProvider jwtProvider_;\n" if jwt else ""
+    result = _result_template(spec)
+    result_includes = ("#include <boxpp/client/ClientResult.hpp>\n#include <boxpp/client/ClientVoidResult.hpp>"
+                       if third_party(spec) else
+                       "#include <boxpp/client/ServiceClientResult.hpp>\n#include <boxpp/client/ServiceClientVoidResult.hpp>")
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
 #pragma once
@@ -926,8 +957,7 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
 #include <vector>
 
 // HTTP transport interface and client result types
-#include <boxpp/client/ClientResult.hpp>
-#include <boxpp/client/ClientVoidResult.hpp>
+{result_includes}
 #include <boxpp/client/HttpClientResponse.hpp>
 #include <boxpp/client/HttpTransport.hpp>
 #include <settings/ClientSettings.hpp>
@@ -947,7 +977,7 @@ class {class_name[:-len("Client")]}AtLeastOnce;
 ///
 /// Usage:
 ///   const {class_name} client(transport, settings{jwt_example});
-///   const boxpp::ClientResult<…> result = client.someEndpoint(…);
+///   const {result}<…> result = client.someEndpoint(…);
 ///   if (result.ok()) {{ /* use *result.data */ }}
 ///
 /// At least once: `tx.atLeastOnce(client).someEndpoint(…)` writes the call in the storage transaction
@@ -989,9 +1019,12 @@ private:
 
     // ── Response parser ───────────────────────────────────────────────────────
     template<typename Model, typename Validator>
-    static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& response) noexcept;
+    static {result}<Model> parseJsonResponse(const boxpp::HttpClientResponse& response) noexcept;
     template<typename Model, typename Validator>
-    static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& response) noexcept;
+    static {result}<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& response) noexcept;
+    // A `json::optional<Model>` answer: the model, or an empty optional for `null`.
+    template<typename Model, typename Validator>
+    static {result}<std::optional<Model>> parseJsonOptionalResponse(const boxpp::HttpClientResponse& response) noexcept;
     // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
     static std::string errorOf(const boxpp::HttpClientResponse& response, std::initializer_list<std::int32_t> declared) noexcept;
 
@@ -1017,6 +1050,7 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
     jwt_init = "\n    , jwtProvider_(std::move(jwtProvider))" if jwt else ""
     jwt_token_def = (f"\nstd::string {class_name}::jwtToken() const noexcept\n{{\n"
                      "    return jwtProvider_ ? jwtProvider_() : std::string();\n}\n") if jwt else ""
+    result = _result_template(spec)
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
 #include "{class_name}.hpp"
@@ -1115,7 +1149,7 @@ std::string {class_name}::buildQueryString(const QueryModel& params, const std::
 // ── Response parsers ──────────────────────────────────────────────────────────
 
 template<typename Model, typename Validator>
-boxpp::ClientResult<Model> {class_name}::parseJsonResponse(const boxpp::HttpClientResponse& response) noexcept
+{result}<Model> {class_name}::parseJsonResponse(const boxpp::HttpClientResponse& response) noexcept
 {{
     const typename Validator::CreateResult result = Validator::template create<boxpp::NlohmannJsonReader>(response.body);
     if (!result.ok()) {{
@@ -1125,7 +1159,24 @@ boxpp::ClientResult<Model> {class_name}::parseJsonResponse(const boxpp::HttpClie
 }}
 
 template<typename Model, typename Validator>
-boxpp::ClientResult<std::vector<Model>> {class_name}::parseJsonListResponse(const boxpp::HttpClientResponse& response) noexcept
+{result}<std::optional<Model>> {class_name}::parseJsonOptionalResponse(const boxpp::HttpClientResponse& response) noexcept
+{{
+    const nlohmann::json body = nlohmann::json::parse(response.body, nullptr, /*allow_exceptions=*/false);
+    if (body.is_discarded()) {{
+        return {{ nullptr, "response parse error: not JSON", response.statusCode }};
+    }}
+    if (body.is_null()) {{
+        return {{ std::make_shared<std::optional<Model>>(std::nullopt), std::nullopt, response.statusCode }};
+    }}
+    const typename Validator::CreateResult result = Validator::template create<boxpp::NlohmannJsonReader>(response.body);
+    if (!result.ok() || !result.model) {{
+        return {{ nullptr, result.error.value_or("response parse error"), response.statusCode }};
+    }}
+    return {{ std::make_shared<std::optional<Model>>(*result.model), std::nullopt, response.statusCode }};
+}}
+
+template<typename Model, typename Validator>
+{result}<std::vector<Model>> {class_name}::parseJsonListResponse(const boxpp::HttpClientResponse& response) noexcept
 {{
     const nlohmann::json list = nlohmann::json::parse(response.body, nullptr, /*allow_exceptions=*/false);
     if (list.is_discarded()) {{

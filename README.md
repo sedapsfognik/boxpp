@@ -1492,7 +1492,7 @@ Generated `<Service><Server>Client.hpp` / `.cpp` (one class per HTTP server, com
 auto transport = std::make_shared<boxpp::CurlTransport>();
 WalletServicePublicClient client(transport, {}, "", "https://api.example.com");
 
-boxpp::ClientResult<Balance> res = client.httpGetBalanceById({.id = walletId}, requestId);
+boxpp::ServiceClientResult<Balance> res = client.httpGetBalanceById({.id = walletId}, requestId);
 if (res.ok()) {
     std::cout << res.data->amount() << '\n';
 } else {
@@ -1502,11 +1502,15 @@ if (res.ok()) {
 
 - `HttpTransport` — inject `CurlTransport` in production (one instance for the process: it keeps
   connections alive and is safe to share across threads) or a mock in tests
-- `ClientResult<T>` / `ClientVoidResult` — result + error + status, `.ok()` helper
+- `ServiceClientResult<T>` / `ServiceClientVoidResult` — result + error + status, `.ok()` helper, for a
+  boxpp service's client; `TRY` and `OR_<status>` read it by boxpp's contract between services (below,
+  "Errors in one line"). A spec with `third_party: true` (a provider's API) gets `ClientResult<T>` /
+  `ClientVoidResult`, the same fields, which the macros don't take
+- A `200: json::optional<Model>` answer is a `std::optional<Model>`: empty for the server's `null`
 - A method takes each request model as its `Fields` (`{.field = …}`, a `json::array<Model>` body a
   `std::vector<Model::Fields>`) and builds the model itself, so a caller never builds one: a value
-  the validator refuses is the call's error, with status 0 and nothing sent (`"query: …"`,
-  `"request[2]: …"`). A model the caller already has goes in as `model.fields()`
+  the validator refuses is the call's error, nothing sent (`"query: …"`, `"request[2]: …"`), status
+  400 (0 for a third party's client). A model the caller already has goes in as `model.fields()`
 - Request models are serialized and responses deserialized with boxpp validators
 - At least once: `tx.atLeastOnce(client).<endpoint>(…)` writes the same call in the storage transaction
   instead of sending it (`<Service><Server>AtLeastOnce`), and `<Service><Server>Sender` sends it later
@@ -1681,8 +1685,8 @@ boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noe
 
 | Macro | The line |
 | --- | --- |
-| `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503, a call to another service (a generated client) 502, our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
-| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional or an empty array, or another service's 404, answers that status. The number is only ever the answer for no value |
+| `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503; a call to another boxpp service (its generated client) that failed answers 500 for its 4xx (we sent what it refuses) and 502 for a 5xx, no answer or a body that didn't read; our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
+| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional or an empty array (another service's `null` or `[]` too) answers that status. The number is only ever the answer for no value |
 
 They return a `boxpp::Failure`, which becomes the function's `ServiceResult<T>` (or the
 `std::optional<ServiceError>` of a step that only refuses); inside a storage transaction's work the

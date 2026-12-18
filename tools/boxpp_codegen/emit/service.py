@@ -600,12 +600,14 @@ def _success(operation: Dict) -> Dict:
 
 def _outcome_type(operation: Dict) -> str:
     """The boxpp::ServiceResult a handler's operation returns for the endpoint's 2xx: the body model,
-    a vector of it for `json::array<Model>`, void for `none`."""
+    a vector of it for `json::array<Model>`, an optional of it for `json::optional<Model>`, void for `none`."""
     ok = _success(operation)
     if ok["none"]:
         return "boxpp::ServiceResult<void>"
     if ok["array"]:
         return f"boxpp::ServiceResult<std::vector<{ok['model']}>>"
+    if ok["optional"]:
+        return f"boxpp::ServiceResult<std::optional<{ok['model']}>>"
     return f"boxpp::ServiceResult<{ok['model']}>"
 
 
@@ -656,6 +658,10 @@ def generate_result_header(spec: Dict, operation: Dict) -> str:
             m = r["model"]
             lines += [f"  // {status}: json::array<{m}>",
                       f"  static {cls} {fn}(const std::vector<{m}>& body) noexcept;"]
+        elif r["optional"]:
+            m = r["model"]
+            lines += [f"  // {status}: json::optional<{m}>: the model, or null for no value (std::nullopt).",
+                      f"  static {cls} {fn}(const std::optional<{m}>& body) noexcept;"]
         else:
             m, enc = r["model"], ("json" if r["mime"] == "application/json" else "protobuf")
             lines += [f"  // {status}: {enc}::{m}",
@@ -740,6 +746,18 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
             lines += [f"{cls} {cls}::{fn}(const std::vector<{m}>& body) noexcept",
                       "{",
                       *_serialized(cls, fn, f"std::vector<{m}>", m, status, r["mime"]),
+                      "}",
+                      ""]
+        elif r["optional"]:
+            m = r["model"]
+            lines += [f"{cls} {cls}::{fn}(const std::optional<{m}>& body) noexcept",
+                      "{",
+                      "  if (!body)",
+                      "  {",
+                      f'    return {cls}({status}, "null", "application/json");',
+                      "  }",
+                      "",
+                      *[line.replace("(body, ", "(*body, ") for line in _serialized(cls, fn, m, m, status, r["mime"])],
                       "}",
                       ""]
         else:

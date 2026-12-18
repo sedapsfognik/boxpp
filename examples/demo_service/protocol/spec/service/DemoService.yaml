@@ -124,6 +124,20 @@ http/admin/get/notes/{public_id}:
     404: json::Error # No note with that public id
   auth: key(header x-api-key)
 
+http/admin/get/note-lookup/{public_id}:
+  summary: "Look a note up by its public id, for another service (API-key protected)"
+  description: >
+    Demonstrates `json::optional<Model>`, how a boxpp service answers a read that may find
+    nothing to another service: 200 with the note, or 200 with null when no note has that
+    public id. A 404 between services means a path nothing answers (a version without this
+    endpoint, a wrong base URL), never "no such record"; the caller decides with TRY or
+    OR_<status> whether no note is an error, as it does for a storage read.
+  operationId: getNoteLookup
+  query: NoteRef
+  responses:
+    200: json::optional<Note>
+  auth: key(header x-api-key)
+
 # WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and
 # clients connect to ws://host:port/<server>; every message is an envelope
 # {"type_id": <n>, "id": <optional integer, echoed back>, "data": {…}}. <Model> is a

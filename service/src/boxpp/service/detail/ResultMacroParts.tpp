@@ -22,27 +22,9 @@ bool gotThrough(const ServiceResult<T>& result) noexcept
 }
 
 template<typename T>
-bool gotThrough(const ClientResult<T>& result) noexcept
+bool gotThrough(const ServiceClientResult<T>& result) noexcept
 {
   return result.ok();
-}
-
-template<typename T>
-bool answered(const StorageResult<T>& result) noexcept
-{
-  return gotThrough(result);
-}
-
-template<typename T>
-bool answered(const ServiceResult<T>& result) noexcept
-{
-  return gotThrough(result);
-}
-
-template<typename T>
-bool answered(const ClientResult<T>& result) noexcept
-{
-  return result.ok() || result.statusCode == 404;
 }
 
 template<typename T>
@@ -65,9 +47,9 @@ ServiceError callFailure(const ServiceResult<T>& result) noexcept
 }
 
 template<typename T>
-ServiceError callFailure(const ClientResult<T>& result) noexcept
+ServiceError callFailure(const ServiceClientResult<T>& result) noexcept
 {
-  return badGateway(result.error.value_or("no answer"));
+  return serviceCallFailure(result.statusCode, result.error);
 }
 
 template<typename T>
@@ -107,15 +89,21 @@ bool hasValue(const ServiceResult<T>& /*result*/) noexcept
 }
 
 template<typename T>
-bool hasValue(const ClientResult<std::vector<T>>& result) noexcept
+bool hasValue(const ServiceClientResult<std::optional<T>>& result) noexcept
 {
-  return result.ok() && !result.data->empty();
+  return result.data && result.data->has_value();
 }
 
 template<typename T>
-bool hasValue(const ClientResult<T>& result) noexcept
+bool hasValue(const ServiceClientResult<std::vector<T>>& result) noexcept
 {
-  return result.ok();
+  return result.data && !result.data->empty();
+}
+
+template<typename T>
+bool hasValue(const ServiceClientResult<T>& /*result*/) noexcept
+{
+  return true;
 }
 
 template<typename T>
@@ -141,7 +129,7 @@ T valueOfCall(ServiceResult<T>&& result) noexcept
 }
 
 template<typename T>
-T valueOfCall(ClientResult<T>&& result) noexcept
+T valueOfCall(ServiceClientResult<T>&& result) noexcept
 {
   if (!result.data)
   {
@@ -192,7 +180,18 @@ ServiceError noValue(const std::uint16_t status, const Code code, const std::str
 }
 
 template<typename T>
-T valueInside(ClientResult<T>&& result) noexcept
+T valueInside(ServiceClientResult<std::optional<T>>&& result) noexcept
+{
+  if (!result.data || !result.data->has_value())
+  {
+    fatal("boxpp result macros: a missing value read");
+  }
+
+  return **result.data;
+}
+
+template<typename T>
+T valueInside(ServiceClientResult<T>&& result) noexcept
 {
   return valueOfCall(std::move(result));
 }

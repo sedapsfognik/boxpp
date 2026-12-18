@@ -1,6 +1,7 @@
 boxpp: "1.0"
 name: FourBillApi
 type: service
+third_party: true # a third party's API, not a boxpp service: its client answers boxpp::ClientResult
 info:
   version: 0.1.0
   title: 4bill's API (Pix in Brazil, Mercado Pago in Argentina), as today's FourBillPp calls it

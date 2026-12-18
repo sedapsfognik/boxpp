@@ -23,6 +23,7 @@
 #include "storage/DemoStorage.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include <boxpp/service/ServiceResult.hpp>
@@ -58,6 +59,9 @@ public:
   boxpp::ServiceResult<NoteList> getLatestNotes(std::uint32_t limit) noexcept;
   // The note with this public id; NotFound when there is none.
   boxpp::ServiceResult<Note> getNote(const boxpp::Uuid& publicId) noexcept;
+  // The note with this public id, or nothing: another service's read, which decides itself whether a
+  // missing note is an error.
+  boxpp::ServiceResult<std::optional<Note>> getNoteLookup(const boxpp::Uuid& publicId) noexcept;
 
   // --- The chron job -----------------------------------------------------------------------------
 

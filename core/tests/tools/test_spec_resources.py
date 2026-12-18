@@ -343,6 +343,27 @@ class TestGeneratedService(unittest.TestCase):
             svc.http_operations(_spec(main, **{"http/main/post/orders": {
                 "responses": {200: "protobuf::array<Receipt>"}}}))
 
+    def test_http_optional_response(self):
+        # `200: json::optional<Model>`: the model or null, a read that may find nothing (boxpp's contract
+        # between services: a 404 is a path nothing answers, never "no such record").
+        main = {"http": ["main"]}
+        op = svc.http_operations(_spec(main, **{
+            "http/main/get/receipt": {"responses": {200: "json::optional<Receipt>"}}}))[0]
+        self.assertEqual((op["responseModel"], op.get("responseOptional"), op.get("responseArray")), ("Receipt", True, None))
+        header = gen.generate_result_header(_spec(main), op)
+        self.assertIn("static HttpMainGetReceiptResult ok(const std::optional<Receipt>& body) noexcept;", header)
+        self.assertIn("static HttpMainGetReceiptResult of(const boxpp::ServiceResult<std::optional<Receipt>>& outcome) noexcept;", header)
+        impl = gen.generate_result_impl(_spec(main), op)
+        self.assertIn('    return HttpMainGetReceiptResult(200, "null", "application/json");', impl)
+        self.assertIn("serializeModel<Receipt, ReceiptValidator>(*body,", impl)
+
+        for responses, error in (({200: "json::Receipt", 404: "json::optional<Receipt>"}, "`json::optional<Model>` is a 2xx response"),
+                                 ({200: "protobuf::optional<Receipt>"}, r"an optional response is JSON only \(`json::optional<Model>`\)"),
+                                 ({200: "json::optional<Error>"}, "`Error` is an error body")):
+            with self.subTest(responses=responses):
+                with self.assertRaisesRegex(ValueError, error):
+                    svc.http_operations(_spec(main, **{"http/main/get/receipt": {"responses": responses}}))
+
     def test_http_inputs_are_keys(self):
         main = {"http": ["main"]}
         op = svc.http_operations(_spec(main, **{"http/main/post/deposits": {

@@ -8,13 +8,14 @@
 //   const auto answer          = TRY(integration->approveDepositByPrm(tx, uuid, comment));
 //   TRY(tx.lockPlayerDeposits(player));
 //
-// - TRY: the call must get through. A storage call that failed answers 503; a call to another service
-//   that failed answers 502; our own function's failure (a ServiceResult, a step's refusal) passes on
-//   with the status it chose. Its value is as it
-//   was given (an optional stays an optional, a call with no value gives nothing).
-// - OR_<status>: TRY, and then a value must be there: an empty optional or an empty array, or another
-//   service's 404, answers that status. Gives the value inside (an array as it is). The number is only ever what the line answers when
-//   there is no value.
+// - TRY: the call must get through. A storage call that failed answers 503. A call to another of our
+//   services (its generated client) that failed answers 500 for its 4xx (we sent what it refuses) and 502
+//   for the rest (it failed). Our own function's failure (a ServiceResult, a step's refusal) passes on
+//   with the status it chose. Its value is as it was given (an optional stays an optional, a call with no
+//   value gives nothing).
+// - OR_<status>: TRY, and then a value must be there: an empty optional or an empty array (another
+//   service's `null` or `[]` too) answers that status. Gives the value inside (an array as it is). The
+//   number is only ever what the line answers when there is no value.
 // - A message (and a service's error code before it) is evaluated only when the line fails.
 //
 // The value macros are GCC/Clang statement expressions, `({ … })`: the block's last expression is its
@@ -36,8 +37,8 @@
 #undef TRY
 #endif
 
-/// A call that must get through: a storage call that failed answers 503, our own function's failure
-/// passes on as it chose it. Its value as it was given; nothing for a call with no value.
+/// A call that must get through: a storage call that failed answers 503, another of our services 500 or
+/// 502, our own function's failure passes on as it chose it. Its value as it was given; nothing for a call with no value.
 #define TRY(expr)                                                                                                                                              \
   ({                                                                                                                                                           \
     auto boxppResult = (expr);                                                                                                                                 \
@@ -52,7 +53,7 @@
 #define BOXPP_OR_STATUS_(status, expr, ...)                                                                                                                    \
   ({                                                                                                                                                           \
     auto boxppResult = (expr);                                                                                                                                 \
-    if (!boxpp::detail::answered(boxppResult))                                                                                                                 \
+    if (!boxpp::detail::gotThrough(boxppResult))                                                                                                               \
     {                                                                                                                                                          \
       return boxpp::Failure{boxpp::detail::callFailure(boxppResult)};                                                                                          \
     }                                                                                                                                                          \

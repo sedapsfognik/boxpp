@@ -258,6 +258,18 @@ properties:
 - Where the service is, its key and its timeout are settings, never spec keys. A missing field fails
   the settings' validation like any other, so the service never starts without it.
 - The client puts `api_key` where the called spec's `auth:` says; nothing is sent without one.
+- **A third party's API is `third_party: true`** at its spec's root (a payment provider's, an
+  exchange-rate feed's; decided 2026-12-18, docs/proposals/ERROR_MACROS.md, 16–17). Its client answers
+  `boxpp::ClientResult` / `ClientVoidResult`, and a request it refused to send is status 0. A spec
+  without the key is a boxpp service's: its client answers `boxpp::ServiceClientResult` /
+  `ServiceClientVoidResult`, which the result macros read by boxpp's contract between services (a 2xx
+  is the value, `null` or `[]` no value, a 4xx 500, a 5xx or no answer 502;
+  `service-runtime.md`, "Errors in one line"), and a request it refused to send is 400. Only `true`,
+  or left out.
+- **Between boxpp services a 404 is never "no value"** (decided 2026-12-18): no route and no record
+  can't be told apart, and the router, the load balancer and the ingress answer 404 for a path they
+  don't know. A read another service makes that may find nothing answers `200: json::optional<Model>`
+  (or `json::array<Model>`, `[]`), and the caller decides whether nothing is an error.
 - **Rejected:** `resources.clients` and `client/<name>` keys (gone, 2026-12-15), each with this form.
 
 ### HTTP: `http/<server>/<method>/<path>`
@@ -289,7 +301,8 @@ properties:
   GET and DELETE take no `body:`.
 - `responses:` declares every status the handler answers, each with its body:
   `<status>: <encoding>::<Model>` (`json::`, `protobuf::` for the 2xx;
-  `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx; `207` (`multiStatus`) is
+  `json::array<Model>` for a list; `json::optional<Model>` for a 2xx that may have nothing to give,
+  the model or `null`) or `<status>: none`. Exactly one 2xx; `207` (`multiStatus`) is
   for a list whose items carry their own status (a batch's receipts).
   `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
   boxpp answers 400 (an input fails validation), 401 (`auth:` fails) and

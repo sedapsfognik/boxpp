@@ -19,8 +19,7 @@ http/private/get/private/billing/players/{player_id}/profile:
   operationId: getBillingProfile
   query: PlayerPath
   responses:
-    200: json::BillingPlayerProfile
-    404: json::Error
+    200: json::optional<BillingPlayerProfile> # null: no such player (boxpp's contract between services: a 404 is a path nothing answers)
   auth: key(header x-auth-token)
 
 http/private/post/private/billing/players/{player_id}/limits/check:

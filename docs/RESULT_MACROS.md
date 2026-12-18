@@ -21,12 +21,12 @@ The macros are in `service/src/boxpp/service/ResultMacros.hpp` and the parts the
 
 | Macro | Reads as | The call failed | The call gave no value | Gives |
 | --- | --- | --- | --- | --- |
-| `TRY(call)` | the call must get through | a storage call: **503**; another service: **502**; our own function: its error, unchanged | (not checked) | the value as the call gave it: an optional stays optional, an array may be empty, a write gives nothing |
-| `OR_<status>(call, [code,] message)` | the call must get through **and** give a value | the same as `TRY` | **`<status>`**, with the code and the message (another service: it answered 404) | the value inside: the row, not an optional; the array, never empty |
+| `TRY(call)` | the call must get through | a storage call: **503**; another of our services: **502** (its 5xx, no answer) or **500** (its 4xx); our own function: its error, unchanged | (not checked) | the value as the call gave it: an optional stays optional, an array may be empty, a write gives nothing |
+| `OR_<status>(call, [code,] message)` | the call must get through **and** give a value | the same as `TRY` | **`<status>`**, with the code and the message (another service: it answered `null` or `[]`) | the value inside: the row, not an optional; the array, never empty |
 
 `OR_400`, `OR_404`, `OR_409`, `OR_500` and `OR_502` exist. There is no `OR_503`. 503 is what *every* macro
 answers when a storage call fails, and 502 what it answers when another service fails, so neither is
-written.
+written (`OR_502` is for a call that got through and gave nothing where that means the other side failed).
 
 ## The rules
 
@@ -34,14 +34,20 @@ written.
    the database: down, a deadlock, a lock timeout, a duplicate, a corrupt row, a refused statement. The
    error's message is the storage's message, and its code is the storage error's type (`Unavailable`,
    `Retryable`, `Duplicate`, `ConcurrencyViolation`, `Corrupt`, `Rejected`), so the log still says which.
-2. **A call to another service that didn't get through answers 502** (decided 2026-12-18): no answer, a
-   status other than its 2xx, or a body that didn't read as its model. The message is the client's text
-   (`HTTP 503: …`, `no answer`, the model's refusal). So 503 always says *our storage* failed and 502 *a
-   service we depend on* failed. RabbitMQ retries both (below).
+2. **A call to another of our services that didn't get through answers by boxpp's contract between
+   services** (decided 2026-12-18, docs/proposals/ERROR_MACROS.md, 12–17):
+   - **its 5xx, no answer, or a 2xx whose body didn't read as its model: 502**, the client's text as the
+     message (`HTTP 503: …`, `no answer`). It failed; asking again may work, so RabbitMQ retries it.
+   - **its 4xx, 404 included: 500** (`another service refused our call: HTTP 409: …`, logged, never
+     sent). We sent something it refuses, or asked for something that had to exist: our bug, a wrong key,
+     two versions out of step. Asking again gets the same answer, so RabbitMQ nacks it for good. A request
+     the client refused to send (its validator, status 400) is the same.
+   So 503 always says *our storage* failed and 502 *a service we depend on* failed.
 3. **Our own function's failure passes on unchanged.** A `ServiceResult` that failed, or a step's
    refusal (`std::optional<ServiceError>`), keeps the status, code and message its function chose.
 4. **The number in `OR_<status>` is only ever the answer for "no value".** No value means an empty
-   optional (`getLatestRowLocked`, `getPsp`), an empty array (`getHintsOf`), or another service's 404. A read that gives a plain
+   optional (`getLatestRowLocked`, `getPsp`), an empty array (`getHintsOf`), or another service's `null`
+   (`json::optional<Model>`) or `[]`; never its 404, a path nothing answers. A read that gives a plain
    value (`appendRow`, `countHeartbeat`) always has one, so `OR_<status>` on it is just `TRY`.
 5. **The line declares its variable**, `const auto`, named after the getter it calls
    (`allPlayerRows = …getAllPlayerRows(…)`; `cpp-code.md`, "Names"). `auto` is allowed here because the
@@ -64,16 +70,25 @@ Our own code answers `ServiceResult<T>` (the same three shapes, plus `ServiceRes
 refusal, `std::optional<ServiceError>`. `TRY` passes their failure on, and `OR_<status>` checks their
 value the same way.
 
-A generated client answers `boxpp::ClientResult<T>` (a body), `boxpp::ClientResult<std::vector<T>>` (a
-list) or `boxpp::ClientVoidResult` (no body):
+A boxpp service's generated client answers `boxpp::ServiceClientResult<T>` (a body),
+`ServiceClientResult<std::optional<T>>` (a `json::optional<Model>`: the model or `null`),
+`ServiceClientResult<std::vector<T>>` (a list) or `boxpp::ServiceClientVoidResult` (no body), the same
+three shapes as the storage:
 
 | The client answers | `TRY(call)` gives | `OR_<status>(call, …)` gives | Its "no value" |
 | --- | --- | --- | --- |
-| `ClientResult<T>` | `T` (a copy of the client's answer) | `T` | the service answered 404 |
-| `ClientResult<std::vector<T>>` | `std::vector<T>`, perhaps empty | `std::vector<T>`, never empty | 404, or an empty list |
-| `ClientVoidResult` | nothing: `TRY(call);` | (no value to check) | none |
+| `ServiceClientResult<T>` | `T` (a copy of the client's answer) | `T` (never fires the status) | none |
+| `ServiceClientResult<std::optional<T>>` | `std::optional<T>` | `T` | the service answered `null` |
+| `ServiceClientResult<std::vector<T>>` | `std::vector<T>`, perhaps empty | `std::vector<T>`, never empty | the service answered `[]` |
+| `ServiceClientVoidResult` | nothing: `TRY(call);` | (no value to check) | none |
 
-Under `TRY`, a 404 is a failed call like any other (502): only `OR_<status>` reads it as "nothing there".
+A 404 is never "no value": the router, the load balancer and the ingress answer 404 for a path they don't
+know (an older version without the endpoint, a wrong base URL), so it is a failed call (500). A read that
+may find nothing answers `200: json::optional<Model>` instead, and the caller decides.
+
+A third party's client (a spec with `third_party: true`: the payment providers, the exchange-rate API)
+answers `boxpp::ClientResult<T>`, which the macros don't take: its rules are still to decide, so a call to
+one keeps its `if`.
 
 ## Examples from the services
 
@@ -352,33 +367,24 @@ if (!profile.ok())
 The same goes for `rolledBack(…)`, `readFailure(…)`, `conversionFailed(…)`, `preparationFailed(…)`,
 `Settled::ofError(…)` or a new message around the callee's.
 
-### A call to another service: `TRY` answers 502
+### A call to another of our services: `TRY` and `OR_<status>` read it like storage
 
-Payplace's payout (`examples/billing_service/src/psps/payplace/PayplaceGateway.cpp:563`):
-
-```cpp
-const auto answered = TRY(payout_->createPayoutInvoice({
-  .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create({
-                        .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PayoutInvoices),
-                        .attributes = getJsonText(attributesJson),
-                      }),
-                      "PayplacePayoutInvoiceCreateData"),
-}));
-
-if (!answered.data().attributes())
-```
-
-- Payplace didn't answer, answered something other than its 201, or sent a body that isn't a
-  `PayplaceCreatedPayout`: 502, with the client's text (`HTTP 422: …`).
-- Otherwise `answered` is the `PayplaceCreatedPayout`.
-
-For a thing that may not exist on the other side, `OR_404` reads the service's 404 as "no value", and every
-other failure is still 502. account_service's player profile will read like this once billing's folds go
-(below); today `PlayerDirectory.cpp` still checks it by hand:
+The demo's lookup for other services, `200: json::optional<Note>`
+(`examples/demo_service/src/triggers/HttpAdminGetNoteLookupPublicId.cpp`), answers the note or `null`. A
+service calling it reads the answer as it reads its own storage:
 
 ```cpp
-const auto billingProfile = OR_404(client_.getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");
+const auto noteLookup = TRY(demoAdmin_.getNoteLookup({.publicId = publicId}));            // std::optional<Note>
+const auto note       = OR_404(demoAdmin_.getNoteLookup({.publicId = publicId}), "no note " + publicId.value());  // Note
 ```
+
+- The demo answered 5xx, or didn't answer: 502, with the client's text.
+- The demo answered 4xx (a wrong key, a path it doesn't have): 500.
+- `null`: `TRY` gives an empty optional, `OR_404` answers 404 with its message.
+
+account_service's player profile is `json::optional<BillingPlayerProfile>` (billing's
+`clients/AccountServiceApi.yaml`) and will read like the second line once billing's folds go (below);
+today `PlayerDirectory.cpp` still checks it by hand.
 
 **Mind billing's folds.** `as400Or503` turns a `BadGateway` into 400, the status today's API gives a
 provider's refusal. A call whose failure answers 503 today and reaches a fold (the ledger's balances,
@@ -393,14 +399,15 @@ the transport answers it (`service-runtime.md`, "Handlers"):
 | Line | HTTP status | JSON body |
 | --- | --- | --- |
 | a failed storage call | 503 | `{"error": "<the storage's message>", "code": "Retryable"}` (its error type) |
-| a failed call to another service | 502 | `{"error": "HTTP 503: <its message>"}` (the client's text) |
+| a call to another of our services that failed | 502 | `{"error": "HTTP 503: <its message>"}` (the client's text) |
+| a call to another of our services that it refused (4xx) | 500 | boxpp's `{"error": "Internal server error"}`; the message is logged, never sent |
 | `OR_404(…, "NOTE_NOT_FOUND", "no note …")`, nothing there | 404 | `{"error": "no note …", "code": "NOTE_NOT_FOUND"}` |
 | `OR_500(…, "deposit … has no row after its approval")` | 500 | boxpp's `{"error": "Internal server error"}`; the message is logged, never sent |
 
 **The endpoint's spec must declare the status** (`503: json::Error`, `404: json::Error`). A status it
 doesn't declare becomes boxpp's 500, with the error logged. A WebSocket reply carries the status as its
 error code. RabbitMQ retries a 503 (Unavailable, our storage) and a 502 (BadGateway, a service we depend
-on), and nacks the rest for good (`RmqResult::ofError`). A chron job logs it.
+on), and nacks the rest for good (`RmqResult::ofError`), a 500 for another service's refusal among them. A chron job logs it.
 
 ## Where the macros don't fit (yet)
 

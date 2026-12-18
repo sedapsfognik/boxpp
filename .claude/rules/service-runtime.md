@@ -187,12 +187,16 @@ docs/proposals/ERROR_MACROS.md). A call that may fail is one line, its status wr
 `const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), [code,] "transaction not found …");`,
 `const auto answer = TRY(integration->approve(…));`, `TRY(tx.lockPlayerDeposits(player));`
 (the guide, with every shape and the services' examples: docs/RESULT_MACROS.md). `TRY` is "the call must get through": a storage call that failed
-answers 503, a call to another service that failed (a generated client's `ClientResult` / `ClientVoidResult`:
-no answer, another status than its 2xx, a body that didn't read) answers 502 (decided 2026-12-18: 503 is our
-storage, 502 a service we depend on), our own function's failure (a `ServiceResult`, a step's refusal)
-passes on with the status it chose, and the value is as it was given (an optional stays optional, a write
-gives nothing). `OR_<status>` is `TRY` and then a value: an empty optional or an empty array, or another
-service's 404, answers that status, so the number is only ever the answer for no value. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
+answers 503; a call to another boxpp service that failed (its generated client's `ServiceClientResult` /
+`ServiceClientVoidResult`) answers by boxpp's contract between services (decided 2026-12-18,
+docs/proposals/ERROR_MACROS.md, 12–17): its 4xx, 404 included, 500 (we sent what it refuses: our bug, a
+wrong key, versions out of step; RabbitMQ doesn't retry it), its 5xx, no answer or a body that didn't read
+502 (a service we depend on failed; RabbitMQ retries it); our own function's failure (a `ServiceResult`, a
+step's refusal) passes on with the status it chose; and the value is as it was given (an optional stays
+optional, a write gives nothing). `OR_<status>` is `TRY` and then a value: an empty optional or an empty
+array, another service's `null` (`json::optional<Model>`) or `[]` too, answers that status, so the number
+is only ever the answer for no value. A third party's client (`third_party: true`, `ClientResult`) doesn't
+compile with them: its rules are still to decide. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
 runtime headers; `ResultMacros.hpp` says why). They return a `boxpp::Failure` (`Failure.hpp`), which
 becomes the enclosing `ServiceResult<T>` or `std::optional<ServiceError>`; inside a transaction's work
 that return rolls it back. The value macros are GCC/Clang statement expressions (`({ … })`), so boxpp
