@@ -27,26 +27,19 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::cancelWithdrawal(bi
   const auto latestRowLocked =
     OR_400(tx.getLatestRowLocked(request.uuid()), billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found");
 
-  if (const std::optional<boxpp::ServiceError> refused = billing::withdrawals::checkTransition(type, latestRowLocked))
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
-  }
+  TRY(billing::withdrawals::checkTransition(type, latestRowLocked));
 
   // TODO(billing): the cancel row keeps the original's fee but not its country tax (today's
   // TransactionParams passes the fee only), while the money returned includes both; kept. Today:
   // WithdrawalAPI.cpp:2364-2381.
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::withdrawals::getDecisionRow(request, type, request.fee().value(), 0, comment);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row = TRY(billing::withdrawals::getDecisionRow(request, type, request.fee().value(), 0, comment));
 
   const std::int64_t returned = request.amount().value() + request.fee().value() + request.countryTax().value();
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     billing::payments::record(tx,
                               settings,
-                              *row.value,
+                              row,
                               [returned, reason](const PaymentTransactionData& stored)
                               {
                                 return billing::ledger::withdrawalReturned(stored, returned, reason);

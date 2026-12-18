@@ -8,19 +8,15 @@
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDecline(billing::BillingTx& tx,
                                                                            const BillingSettings& settings,
                                                                            const PaymentTransactionData& latest,
                                                                            billing_api::UpdateBalanceReason reason,
                                                                            const std::string& response) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row =
-    billing::withdrawals::getDecisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
-
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row = TRY(billing::withdrawals::getDecisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response));
 
   // TODO(billing): review — changed from today: a decline took the amount out of pending for good
   // (withdrawalDeclineByPrm: a confiscation, fee and tax left in pending); the ledger withholds the amount
@@ -29,7 +25,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDecline(billi
   const std::int64_t withheld = latest.amount().value();
   return billing::payments::record(tx,
                                    settings,
-                                   *row.value,
+                                   row,
                                    [withheld, reason](const PaymentTransactionData& stored)
                                    {
                                      return billing::ledger::getWithdrawalWithheld(stored, withheld, reason);

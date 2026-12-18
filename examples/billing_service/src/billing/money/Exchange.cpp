@@ -9,6 +9,7 @@
 #include <cmath>
 #include <utility>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::money
@@ -176,13 +177,9 @@ boxpp::ServiceResult<std::int64_t> Exchange::convert(std::int64_t cents, billing
     return boxpp::ServiceResult<std::int64_t>::of(getCentsOfMajor(from == billing_api::Currency::UAH ? major / rate : major * rate));
   }
 
-  const boxpp::ServiceResult<double> rated = getRate(from, to);
-  if (!rated.ok())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(*rated.error);
-  }
+  const auto rated = TRY(getRate(from, to));
 
-  return boxpp::ServiceResult<std::int64_t>::of(getCentsOfMajor(major * *rated.value));
+  return boxpp::ServiceResult<std::int64_t>::of(getCentsOfMajor(major * rated));
 }
 
 boxpp::ServiceResult<std::int64_t> Exchange::getFromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept

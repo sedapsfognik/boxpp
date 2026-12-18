@@ -46,43 +46,29 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
   // TODO(billing): the card holder, phone and crypto wallet today's code passes along aren't kept on the rows
   // (only today's PlayerTransaction observer event carried them, BalanceController.cpp:845-869); the event
   // billing records for a row doesn't carry them either. Today: InternalCryptoPp.cpp:56, 77.
-  const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(psp,
-                                                                                     originalRow.uuid(),
-                                                                                     originalRow.playerId(),
-                                                                                     billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                                     originalRow.moneyTypeId(),
-                                                                                     originalRow.currencyId(),
-                                                                                     originalRow.amount().value(),
-                                                                                     originalRow.playerPaymentMethodId(),
-                                                                                     request,
-                                                                                     std::string());
+  const auto internalRow = TRY(getInternalRow(psp,
+                                              originalRow.uuid(),
+                                              originalRow.playerId(),
+                                              billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                                              originalRow.moneyTypeId(),
+                                              originalRow.currencyId(),
+                                              originalRow.amount().value(),
+                                              originalRow.playerPaymentMethodId(),
+                                              request,
+                                              std::string()));
 
-  if (!internalRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*internalRow.error);
-  }
+  const auto acceptedRow = TRY(payments::record(tx, settings, internalRow));
 
-  const boxpp::ServiceResult<PaymentTransactionData> acceptedRow = payments::record(tx, settings, *internalRow.value);
-  if (!acceptedRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*acceptedRow.error);
-  }
-
-  const boxpp::ServiceResult<NewPaymentTransactionData> paid = getInternalRow(psp,
-                                                                              originalRow.uuid(),
-                                                                              originalRow.playerId(),
-                                                                              billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
-                                                                              originalRow.moneyTypeId(),
-                                                                              originalRow.currencyId(),
-                                                                              originalRow.amount().value(),
-                                                                              originalRow.playerPaymentMethodId(),
-                                                                              std::nullopt,
-                                                                              std::string());
-
-  if (!paid.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*paid.error);
-  }
+  const auto paid = TRY(getInternalRow(psp,
+                                       originalRow.uuid(),
+                                       originalRow.playerId(),
+                                       billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
+                                       originalRow.moneyTypeId(),
+                                       originalRow.currencyId(),
+                                       originalRow.amount().value(),
+                                       originalRow.playerPaymentMethodId(),
+                                       std::nullopt,
+                                       std::string()));
 
   // TODO(billing): review — changed from today: the payout takes amount + fee + tax of the original request
   // from pending, what its request held; today it takes the amount only (the payout row's fee and tax are
@@ -94,7 +80,7 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
 
   const boxpp::ServiceResult<PaymentTransactionData> paidRow = payments::record(tx,
                                                                                 settings,
-                                                                                *paid.value,
+                                                                                paid,
                                                                                 [total, fee, tax](const PaymentTransactionData& stored)
                                                                                 {
                                                                                   return ledger::withdrawalPaid(stored, total, fee, tax);

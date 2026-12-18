@@ -39,11 +39,7 @@ std::optional<boxpp::ServiceError> BillingService::closeRefusedHold(billing::Bil
     billing::payments::getNextRowFields(*latestRowLocked, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
 
   fields.pspResponse = billing::payments::getPayload("the ledger refused the hold: " + refusal.reason().value_or("no reason"));
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return row.error;
-  }
+  const auto row     = TRY(billing::payments::getNewRow(fields));
 
-  return billing::payments::record(tx, settings, *row.value).error;
+  return billing::payments::record(tx, settings, row).error;
 }

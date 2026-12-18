@@ -92,13 +92,9 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing,
   const boxpp::ServiceResult<PaymentTransactionData> recorded = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> depositRow = getDepositRow(tx, uuid);
-      if (!depositRow.ok())
-      {
-        return depositRow;
-      }
+      const auto depositRow = TRY(getDepositRow(tx, uuid));
 
-      return recordConversionFailure(tx, billing.getSettings(), *depositRow.value, currency, cents, requestJson, text);
+      return recordConversionFailure(tx, billing.getSettings(), depositRow, currency, cents, requestJson, text);
     });
 
   if (!recorded.ok())
@@ -222,11 +218,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> depositRow = getDepositRow(tx, transactionUuid);
-      if (!depositRow.ok())
-      {
-        return depositRow;
-      }
+      const auto depositRow = TRY(getDepositRow(tx, transactionUuid));
 
       const std::optional<billing_api::Cents> rowAmount    = payments::getCents(*baseAmount.value);
       const std::optional<billing_api::CentsOrZero> rowFee = payments::getCentsOrZero(*baseFee.value);
@@ -236,21 +228,16 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
           internal("Kvitum link amounts are out of range: " + std::to_string(*baseAmount.value) + ", fee " + std::to_string(*baseFee.value)));
       }
 
-      NewPaymentTransactionData::Fields fields =
-        payments::getNextRowFields(*depositRow.value, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(depositRow, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
 
-      fields.currencyId                                         = billing_.getExchange().getBaseCurrency();
-      fields.amount                                             = *rowAmount;
-      fields.fee                                                = *rowFee;
-      fields.pspId                                              = billing_api::PspId::Kvitum;
-      fields.requestToPsp                                       = payments::getPayload(pageUrl);
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-      if (!row.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-      }
+      fields.currencyId   = billing_.getExchange().getBaseCurrency();
+      fields.amount       = *rowAmount;
+      fields.fee          = *rowFee;
+      fields.pspId        = billing_api::PspId::Kvitum;
+      fields.requestToPsp = payments::getPayload(pageUrl);
+      const auto row      = TRY(payments::getNewRow(fields));
 
-      return payments::record(tx, billing_.getSettings(), *row.value);
+      return payments::record(tx, billing_.getSettings(), row);
     });
 
   if (!linked.ok())

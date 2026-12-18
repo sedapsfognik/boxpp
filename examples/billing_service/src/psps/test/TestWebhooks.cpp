@@ -184,47 +184,31 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
 
       const bool approved          = *status == billing_api::TestDepositWebhookStatus::DepositWebhookApprove;
       const std::string methodData = approved ? account.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : bodyText;
-      const boxpp::ServiceResult<PlayerPaymentMethodData> testPaymentMethod = getTestPaymentMethod(tx, requested.playerId(), methodData);
-      if (!testPaymentMethod.ok())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(*testPaymentMethod.error);
-      }
+      const auto testPaymentMethod = TRY(getTestPaymentMethod(tx, requested.playerId(), methodData));
 
       // TODO(billing): the money credited (and its money type and currency) comes from the callback's body, never
       // checked against the deposit (bug B1); kept, now that only the admin API key reaches it.
       // Today: TestsPspAPI.cpp:284-288, 321-340.
       const Funds& funds = body.funds();
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(requested.uuid(),
-                                                                                 requested.playerId(),
-                                                                                 depositRowType,
-                                                                                 funds.moneyTypeId(),
-                                                                                 funds.currencyId(),
-                                                                                 funds.amount().value(),
-                                                                                 testPaymentMethod.value->id(),
-                                                                                 std::to_string(body.internalTransactionId().value()),
-                                                                                 std::nullopt,
-                                                                                 bodyText);
+      const auto testRow = TRY(getTestRow(requested.uuid(),
+                                          requested.playerId(),
+                                          depositRowType,
+                                          funds.moneyTypeId(),
+                                          funds.currencyId(),
+                                          funds.amount().value(),
+                                          testPaymentMethod.id(),
+                                          std::to_string(body.internalTransactionId().value()),
+                                          std::nullopt,
+                                          bodyText));
 
-      if (!testRow.ok())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(*testRow.error);
-      }
-
-      const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.getSettings(), *testRow.value, getDepositEffect(*status));
-      if (!recorded.ok())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(*recorded.error);
-      }
+      const auto recorded = TRY(payments::record(tx, billing.getSettings(), testRow, getDepositEffect(*status)));
 
       // TODO(billing): the notice names the found row's provider and the body's funds, as today (an approval
       // notifies no bonus change here, unlike the providers' webhooks). Today: TestsPspAPI.cpp:343-353, 390-400.
       if (const std::optional<BalanceUpdated> depositNotice = getDepositNotice(*status, requested, funds))
       {
-        if (const std::optional<boxpp::ServiceError> notified = events::balanceUpdated(tx, billing.getSettings(), *depositNotice))
-        {
-          return boxpp::ServiceResult<boxpp::Uuid>::ofError(*notified);
-        }
+        TRY(events::balanceUpdated(tx, billing.getSettings(), *depositNotice));
       }
 
       return boxpp::ServiceResult<boxpp::Uuid>::of(requested.uuid());
@@ -274,24 +258,19 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
       // kept, now that only the admin API key reaches it. Today: TestsPspAPI.cpp:461-466, 513-541.
       const Funds& funds = body.funds();
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(body.withdrawalRequestUuid(),
-                                                                                 body.playerId(),
-                                                                                 withdrawalRowType,
-                                                                                 funds.moneyTypeId(),
-                                                                                 funds.currencyId(),
-                                                                                 funds.amount().value(),
-                                                                                 methodOne,
-                                                                                 std::string(body.externalTransactionId().value()),
-                                                                                 std::string(),
-                                                                                 bodyText);
-
-      if (!testRow.ok())
-      {
-        return testRow.error;
-      }
+      const auto testRow = TRY(getTestRow(body.withdrawalRequestUuid(),
+                                          body.playerId(),
+                                          withdrawalRowType,
+                                          funds.moneyTypeId(),
+                                          funds.currencyId(),
+                                          funds.amount().value(),
+                                          methodOne,
+                                          std::string(body.externalTransactionId().value()),
+                                          std::string(),
+                                          bodyText));
 
       // Today's withdrawal callback notifies no one (TestsPspAPI.cpp:454-611): no BalanceUpdated.
-      return payments::record(tx, billing.getSettings(), *testRow.value, getWithdrawalEffect(*status)).error;
+      return payments::record(tx, billing.getSettings(), testRow, getWithdrawalEffect(*status)).error;
     });
 
   if (failed)

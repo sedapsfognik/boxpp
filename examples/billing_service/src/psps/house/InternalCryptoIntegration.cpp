@@ -5,6 +5,8 @@
 #include "psps/house/ManualPayout.hpp"
 #include "service/BillingService.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing::psps::house
 {
 
@@ -32,11 +34,8 @@ boxpp::ServiceResult<DepositStarted> InternalCryptoIntegration::requestDeposit(c
 boxpp::ServiceResult<PspAnswer> InternalCryptoIntegration::approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   // Today's card number without spaces is computed and never used (InternalCryptoPp.cpp:28-29): not ported.
-  if (const std::optional<boxpp::ServiceError> refused = checkPspCurrency(
-        tx, billing_api::PspId::InternalCrypto, billing_.getSettings().baseCurrency(), "no payment provider currency match for player's withdrawal currency"))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
-  }
+  TRY(checkPspCurrency(
+    tx, billing_api::PspId::InternalCrypto, billing_.getSettings().baseCurrency(), "no payment provider currency match for player's withdrawal currency"));
 
   // TODO(billing): no conversion and no check that the request is in the base currency (only the provider's
   // currencies are checked): the payout is the original request's amount as it is, as today.

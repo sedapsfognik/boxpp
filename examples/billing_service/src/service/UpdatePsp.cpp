@@ -21,10 +21,7 @@ boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) 
 
                       const auto hintsOf = TRY(tx.getHintsOf(update.id()));
 
-                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(psp, hintsOf))
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(*refused);
-                      }
+                      TRY(updatePspRefusal(psp, hintsOf));
 
                       TRY(tx.updatePsp(update));
 

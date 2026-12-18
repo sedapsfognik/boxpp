@@ -4,6 +4,8 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/payments/Rows.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing::psps::gumballpay
 {
 
@@ -35,13 +37,9 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   fields.pspTransactionId                  = pspOrderId ? payments::getPspTxId(*pspOrderId) : std::nullopt;
   fields.requestToPsp                      = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt;
   fields.pspResponse                       = payments::getPayload(response);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row                           = TRY(payments::getNewRow(fields));
 
-  return payments::record(tx, settings, *row.value);
+  return payments::record(tx, settings, row);
 }
 
 } // namespace billing::psps::gumballpay

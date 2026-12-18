@@ -16,6 +16,7 @@
 #include "psps/test/TestWebhooks.hpp"
 #include "service/BillingService.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::test
@@ -38,23 +39,18 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
 {
   const Funds& funds = context.request().funds();
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(context.transactionUuid(),
-                                                                             context.profile().playerId(),
-                                                                             type,
-                                                                             funds.moneyTypeId(),
-                                                                             funds.currencyId(),
-                                                                             funds.amount().value(),
-                                                                             std::nullopt,
-                                                                             std::nullopt,
-                                                                             std::nullopt,
-                                                                             response);
+  const auto testRow = TRY(getTestRow(context.transactionUuid(),
+                                      context.profile().playerId(),
+                                      type,
+                                      funds.moneyTypeId(),
+                                      funds.currencyId(),
+                                      funds.amount().value(),
+                                      std::nullopt,
+                                      std::nullopt,
+                                      std::nullopt,
+                                      response));
 
-  if (!testRow.ok())
-  {
-    return testRow.error;
-  }
-
-  const NewPaymentTransactionData& newRow = *testRow.value;
+  const NewPaymentTransactionData& newRow = testRow;
   return billing.getStorage().writeStatus(
     [&billing, &newRow](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
@@ -67,25 +63,20 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
 std::optional<boxpp::ServiceError>
 recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& response) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(original.uuid(),
-                                                                             original.playerId(),
-                                                                             billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
-                                                                             original.moneyTypeId(),
-                                                                             original.currencyId(),
-                                                                             original.amount().value(),
-                                                                             std::nullopt,
-                                                                             std::nullopt,
-                                                                             std::nullopt,
-                                                                             response);
-
-  if (!testRow.ok())
-  {
-    return testRow.error;
-  }
+  const auto testRow = TRY(getTestRow(original.uuid(),
+                                      original.playerId(),
+                                      billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
+                                      original.moneyTypeId(),
+                                      original.currencyId(),
+                                      original.amount().value(),
+                                      std::nullopt,
+                                      std::nullopt,
+                                      std::nullopt,
+                                      response));
 
   return payments::record(tx,
                           settings,
-                          *testRow.value,
+                          testRow,
                           [](const PaymentTransactionData& stored)
                           {
                             return ledger::withdrawalReturned(stored, stored.amount().value(), billing_api::UpdateBalanceReason::WithdrawalRequestDeclineByPp);
@@ -157,10 +148,7 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
     // the whole approval, as today's commitImmediately = false does: it is never stored. The code is a
     // DepositErrorCode in a withdrawal, as today. Today: TestsPspAPI.cpp:155-176.
     const std::string text = "failed to convert funds: " + getMoneyText(originalRow.currencyId(), originalRow.amount().value());
-    if (const std::optional<boxpp::ServiceError> failed = recordDeclined(tx, billing_.getSettings(), originalRow, text))
-    {
-      return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
-    }
+    TRY(recordDeclined(tx, billing_.getSettings(), originalRow, text));
 
     return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
@@ -178,31 +166,22 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
                                                                       "test payment provider responded: failed due to fail_withdrawal_preparation flag"));
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(originalRow.uuid(),
-                                                                             originalRow.playerId(),
-                                                                             billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                             originalRow.moneyTypeId(),
-                                                                             originalRow.currencyId(),
-                                                                             originalRow.amount().value(),
-                                                                             std::nullopt,
-                                                                             std::nullopt,
-                                                                             std::nullopt,
-                                                                             std::string("test payment provider: withdrawal preparation successful"));
+  const auto testRow = TRY(getTestRow(originalRow.uuid(),
+                                      originalRow.playerId(),
+                                      billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                                      originalRow.moneyTypeId(),
+                                      originalRow.currencyId(),
+                                      originalRow.amount().value(),
+                                      std::nullopt,
+                                      std::nullopt,
+                                      std::nullopt,
+                                      std::string("test payment provider: withdrawal preparation successful")));
 
-  if (!testRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*testRow.error);
-  }
-
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.getSettings(), *testRow.value);
-  if (!recorded.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*recorded.error);
-  }
+  const auto recorded = TRY(payments::record(tx, billing_.getSettings(), testRow));
 
   const nlohmann::json answer = {
-    {"id", recorded.value->id().value()},
-    {"uuid", recorded.value->uuid().value()},
+    {"id", recorded.id().value()},
+    {"uuid", recorded.uuid().value()},
   };
 
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({

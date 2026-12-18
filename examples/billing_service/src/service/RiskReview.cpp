@@ -107,10 +107,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::B
                                                                 const WithdrawalRiskReview& request,
                                                                 const std::string& envelope) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings, request.customerIp()))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
-  }
+  TRY(billing::withdrawals::checkRealIp(settings, request.customerIp()));
 
   const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
 
@@ -120,14 +117,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::B
   const boxpp::ServiceResult<PspAnswer> paid = storage.write<PspAnswer>(
     [&players, &settings, &integrations, &request, &withdrawalRequestUuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> lockedLatestRow = getLockedLatestRow(tx, withdrawalRequestUuid);
-      if (!lockedLatestRow.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*lockedLatestRow.error);
-      }
+      const auto lockedLatestRow = TRY(getLockedLatestRow(tx, withdrawalRequestUuid));
 
-      return approveLocked(
-        tx, players, settings, integrations, *lockedLatestRow.value, envelope, request.failFundsConversion(), request.failWithdrawalPreparation());
+      return approveLocked(tx, players, settings, integrations, lockedLatestRow, envelope, request.failFundsConversion(), request.failWithdrawalPreparation());
     });
 
   return paid;
@@ -141,19 +133,15 @@ boxpp::ServiceResult<PspAnswer> BillingService::rejectReviewed(const billing::Bi
   const boxpp::ServiceResult<PaymentTransactionData> declined = storage.write<PaymentTransactionData>(
     [&settings, &uuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> lockedLatestRow = getLockedLatestRow(tx, uuid);
-      if (!lockedLatestRow.ok())
-      {
-        return lockedLatestRow;
-      }
+      const auto lockedLatestRow = TRY(getLockedLatestRow(tx, uuid));
 
       if (const std::optional<boxpp::ServiceError> refused =
-            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *lockedLatestRow.value))
+            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, lockedLatestRow))
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
       }
 
-      return recordDecline(tx, settings, *lockedLatestRow.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
+      return recordDecline(tx, settings, lockedLatestRow, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
     });
 
   if (!declined.ok())
@@ -175,11 +163,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::cancelReviewed(const billing::Bi
   const boxpp::ServiceResult<PaymentTransactionData> cancelled = storage.write<PaymentTransactionData>(
     [&settings, &uuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> lockedLatestRow = getLockedLatestRow(tx, uuid);
-      if (!lockedLatestRow.ok())
-      {
-        return lockedLatestRow;
-      }
+      const auto lockedLatestRow = TRY(getLockedLatestRow(tx, uuid));
 
       const auto original = OR_400(tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer),
                                    billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,

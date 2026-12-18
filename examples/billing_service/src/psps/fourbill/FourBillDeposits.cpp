@@ -62,13 +62,9 @@ recordAfterRequest(BillingService& billing,
       const auto rowById =
         OR_500(tx.getRowById(context.requestedRowId()), "the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(rowById);
-      if (!row.ok())
-      {
-        return row.error;
-      }
+      const auto row = TRY(rowAfter(rowById));
 
-      const boxpp::ServiceResult<PaymentTransactionData> stored = payments::record(tx, billing.getSettings(), *row.value);
+      const boxpp::ServiceResult<PaymentTransactionData> stored = payments::record(tx, billing.getSettings(), row);
       return stored.ok() ? std::nullopt : stored.error;
     });
 }
@@ -257,23 +253,16 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   if (!feeBase.ok())
   {
     const std::string errorText = "to base currency fee funds: " + feeBase.error->message();
-    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailure(billing, context, funds.moneyTypeId(), currencyId, depositFee, errorText))
-    {
-      return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
-    }
+    TRY(recordConversionFailure(billing, context, funds.moneyTypeId(), currencyId, depositFee, errorText));
 
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText));
   }
 
   // TODO(billing): today asks for approved deposits in the provider's currency (BRL, ARS), but approvals are
   // recorded in the base currency, so every deposit is "ftd" (bug 8); kept. Today: Pix.cpp:165, MP.cpp:176.
-  const boxpp::ServiceResult<bool> deposited = hasApprovedDeposits(billing, context.profile().playerId(), funds.moneyTypeId(), currencyId);
-  if (!deposited.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*deposited.error);
-  }
+  const auto deposited = TRY(hasApprovedDeposits(billing, context.profile().playerId(), funds.moneyTypeId(), currencyId));
 
-  const billing_api::FourBillTrafficType trafficType = *deposited.value ? billing_api::FourBillTrafficType::Std : billing_api::FourBillTrafficType::Ftd;
+  const billing_api::FourBillTrafficType trafficType = deposited ? billing_api::FourBillTrafficType::Std : billing_api::FourBillTrafficType::Ftd;
 
   if (const std::optional<std::string> missingClientData = getMissingClientData(request, mercadoPago))
   {

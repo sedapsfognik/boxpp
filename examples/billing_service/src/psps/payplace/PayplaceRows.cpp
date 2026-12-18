@@ -7,6 +7,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/Fatal.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 
 namespace billing::psps::payplace
 {
@@ -51,13 +52,9 @@ std::optional<billing_api::ManagerComment> getComment(const std::optional<std::s
 boxpp::ServiceResult<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row = TRY(payments::getNewRow(fields));
 
-  return payments::record(tx, settings, *row.value, effect);
+  return payments::record(tx, settings, row, effect);
 }
 
 std::optional<boxpp::ServiceError> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept

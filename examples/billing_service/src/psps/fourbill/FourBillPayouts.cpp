@@ -191,28 +191,19 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const std::string received         = getJson<FourBillCreatePayoutResponse, FourBillCreatePayoutResponseValidator>(*answer.data);
   const std::string pspTransactionId = std::to_string(response->id().value_or(0));
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> nextRow = getNextRow(context.approvalRow(),
-                                                                             billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                             originalRow.moneyTypeId(),
-                                                                             currencyId,
-                                                                             *fromBaseToPsp.value,
-                                                                             payoutFee,
-                                                                             originalRow.playerPaymentMethodId(),
-                                                                             pspTransactionId,
-                                                                             sent,
-                                                                             received);
-
-  if (!nextRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*nextRow.error);
-  }
+  const auto nextRow = TRY(getNextRow(context.approvalRow(),
+                                      billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                                      originalRow.moneyTypeId(),
+                                      currencyId,
+                                      *fromBaseToPsp.value,
+                                      payoutFee,
+                                      originalRow.playerPaymentMethodId(),
+                                      pspTransactionId,
+                                      sent,
+                                      received));
 
   // WithdrawalRequestApproveByPp: the row alone, no balance effect (BalanceController.cpp:274-297).
-  const boxpp::ServiceResult<PaymentTransactionData> stored = payments::record(tx, billing.getSettings(), *nextRow.value);
-  if (!stored.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*stored.error);
-  }
+  const auto stored = TRY(payments::record(tx, billing.getSettings(), nextRow));
 
   // Today the dispatch notifies after its commit (WithdrawalAPI.cpp:1318-1328); here in the same transaction.
   // TODO(billing): today's notification also carries pix and documentId, which notifyBalanceUpdated drops
@@ -232,10 +223,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
                                                   }),
                                                   "BalanceUpdated");
 
-  if (const std::optional<boxpp::ServiceError> evented = events::balanceUpdated(tx, billing.getSettings(), notification))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*evented);
-  }
+  TRY(events::balanceUpdated(tx, billing.getSettings(), notification));
 
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                            .answer = getJsonText(nlohmann::json{{"withdrawal_info", "withdrawal requested succesfully"}}),

@@ -190,11 +190,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     return badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished");
   }
 
-  const boxpp::ServiceResult<std::int64_t> linkFee = getLinkFee(tx, uuid);
-  if (!linkFee.ok())
-  {
-    return linkFee.error;
-  }
+  const auto linkFee = TRY(getLinkFee(tx, uuid));
 
   const std::string statusText                            = data.status().value_or("");
   const std::optional<billing_api::InsideExStatus> status = boxpp::fromString<billing_api::InsideExStatus>(statusText);
@@ -245,15 +241,10 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   // TODO(billing): the credit is the provider-reported amount at today's rate minus the link's fee: rate
   // drift between the link and the callback changes it, and InsideEx may report more than was asked
   // (the old test pays 800 for a 500 request and expects 800 credited); kept. Today: InsideExPp.cpp:449-451.
-  const std::int64_t delta = *paid.value - *linkFee.value;
+  const std::int64_t delta = *paid.value - linkFee;
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> row =
-    getCallbackRow(previous, *depositRowType, billing.getExchange().getBaseCurrency(), delta, *linkFee.value, data.transactionId().value_or(""), bodies);
-
-  if (!row.ok())
-  {
-    return row.error;
-  }
+  const auto row =
+    TRY(getCallbackRow(previous, *depositRowType, billing.getExchange().getBaseCurrency(), delta, linkFee, data.transactionId().value_or(""), bodies));
 
   const bool approved = *depositRowType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
 
@@ -264,22 +255,16 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     return ledger::depositApproved(stored, stored.amount().value());
   };
 
-  const boxpp::ServiceResult<PaymentTransactionData> recorded =
-    payments::record(tx, billing.getSettings(), *row.value, approved ? credit : payments::LedgerEffect{});
-
-  if (!recorded.ok())
-  {
-    return recorded.error;
-  }
+  const auto recorded = TRY(payments::record(tx, billing.getSettings(), row, approved ? credit : payments::LedgerEffect{}));
 
   if (approved)
   {
-    return notifyPlayer(tx, billing.getSettings(), *recorded.value, billing_api::UpdateBalanceReason::DepositApproveByPp, true);
+    return notifyPlayer(tx, billing.getSettings(), recorded, billing_api::UpdateBalanceReason::DepositApproveByPp, true);
   }
 
   if (*depositRowType == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
   {
-    return notifyPlayer(tx, billing.getSettings(), *recorded.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, false);
+    return notifyPlayer(tx, billing.getSettings(), recorded, billing_api::UpdateBalanceReason::DepositDeclineByPp, false);
   }
 
   return std::nullopt;
@@ -329,16 +314,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished");
   }
 
-  const boxpp::ServiceResult<std::optional<PaymentTransactionData>> approval = getApproval(tx, uuid);
-  if (!approval.ok())
-  {
-    return approval.error;
-  }
-
-  if (!*approval.value)
-  {
-    return internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found");
-  }
+  const auto approval = OR_500(getApproval(tx, uuid), billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found");
 
   const std::string statusText                            = data.status().value_or("");
   const std::optional<billing_api::InsideExStatus> status = boxpp::fromString<billing_api::InsideExStatus>(statusText);
@@ -379,35 +355,24 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   }
 
   // The fee is the latest row's (the payout request's base-currency fee), not the approval's (bug B9).
-  const boxpp::ServiceResult<NewPaymentTransactionData> callbackRow = getCallbackRow(previous,
-                                                                                     *withdrawalRowType,
-                                                                                     billing.getExchange().getBaseCurrency(),
-                                                                                     (*approval.value)->amount().value(),
-                                                                                     previous.fee().value(),
-                                                                                     data.payoutId().value_or(""),
-                                                                                     bodies);
+  const auto callbackRow = TRY(getCallbackRow(previous,
+                                              *withdrawalRowType,
+                                              billing.getExchange().getBaseCurrency(),
+                                              approval.amount().value(),
+                                              previous.fee().value(),
+                                              data.payoutId().value_or(""),
+                                              bodies));
 
-  if (!callbackRow.ok())
-  {
-    return callbackRow.error;
-  }
-
-  const boxpp::ServiceResult<PaymentTransactionData> recorded =
-    payments::record(tx, billing.getSettings(), *callbackRow.value, getPayoutEffect(*withdrawalRowType));
-
-  if (!recorded.ok())
-  {
-    return recorded.error;
-  }
+  const auto recorded = TRY(payments::record(tx, billing.getSettings(), callbackRow, getPayoutEffect(*withdrawalRowType)));
 
   switch (*withdrawalRowType)
   {
     case billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider:
-      return notifyPlayer(tx, billing.getSettings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalApproveByPp, false);
+      return notifyPlayer(tx, billing.getSettings(), recorded, billing_api::UpdateBalanceReason::WithdrawalApproveByPp, false);
     case billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider:
-      return notifyPlayer(tx, billing.getSettings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp, false);
+      return notifyPlayer(tx, billing.getSettings(), recorded, billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp, false);
     case billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider:
-      return notifyPlayer(tx, billing.getSettings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp, false);
+      return notifyPlayer(tx, billing.getSettings(), recorded, billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp, false);
     default:
       // DepositLinkExpired: no notification, as today (WithdrawalAPI.cpp:1975-1979).
       return std::nullopt;

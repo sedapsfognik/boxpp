@@ -11,6 +11,8 @@
 
 #include <optional>
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing::psps::gumballpay
 {
 
@@ -60,13 +62,9 @@ boxpp::ServiceResult<std::map<std::string, std::string>> callOrder(const Billing
                                                                    const boxpp::Uuid& clientOrderId,
                                                                    const std::string& orderId) noexcept
 {
-  const boxpp::ServiceResult<std::map<std::string, std::string>> orderFields = getOrderFields(settings, clientOrderId, orderId);
-  if (!orderFields.ok())
-  {
-    return orderFields;
-  }
+  const auto orderFields = TRY(getOrderFields(settings, clientOrderId, orderId));
 
-  const boxpp::ServiceResult<boxpp::HttpClientResponse> response = postForm(billing, settings, operation, *orderFields.value);
+  const boxpp::ServiceResult<boxpp::HttpClientResponse> response = postForm(billing, settings, operation, orderFields);
   if (!response.ok())
   {
     return boxpp::ServiceResult<std::map<std::string, std::string>>::ofError(preparationFailed("gumBallPay deposit error: " + response.error->message()));

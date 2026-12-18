@@ -19,37 +19,19 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx
                                                               const std::optional<bool>& failFundsConversion,
                                                               const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> refused = billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latest))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
-  }
+  TRY(billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latest));
 
   const auto original = OR_400(tx.getFirstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer),
                                billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
                                "original withdrawal request not found");
 
-  const boxpp::ServiceResult<WithdrawalRequest> request = billing::withdrawals::requestOfRow(original);
-  if (!request.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*request.error);
-  }
+  const auto request = TRY(billing::withdrawals::requestOfRow(original));
 
   // The approval row copies the latest row's fee (V2 and the Risk Manager; the legacy approval doesn't).
-  const boxpp::ServiceResult<NewPaymentTransactionData> row =
-    billing::withdrawals::getDecisionRow(latest, billing_api::TransactionType::WithdrawalApprovedByPrm, latest.fee().value(), 0, response);
-
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
-  }
+  const auto row = TRY(billing::withdrawals::getDecisionRow(latest, billing_api::TransactionType::WithdrawalApprovedByPrm, latest.fee().value(), 0, response));
 
   // WithdrawalApproveByPrm (reason 7) moves no money: no posting.
-  const boxpp::ServiceResult<PaymentTransactionData> approval = billing::payments::record(tx, settings, *row.value);
-  if (!approval.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*approval.error);
-  }
+  const auto approval = TRY(billing::payments::record(tx, settings, row));
 
-  return finalizeWithdrawalApproval(
-    tx, players, settings, integrations, *approval.value, original, *request.value, failFundsConversion, failWithdrawalPreparation);
+  return finalizeWithdrawalApproval(tx, players, settings, integrations, approval, original, request, failFundsConversion, failWithdrawalPreparation);
 }
