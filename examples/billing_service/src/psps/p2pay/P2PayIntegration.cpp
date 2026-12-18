@@ -2,6 +2,7 @@
 
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/clients/P2PayApiApiClient.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/P2PaySearchRequestCreatedValidator.hpp"
 #include "generated/cpp/models/psps/P2PaySearchRequestValidator.hpp"

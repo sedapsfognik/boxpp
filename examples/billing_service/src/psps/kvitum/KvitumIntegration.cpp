@@ -1,6 +1,7 @@
 #include "psps/kvitum/KvitumIntegration.hpp"
 
 #include "billing/payments/Recorder.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/KvitumDepositCallbackValidator.hpp"
 #include "generated/cpp/models/psps/KvitumPaymentPageQueryValidator.hpp"
