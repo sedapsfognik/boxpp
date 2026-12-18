@@ -118,7 +118,7 @@ public:
   boxpp::ServiceResult<WithdrawalRevision> getPlayerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept;
   // One journal entry as stored, its transfers and postings naming accounts by what they are;
   // NotFound when there is none.
-  boxpp::ServiceResult<JournalEntry> getJournalEntry(const ledger_api::JournalEntryId& id) noexcept;
+  boxpp::ServiceResult<std::optional<JournalEntry>> getJournalEntry(const ledger_api::JournalEntryId& id) noexcept;
 
   // --- Casino ------------------------------------------------------------------------------------
 

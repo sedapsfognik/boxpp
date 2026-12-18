@@ -6,7 +6,7 @@
 // declared resources and their accessors, the routes. This class derives from it and holds what
 // the logic needs as members (here the storage); main() constructs it. A handler (src/<Endpoint>.cpp)
 // gets it as its first parameter, `DemoService& service`, calls one method and answers the result
-// (`return Result::of(service.getNote(query->publicId()));`): no storage, no SQL, no logic there.
+// (`return Result::of(service.getNoteLookup(query->publicId()));`): no storage, no SQL, no logic there.
 //
 // The methods take and return generated models: a value, or a boxpp::ServiceResult<T> that may carry the
 // boxpp::ServiceError saying why there is none. Each is defined in its own file,
@@ -59,8 +59,9 @@ public:
   boxpp::ServiceResult<NoteList> getLatestNotes(std::uint32_t limit) noexcept;
   // The note with this public id; NotFound when there is none.
   boxpp::ServiceResult<Note> getNote(const boxpp::Uuid& publicId) noexcept;
-  // The note with this public id, or nothing: another service's read, which decides itself whether a
-  // missing note is an error.
+  // The note with this public id, or nothing: the HTTP read (`200: json::optional<Note>`), whose caller
+  // decides whether a missing note is an error. getNote above is the WebSocket and Telegram reads', which
+  // have no null to answer and reply NotFound.
   boxpp::ServiceResult<std::optional<Note>> getNoteLookup(const boxpp::Uuid& publicId) noexcept;
 
   // --- The chron job -----------------------------------------------------------------------------

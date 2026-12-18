@@ -133,7 +133,14 @@ the pure function and not an error of the line.
 
 ### A row that must exist for the request: `OR_404`
 
-The demo's note by its public id (`examples/demo_service/src/service/FindNote.cpp:7`):
+**A read answers `null`; a command on a missing record answers 404** (`.claude/rules/spec-dialect.md`,
+"Decided"). An HTTP endpoint that only gives back what is stored answers `200: json::optional<Model>`, and
+its operation keeps the optional (`TRY`, or `ServiceResult<std::optional<T>>::of(storage call)`): the demo's
+`GET /notes/{public_id}` (`GetNoteLookup.cpp`), the ledger's `GET /entries/{journal_entry_id}`, billing's
+`GET /transactions/{uuid}` and its receipt id. `OR_404` is for an operation that can't go on without the
+record the request names: a command (approve, cancel, set), or a read over a transport with no `null` to
+answer. The demo's WebSocket and Telegram note reads are such
+(`examples/demo_service/src/service/FindNote.cpp:7`):
 
 ```cpp
 const auto note = OR_404(storage_.getNote(publicId), "NOTE_NOT_FOUND", "no note with public id " + publicId.value());
@@ -144,12 +151,8 @@ return boxpp::ServiceResult<Note>::of(note);
 - No such note: 404, code `NOTE_NOT_FOUND`, the message.
 - Otherwise `note` is the `NoteData`, not an optional.
 
-The ledger's journal entry is the same, without a code
-(`examples/ledger_service/src/service/JournalEntry.cpp:99`):
-
-```cpp
-const auto journalEntry = OR_404(getEngine().getJournalEntry(id), "no " + named);
-```
+A record our own data points at (a payment's player, the row just written) that isn't there is `OR_500`,
+never `OR_404`: the caller didn't name it, so its absence is our bug (below).
 
 ### Today's API answers 400 for "not found": `OR_400` with the service's code
 
@@ -357,13 +360,13 @@ gone: the spec declares every status service-wide and each failure answers its o
 
 ### A call to another of our services: `TRY` and `OR_<status>` read it like storage
 
-The demo's lookup for other services, `200: json::optional<Note>`
-(`examples/demo_service/src/triggers/HttpAdminGetNoteLookupPublicId.cpp`), answers the note or `null`. A
+The demo's `GET /notes/{public_id}`, `200: json::optional<Note>`
+(`examples/demo_service/src/triggers/HttpAdminGetNotesPublicId.cpp`), answers the note or `null`. A
 service calling it reads the answer as it reads its own storage:
 
 ```cpp
-const auto noteLookup = TRY(demoAdmin_.getNoteLookup({.publicId = publicId}));            // std::optional<Note>
-const auto note       = OR_404(demoAdmin_.getNoteLookup({.publicId = publicId}), "no note " + publicId.value());  // Note
+const auto note = TRY(demoAdmin_.getNote({.publicId = publicId}, requestId));                              // std::optional<Note>
+const auto note = OR_404(demoAdmin_.getNote({.publicId = publicId}, requestId), "no note " + publicId.value());  // Note
 ```
 
 - The demo answered 5xx, or didn't answer: 502, with the client's text.

@@ -195,7 +195,9 @@ wrong key, versions out of step; RabbitMQ doesn't retry it), its 5xx, no answer 
 step's refusal) passes on with the status it chose; and the value is as it was given (an optional stays
 optional, a write gives nothing). `OR_<status>` is `TRY` and then a value: an empty optional or an empty
 array, another service's `null` (`json::optional<Model>`) or `[]` too, answers that status, so the number
-is only ever the answer for no value. A third party's client (`third_party: true`, `ClientResult`) doesn't
+is only ever the answer for no value. Which status a missing record answers (a read `null`, a command 404,
+a record our own data points at 500) and the status of every other cause: `spec-dialect.md`, "Decided".
+A third party's client (`third_party: true`, `ClientResult`) doesn't
 compile with them: its rules are still to decide. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
 runtime headers; `ResultMacros.hpp` says why). They return a `boxpp::Failure` (`Failure.hpp`), which
 becomes the enclosing `ServiceResult<T>` or `std::optional<ServiceError>`; inside a transaction's work

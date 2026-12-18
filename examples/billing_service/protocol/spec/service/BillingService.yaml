@@ -78,7 +78,7 @@ http/public/get/transactions/{transaction_uuid}:
   operationId: handleGetTransaction
   query: TransactionPath
   responses:
-    200: json::TransactionView
+    200: json::optional<TransactionView> # null: no such payment (a read answers null, not 404)
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/transactions:
@@ -104,7 +104,7 @@ http/public/get/transactions/{transaction_uuid}/receipt_id:
   operationId: handleGetReceiptId
   query: TransactionPath
   responses:
-    200: json::ReceiptRef
+    200: json::optional<ReceiptRef> # null: no such payment, or no receipt yet (a read answers null, not 404)
   auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/card_masks:

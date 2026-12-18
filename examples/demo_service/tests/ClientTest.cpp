@@ -89,22 +89,19 @@ int main()
   expect(headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000001", "GET note: header");
   expect(headerOf(transport->last, "x-api-key") == "the-key", "GET note: API key");
 
-  // `200: json::optional<Note>`: the note, or an empty optional for null (another service's "no such
-  // note", which its TRY keeps and its OR_404 answers).
+  // `200: json::optional<Note>`, a read: the note, or an empty optional for null (no such note: the caller's
+  // TRY keeps it, its OR_404 answers its own 404).
   transport->reply = {200,
                       "application/json",
                       R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "text": "x", "pinned": false, "created_at": 1764800000000})",
                       {}};
 
-  const boxpp::ServiceClientResult<std::optional<Note>> noteLookup = admin.getNoteLookup(ref.model->fields());
-  expect(transport->last.url == "http://localhost:9081/note-lookup/550e8400-e29b-41d4-a716-446655440000", "GET note-lookup: URL (" + transport->last.url + ")");
-  expect(noteLookup.ok() && noteLookup.data && noteLookup.data->has_value() && (*noteLookup.data)->text().value() == "x",
-         "json::optional: the note (" + noteLookup.error.value_or("") + ")");
+  const boxpp::ServiceClientResult<std::optional<Note>> note = admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
+  expect(note.ok() && note.data && note.data->has_value() && (*note.data)->text().value() == "x", "json::optional: the note (" + note.error.value_or("") + ")");
 
-  transport->reply                                                   = {200, "application/json", "null", {}};
-  const boxpp::ServiceClientResult<std::optional<Note>> noNoteLookup = admin.getNoteLookup(ref.model->fields());
-  expect(noNoteLookup.ok() && noNoteLookup.data && !noNoteLookup.data->has_value(),
-         "json::optional: null is an empty optional (" + noNoteLookup.error.value_or("") + ")");
+  transport->reply                                             = {200, "application/json", "null", {}};
+  const boxpp::ServiceClientResult<std::optional<Note>> noNote = admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
+  expect(noNote.ok() && noNote.data && !noNote.data->has_value(), "json::optional: null is an empty optional (" + noNote.error.value_or("") + ")");
 
   // A JSON body (POST /notes), and the response read back into a Note.
   const boxpp::CreateResult<CreateNoteRequest> draft =

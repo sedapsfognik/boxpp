@@ -1688,6 +1688,14 @@ boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noe
 | `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503; a call to another boxpp service (its generated client) that failed answers 500 for its 4xx (we sent what it refuses) and 502 for a 5xx, no answer or a body that didn't read; our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
 | `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional or an empty array (another service's `null` or `[]` too) answers that status. The number is only ever the answer for no value |
 
+**A read answers `null`, a command on a missing record 404.** An endpoint that only gives back what is
+stored (a record by id, a lookup) answers `200: json::optional<Model>` with `null` when there is nothing,
+and its caller decides with `TRY` / `OR_<status>` whether that is an error. An endpoint that does something
+to a record the request names (approve, cancel, set) answers 404 when it isn't there; a record our own data
+points at that isn't there is 500. Every cause has one status: 400 a refused request, 401 auth, 404 that
+missing record or no route, 409 a state conflict, 500 the unexpected, 502 a service we depend on, 503 our
+storage (`.claude/rules/spec-dialect.md`, "Decided").
+
 They return a `boxpp::Failure`, which becomes the function's `ServiceResult<T>` (or the
 `std::optional<ServiceError>` of a step that only refuses); inside a storage transaction's work the
 return rolls it back. The value macros are GCC/Clang statement expressions, `({ … })`. The guide, with

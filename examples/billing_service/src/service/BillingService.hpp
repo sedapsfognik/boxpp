@@ -187,11 +187,10 @@ public:
   /// their times, absent without any (NetDeposit.cpp; pure). TODO(billing): withdrawals are added, not
   /// subtracted: the value is the volume, not the net (bug B24, GE:1300-1310); kept.
   static NetDeposit getNetDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept;
-  boxpp::ServiceResult<TransactionView> getTransaction(const boxpp::Uuid& uuid) noexcept;
+  boxpp::ServiceResult<std::optional<TransactionView>> getTransaction(const boxpp::Uuid& uuid) noexcept;
   /// The payment at its latest row that isn't an InstantFixedDepositBonus, with the Payplace failure reason
-  /// (Transaction.cpp; pure); NotFound when it has none.
-  static boxpp::ServiceResult<TransactionView> getTransactionOf(const boxpp::Uuid& uuid,
-                                                                const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept;
+  /// (Transaction.cpp; pure); nothing when it has none.
+  static std::optional<TransactionView> getTransactionOf(const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept;
   boxpp::ServiceResult<TransactionPage> getTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
   /// A page of the player's payments at their latest status, newest first (10 by default, at most `limitMax`),
   /// the time bounds on each payment's first row, the statuses on its latest (Transactions.cpp; pure).
@@ -209,10 +208,10 @@ public:
                                                 const std::optional<std::chrono::system_clock::time_point>& from,
                                                 const std::optional<std::chrono::system_clock::time_point>& to,
                                                 std::uint32_t limitMax) noexcept;
-  boxpp::ServiceResult<ReceiptRef> getReceiptId(const boxpp::Uuid& uuid) noexcept;
-  /// The payment's fiscal receipt id (ReceiptId.cpp; pure): NotFound "Resource not found" for no row, "Receipt
-  /// not found" for a payment without a receipt.
-  static boxpp::ServiceResult<ReceiptRef> getReceiptRef(const std::vector<PaymentTransactionData>& history) noexcept;
+  boxpp::ServiceResult<std::optional<ReceiptRef>> getReceiptId(const boxpp::Uuid& uuid) noexcept;
+  /// The payment's fiscal receipt id (ReceiptId.cpp; pure): nothing for no row, or for a payment without a
+  /// receipt yet.
+  static std::optional<ReceiptRef> getReceiptRef(const std::vector<PaymentTransactionData>& history) noexcept;
   boxpp::ServiceResult<CardMasks> getCardMasks(const billing_api::PlayerId& player) noexcept;
   /// The player's KYC card masks, the one of their latest approved deposit (the first of
   /// `approvedNewestFirst`) first (CardMasks.cpp; pure).
