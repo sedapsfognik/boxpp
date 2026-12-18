@@ -98,7 +98,7 @@ int main()
 
   const boxpp::ServiceClientResult<std::optional<Note>> foundNote = admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
   expect(foundNote.ok() && foundNote.data && foundNote.data->has_value() && (*foundNote.data)->text().value() == "x",
-         "json::optional: the foundNote (" + foundNote.error.value_or("") + ")");
+         "json::optional: the note (" + foundNote.error.value_or("") + ")");
 
   transport->reply                                                  = {200, "application/json", "null", {}};
   const boxpp::ServiceClientResult<std::optional<Note>> missingNote = admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
