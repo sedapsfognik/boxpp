@@ -189,8 +189,8 @@ docs/proposals/ERROR_MACROS.md). A call that may fail is one line, its status wr
 `RETURN_400_IF(cond, [code,] "…");`. `TRY` is "the call must get through": a storage call that failed
 answers 503, our own function's failure (a `ServiceResult`, a step's refusal) passes on with the status it
 chose, and the value is as it was given (an optional stays optional, a write gives nothing). `OR_<status>`
-is `TRY` and then a value: an empty optional answers that status, so the number is only ever the answer for
-no value. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
+is `TRY` and then a value: an empty optional or an empty array answers that status, so the number is only
+ever the answer for no value. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
 runtime headers; `ResultMacros.hpp` says why). They return a `boxpp::Failure` (`Failure.hpp`), which
 becomes the enclosing `ServiceResult<T>` or `std::optional<ServiceError>`; inside a transaction's work
 that return rolls it back. The value macros are GCC/Clang statement expressions (`({ … })`), so boxpp

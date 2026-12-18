@@ -90,12 +90,9 @@ std::map<std::string, std::string> getForm(const UnityFinanceProcessRequest& req
 /// nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noexcept
 {
-  const auto hintsOf = TRY(billing.getStorage().getHintsOf(billing_api::PspId::UnityFinance));
-
-  if (hintsOf.empty())
-  {
-    return preparationFailed("failed to determine payment provider currencies");
-  }
+  const auto hintsOf = OR_500(billing.getStorage().getHintsOf(billing_api::PspId::UnityFinance),
+                              billing_api::DepositErrorCode::DepositPreparationFailed,
+                              "failed to determine payment provider currencies");
 
   const bool listed = std::any_of(hintsOf.begin(),
                                   hintsOf.end(),

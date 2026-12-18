@@ -141,23 +141,15 @@ boxpp::ServiceResult<std::vector<billing_api::Currency>> getPspCurrencies(Billin
 /// the core stored was nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noexcept
 {
-  const boxpp::ServiceResult<std::vector<billing_api::Currency>> currencies = billing.getStorage().read<std::vector<billing_api::Currency>>(
-    [](BillingTx& tx)
-    {
-      return getPspCurrencies(tx);
-    });
+  const auto currencies = OR_500(billing.getStorage().read<std::vector<billing_api::Currency>>(
+                                   [](BillingTx& tx)
+                                   {
+                                     return getPspCurrencies(tx);
+                                   }),
+                                 billing_api::DepositErrorCode::DepositPreparationFailed,
+                                 "failed to determine payment provider currencies");
 
-  if (!currencies.ok())
-  {
-    return *currencies.error;
-  }
-
-  if (currencies.value->empty())
-  {
-    return preparationFailed("failed to determine payment provider currencies");
-  }
-
-  if (std::find(currencies.value->begin(), currencies.value->end(), depositCurrency) == currencies.value->end())
+  if (std::find(currencies.begin(), currencies.end(), depositCurrency) == currencies.end())
   {
     return preparationFailed("no payment provider currency match for player's deposit currency");
   }
@@ -451,17 +443,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   // the approval (its caller answers 500 without a commit), so the net effect is the same.
   // TODO(billing): today's errors here are deposit codes (FundsInvalidCurrency, DepositCurrencyConversionFailed;
   // bug B20) and lost their text (bug B6); the codes are kept, the texts are today's intended ones.
-  const boxpp::ServiceResult<std::vector<billing_api::Currency>> pspCurrencies = getPspCurrencies(tx);
-  if (!pspCurrencies.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*pspCurrencies.error);
-  }
-
-  if (pspCurrencies.value->empty())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(
-      internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
-  }
+  OR_500(getPspCurrencies(tx), billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies");
 
   // TODO(account_service): the traffic country's letters (today PlayerData::getTrafficCountryCode);
   // BillingPlayerProfile's traffic_country_code is requested (docs/requests/unityfinance-interkassa.md).

@@ -1682,7 +1682,7 @@ boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noe
 | Macro | The line |
 | --- | --- |
 | `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503, our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
-| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional answers that status. The number is only ever the answer for no value |
+| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional or an empty array answers that status. The number is only ever the answer for no value |
 | `RETURN_400_IF(cond, [code,] "message");` (and 404, 409, 500, 502, 503) | a refusal |
 
 They return a `boxpp::Failure`, which becomes the function's `ServiceResult<T>` (or the

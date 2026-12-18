@@ -49,15 +49,10 @@ boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
 boxpp::ServiceResult<PspData> getKvitumPsp(BillingTx& tx) noexcept
 {
-  const auto hintsOf = TRY(tx.getHintsOf(billing_api::PspId::Kvitum));
-
-  if (hintsOf.empty())
-  {
-    // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
-    // DepositPreparationFailed like any throw; the code is lost there too. Today: KvitumPp.cpp:261-264.
-    return boxpp::ServiceResult<PspData>::ofError(
-      internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
-  }
+  // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
+  // DepositPreparationFailed like any throw; the code is lost there too. Today: KvitumPp.cpp:261-264.
+  const auto hintsOf = OR_500(
+    tx.getHintsOf(billing_api::PspId::Kvitum), billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies");
 
   const bool takesUah = std::any_of(hintsOf.begin(),
                                     hintsOf.end(),

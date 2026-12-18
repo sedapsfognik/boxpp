@@ -22,15 +22,10 @@ namespace billing::psps::house
 
 std::optional<boxpp::ServiceError> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
-  const auto hintsOf = TRY(tx.getHintsOf(psp));
-
   // TODO(billing): today's code throws InternalErrorException(FundsInvalidCurrency) and its own catch-all
   // turns it into code 0, so the approval answers a bare 500; here an Internal failure without a code.
   // Today: InternalPp.cpp:71-82, 143-150; InternalCryptoPp.cpp:31-42, 88-97.
-  if (hintsOf.empty())
-  {
-    return billing::internal("failed to determine payment provider currencies");
-  }
+  const auto hintsOf = OR_500(tx.getHintsOf(psp), "failed to determine payment provider currencies");
 
   for (const PspHintsData& row : hintsOf)
   {

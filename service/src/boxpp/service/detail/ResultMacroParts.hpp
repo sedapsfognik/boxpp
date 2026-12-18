@@ -6,13 +6,14 @@
 //
 // A call that didn't get through always answers 503: a storage call that failed (its type the code, as
 // asServiceError names it). Our own function's failure keeps the status it chose. A call that got
-// through gives no value when its optional is empty.
+// through gives no value when its optional or its array is empty.
 
 #include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
@@ -46,15 +47,21 @@ ServiceError callFailure(const ServiceResult<T>& result) noexcept;
 /// A step's refusal, as it chose it.
 ServiceError callFailure(const std::optional<ServiceError>& refusal) noexcept;
 
-/// A value that can be missing (an optional) is there; any other value is.
+/// A value that can be missing (an optional) is there, an array has an element; any other value is.
 template<typename T>
 bool hasValue(const StorageResult<std::optional<T>>& result) noexcept;
+
+template<typename T>
+bool hasValue(const StorageResult<std::vector<T>>& result) noexcept;
 
 template<typename T>
 bool hasValue(const StorageResult<T>& result) noexcept;
 
 template<typename T>
 bool hasValue(const ServiceResult<std::optional<T>>& result) noexcept;
+
+template<typename T>
+bool hasValue(const ServiceResult<std::vector<T>>& result) noexcept;
 
 template<typename T>
 bool hasValue(const ServiceResult<T>& result) noexcept;
@@ -74,7 +81,7 @@ void valueOfCall(ServiceResult<void>&& result) noexcept;
 
 void valueOfCall(std::optional<ServiceError>&& refusal) noexcept;
 
-/// The value inside: an optional's value. Called only after gotThrough and hasValue.
+/// The value inside: an optional's value, an array as it is. Called only after gotThrough and hasValue.
 template<typename T>
 T valueInside(StorageResult<std::optional<T>>&& result) noexcept;
 

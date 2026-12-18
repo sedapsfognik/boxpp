@@ -12,8 +12,9 @@
 // - TRY: the call must get through. A storage call that failed answers 503; our own function's
 //   failure (a ServiceResult, a step's refusal) passes on with the status it chose. Its value is as it
 //   was given (an optional stays an optional, a call with no value gives nothing).
-// - OR_<status>: TRY, and then a value must be there: an empty optional answers that status. Gives the
-//   value inside. The number is only ever what the line answers when there is no value.
+// - OR_<status>: TRY, and then a value must be there: an empty optional or an empty array answers that
+//   status. Gives the value inside (an array as it is). The number is only ever what the line answers when
+//   there is no value.
 // - RETURN_<status>_IF: a refusal; when the condition holds, the line answers that status.
 // - A message (and a service's error code before it) is evaluated only when the line fails.
 //
@@ -48,7 +49,7 @@
     boxpp::detail::valueOfCall(std::move(boxppResult));                                                                                                        \
   })
 
-/// TRY, and then a value must be there: an empty optional answers `status` with the message. Gives the value inside.
+/// TRY, and then a value must be there: an empty optional or array answers `status` with the message. Gives the value inside.
 #define BOXPP_OR_STATUS_(status, expr, ...)                                                                                                                    \
   ({                                                                                                                                                           \
     auto boxppResult = (expr);                                                                                                                                 \

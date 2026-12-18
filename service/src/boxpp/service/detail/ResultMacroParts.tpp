@@ -47,6 +47,12 @@ bool hasValue(const StorageResult<std::optional<T>>& result) noexcept
 }
 
 template<typename T>
+bool hasValue(const StorageResult<std::vector<T>>& result) noexcept
+{
+  return result.value && !result.value->empty();
+}
+
+template<typename T>
 bool hasValue(const StorageResult<T>& /*result*/) noexcept
 {
   return true;
@@ -56,6 +62,12 @@ template<typename T>
 bool hasValue(const ServiceResult<std::optional<T>>& result) noexcept
 {
   return result.value && result.value->has_value();
+}
+
+template<typename T>
+bool hasValue(const ServiceResult<std::vector<T>>& result) noexcept
+{
+  return result.value && !result.value->empty();
 }
 
 template<typename T>

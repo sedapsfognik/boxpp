@@ -188,13 +188,8 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const boxpp::ServiceResult<PspData> pspRow = billing_.getStorage().read<PspData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PspData>
     {
-      const auto hintsOf = TRY(tx.getHintsOf(psp_));
-
-      if (hintsOf.empty())
-      {
-        return boxpp::ServiceResult<PspData>::ofError(
-          internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
-      }
+      const auto hintsOf =
+        OR_500(tx.getHintsOf(psp_), billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies");
 
       const auto psp =
         OR_500(tx.getPsp(psp_), billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency");
@@ -446,13 +441,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     }
   }
 
-  const auto hintsOf = TRY(tx.getHintsOf(psp_));
-
-  if (hintsOf.empty())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(
-      internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
-  }
+  const auto hintsOf = OR_500(tx.getHintsOf(psp_), billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies");
 
   const auto pspRow =
     OR_500(tx.getPsp(psp_), billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency");

@@ -62,15 +62,10 @@ boxpp::ServiceResult<DepositStarted> thrown(const std::string& text) noexcept
 /// check, P2PayPp.cpp:96-107, then calculateFee's provider row).
 boxpp::ServiceResult<PspData> getP2payPsp(BillingTx& tx) noexcept
 {
-  const auto hintsOf = TRY(tx.getHintsOf(billing_api::PspId::P2Pay));
-
-  if (hintsOf.empty())
-  {
-    // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
-    // DepositPreparationFailed like any throw; the code is lost there too. Today: P2PayPp.cpp:97-100.
-    return boxpp::ServiceResult<PspData>::ofError(
-      internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
-  }
+  // TODO(billing): today InternalErrorException(FundsInvalidCurrency), which the core turns into
+  // DepositPreparationFailed like any throw; the code is lost there too. Today: P2PayPp.cpp:97-100.
+  const auto hintsOf = OR_500(
+    tx.getHintsOf(billing_api::PspId::P2Pay), billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies");
 
   const bool takesUah = std::any_of(hintsOf.begin(),
                                     hintsOf.end(),

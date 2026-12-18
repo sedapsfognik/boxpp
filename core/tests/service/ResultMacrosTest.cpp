@@ -24,6 +24,26 @@ boxpp::StorageResult<std::vector<std::int64_t>> getRows(const bool up) noexcept
             : boxpp::StorageResult<std::vector<std::int64_t>>::ofError(boxpp::StorageErrorType::Retryable, "deadlock");
 }
 
+boxpp::StorageResult<std::vector<std::int64_t>> getList(const bool up, const bool filled) noexcept
+{
+  if (!up)
+  {
+    return boxpp::StorageResult<std::vector<std::int64_t>>::ofError(boxpp::StorageErrorType::Unavailable, "not connected");
+  }
+
+  return boxpp::StorageResult<std::vector<std::int64_t>>::of(filled ? std::vector<std::int64_t>{3, 4, 5} : std::vector<std::int64_t>{});
+}
+
+boxpp::ServiceResult<std::vector<std::int64_t>> getOwnList(const bool succeeds, const bool filled) noexcept
+{
+  if (!succeeds)
+  {
+    return boxpp::ServiceResult<std::vector<std::int64_t>>::ofError(boxpp::conflict("already finished"));
+  }
+
+  return boxpp::ServiceResult<std::vector<std::int64_t>>::of(filled ? std::vector<std::int64_t>{3, 4, 5} : std::vector<std::int64_t>{});
+}
+
 boxpp::StorageResult<std::optional<std::int64_t>> getRow(const bool up, const bool found) noexcept
 {
   if (!up)
@@ -71,6 +91,24 @@ boxpp::ServiceResult<std::int64_t> findRowWithCode(const bool found) noexcept
 {
   const auto row = OR_500(getRow(true, found), boxpp::StorageErrorType::Corrupt, "row 7 must exist");
   return boxpp::ServiceResult<std::int64_t>::of(row);
+}
+
+boxpp::ServiceResult<std::uint64_t> countList(const bool up, const bool filled) noexcept
+{
+  const auto list = OR_500(getList(up, filled), "the list must have an element");
+  return boxpp::ServiceResult<std::uint64_t>::of(list.size());
+}
+
+boxpp::ServiceResult<std::uint64_t> countOwnList(const bool succeeds, const bool filled) noexcept
+{
+  const auto ownList = OR_404(getOwnList(succeeds, filled), "nothing listed");
+  return boxpp::ServiceResult<std::uint64_t>::of(ownList.size());
+}
+
+boxpp::ServiceResult<std::uint64_t> countListAsItIs(const bool filled) noexcept
+{
+  const auto list = TRY(getList(true, filled));
+  return boxpp::ServiceResult<std::uint64_t>::of(list.size());
 }
 
 boxpp::ServiceResult<std::int64_t> passOwn(const bool succeeds) noexcept
@@ -160,6 +198,28 @@ TEST(ResultMacrosTest, OrStatusCarriesAServicesErrorCode)
   EXPECT_EQ(missing.error->type(), boxpp::ServiceErrorType::Internal);
   EXPECT_EQ(missing.error->code(), std::optional<std::string>("Corrupt"));
   EXPECT_EQ(*findRowWithCode(true).value, 7);
+}
+
+TEST(ResultMacrosTest, OrStatusAnswersItsStatusForAnEmptyStorageArray)
+{
+  EXPECT_EQ(*countList(true, true).value, 3U);
+  EXPECT_EQ(countList(false, true).error->type(), boxpp::ServiceErrorType::Unavailable);
+  const boxpp::ServiceResult<std::uint64_t> empty = countList(true, false);
+  EXPECT_EQ(empty.error->type(), boxpp::ServiceErrorType::Internal);
+  EXPECT_EQ(empty.error->message(), "the list must have an element");
+}
+
+TEST(ResultMacrosTest, OrStatusAnswersItsStatusForAnEmptyArrayOfOurOwn)
+{
+  EXPECT_EQ(*countOwnList(true, true).value, 3U);
+  EXPECT_EQ(countOwnList(false, true).error->type(), boxpp::ServiceErrorType::Conflict);
+  EXPECT_EQ(countOwnList(true, false).error->type(), boxpp::ServiceErrorType::NotFound);
+}
+
+TEST(ResultMacrosTest, TryKeepsAnEmptyArrayAsItIs)
+{
+  EXPECT_EQ(*countListAsItIs(true).value, 3U);
+  EXPECT_EQ(*countListAsItIs(false).value, 0U);
 }
 
 TEST(ResultMacrosTest, TryPassesOurOwnFailureOnAsItChoseIt)
