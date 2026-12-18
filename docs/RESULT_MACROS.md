@@ -276,6 +276,66 @@ const auto currencies = OR_500(billing.getStorage().read<std::vector<billing_api
                                "failed to determine payment provider currencies");
 ```
 
+### Our own results and steps: `TRY` passes the failure on as it is
+
+The same `TRY` reads our own functions. A provider's answer, a player's profile or a payout request is a
+`ServiceResult<T>`, and a step that can only refuse answers a `std::optional<ServiceError>`. Their
+failure already carries the status its function chose, so `TRY` hands it on unchanged. Here is the PRM
+approval of a deposit, whole (`examples/billing_service/src/service/ApproveDepositByPrm.cpp:33`):
+
+```cpp
+const boxpp::ServiceResult<PspAnswer> approved = getStorage().write<PspAnswer>(
+  [this, &transactionUuid, &approvalComment](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+  {
+    const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));          // storage: 503
+
+    TRY(getPrmApprovalRefusal(transactionUuid, latestRowLocked));                       // a step's refusal, as it is
+
+    const billing_api::PspId pspId             = latestRowLocked->pspId();
+    billing::PspIntegration* const integration = getIntegration(pspId);
+    if (!integration)
+    {
+      return boxpp::ServiceResult<PspAnswer>::ofError(billing::badRequest("can't handle payment provider: " + billing_api::toStringStd(pspId)));
+    }
+
+    const auto answer = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));   // the provider's status
+
+    const auto latestRow = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
+
+    TRY(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));          // a step's refusal
+
+    return boxpp::ServiceResult<PspAnswer>::of(answer);
+  });
+```
+
+Before, each of these four calls was its own block: `if (!answer.ok()) { return answer; }`,
+`if (const std::optional<ServiceError> refused = …) { return ServiceResult<PspAnswer>::ofError(*refused); }`.
+What is left is the operation: lock, check, approve, re-read, announce, answer. `answer` is the
+`PspAnswer` itself, so the end wraps it again (`ServiceResult<PspAnswer>::of(answer)`).
+
+A step that writes an event, for example, is one line wherever it is called
+(`examples/billing_service/src/service/ApproveDepositByPrm.cpp:108`):
+
+```cpp
+TRY(billing::events::balanceUpdated(tx, settings, event));
+```
+
+`TRY` is right only when the failure goes on **as it is**. A check that changes it on the way stays an
+`if`, because the change is a decision:
+
+```cpp
+// as400Or503 folds the error to the statuses this endpoint declares: not a TRY
+// (examples/billing_service/src/service/RequestWithdrawal.cpp:72)
+const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
+if (!profile.ok())
+{
+  return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*profile.error));
+}
+```
+
+The same goes for `rolledBack(…)`, `readFailure(…)`, `conversionFailed(…)`, `preparationFailed(…)`,
+`Settled::ofError(…)` or a new message around the callee's.
+
 ## What the client gets
 
 The macro returns a `boxpp::ServiceError`. The operation's `ServiceResult` carries it to its trigger, and
@@ -300,8 +360,10 @@ Leave the code as it is when:
 - **An empty answer is a normal answer with its own reply.** `WithdrawalLimits` answers "no deposits" as
   a verdict, not as an error. Use `TRY`, then decide.
 - **The function returns something else.** The macros return into a `ServiceResult<T>` or a
-  `std::optional<ServiceError>`. A provider webhook's `Settled`, a `bool`, a text or a ledger receipt
-  can't take a `boxpp::Failure`.
+  `std::optional<ServiceError>`. A provider webhook's `Settled`, a `bool`, a text, a ledger receipt or a
+  bare `boxpp::ServiceError` (billing's `conversionFailed` helpers) can't take a `boxpp::Failure`.
+- **The failure changes on the way:** `as400Or503(*x.error)`, `rolledBack(…)`, a new message. That is a
+  decision about the status, and it stays an `if` (above).
 - **The line only logs** and carries on (a poller that skips one payment).
 
 Refusals (`if (cond) { return error; }`) are plain `if`s for now.
