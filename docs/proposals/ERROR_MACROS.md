@@ -98,7 +98,7 @@ of the getter it is initialised from):
 ```cpp
 const auto latestRowLocked = OR_404(tx.getLatestRowLocked(transactionUuid), "transaction not found by uuid: " + transactionUuid.value());
 const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
-const auto answer          = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));   // the callee's status
+const auto answer          = OR_RETURN(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));   // the callee's status
 RETURN_400_IF(!prmApproves(latestRowLocked.pspId()), "payment provider does not support deposit approval");
 ```
 
@@ -129,7 +129,7 @@ This is a well-known pattern:
 | --- | --- | --- |
 | `OR_<status>(expr)` | the value | no value → that status, the callee's message; didn't get through → 503 |
 | `OR_<status>(expr, [code,] message)` | the value, the optional's value or the checked pointer | no value → that status, `message: <the callee's message>` (the message alone for a pointer or an optional); didn't get through → 503 |
-| `TRY(expr)` | the value | the callee's status and message (our own functions) |
+| `OR_RETURN(expr)` | the value | the callee's status and message (our own functions). Not `TRY`: Pistache's `common.h` defines that name |
 
 The statement macros stay as they are: `RETURN_<status>_IF(cond, [code,] message)`,
 `RETURN_<status>_IF_FAILED(expr)` and `RETURN_IF_FAILED(expr)`.
@@ -160,8 +160,8 @@ today's code beside it. Paths are under `examples/billing_service/src/`.
 
 | Shape | Today | With the macros |
 | --- | --- | --- |
-| A function that records a row (`psps/payplay/PayplayWebhooks.cpp:303`) | `const ServiceResult<PaymentTransactionData> recorded = payments::record(…)`, `if (!recorded.ok()) return rolledBack(*recorded.error);` | `const auto recorded = TRY(payments::record(tx, billing.getSettings(), callbackRow));` |
-| An operation step (`service/ApproveDepositByPrm.cpp:53`) | `if (!answer.ok()) return answer;` | `const auto answer = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));` |
+| A function that records a row (`psps/payplay/PayplayWebhooks.cpp:303`) | `const ServiceResult<PaymentTransactionData> recorded = payments::record(…)`, `if (!recorded.ok()) return rolledBack(*recorded.error);` | `const auto recorded = OR_RETURN(payments::record(tx, billing.getSettings(), callbackRow));` |
+| An operation step (`service/ApproveDepositByPrm.cpp:53`) | `if (!answer.ok()) return answer;` | `const auto answer = OR_RETURN(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));` |
 | A step that answers only a refusal, `std::optional<ServiceError>` (`service/ApproveDepositByPrm.cpp:41`) | `if (const std::optional<ServiceError> refused = getPrmApprovalRefusal(…)) return ofError(*refused);` | `RETURN_IF_FAILED(getPrmApprovalRefusal(transactionUuid, latestRowLocked));` |
 | A pointer that may be null (`service/ApproveDepositByPrm.cpp:47`) | `if (!integration) return ofError(badRequest("can't handle payment provider: …"));` | `const auto integration = OR_400(getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));` (the checked pointer, used with `->`) |
 
@@ -219,7 +219,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
       const billing_api::PspId pspId = latestRowLocked.pspId();
       RETURN_400_IF(!prmApproves(pspId), "payment provider does not support deposit approval: " + toStringStd(pspId));
       const auto integration = OR_400(getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));
-      const auto answer      = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
+      const auto answer      = OR_RETURN(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
       const auto latestRow   = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
       RETURN_503_IF_FAILED(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
       return boxpp::ServiceResult<PspAnswer>::of(answer);
@@ -244,7 +244,7 @@ boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const bill
 
 How each line reads:
 - **The variable is named after the getter** (`latestRowLocked = …getLatestRowLocked(…)`), and the line
-  says what happens when there is nothing to name: 404, 500, 503, or the callee's own status (`TRY`).
+  says what happens when there is nothing to name: 404, 500, 503, or the callee's own status (`OR_RETURN`).
 - **Every status is written where it is decided.** Nothing converts it afterwards.
 - **What is left is the operation:** read, read, decide, write, answer.
 - **When one getter is called twice in a function**, the names say which call is which
@@ -310,7 +310,7 @@ they don't go to callers by default (point 3).
 are written on: a macro is expanded where it's used, so `std::source_location::current()` inside it
 is that line:
 - `OR_404`, `OR_503`, `RETURN_400_IF`, … (they decide the status) start the trace with their own line;
-- `TRY` and `RETURN_IF_FAILED` (they pass a callee's error on) append theirs.
+- `OR_RETURN` and `RETURN_IF_FAILED` (they pass a callee's error on) append theirs.
 
 So the trace reads from the line that decided the error up to the trigger. This is Zig's *error
 return trace*, where every `try` a failure passes adds its address. Abseil's `StatusBuilder` records the
@@ -399,7 +399,7 @@ binaries no longer depend on where they were built.
 6. **`Failure`'s implicit conversion** to any `ServiceResult<T>`. The "strong types have no
    conversions" rule is about value types, and `Failure` is a return marker, not a value type. But it
    is the one implicit conversion this adds, so it needs the owner's yes.
-7. **The expression form** (above): the owner leans to it. Its names (`OR_<status>`, `TRY`)
+7. **The expression form** (above): the owner leans to it. Its names (`OR_<status>`, `OR_RETURN`)
    and the `auto` exception need the owner's yes, together with the GCC/Clang-only cost.
 8. **Error locations** (above): the `trace` field, `expose_error_trace`, `-ffile-prefix-map`, and
    whether a trace frame also names the function (`source_location::function_name()` is the whole
