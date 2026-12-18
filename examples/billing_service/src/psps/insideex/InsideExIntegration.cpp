@@ -398,15 +398,11 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return linkGenerated(billing_, context, *baseFunds.value, *baseFee.value, "", "null", R"({"pay_url":"DummyRedirectUrl"})", "DummyRedirectUrl");
   }
 
-  const std::string uuidText                                        = context.transactionUuid().toString();
-  const boxpp::ServiceResult<InsideExDepositRequest> depositRequest = getDepositRequest(*insideex, context, uuidText, totalArs);
-  if (!depositRequest.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*depositRequest.error);
-  }
+  const std::string uuidText = context.transactionUuid().toString();
+  const auto depositRequest  = TRY(getDepositRequest(*insideex, context, uuidText, totalArs));
 
-  const std::string bodyText                               = getJson<InsideExDepositRequest, InsideExDepositRequestValidator>(*depositRequest.value);
-  const boxpp::ClientResult<InsideExDepositCreated> answer = api_->createTransaction(depositRequest.value->fields());
+  const std::string bodyText                               = getJson<InsideExDepositRequest, InsideExDepositRequestValidator>(depositRequest);
+  const boxpp::ClientResult<InsideExDepositCreated> answer = api_->createTransaction(depositRequest.fields());
   if (!answer.ok() || !answer.data)
   {
     // Today's depositCreationFail (InsideExPp.cpp:174-207, 226-232): its own failure row, then an error the
@@ -530,17 +526,9 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
   // last 4); today the full card-number field is stored. Today: InsideExPp.cpp:850.
   fields.requestToPsp = payments::getPayload(getJson<InsideExPayoutRequest, InsideExPayoutRequestValidator>(*kept.model));
   fields.pspResponse  = payments::getPayload(getJson<InsideExPayoutCreated, InsideExPayoutCreatedValidator>(*answer.data));
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
-  }
+  const auto row      = TRY(payments::getNewRow(fields));
 
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.getSettings(), *row.value);
-  if (!recorded.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*recorded.error);
-  }
+  const auto recorded = TRY(payments::record(tx, billing_.getSettings(), row));
 
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                            .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
@@ -556,17 +544,13 @@ std::optional<boxpp::ServiceError> InsideExIntegration::checkDepositSignature(co
     return internal("InsideEx has no settings (psps.insideex)");
   }
 
-  const boxpp::ServiceResult<nlohmann::json> callback = getCallback(request.body());
-  if (!callback.ok())
-  {
-    return callback.error;
-  }
+  const auto callback = TRY(getCallback(request.body()));
 
   // TODO(billing): review — changed from today: builds with __ALLOW_BOTS__ accepted a deposit callback with
   // "is_test": "true" signed with the literal key "DummySecretKey", which credits money without paying;
   // here every callback is checked with the real key, whatever allow_test_mode says. Today:
   // InsideExPp.cpp:283-290.
-  return checkSignature(*callback.value, insideex->apiKey());
+  return checkSignature(callback, insideex->apiKey());
 }
 
 std::optional<boxpp::ServiceError> InsideExIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
@@ -576,19 +560,11 @@ std::optional<boxpp::ServiceError> InsideExIntegration::checkWithdrawalSignature
 
 std::optional<boxpp::ServiceError> InsideExIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<nlohmann::json> callback = getCallback(request.body());
-  if (!callback.ok())
-  {
-    return callback.error;
-  }
+  const auto callback = TRY(getCallback(request.body()));
 
-  const boxpp::ServiceResult<InsideExCallbackData> data = getData(*callback.value);
-  if (!data.ok())
-  {
-    return data.error;
-  }
+  const auto data = TRY(getData(callback));
 
-  const std::string uuidText            = data.value->orderId().value_or("");
+  const std::string uuidText            = data.orderId().value_or("");
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
   if (!uuid)
   {
@@ -596,31 +572,23 @@ std::optional<boxpp::ServiceError> InsideExIntegration::depositWebhook(const box
     return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
 
-  return recordDepositCallback(billing_, *uuid, *data.value, *callback.value);
+  return recordDepositCallback(billing_, *uuid, data, callback);
 }
 
 std::optional<boxpp::ServiceError> InsideExIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<nlohmann::json> callback = getCallback(request.body());
-  if (!callback.ok())
-  {
-    return callback.error;
-  }
+  const auto callback = TRY(getCallback(request.body()));
 
-  const boxpp::ServiceResult<InsideExCallbackData> data = getData(*callback.value);
-  if (!data.ok())
-  {
-    return data.error;
-  }
+  const auto data = TRY(getData(callback));
 
-  const std::string uuidText            = data.value->orderId().value_or("");
+  const std::string uuidText            = data.orderId().value_or("");
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
   if (!uuid)
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
 
-  return recordPayoutCallback(billing_, *uuid, *data.value, *callback.value);
+  return recordPayoutCallback(billing_, *uuid, data, callback);
 }
 
 } // namespace billing::psps::insideex

@@ -4,6 +4,8 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/payments/Rows.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing::psps::p2pay
 {
 
@@ -31,13 +33,9 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   fields.playerPaymentMethodId             = std::nullopt;
   fields.requestToPsp                      = payments::getPayload(request);
   fields.pspResponse                       = payments::getPayload(errorText);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row                           = TRY(payments::getNewRow(fields));
 
-  return payments::record(tx, settings, *row.value);
+  return payments::record(tx, settings, row);
 }
 
 } // namespace billing::psps::p2pay

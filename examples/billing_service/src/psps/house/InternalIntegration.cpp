@@ -49,26 +49,20 @@ std::string getConversionFailureText(const std::string& errorText) noexcept
 std::optional<boxpp::ServiceError>
 recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& errorText) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> internalRow =
-    getInternalRow(billing_api::PspId::Internal,
-                   original.uuid(),
-                   original.playerId(),
-                   billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed,
-                   original.moneyTypeId(),
-                   original.currencyId(),
-                   original.amount().value(),
-                   std::nullopt,
-                   std::nullopt,
-                   errorText);
-
-  if (!internalRow.ok())
-  {
-    return internalRow.error;
-  }
+  const auto internalRow = TRY(getInternalRow(billing_api::PspId::Internal,
+                                              original.uuid(),
+                                              original.playerId(),
+                                              billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed,
+                                              original.moneyTypeId(),
+                                              original.currencyId(),
+                                              original.amount().value(),
+                                              std::nullopt,
+                                              std::nullopt,
+                                              errorText));
 
   return payments::record(tx,
                           settings,
-                          *internalRow.value,
+                          internalRow,
                           [](const PaymentTransactionData& stored)
                           {
                             return ledger::withdrawalReturned(
@@ -112,27 +106,18 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
 
       const Funds& funds = context.request().funds();
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(billing_api::PspId::Internal,
-                                                                                         transactionUuid,
-                                                                                         context.profile().playerId(),
-                                                                                         next,
-                                                                                         funds.moneyTypeId(),
-                                                                                         funds.currencyId(),
-                                                                                         funds.amount().value(),
-                                                                                         std::nullopt,
-                                                                                         std::nullopt,
-                                                                                         std::nullopt);
+      const auto internalRow = TRY(getInternalRow(billing_api::PspId::Internal,
+                                                  transactionUuid,
+                                                  context.profile().playerId(),
+                                                  next,
+                                                  funds.moneyTypeId(),
+                                                  funds.currencyId(),
+                                                  funds.amount().value(),
+                                                  std::nullopt,
+                                                  std::nullopt,
+                                                  std::nullopt));
 
-      if (!internalRow.ok())
-      {
-        return boxpp::ServiceResult<DepositStarted>::ofError(*internalRow.error);
-      }
-
-      const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.getSettings(), *internalRow.value);
-      if (!recorded.ok())
-      {
-        return boxpp::ServiceResult<DepositStarted>::ofError(*recorded.error);
-      }
+      const auto recorded = TRY(payments::record(tx, billing_.getSettings(), internalRow));
 
       return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                                     .transactionUuid = transactionUuid,
@@ -166,10 +151,7 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
     // TODO(billing): the conversion-failure row (and its return of the money) is written and then rolled back
     // with the whole approval: it is never stored, as today (its "own" guard is a nested no-op, bug M11).
     // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
-    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailed(tx, billing_.getSettings(), originalRow, errorText))
-    {
-      return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
-    }
+    TRY(recordConversionFailed(tx, billing_.getSettings(), originalRow, errorText));
 
     return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal(getConversionFailureText(errorText)));
   }

@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -88,22 +89,18 @@ boxpp::ServiceResult<PaymentTransactionData> recordCallback(BillingTx& tx,
   fields.playerPaymentMethodId             = method;
   // TODO(billing): the provider's id column holds our own uuid; Kvitum's payment_id is only in the stored
   // callback (bug 9); kept. Today: KvitumPp.cpp:139, 191.
-  fields.pspTransactionId                                   = payments::getPspTxId(orderId);
-  fields.pspResponse                                        = payments::getPayload(callback);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  fields.pspTransactionId = payments::getPspTxId(orderId);
+  fields.pspResponse      = payments::getPayload(callback);
+  const auto row          = TRY(payments::getNewRow(fields));
 
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
-    return payments::record(tx, billing.getSettings(), *row.value);
+    return payments::record(tx, billing.getSettings(), row);
   }
 
   return payments::record(tx,
                           billing.getSettings(),
-                          *row.value,
+                          row,
                           [](const PaymentTransactionData& stored)
                           {
                             return ledger::depositApproved(stored, stored.amount().value());

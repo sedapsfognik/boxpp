@@ -105,13 +105,9 @@ boxpp::ServiceResult<DepositStarted> conversionFailed(BillingService& billing,
   const boxpp::ServiceResult<PaymentTransactionData> recorded = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> depositRow = getDepositRow(tx, uuid);
-      if (!depositRow.ok())
-      {
-        return depositRow;
-      }
+      const auto depositRow = TRY(getDepositRow(tx, uuid));
 
-      return recordConversionFailure(tx, billing.getSettings(), *depositRow.value, currency, cents, requestJson, text);
+      return recordConversionFailure(tx, billing.getSettings(), depositRow, currency, cents, requestJson, text);
     });
 
   if (!recorded.ok())
@@ -223,11 +219,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> depositRow = getDepositRow(tx, transactionUuid);
-      if (!depositRow.ok())
-      {
-        return depositRow;
-      }
+      const auto depositRow = TRY(getDepositRow(tx, transactionUuid));
 
       const std::optional<billing_api::Cents> rowAmount    = payments::getCents(*baseAmount.value);
       const std::optional<billing_api::CentsOrZero> rowFee = payments::getCentsOrZero(*baseFee.value);
@@ -237,8 +229,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
           internal("P2Pay link amounts are out of range: " + std::to_string(*baseAmount.value) + ", fee " + std::to_string(*baseFee.value)));
       }
 
-      NewPaymentTransactionData::Fields fields =
-        payments::getNextRowFields(*depositRow.value, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(depositRow, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
 
       fields.currencyId = billing_.getExchange().getBaseCurrency();
       fields.amount     = *rowAmount;
@@ -246,16 +237,12 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
       fields.pspId      = billing_api::PspId::P2Pay;
       // TODO(billing): an id that isn't a PspTxId (empty, past 255 characters) is not recorded, so no webhook
       // finds the payment; today an empty id was stored and matched an empty searchRequestId (bug 2).
-      fields.pspTransactionId                                   = payments::getPspTxId(created.id());
-      fields.requestToPsp                                       = payments::getPayload(sentJson);
-      fields.pspResponse                                        = payments::getPayload(answeredJson);
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-      if (!row.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-      }
+      fields.pspTransactionId = payments::getPspTxId(created.id());
+      fields.requestToPsp     = payments::getPayload(sentJson);
+      fields.pspResponse      = payments::getPayload(answeredJson);
+      const auto row          = TRY(payments::getNewRow(fields));
 
-      return payments::record(tx, billing_.getSettings(), *row.value);
+      return payments::record(tx, billing_.getSettings(), row);
     });
 
   if (!linked.ok())
@@ -287,15 +274,11 @@ std::optional<boxpp::ServiceError> P2PayIntegration::checkDepositSignature(const
     return internal("P2Pay is not configured");
   }
 
-  const boxpp::ServiceResult<P2PayDepositWebhook> webhook = getWebhook(request.body());
-  if (!webhook.ok())
-  {
-    return webhook.error;
-  }
+  const auto webhook = TRY(getWebhook(request.body()));
 
   // TODO(billing): review — changed from today: the check was inverted, so any unsigned webhook credited
   // its deposit (bug 1); here a webhook must carry P2Pay's signature. Today: P2PayPp.cpp:283-286.
-  if (!signedByP2Pay(webhook.value->data().value_or(""), webhook.value->signature().value_or(""), p2pay->publicKey()))
+  if (!signedByP2Pay(webhook.data().value_or(""), webhook.signature().value_or(""), p2pay->publicKey()))
   {
     return badRequest("failed signature check");
   }
@@ -305,26 +288,18 @@ std::optional<boxpp::ServiceError> P2PayIntegration::checkDepositSignature(const
 
 std::optional<boxpp::ServiceError> P2PayIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<P2PayDepositWebhook> webhook = getWebhook(request.body());
-  if (!webhook.ok())
-  {
-    return webhook.error;
-  }
+  const auto webhook = TRY(getWebhook(request.body()));
 
-  const boxpp::ServiceResult<P2PayDepositWebhookData> signedData = getSignedData(*webhook.value);
-  if (!signedData.ok())
-  {
-    return signedData.error;
-  }
+  const auto signedData = TRY(getSignedData(webhook));
 
-  const std::string searchRequestId               = signedData.value->searchRequestId().value_or("");
+  const std::string searchRequestId               = signedData.searchRequestId().value_or("");
   const std::optional<billing_api::PspTxId> pspId = payments::getPspTxId(searchRequestId);
   if (!pspId)
   {
     return badRequest("failed to find transaction by uuid: " + searchRequestId);
   }
 
-  return recordDepositCallback(billing_, *pspId, signedData.value->status().value_or(""), request.body());
+  return recordDepositCallback(billing_, *pspId, signedData.status().value_or(""), request.body());
 }
 
 } // namespace billing::psps::p2pay

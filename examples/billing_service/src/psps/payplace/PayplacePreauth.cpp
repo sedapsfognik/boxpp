@@ -118,17 +118,13 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       fields.currencyId                        = billing.getExchange().getBaseCurrency();
       fields.amount                            = getCentsOf(baseCents);
       // TODO(billing): Payplace's fee is in UAH and is stored in the base currency's config (bug B23); kept.
-      fields.fee                                             = getZeroOrMore(feeCents);
-      fields.countryTax                                      = getZeroOrMore(0);
-      fields.pspId                                           = pending.pspId();
-      fields.playerPaymentMethodId                           = std::nullopt;
-      fields.pspTransactionId                                = pending.pspTransactionId();
-      fields.pspResponse                                     = payments::getPayload(answer);
-      const boxpp::ServiceResult<PaymentTransactionData> row = appendRow(tx, billing.getSettings(), fields, payments::LedgerEffect{});
-      if (!row.ok())
-      {
-        return row;
-      }
+      fields.fee                   = getZeroOrMore(feeCents);
+      fields.countryTax            = getZeroOrMore(0);
+      fields.pspId                 = pending.pspId();
+      fields.playerPaymentMethodId = std::nullopt;
+      fields.pspTransactionId      = pending.pspTransactionId();
+      fields.pspResponse           = payments::getPayload(answer);
+      const auto row               = TRY(appendRow(tx, billing.getSettings(), fields, payments::LedgerEffect{}));
 
       if (const std::optional<boxpp::ServiceError> notNotified = notifyBalance(tx,
                                                                                billing.getSettings(),
@@ -143,7 +139,7 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notNotified);
       }
 
-      return row;
+      return boxpp::ServiceResult<PaymentTransactionData>::of(row);
     });
 
   if (!written.ok())

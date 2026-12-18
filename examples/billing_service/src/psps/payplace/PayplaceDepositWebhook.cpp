@@ -357,16 +357,10 @@ boxpp::ServiceResult<PaymentTransactionData> appendDepositRow(BillingService& bi
 
   if (approved)
   {
-    if (const std::optional<boxpp::ServiceError> notSaved = saveApprovedAccount(tx, psp, previous.playerId(), attributes))
-    {
-      return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notSaved);
-    }
+    TRY(saveApprovedAccount(tx, psp, previous.playerId(), attributes));
   }
 
-  if (const std::optional<boxpp::ServiceError> notNotified = notifyDeposit(tx, billing.getSettings(), *written.value, storedResolution, failureReason))
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notNotified);
-  }
+  TRY(notifyDeposit(tx, billing.getSettings(), *written.value, storedResolution, failureReason));
 
   // TODO(billing): review — changed from today: today an approved IBAN deposit skips its fiscal receipt and falls
   // through into the decline's case, so the credited player is also told the deposit was declined (bug B4, the core
@@ -374,10 +368,7 @@ boxpp::ServiceResult<PaymentTransactionData> appendDepositRow(BillingService& bi
   if (approved && psp != billing_api::PspId::PayplaceIban)
   {
     const PayplaceFiscalReceipt depositReceipt = getDepositReceipt(psp, previous.uuid(), attributes, *currency, *paidCents, profile);
-    if (const std::optional<boxpp::ServiceError> notQueued = requestFiscalReceipt(tx, billing.getSettings(), depositReceipt))
-    {
-      return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notQueued);
-    }
+    TRY(requestFiscalReceipt(tx, billing.getSettings(), depositReceipt));
   }
 
   return written;
@@ -449,17 +440,9 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
 
   // A paid invoice: whose money it is. TODO(account_service): today KYC is read from account_service's tables; here
   // through its API, inside the payment's transaction (the lock is held for the call).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.getPlayers().getProfile(previous.playerId());
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*profile.error);
-  }
+  const auto profile = TRY(billing.getPlayers().getProfile(previous.playerId()));
 
-  const boxpp::ServiceResult<PayplaceMatch> paidVerdict = getPaidVerdict(billing, tx, service, invoice, *profile.value);
-  if (!paidVerdict.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*paidVerdict.error);
-  }
+  const auto paidVerdict = TRY(getPaidVerdict(billing, tx, service, invoice, profile));
 
   return appendDepositRow(billing,
                           tx,
@@ -467,9 +450,9 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
                           previous,
                           invoice,
                           rawBody,
-                          getHeldAs(*paidVerdict.value).value_or(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider),
-                          paidVerdict.value->commentary(),
-                          *profile.value,
+                          getHeldAs(paidVerdict).value_or(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider),
+                          paidVerdict.commentary(),
+                          profile,
                           conversionError);
 }
 

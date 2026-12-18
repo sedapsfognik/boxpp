@@ -139,33 +139,24 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
       // reaches it. Today: InternalPp.cpp:248-263.
       // TODO(billing): review — changed from today: today the method's find-or-insert swallows its errors (the
       // row is then written without a method); here an error fails the approval. Today: InternalPp.cpp:265-302.
-      const boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod = getInternalPaymentMethod(tx, previous.playerId());
-      if (!internalPaymentMethod.ok())
-      {
-        return internalPaymentMethod.error;
-      }
+      const auto internalPaymentMethod = TRY(getInternalPaymentMethod(tx, previous.playerId()));
 
       // TODO(billing): the money type is RealMoney whatever the deposit's is, the currency and amount the latest
       // row's; kept. The provider's transaction id is today's "" (no id here). Today: InternalPp.cpp:261-262, 311.
-      const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(billing_api::PspId::Internal,
-                                                                                         *uuid.value,
-                                                                                         previous.playerId(),
-                                                                                         next,
-                                                                                         billing_api::MoneyType::RealMoney,
-                                                                                         previous.currencyId(),
-                                                                                         previous.amount().value(),
-                                                                                         internalPaymentMethod.value->id(),
-                                                                                         std::nullopt,
-                                                                                         webhook.body());
-
-      if (!internalRow.ok())
-      {
-        return internalRow.error;
-      }
+      const auto internalRow = TRY(getInternalRow(billing_api::PspId::Internal,
+                                                  *uuid.value,
+                                                  previous.playerId(),
+                                                  next,
+                                                  billing_api::MoneyType::RealMoney,
+                                                  previous.currencyId(),
+                                                  previous.amount().value(),
+                                                  internalPaymentMethod.id(),
+                                                  std::nullopt,
+                                                  webhook.body()));
 
       const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx,
                                                                                      billing.getSettings(),
-                                                                                     *internalRow.value,
+                                                                                     internalRow,
                                                                                      [](const PaymentTransactionData& stored)
                                                                                      {
                                                                                        return ledger::depositApproved(stored, stored.amount().value());

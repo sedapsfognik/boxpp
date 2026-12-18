@@ -241,13 +241,9 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getWithdrawa
     return billing::withdrawals::compressByAccount(billing::withdrawals::coverAmount(*mandatory.value, amount));
   }
 
-  const boxpp::ServiceResult<WithdrawalMethod> chosenWithdrawalMethod = getChosenWithdrawalMethod(storage, player, request, moneyConfig, remaining);
-  if (!chosenWithdrawalMethod.ok())
-  {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(*chosenWithdrawalMethod.error);
-  }
+  const auto chosenWithdrawalMethod = TRY(getChosenWithdrawalMethod(storage, player, request, moneyConfig, remaining));
 
   std::vector<WithdrawalMethod> methods = *mandatory.value;
-  methods.push_back(*chosenWithdrawalMethod.value);
+  methods.push_back(chosenWithdrawalMethod);
   return billing::withdrawals::compressByAccount(methods);
 }

@@ -96,17 +96,13 @@ boxpp::ServiceError conversionFailed(const BillingService& billing,
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> requestedRow = getRequestedRow(tx, context);
-      if (!requestedRow.ok())
-      {
-        return requestedRow;
-      }
+      const auto requestedRow = TRY(getRequestedRow(tx, context));
 
       // The player's request, as the core kept it on the first row (today's body.dump()).
-      const std::optional<billing_api::PspPayload>& requestToPsp = requestedRow.value->requestToPsp();
+      const std::optional<billing_api::PspPayload>& requestToPsp = requestedRow.requestToPsp();
       return recordConversionFailure(tx,
                                      billing.getSettings(),
-                                     *requestedRow.value,
+                                     requestedRow,
                                      moneyType,
                                      currency,
                                      cents,
@@ -212,10 +208,7 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
   }
 
   const billing_api::Currency baseCurrency = billing_.getExchange().getBaseCurrency();
-  if (const std::optional<boxpp::ServiceError> notOffered = baseCurrencyOffered(billing_, baseCurrency))
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*notOffered);
-  }
+  TRY(baseCurrencyOffered(billing_, baseCurrency));
 
   const Funds& funds = context.request().funds();
 
@@ -263,18 +256,10 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
   }
 
   // Values percent-encoded as cpprest's encode_data_string does (RFC 3986 unreserved kept).
-  const std::string encoded                                      = encodeForm(getCastaPayFields(*form.model));
-  const boxpp::ServiceResult<boxpp::HttpClientResponse> answered = postToCastaPay(billing_, *monoFop, encoded);
-  if (!answered.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*answered.error);
-  }
+  const std::string encoded = encodeForm(getCastaPayFields(*form.model));
+  const auto answered       = TRY(postToCastaPay(billing_, *monoFop, encoded));
 
-  const boxpp::ServiceResult<billing_api::Url> paymentPage = getPaymentPage(*answered.value);
-  if (!paymentPage.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*paymentPage.error);
-  }
+  const auto paymentPage = TRY(getPaymentPage(answered));
 
   const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(*fromBaseToPsp.value, baseCurrency);
   if (!baseAmount.ok())
@@ -297,35 +282,26 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("MonoFop: a converted amount or fee breaks its type"));
   }
 
-  const std::string& answerText = answered.value->body;
+  const std::string& answerText = answered.body;
 
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> requestedRow = getRequestedRow(tx, context);
-      if (!requestedRow.ok())
-      {
-        return requestedRow;
-      }
+      const auto requestedRow = TRY(getRequestedRow(tx, context));
 
       // The row being built: the request's fields with the link's. No provider id: Monobank's invoice id
       // comes with the first webhook.
-      NewPaymentTransactionData::Fields fields =
-        payments::getNextRowFields(*requestedRow.value, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(requestedRow, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
 
       fields.currencyId   = baseCurrency;
       fields.amount       = *linkAmount;
       fields.fee          = *linkFee;
       fields.requestToPsp = payments::getPayload(encoded);
       // Today CastaPay's JSON parsed and serialised again; here as received.
-      fields.pspResponse                                        = payments::getPayload(answerText);
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-      if (!row.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-      }
+      fields.pspResponse = payments::getPayload(answerText);
+      const auto row     = TRY(payments::getNewRow(fields));
 
-      return payments::record(tx, billing_.getSettings(), *row.value);
+      return payments::record(tx, billing_.getSettings(), row);
     });
 
   if (!linked.ok())
@@ -335,7 +311,7 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
 
   return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                                 .transactionUuid = context.transactionUuid(),
-                                                                .url             = *paymentPage.value,
+                                                                .url             = paymentPage,
                                                                 .transactionId   = std::nullopt,
                                                               }),
                                                               "DepositStarted"));
@@ -358,17 +334,13 @@ std::optional<boxpp::ServiceError> MonoFopIntegration::checkDepositSignature(con
     return badRequest("Invalid header provided, no 'X-Sign' is found");
   }
 
-  const boxpp::ServiceResult<std::string> publicKey = getPublicKey(billing_, *monoFop);
-  if (!publicKey.ok())
-  {
-    return *publicKey.error;
-  }
+  const auto publicKey = TRY(getPublicKey(billing_, *monoFop));
 
   // TODO(billing): review — changed from today: X-Sign is verified over the body as received; today over the
   // body parsed and serialised again (insertion order kept, nlohmann's escaping), so a webhook whose bytes
   // differ from that (escaped Cyrillic in `destination`, "\/", spacing, number formats) failed with 400
   // although Monobank signed it (bug #1). Today: MonoFopPp.cpp:613-618.
-  if (!verifySignature(*sign, *publicKey.value, request.body()))
+  if (!verifySignature(*sign, publicKey, request.body()))
   {
     return badRequest("Signature check failed");
   }
@@ -378,13 +350,9 @@ std::optional<boxpp::ServiceError> MonoFopIntegration::checkDepositSignature(con
 
 std::optional<boxpp::ServiceError> MonoFopIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<MonoFopInvoiceWebhook> invoice = getInvoice(request.body());
-  if (!invoice.ok())
-  {
-    return invoice.error;
-  }
+  const auto invoice = TRY(getInvoice(request.body()));
 
-  const std::string transactionUuidText       = getTransactionUuidText(invoice.value->destination().value_or(""));
+  const std::string transactionUuidText       = getTransactionUuidText(invoice.destination().value_or(""));
   const std::optional<boxpp::Uuid> parsedUuid = boxpp::Uuid::create(transactionUuidText).value;
   if (!parsedUuid)
   {
@@ -398,7 +366,7 @@ std::optional<boxpp::ServiceError> MonoFopIntegration::depositWebhook(const boxp
   const auto requested = OR_400(billing_.getStorage().getFirstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer),
                                 "No transaction found by uuid: " + transactionUuidText);
 
-  return recordDepositCallback(billing_, transactionUuid, requested.amount().value(), *invoice.value, request.body());
+  return recordDepositCallback(billing_, transactionUuid, requested.amount().value(), invoice, request.body());
 }
 
 } // namespace billing::psps::monofop

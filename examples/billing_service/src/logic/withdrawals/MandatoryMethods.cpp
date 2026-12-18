@@ -7,6 +7,7 @@
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::withdrawals
@@ -226,14 +227,10 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> withParsedAccounts(const std
 
 boxpp::ServiceResult<std::vector<WithdrawalMethod>> compressByAccount(const std::vector<WithdrawalMethod>& methods) noexcept
 {
-  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> named = withParsedAccounts(methods);
-  if (!named.ok())
-  {
-    return named;
-  }
+  const auto named = TRY(withParsedAccounts(methods));
 
   std::vector<WithdrawalMethod> compressed;
-  for (const WithdrawalMethod& method : *named.value)
+  for (const WithdrawalMethod& method : named)
   {
     const WithdrawalMethod* last = boxpp::lastOf(compressed);
     if (last && last->account() == method.account())

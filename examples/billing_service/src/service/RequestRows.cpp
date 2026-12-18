@@ -7,6 +7,7 @@
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <spdlog/spdlog.h>
 
@@ -73,26 +74,21 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordWithdrawalLim
                                                                                           const std::string& storedRequest,
                                                                                           const std::string& description) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::withdrawals::requestRow(boxpp::generateUuid(),
-                                                                                               billing_api::TransactionType::WithdrawalRequestedByPlayerFailed,
-                                                                                               player,
-                                                                                               moneyConfig,
-                                                                                               amount,
-                                                                                               psp,
-                                                                                               method,
-                                                                                               storedRequest,
-                                                                                               description);
-
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row = TRY(billing::withdrawals::requestRow(boxpp::generateUuid(),
+                                                        billing_api::TransactionType::WithdrawalRequestedByPlayerFailed,
+                                                        player,
+                                                        moneyConfig,
+                                                        amount,
+                                                        psp,
+                                                        method,
+                                                        storedRequest,
+                                                        description));
 
   // WithdrawalRequestedByPlayerFail (reason 42) moves no money.
   return storage.write<PaymentTransactionData>(
     [&settings, &row](billing::BillingTx& tx)
     {
-      return billing::payments::record(tx, settings, *row.value);
+      return billing::payments::record(tx, settings, row);
     });
 }
 
@@ -107,13 +103,8 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordWithdrawalReq
                                                                                      const std::string& storedRequest,
                                                                                      const std::optional<BalanceUpdated::Fields>& notice) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = billing::withdrawals::requestRow(
-    uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, psp, method, storedRequest, std::nullopt);
-
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row = TRY(billing::withdrawals::requestRow(
+    uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, psp, method, storedRequest, std::nullopt));
 
   return storage.write<PaymentTransactionData>(
     [&settings, &row, &notice](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
@@ -121,7 +112,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordWithdrawalReq
       const boxpp::ServiceResult<PaymentTransactionData> requested = billing::payments::record(
         tx,
         settings,
-        *row.value,
+        row,
         [](const PaymentTransactionData& stored)
         {
           return billing::ledger::withdrawalRequested(stored, stored.amount().value() + stored.fee().value() + stored.countryTax().value());
@@ -134,10 +125,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordWithdrawalReq
 
       // TODO(billing): the notice goes with the request's row, so a request the ledger then refuses was
       // announced too (today the notice followed the balance move); the apps re-read the balances.
-      if (const std::optional<boxpp::ServiceError> noticed = billing::withdrawals::notifyBalanceUpdated(tx, settings, *notice))
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*noticed);
-      }
+      TRY(billing::withdrawals::notifyBalanceUpdated(tx, settings, *notice));
 
       return requested;
     });

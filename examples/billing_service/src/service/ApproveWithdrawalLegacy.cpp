@@ -55,21 +55,11 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
 
       // TODO(billing): the legacy approval row has no fee (V2 copies the latest row's); kept. Today:
       // WithdrawalAPI.cpp:1094-1098.
-      const boxpp::ServiceResult<NewPaymentTransactionData> row =
-        billing::withdrawals::getDecisionRow(latestRowLocked, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
+      const auto row = TRY(billing::withdrawals::getDecisionRow(latestRowLocked, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response));
 
-      if (!row.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
-      }
+      const auto approval = TRY(billing::payments::record(tx, getSettings(), row));
 
-      const boxpp::ServiceResult<PaymentTransactionData> approval = billing::payments::record(tx, getSettings(), *row.value);
-      if (!approval.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*approval.error);
-      }
-
-      return payOutLegacy(tx, getPlayers(), getIntegrations(), *approval.value, original, request);
+      return payOutLegacy(tx, getPlayers(), getIntegrations(), approval, original, request);
     });
 
   return answered(paid, as400Or502Or503);
@@ -139,25 +129,17 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
 
   // TODO(billing): the legacy InterKassa payout gets the approver's IP, not the player's (V2 sends the
   // player's); kept. Today: WithdrawalAPI.cpp:1146.
-  const boxpp::ServiceResult<WithdrawalRequest> legacyRequestOfRow = getLegacyRequestOfRow(original, request.customerIp());
-  if (!legacyRequestOfRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*legacyRequestOfRow.error);
-  }
+  const auto legacyRequestOfRow = TRY(getLegacyRequestOfRow(original, request.customerIp()));
 
   // TODO(billing): review — changed from today: the context carries account_service's profile, so the
   // legacy approval waits for account_service too (today it read nothing about the player).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.playerId());
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
-  }
+  const auto profile = TRY(players.getProfile(original.playerId()));
 
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
-    .request                   = *legacyRequestOfRow.value,
+    .request                   = legacyRequestOfRow,
     .originalRow               = original,
     .approvalRow               = approval,
-    .profile                   = *profile.value,
+    .profile                   = profile,
     .customerIp                = request.customerIp(),
     .failFundsConversion       = request.failFundsConversion(),
     .failWithdrawalPreparation = request.failWithdrawalPreparation(),

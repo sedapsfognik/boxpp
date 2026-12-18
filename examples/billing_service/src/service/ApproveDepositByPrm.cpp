@@ -35,10 +35,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
     {
       const auto latestRowLocked = TRY(tx.getLatestRowLocked(transactionUuid));
 
-      if (const std::optional<boxpp::ServiceError> prmApprovalRefusal = getPrmApprovalRefusal(transactionUuid, latestRowLocked))
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*prmApprovalRefusal);
-      }
+      TRY(getPrmApprovalRefusal(transactionUuid, latestRowLocked));
 
       const billing_api::PspId pspId             = latestRowLocked->pspId();
       billing::PspIntegration* const integration = getIntegration(pspId);
@@ -47,20 +44,13 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
         return boxpp::ServiceResult<PspAnswer>::ofError(billing::badRequest("can't handle payment provider: " + billing_api::toStringStd(pspId)));
       }
 
-      const boxpp::ServiceResult<PspAnswer> answer = integration->approveDepositByPrm(tx, transactionUuid, approvalComment);
-      if (!answer.ok())
-      {
-        return answer;
-      }
+      const auto answer = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
 
       const auto latestRow = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
 
-      if (const std::optional<boxpp::ServiceError> announced = announceDepositApproval(tx, getSettings(), pspId, latestRow, *answer.value))
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(*announced);
-      }
+      TRY(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
 
-      return answer;
+      return boxpp::ServiceResult<PspAnswer>::of(answer);
     });
 
   // The credit's posting was delivered when the approval committed; what the ledger didn't take then, boxpp's
@@ -115,10 +105,7 @@ std::optional<boxpp::ServiceError> BillingService::announceDepositApproval(
                                                     }),
                                                     "BalanceUpdated");
 
-  if (const std::optional<boxpp::ServiceError> written = billing::events::balanceUpdated(tx, settings, event))
-  {
-    return written;
-  }
+  TRY(billing::events::balanceUpdated(tx, settings, event));
 
   // Fiscal receipts are not issued for IBAN (DA:1981-1982).
   if (psp == billing_api::PspId::PayplaceIban)

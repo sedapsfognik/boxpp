@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 
 // Today's POST /public/withdrawal/hints (WithdrawalAPI.cpp:2640-2780): the methods a withdrawal of the amount would
@@ -85,17 +86,11 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibl
 
     const std::int64_t amount = method.funds().amount().value();
 
-    const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict =
-      checkWithdrawalLimits(players, settings, tx, profile, available, moneyConfig, amount, method.pspId(), std::string());
+    const auto verdict = TRY(checkWithdrawalLimits(players, settings, tx, profile, available, moneyConfig, amount, method.pspId(), std::string()));
 
-    if (!verdict.ok())
+    if (verdict.corrected().value() < amount)
     {
-      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(*verdict.error);
-    }
-
-    if (verdict.value->corrected().value() < amount)
-    {
-      inadmissible.push_back(getInadmissibleMethod(method, *verdict.value));
+      inadmissible.push_back(getInadmissibleMethod(method, verdict));
       continue;
     }
 
@@ -113,62 +108,37 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
                                                                            const MoneyConfig& moneyConfig,
                                                                            std::int64_t amount) noexcept
 {
-  const billing_api::PlayerId& playerId                                            = profile.playerId();
-  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, playerId, moneyConfig);
-  if (!globalWithdrawalUsage.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalHints>::ofError(*globalWithdrawalUsage.error);
-  }
+  const billing_api::PlayerId& playerId = profile.playerId();
+  const auto globalWithdrawalUsage      = TRY(getGlobalWithdrawalUsage(settings, tx, playerId, moneyConfig));
 
-  const GlobalAllowance allowance = billing::withdrawals::getAllowedByGlobalLimits(*globalWithdrawalUsage.value);
+  const GlobalAllowance allowance = billing::withdrawals::getAllowedByGlobalLimits(globalWithdrawalUsage);
   if (amount > allowance.allowed().value())
   {
     return boxpp::ServiceResult<WithdrawalHints>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "failed due to global withdrawal limit exceeded"));
   }
 
-  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods = getMandatoryMethods(tx, playerId, moneyConfig);
-  if (!mandatoryMethods.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalHints>::ofError(*mandatoryMethods.error);
-  }
+  const auto mandatoryMethods = TRY(getMandatoryMethods(tx, playerId, moneyConfig));
 
-  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatory = billing::withdrawals::withParsedAccounts(*mandatoryMethods.value);
-  if (!mandatory.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalHints>::ofError(*mandatory.error);
-  }
+  const auto mandatory = TRY(billing::withdrawals::withParsedAccounts(mandatoryMethods));
 
   std::vector<InadmissibleMethod> inadmissibleMandatory;
   std::vector<InadmissibleMethod> inadmissibleOptional;
   std::vector<ClearedMethod> cleared;
-  std::vector<WithdrawalMethod> offered = *mandatory.value;
-  const std::int64_t remaining          = billing::withdrawals::getRemainingAmount(*mandatory.value, amount);
-  const WithdrawalMethod* lastMandatory = boxpp::lastOf(*mandatory.value);
+  std::vector<WithdrawalMethod> offered = mandatory;
+  const std::int64_t remaining          = billing::withdrawals::getRemainingAmount(mandatory, amount);
+  const WithdrawalMethod* lastMandatory = boxpp::lastOf(mandatory);
   if (lastMandatory && remaining > 0)
   {
     // The rest may go to any method the player deposited with; the last mandatory one always takes it.
-    const boxpp::ServiceResult<std::vector<WithdrawalMethod>> depositMethods = getDepositMethods(tx, playerId, moneyConfig, remaining);
-    if (!depositMethods.ok())
-    {
-      return boxpp::ServiceResult<WithdrawalHints>::ofError(*depositMethods.error);
-    }
+    const auto depositMethods = TRY(getDepositMethods(tx, playerId, moneyConfig, remaining));
 
-    const boxpp::ServiceResult<std::vector<WithdrawalMethod>> optional = billing::withdrawals::withParsedAccounts(*depositMethods.value);
-    if (!optional.ok())
-    {
-      return boxpp::ServiceResult<WithdrawalHints>::ofError(*optional.error);
-    }
+    const auto optional = TRY(billing::withdrawals::withParsedAccounts(depositMethods));
 
-    const boxpp::ServiceResult<std::vector<WithdrawalMethod>> admissibleMethods = getAdmissibleMethods(
-      players, settings, tx, profile, available, moneyConfig, *optional.value, lastMandatory->playerPaymentMethodId(), inadmissibleOptional);
+    const auto admissibleMethods =
+      TRY(getAdmissibleMethods(players, settings, tx, profile, available, moneyConfig, optional, lastMandatory->playerPaymentMethodId(), inadmissibleOptional));
 
-    if (!admissibleMethods.ok())
-    {
-      return boxpp::ServiceResult<WithdrawalHints>::ofError(*admissibleMethods.error);
-    }
-
-    for (const WithdrawalMethod& method : *admissibleMethods.value)
+    for (const WithdrawalMethod& method : admissibleMethods)
     {
       cleared.push_back(billing::expectValid(ClearedMethodValidator::create({
                                                .id      = method.playerPaymentMethodId(),
@@ -182,15 +152,10 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
     // Amount 0 asks for the most the global limits allow.
     const std::int64_t wanted = amount == 0 ? allowance.allowed().value() : amount;
 
-    const boxpp::ServiceResult<std::vector<WithdrawalMethod>> admissibleMethods = getAdmissibleMethods(
-      players, settings, tx, profile, available, moneyConfig, billing::withdrawals::coverAmount(*mandatory.value, wanted), std::nullopt, inadmissibleMandatory);
+    const auto admissibleMethods = TRY(getAdmissibleMethods(
+      players, settings, tx, profile, available, moneyConfig, billing::withdrawals::coverAmount(mandatory, wanted), std::nullopt, inadmissibleMandatory));
 
-    if (!admissibleMethods.ok())
-    {
-      return boxpp::ServiceResult<WithdrawalHints>::ofError(*admissibleMethods.error);
-    }
-
-    offered = *admissibleMethods.value;
+    offered = admissibleMethods;
   }
 
   // TODO(billing): today `cleared_withdrawal_methods` is in the answer only when optional methods were

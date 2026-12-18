@@ -63,26 +63,22 @@ boxpp::ServiceResult<PaymentTransactionData> recordWebhook(BillingTx& tx,
 {
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, type);
   // TODO(billing): the money type is RealMoney whatever the payment's was (bug 7); kept. Today: P2PayPp.cpp:328.
-  fields.moneyTypeId                                        = billing_api::MoneyType::RealMoney;
-  fields.pspId                                              = billing_api::PspId::P2Pay;
-  fields.playerPaymentMethodId                              = method;
-  fields.pspTransactionId                                   = searchRequestId;
-  fields.pspResponse                                        = payments::getPayload(body);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  fields.moneyTypeId           = billing_api::MoneyType::RealMoney;
+  fields.pspId                 = billing_api::PspId::P2Pay;
+  fields.playerPaymentMethodId = method;
+  fields.pspTransactionId      = searchRequestId;
+  fields.pspResponse           = payments::getPayload(body);
+  const auto row               = TRY(payments::getNewRow(fields));
 
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
-    return payments::record(tx, settings, *row.value);
+    return payments::record(tx, settings, row);
   }
 
   // The stored amount already excludes the fee, so nothing is subtracted (P2PayPp.cpp:326-327).
   return payments::record(tx,
                           settings,
-                          *row.value,
+                          row,
                           [](const PaymentTransactionData& stored)
                           {
                             return ledger::depositApproved(stored, stored.amount().value());
@@ -113,17 +109,13 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   const billing_api::TransactionType depositRowType = getDepositRowType(status);
   if (depositRowType != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
-    const boxpp::ServiceResult<PaymentTransactionData> recorded = recordWebhook(tx, settings, previous, depositRowType, std::nullopt, searchRequestId, body);
-    if (!recorded.ok())
-    {
-      return boxpp::ServiceResult<boxpp::Uuid>::ofError(*recorded.error);
-    }
+    const auto recorded = TRY(recordWebhook(tx, settings, previous, depositRowType, std::nullopt, searchRequestId, body));
 
     // In-flight statuses notify nobody (DepositAPI.cpp:1214-1219).
     if (depositRowType == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
     {
       if (const std::optional<boxpp::ServiceError> notified =
-            balanceUpdated(tx, settings, *recorded.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
+            balanceUpdated(tx, settings, recorded, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
       {
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(*notified);
       }
@@ -146,21 +138,17 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 
   const auto saved = TRY(tx.savePaymentMethod(*method.model));
 
-  const boxpp::ServiceResult<PaymentTransactionData> approved = recordWebhook(tx, settings, previous, depositRowType, saved.id(), searchRequestId, body);
-  if (!approved.ok())
-  {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(*approved.error);
-  }
+  const auto approved = TRY(recordWebhook(tx, settings, previous, depositRowType, saved.id(), searchRequestId, body));
 
-  const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(approved.value->amount().value());
+  const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(approved.amount().value());
   if (!credited)
   {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(internal("a P2Pay deposit's amount is negative: " + std::to_string(approved.value->amount().value())));
+    return boxpp::ServiceResult<boxpp::Uuid>::ofError(internal("a P2Pay deposit's amount is negative: " + std::to_string(approved.amount().value())));
   }
 
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
-    .moneyTypeId = approved.value->moneyTypeId(),
-    .currencyId  = approved.value->currencyId(),
+    .moneyTypeId = approved.moneyTypeId(),
+    .currencyId  = approved.currencyId(),
     .amount      = *credited,
   });
 
@@ -170,7 +158,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   }
 
   if (const std::optional<boxpp::ServiceError> notified =
-        balanceUpdated(tx, settings, *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
+        balanceUpdated(tx, settings, approved, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return boxpp::ServiceResult<boxpp::Uuid>::ofError(*notified);
   }

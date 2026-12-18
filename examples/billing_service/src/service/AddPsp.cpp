@@ -21,10 +21,7 @@ boxpp::ServiceResult<PspRef> BillingService::addPsp(const PspCreate& psp) noexce
                     {
                       const auto existing = TRY(tx.getPsp(psp.id()));
 
-                      if (const std::optional<boxpp::ServiceError> refused = addPspRefusal(psp, existing))
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(*refused);
-                      }
+                      TRY(addPspRefusal(psp, existing));
 
                       TRY(tx.addPsp(psp));
 

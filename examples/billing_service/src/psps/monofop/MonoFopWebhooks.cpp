@@ -133,13 +133,8 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
   {
     const std::string errorText = "to base currency funds: " + converted.error->message();
 
-    const boxpp::ServiceResult<PaymentTransactionData> recorded = recordConversionFailure(
-      tx, billing.getSettings(), previous, previous.moneyTypeId(), previous.currencyId(), requestedCents, std::optional<std::string>(body), errorText);
-
-    if (!recorded.ok())
-    {
-      return boxpp::ServiceResult<std::optional<std::string>>::ofError(*recorded.error);
-    }
+    const auto recorded = TRY(recordConversionFailure(
+      tx, billing.getSettings(), previous, previous.moneyTypeId(), previous.currencyId(), requestedCents, std::optional<std::string>(body), errorText));
 
     return boxpp::ServiceResult<std::optional<std::string>>::of(errorText);
   }
@@ -175,31 +170,24 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
   // TODO(billing): today an absent invoiceId is stored as ""; here no provider id.
   fields.pspTransactionId = payments::getPspTxId(webhook.invoiceId().value_or(""));
   // Today the body re-serialised from its parsed JSON (MonoFopPp.cpp:196, 255); here as received.
-  fields.pspResponse                                         = payments::getPayload(body);
-  const boxpp::ServiceResult<NewPaymentTransactionData> next = payments::getNewRow(fields);
-  if (!next.ok())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(*next.error);
-  }
+  fields.pspResponse = payments::getPayload(body);
+  const auto next    = TRY(payments::getNewRow(fields));
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded = approved ? payments::record(tx,
                                                                                             billing.getSettings(),
-                                                                                            *next.value,
+                                                                                            next,
                                                                                             [](const PaymentTransactionData& row)
                                                                                             {
                                                                                               return ledger::depositApproved(row, row.amount().value());
                                                                                             })
-                                                                         : payments::record(tx, billing.getSettings(), *next.value);
+                                                                         : payments::record(tx, billing.getSettings(), next);
 
   if (!recorded.ok())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(*recorded.error);
   }
 
-  if (const std::optional<boxpp::ServiceError> notified = notifyPlayer(tx, billing.getSettings(), *recorded.value))
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(*notified);
-  }
+  TRY(notifyPlayer(tx, billing.getSettings(), *recorded.value));
 
   return boxpp::ServiceResult<std::optional<std::string>>::of(std::nullopt);
 }

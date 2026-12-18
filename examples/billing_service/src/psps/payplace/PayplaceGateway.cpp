@@ -223,10 +223,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
 
     fields.requestToPsp = payments::getPayload(raw);
     fields.pspResponse  = payments::getPayload(text);
-    if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, fields))
-    {
-      return boxpp::ServiceResult<DepositStarted>::ofError(*notWritten);
-    }
+    TRY(recordDepositFailure(context, fields));
 
     const std::int32_t code = static_cast<std::int32_t>(billing_api::DepositErrorCode::DepositCurrencyConversionFailed);
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(billing_api::DepositErrorCode::DepositPreparationFailed, getErrorJson(code, text)));
@@ -327,10 +324,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
     rowIn.fee          = getZeroOrMore(*baseFeeCents.value);
     rowIn.requestToPsp = payments::getPayload(invoiceJson);
     rowIn.pspResponse  = payments::getPayload(response);
-    if (const std::optional<boxpp::ServiceError> notWritten = recordDepositFailure(context, rowIn))
-    {
-      return boxpp::ServiceResult<DepositStarted>::ofError(*notWritten);
-    }
+    TRY(recordDepositFailure(context, rowIn));
 
     // TODO(billing): no DepositErrorCode here: internal(DepositPreparationFailed, …) would make the core write its
     // own failure row after this one (docs/requests/payplace.md). Today's answer is the same 500.
@@ -614,11 +608,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   fields.pspTransactionId      = getInvoiceId(answered.data->data().id());
   fields.requestToPsp          = payments::getPayload(getJsonText(storedRequest));
   fields.pspResponse           = payments::getPayload(getJson<PayplaceCreatedPayout, PayplaceCreatedPayoutValidator>(*answered.data));
-  const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx, billing_.getSettings(), fields, payments::LedgerEffect{});
-  if (!written.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*written.error);
-  }
+  const auto written           = TRY(appendRow(tx, billing_.getSettings(), fields, payments::LedgerEffect{}));
 
   nlohmann::json answer     = nlohmann::json::object();
   answer["withdrawal_info"] = "withdrawal requested succesfully"; // safe: a new object (today's spelling)
@@ -679,11 +669,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
   }
 
   // TODO(account_service): today the receipt's e-mail is read from account_service's tables (PayplacePp.cpp:94-111).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing_.getPlayers().getProfile(held.playerId());
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
-  }
+  const auto profile = TRY(billing_.getPlayers().getProfile(held.playerId()));
 
   // The credit (PayplacePp.cpp:142-166): the held row's funds and fee, the manager's comment.
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(held, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
@@ -711,7 +697,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
                   .transactionUuid = transactionUuid,
                   .psp             = static_cast<std::int32_t>(billing_api::toInt(psp_)),
                   .funds           = getFiscalFunds(held.moneyTypeId(), held.currencyId(), held.amount().value()),
-                  .email           = profile.value->email() ? std::optional<std::string>{std::string(profile.value->email()->value())} : std::nullopt,
+                  .email           = profile.email() ? std::optional<std::string>{std::string(profile.email()->value())} : std::nullopt,
                   .cardNumber      = std::nullopt,
                   .paymentNetwork  = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplacePaymentNetwork::Unknown)),
                   .rrn             = rrn,

@@ -88,17 +88,13 @@ boxpp::ServiceError conversionFailed(const BillingService& billing, const Deposi
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> requestedRow = getRequestedRow(tx, context);
-      if (!requestedRow.ok())
-      {
-        return requestedRow;
-      }
+      const auto requestedRow = TRY(getRequestedRow(tx, context));
 
       // The player's request, as the core kept it on the first row (today's body.dump()).
-      const std::optional<billing_api::PspPayload>& requestToPsp = requestedRow.value->requestToPsp();
+      const std::optional<billing_api::PspPayload>& requestToPsp = requestedRow.requestToPsp();
       return recordConversionFailure(tx,
                                      billing.getSettings(),
-                                     *requestedRow.value,
+                                     requestedRow,
                                      funds.moneyTypeId(),
                                      funds.currencyId(),
                                      funds.amount().value(),
@@ -304,10 +300,7 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
   // the core now keeps it masked (its review TODO, src/service/RequestDeposit.cpp, BillingService::getKeptRequest). Here the
   // number is only turned into its mask, never stored or logged.
   const billing_api::Currency baseCurrency = billing_.getExchange().getBaseCurrency();
-  if (const std::optional<boxpp::ServiceError> notOffered = baseCurrencyOffered(billing_, baseCurrency))
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*notOffered);
-  }
+  TRY(baseCurrencyOffered(billing_, baseCurrency));
 
   const Funds& funds = context.request().funds();
 
@@ -326,20 +319,12 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed(cardReference.error->message()));
   }
 
-  const boxpp::ServiceResult<GumBallPaySaleForm> saleForm = getSaleForm(*gumballpay, context, *fromBaseToPsp.value, *cardReference.value);
-  if (!saleForm.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*saleForm.error);
-  }
+  const auto saleForm = TRY(getSaleForm(*gumballpay, context, *fromBaseToPsp.value, *cardReference.value));
 
-  const boxpp::ServiceResult<GumBallPaySaleFormAnswer> answer = postSaleForm(billing_, *gumballpay, *saleForm.value);
-  if (!answer.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*answer.error);
-  }
+  const auto answer = TRY(postSaleForm(billing_, *gumballpay, saleForm));
 
   // redirect-url comes percent-encoded: decoded once ('+' kept), as today's web::uri::decode.
-  const std::string redirect                          = percentDecode(answer.value->redirectUrl().value_or(""), false);
+  const std::string redirect                          = percentDecode(answer.redirectUrl().value_or(""), false);
   const std::optional<billing_api::Url> page          = billing_api::Url::create(redirect).value;
   const std::optional<billing_api::Cents> linkAmount  = payments::getCents(*fromBaseToPsp.value);
   const std::optional<billing_api::CentsOrZero> noFee = payments::getCentsOrZero(0);
@@ -354,20 +339,15 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("GumBallPay: a converted amount breaks its type"));
   }
 
-  const std::string paynetOrderId = answer.value->paynetOrderId().value_or("");
+  const std::string paynetOrderId = answer.paynetOrderId().value_or("");
 
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> requestedRow = getRequestedRow(tx, context);
-      if (!requestedRow.ok())
-      {
-        return requestedRow;
-      }
+      const auto requestedRow = TRY(getRequestedRow(tx, context));
 
       // The row being built: the request's fields with the link's.
-      NewPaymentTransactionData::Fields fields =
-        payments::getNextRowFields(*requestedRow.value, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(requestedRow, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
 
       fields.currencyId = baseCurrency;
       fields.amount     = *linkAmount;
@@ -376,14 +356,10 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
       fields.pspTransactionId = payments::getPspTxId(paynetOrderId);
       // TODO(billing): the redirect URL is stored as the request and Paynet's answer is not stored (bug #18);
       // kept. Today: GumBallPayPp.cpp:236-250.
-      fields.requestToPsp                                       = payments::getPayload(redirect);
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-      if (!row.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-      }
+      fields.requestToPsp = payments::getPayload(redirect);
+      const auto row      = TRY(payments::getNewRow(fields));
 
-      return payments::record(tx, billing_.getSettings(), *row.value);
+      return payments::record(tx, billing_.getSettings(), row);
     });
 
   if (!linked.ok())

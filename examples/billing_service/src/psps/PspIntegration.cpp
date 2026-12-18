@@ -3,6 +3,8 @@
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "logic/core/ServiceErrors.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing
 {
 
@@ -37,20 +39,14 @@ boxpp::ServiceResult<PspAnswer> PspIntegration::approveWithdrawalByPrm(BillingTx
 
 std::optional<boxpp::ServiceError> PspIntegration::receiveDepositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> refused = checkDepositSignature(request))
-  {
-    return refused;
-  }
+  TRY(checkDepositSignature(request));
 
   return depositWebhook(request);
 }
 
 std::optional<boxpp::ServiceError> PspIntegration::receiveWithdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> refused = checkWithdrawalSignature(request))
-  {
-    return refused;
-  }
+  TRY(checkWithdrawalSignature(request));
 
   return withdrawalWebhook(request);
 }

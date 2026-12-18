@@ -199,11 +199,7 @@ boxpp::ServiceResult<nlohmann::ordered_json> getCallback(const boxpp::HttpReques
 /// (getCallback).
 std::optional<boxpp::ServiceError> getSignatureRefusal(const boxpp::HttpRequest& request, const std::string& key, std::string_view missingText) noexcept
 {
-  const boxpp::ServiceResult<nlohmann::ordered_json> callback = getCallback(request, missingText);
-  if (!callback.ok())
-  {
-    return callback.error;
-  }
+  const auto callback = TRY(getCallback(request, missingText));
 
   const std::optional<std::string_view> signature = request.header("signature");
   if (!signature)
@@ -211,7 +207,7 @@ std::optional<boxpp::ServiceError> getSignatureRefusal(const boxpp::HttpRequest&
     return badRequest("could not extract 'Signature'");
   }
 
-  const std::optional<std::string> callbackSignature = getCallbackSignature(*callback.value, key);
+  const std::optional<std::string> callbackSignature = getCallbackSignature(callback, key);
   if (!callbackSignature)
   {
     return internal("could not compute Payplay's signature");
@@ -466,17 +462,9 @@ boxpp::ServiceResult<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx&
   fields.pspTransactionId                  = payments::getPspTxId(payout->id().value_or(""));
   fields.requestToPsp                      = payments::getPayload(getJson<PayplayPayoutRequest, PayplayPayoutRequestValidator>(*body.model));
   fields.pspResponse                       = payments::getPayload(json);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
-  }
+  const auto row                           = TRY(payments::getNewRow(fields));
 
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.getSettings(), *row.value);
-  if (!recorded.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*recorded.error);
-  }
+  const auto recorded = TRY(payments::record(tx, billing_.getSettings(), row));
 
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                            .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
@@ -508,19 +496,11 @@ std::optional<boxpp::ServiceError> PayplayIntegration::checkWithdrawalSignature(
 
 std::optional<boxpp::ServiceError> PayplayIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<nlohmann::ordered_json> callback = getCallback(request, depositMissingText);
-  if (!callback.ok())
-  {
-    return callback.error;
-  }
+  const auto callback = TRY(getCallback(request, depositMissingText));
 
-  const boxpp::ServiceResult<PayplayDepositTransaction> depositTransaction = getDepositTransaction(*callback.value);
-  if (!depositTransaction.ok())
-  {
-    return depositTransaction.error;
-  }
+  const auto depositTransaction = TRY(getDepositTransaction(callback));
 
-  const std::string uuidText            = depositTransaction.value->externalOrderId().value_or("");
+  const std::string uuidText            = depositTransaction.externalOrderId().value_or("");
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
   if (!uuid)
   {
@@ -528,31 +508,23 @@ std::optional<boxpp::ServiceError> PayplayIntegration::depositWebhook(const boxp
     return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
 
-  return recordDepositCallback(billing_, *uuid, *depositTransaction.value, *callback.value);
+  return recordDepositCallback(billing_, *uuid, depositTransaction, callback);
 }
 
 std::optional<boxpp::ServiceError> PayplayIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<nlohmann::ordered_json> callback = getCallback(request, withdrawalMissingText);
-  if (!callback.ok())
-  {
-    return callback.error;
-  }
+  const auto callback = TRY(getCallback(request, withdrawalMissingText));
 
-  const boxpp::ServiceResult<PayplayWithdrawalTransaction> withdrawalTransaction = getWithdrawalTransaction(*callback.value);
-  if (!withdrawalTransaction.ok())
-  {
-    return withdrawalTransaction.error;
-  }
+  const auto withdrawalTransaction = TRY(getWithdrawalTransaction(callback));
 
-  const std::string uuidText            = withdrawalTransaction.value->externalId().value_or("");
+  const std::string uuidText            = withdrawalTransaction.externalId().value_or("");
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
   if (!uuid)
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
 
-  return recordPayoutCallback(billing_, *uuid, *withdrawalTransaction.value, *callback.value);
+  return recordPayoutCallback(billing_, *uuid, withdrawalTransaction, callback);
 }
 
 } // namespace billing::psps::payplay

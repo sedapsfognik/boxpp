@@ -14,18 +14,12 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
 {
   const auto stored = TRY(tx.appendRow(row));
 
-  if (const std::optional<boxpp::ServiceError> evented = events::rowRecorded(tx, settings, stored))
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*evented);
-  }
+  TRY(events::rowRecorded(tx, settings, stored));
 
   const ledger::LedgerPosting posting = effect ? effect(stored) : ledger::LedgerPosting{};
   if (posting)
   {
-    if (const std::optional<boxpp::ServiceError> owed = posting(tx))
-    {
-      return boxpp::ServiceResult<PaymentTransactionData>::ofError(*owed);
-    }
+    TRY(posting(tx));
   }
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(stored);

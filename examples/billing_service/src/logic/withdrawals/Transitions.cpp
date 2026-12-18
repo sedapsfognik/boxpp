@@ -4,6 +4,8 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "logic/withdrawals/TerminalResponse.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing::withdrawals
 {
 
@@ -114,13 +116,9 @@ std::optional<boxpp::ServiceError> checkTransition(billing_api::TransactionType 
   const std::optional<std::string> response =
     latest && latest->pspResponse() ? std::optional<std::string>(std::string(latest->pspResponse()->value())) : std::nullopt;
 
-  const boxpp::ServiceResult<bool> allowed = isTransitionAllowed(newType, previous, response);
-  if (!allowed.ok())
-  {
-    return allowed.error;
-  }
+  const auto allowed = TRY(isTransitionAllowed(newType, previous, response));
 
-  if (!*allowed.value)
+  if (!allowed)
   {
     return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
                       "inappropriate previous transaction type state id: " + getPreviousNumber(previous));

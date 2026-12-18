@@ -170,16 +170,12 @@ boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t 
 /// Appends one row of the deposit in its own transaction.
 boxpp::ServiceResult<PaymentTransactionData> recordRow(BillingService& billing, const NewPaymentTransactionData::Fields& fields) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
-  }
+  const auto row = TRY(payments::getNewRow(fields));
 
   return billing.getStorage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.getSettings(), *row.value);
+      return payments::record(tx, billing.getSettings(), row);
     });
 }
 
@@ -196,30 +192,24 @@ boxpp::ServiceError conversionFailed(
     return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> recorded =
-    recordRow(billing,
-              NewPaymentTransactionData::Fields{
-                .uuid                  = context.transactionUuid(),
-                .playerId              = context.profile().playerId(),
-                .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
-                .moneyTypeId           = context.request().funds().moneyTypeId(),
-                .currencyId            = currency,
-                .amount                = *amount,
-                .fee                   = *zero,
-                .countryTax            = *zero,
-                .resolutionId          = std::nullopt,
-                .pspId                 = billing_api::PspId::InterKassa,
-                .playerPaymentMethodId = std::nullopt,
-                .pspTransactionId      = std::nullopt,
-                .requestToPsp          = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
-                .pspResponse           = payments::getPayload(errorText),
-                .commentary            = std::nullopt,
-              });
-
-  if (!recorded.ok())
-  {
-    return *recorded.error;
-  }
+  const auto recorded = TRY(recordRow(billing,
+                                      NewPaymentTransactionData::Fields{
+                                        .uuid                  = context.transactionUuid(),
+                                        .playerId              = context.profile().playerId(),
+                                        .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
+                                        .moneyTypeId           = context.request().funds().moneyTypeId(),
+                                        .currencyId            = currency,
+                                        .amount                = *amount,
+                                        .fee                   = *zero,
+                                        .countryTax            = *zero,
+                                        .resolutionId          = std::nullopt,
+                                        .pspId                 = billing_api::PspId::InterKassa,
+                                        .playerPaymentMethodId = std::nullopt,
+                                        .pspTransactionId      = std::nullopt,
+                                        .requestToPsp          = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
+                                        .pspResponse           = payments::getPayload(errorText),
+                                        .commentary            = std::nullopt,
+                                      }));
 
   return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
 }
@@ -299,10 +289,7 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
   }
 
   const InterkassaSettings& settings = *interkassa;
-  if (const std::optional<boxpp::ServiceError> refused = checkCurrencies(billing_))
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*refused);
-  }
+  TRY(checkCurrencies(billing_));
 
   const Funds& funds = context.request().funds();
 
@@ -314,15 +301,11 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
       conversionFailed(billing_, context, funds.currencyId(), funds.amount().value(), "to payment currency funds: " + fromBaseToPsp.error->message()));
   }
 
-  const boxpp::ServiceResult<std::int64_t> fee = getFee(billing_, *fromBaseToPsp.value);
-  if (!fee.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*fee.error);
-  }
+  const auto fee = TRY(getFee(billing_, *fromBaseToPsp.value));
 
   // ceil(converted / 100 + fee / 100): whole hryvnias, rounded up (InterkassaP2PPp.cpp:128). TODO(billing):
   // the round-up (at most 1 UAH) is paid by the player and credited back by the webhook (nuance 7); kept.
-  const std::int64_t total = money::getWholeUnitsRoundedUp(*fromBaseToPsp.value + *fee.value);
+  const std::int64_t total = money::getWholeUnitsRoundedUp(*fromBaseToPsp.value + fee);
 
   // TODO(billing): every deposit is in UAH at the `ua` checkout, whatever the player's country; kept.
   const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(settings, depositGeo);
@@ -373,11 +356,11 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
       conversionFailed(billing_, context, depositCurrency, *fromBaseToPsp.value, "to base currency funds: " + baseAmount.error->message()));
   }
 
-  const boxpp::ServiceResult<std::int64_t> baseFee = billing_.getExchange().toBase(*fee.value, depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> baseFee = billing_.getExchange().toBase(fee, depositCurrency);
   if (!baseFee.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
-      conversionFailed(billing_, context, depositCurrency, *fee.value, "to base currency fee funds: " + baseFee.error->message()));
+      conversionFailed(billing_, context, depositCurrency, fee, "to base currency fee funds: " + baseFee.error->message()));
   }
 
   const std::optional<billing_api::Cents> amount         = payments::getCents(*baseAmount.value);
@@ -388,29 +371,24 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("Interkassa: the link row's amounts are out of range"));
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> link = recordRow(billing_,
-                                                                      NewPaymentTransactionData::Fields{
-                                                                        .uuid         = context.transactionUuid(),
-                                                                        .playerId     = context.profile().playerId(),
-                                                                        .typeId       = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                                                        .moneyTypeId  = funds.moneyTypeId(),
-                                                                        .currencyId   = billing_.getExchange().getBaseCurrency(),
-                                                                        .amount       = *amount,
-                                                                        .fee          = *feeCents,
-                                                                        .countryTax   = *zero,
-                                                                        .resolutionId = std::nullopt,
-                                                                        .pspId        = billing_api::PspId::InterKassa,
-                                                                        .playerPaymentMethodId = std::nullopt,
-                                                                        .pspTransactionId      = std::nullopt,
-                                                                        .requestToPsp          = payments::getPayload(dumped(nlohmann::json(form))),
-                                                                        .pspResponse           = payments::getPayload(redirect.value->answer()),
-                                                                        .commentary            = std::nullopt,
-                                                                      });
-
-  if (!link.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(*link.error);
-  }
+  const auto link = TRY(recordRow(billing_,
+                                  NewPaymentTransactionData::Fields{
+                                    .uuid                  = context.transactionUuid(),
+                                    .playerId              = context.profile().playerId(),
+                                    .typeId                = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
+                                    .moneyTypeId           = funds.moneyTypeId(),
+                                    .currencyId            = billing_.getExchange().getBaseCurrency(),
+                                    .amount                = *amount,
+                                    .fee                   = *feeCents,
+                                    .countryTax            = *zero,
+                                    .resolutionId          = std::nullopt,
+                                    .pspId                 = billing_api::PspId::InterKassa,
+                                    .playerPaymentMethodId = std::nullopt,
+                                    .pspTransactionId      = std::nullopt,
+                                    .requestToPsp          = payments::getPayload(dumped(nlohmann::json(form))),
+                                    .pspResponse           = payments::getPayload(redirect.value->answer()),
+                                    .commentary            = std::nullopt,
+                                  }));
 
   // TODO(billing): DepositStarted's url is a Url; today any action (and the test builds' "DummyRedirectUrl")
   // was passed on as text. One that isn't an absolute URL is logged and left out here.
@@ -555,7 +533,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   }
 
   // TODO(billing): today's request column is json_t{params}: the 12 fields it named; here the 15 the form sends.
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
+  const auto row = TRY(payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                  = context.approvalRow().uuid(),
     .playerId              = originalRow.playerId(),
     .typeId                = billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
@@ -571,20 +549,11 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
     .requestToPsp          = payments::getPayload(dumped(nlohmann::json(form))),
     .pspResponse           = payments::getPayload(decision.text()),
     .commentary            = std::nullopt,
-  });
-
-  if (!row.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*row.error);
-  }
+  }));
 
   // WithdrawalRequestApproveByPp: state only, the money stays pending. TODO(billing): no webhook and no running
   // poller settles it: an accepted Interkassa payout stays here, pending, until handled by hand (bug B13).
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.getSettings(), *row.value);
-  if (!recorded.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*recorded.error);
-  }
+  const auto recorded = TRY(payments::record(tx, billing_.getSettings(), row));
 
   const nlohmann::json answer{{"withdrawal_info", decision.text()}};
   return boxpp::ServiceResult<PspAnswer>::of(expectValid(PspAnswerValidator::create({.answer = dumped(answer)}), "PspAnswer"));

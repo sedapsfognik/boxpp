@@ -71,16 +71,12 @@ std::optional<boxpp::ServiceError> expireLink(BillingService& billing, const Pay
       }
 
       // The row being built: the link's fields, its provider id kept.
-      NewPaymentTransactionData::Fields fields                  = payments::getNextRowFields(link, billing_api::TransactionType::DepositLinkExpired);
-      fields.fee                                                = *noFee;
-      fields.pspTransactionId                                   = link.pspTransactionId();
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
-      if (!row.ok())
-      {
-        return row.error;
-      }
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(link, billing_api::TransactionType::DepositLinkExpired);
+      fields.fee                               = *noFee;
+      fields.pspTransactionId                  = link.pspTransactionId();
+      const auto row                           = TRY(payments::getNewRow(fields));
 
-      return payments::record(tx, billing.getSettings(), *row.value).error;
+      return payments::record(tx, billing.getSettings(), row).error;
     });
 }
 
@@ -226,28 +222,24 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
 
   // The row being built: the link's fields with the order's. The credit is Paynet's amount and currency,
   // converted to the base currency (unlike MonoFop).
-  NewPaymentTransactionData::Fields fields                   = payments::getNextRowFields(previous, *transactionType);
-  fields.moneyTypeId                                         = billing_api::MoneyType::RealMoney;
-  fields.currencyId                                          = billing.getExchange().getBaseCurrency();
-  fields.amount                                              = *amount;
-  fields.fee                                                 = *noFee;
-  fields.playerPaymentMethodId                               = *paymentMethodOf.value;
-  fields.pspTransactionId                                    = payments::getPspTxId(paynetOrderId);
-  fields.pspResponse                                         = payments::getPayload(response);
-  const boxpp::ServiceResult<NewPaymentTransactionData> next = payments::getNewRow(fields);
-  if (!next.ok())
-  {
-    return next.error;
-  }
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, *transactionType);
+  fields.moneyTypeId                       = billing_api::MoneyType::RealMoney;
+  fields.currencyId                        = billing.getExchange().getBaseCurrency();
+  fields.amount                            = *amount;
+  fields.fee                               = *noFee;
+  fields.playerPaymentMethodId             = *paymentMethodOf.value;
+  fields.pspTransactionId                  = payments::getPspTxId(paynetOrderId);
+  fields.pspResponse                       = payments::getPayload(response);
+  const auto next                          = TRY(payments::getNewRow(fields));
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded = approved ? payments::record(tx,
                                                                                             billing.getSettings(),
-                                                                                            *next.value,
+                                                                                            next,
                                                                                             [](const PaymentTransactionData& row)
                                                                                             {
                                                                                               return ledger::depositApproved(row, row.amount().value());
                                                                                             })
-                                                                         : payments::record(tx, billing.getSettings(), *next.value);
+                                                                         : payments::record(tx, billing.getSettings(), next);
 
   if (!recorded.ok())
   {
@@ -345,10 +337,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
     if (link.createdAt() < expiredBefore)
     {
       spdlog::info("[billing] GumBallPay: expiring the deposit link of player {}, uuid {}", link.playerId().value(), link.uuid().value());
-      if (const std::optional<boxpp::ServiceError> failed = expireLink(billing, link))
-      {
-        return failed;
-      }
+      TRY(expireLink(billing, link));
 
       continue;
     }
@@ -359,25 +348,18 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   for (const PaymentTransactionData& link : polled)
   {
     const std::string orderId = link.pspTransactionId() ? std::string(link.pspTransactionId()->value()) : std::string();
-    const boxpp::ServiceResult<std::map<std::string, std::string>> orderStatus = getOrderStatus(billing, *gumballpay, link.uuid(), orderId);
-    if (!orderStatus.ok())
-    {
-      return orderStatus.error;
-    }
+    const auto orderStatus    = TRY(getOrderStatus(billing, *gumballpay, link.uuid(), orderId));
 
-    if (getField(*orderStatus.value, "type") != billing_api::toStringStd(billing_api::GumBallPayAnswerType::StatusResponse))
+    if (getField(orderStatus, "type") != billing_api::toStringStd(billing_api::GumBallPayAnswerType::StatusResponse))
     {
       // TODO(billing): the error is read as error_code / error_message while Paynet sends error-code /
       // error-message, so both are always empty (bug #15); kept. Today: GumBallPayPp.cpp:765-771.
       return internal(billing_api::DepositErrorCode::DepositPreparationFailed,
-                      link.uuid().value() + ", error code: " + getField(*orderStatus.value, "error_code") +
-                        ", error message: " + getField(*orderStatus.value, "error_message"));
+                      link.uuid().value() + ", error code: " + getField(orderStatus, "error_code") +
+                        ", error message: " + getField(orderStatus, "error_message"));
     }
 
-    if (const std::optional<boxpp::ServiceError> failed = applyStatus(billing, *orderStatus.value))
-    {
-      return failed;
-    }
+    TRY(applyStatus(billing, orderStatus));
   }
 
   return std::nullopt;

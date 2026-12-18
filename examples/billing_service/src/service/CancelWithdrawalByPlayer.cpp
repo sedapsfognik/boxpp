@@ -27,15 +27,11 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
     {
       const auto history = TRY(tx.getHistory(withdrawalRequestUuid));
 
-      const boxpp::ServiceResult<PaymentTransactionData> playerCancellableRow = getPlayerCancellableRow(player, history);
-      if (!playerCancellableRow.ok())
-      {
-        return playerCancellableRow;
-      }
+      const auto playerCancellableRow = TRY(getPlayerCancellableRow(player, history));
 
       return cancelWithdrawal(tx,
                               getSettings(),
-                              playerCancellableRow.value->id(),
+                              playerCancellableRow.id(),
                               billing_api::TransactionType::WithdrawalCancelledByPlayer,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,
                               std::string());

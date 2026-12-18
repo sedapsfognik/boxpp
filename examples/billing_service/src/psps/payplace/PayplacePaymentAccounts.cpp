@@ -78,10 +78,7 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
     return std::nullopt;
   }
 
-  if (const std::optional<boxpp::ServiceError> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, cardAccount))
-  {
-    return failed;
-  }
+  TRY(saveAccount(tx, billing_api::PspId::PayplaceCard, player, cardAccount));
 
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
   const auto kycCards = TRY(tx.getKycCards(player));
@@ -128,10 +125,7 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
   }
 
   // The full IBAN, so a withdrawal matches it exactly; billing masks it wherever it shows it (PayplacePp.cpp:903-905).
-  if (const std::optional<boxpp::ServiceError> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
-  {
-    return failed;
-  }
+  TRY(saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban));
 
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
   const std::string maskedIban = getMaskedIban(iban);

@@ -6,6 +6,8 @@
 #include "logic/core/ServiceErrors.hpp"
 #include "service/BillingService.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 namespace billing::withdrawals
 {
 
@@ -104,26 +106,18 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.playerId());
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
-  }
+  const auto profile = TRY(players.getProfile(original.playerId()));
 
-  const boxpp::ServiceResult<WithdrawalRequest> payout = billing::withdrawals::getPayoutRequest(request, *profile.value, pspId);
-  if (!payout.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*payout.error);
-  }
+  const auto payout = TRY(billing::withdrawals::getPayoutRequest(request, profile, pspId));
 
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
   // requestToPp["X-Real-Ip"]), not the approver's.
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
-    .request                   = *payout.value,
+    .request                   = payout,
     .originalRow               = original,
     .approvalRow               = approval,
-    .profile                   = *profile.value,
-    .customerIp                = payout.value->customerIp(),
+    .profile                   = profile,
+    .customerIp                = payout.customerIp(),
     .failFundsConversion       = failFundsConversion,
     .failWithdrawalPreparation = failWithdrawalPreparation,
   });
@@ -138,13 +132,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // back with the approval, and the withdrawal can be approved again (bug B10); kept.
   const bool paidAtOnce = pspId == billing_api::PspId::Internal || pspId == billing_api::PspId::InternalCrypto;
 
-  const boxpp::ServiceResult<PspAnswer> answer =
-    paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model);
-
-  if (!answer.ok())
-  {
-    return answer;
-  }
+  const auto answer = TRY(paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model));
 
   // TODO(billing): review — changed from today: the notice is an event in the approval's transaction; today
   // it was pushed after the commit and its failure (a player without balances) answered 500 after the
@@ -154,14 +142,14 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   const bool notifiedByPsp = pspId == billing_api::PspId::FourBillPix || pspId == billing_api::PspId::FourBillMercadoPago;
   if (notifiedByPsp)
   {
-    return answer;
+    return boxpp::ServiceResult<PspAnswer>::of(answer);
   }
 
   if (const std::optional<boxpp::ServiceError> noticed =
-        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::getNotice(original, *payout.value, pspId)))
+        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::getNotice(original, payout, pspId)))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*noticed);
   }
 
-  return answer;
+  return boxpp::ServiceResult<PspAnswer>::of(answer);
 }

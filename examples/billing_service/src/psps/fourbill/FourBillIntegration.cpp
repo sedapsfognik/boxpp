@@ -8,6 +8,7 @@
 #include <string>
 
 #include <boxpp/adapters/http/UrlParamsReader.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/types/Uuid.hpp>
 
@@ -39,24 +40,16 @@ FourBillIntegration::FourBillIntegration(BillingService& billing) noexcept : bil
 
 std::optional<boxpp::ServiceError> FourBillIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = getTransactionUuid(request, "/fourbill/deposit_webhook/{transaction_uuid}");
-  if (!transactionUuid.ok())
-  {
-    return transactionUuid.error;
-  }
+  const auto transactionUuid = TRY(getTransactionUuid(request, "/fourbill/deposit_webhook/{transaction_uuid}"));
 
-  return recordDepositStatus(billing_, *transactionUuid.value);
+  return recordDepositStatus(billing_, transactionUuid);
 }
 
 std::optional<boxpp::ServiceError> FourBillIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const boxpp::ServiceResult<boxpp::Uuid> transactionUuid = getTransactionUuid(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
-  if (!transactionUuid.ok())
-  {
-    return transactionUuid.error;
-  }
+  const auto transactionUuid = TRY(getTransactionUuid(request, "/fourbill/withdrawal_webhook/{transaction_uuid}"));
 
-  return recordPayoutStatus(billing_, *transactionUuid.value);
+  return recordPayoutStatus(billing_, transactionUuid);
 }
 
 } // namespace billing::psps::fourbill
