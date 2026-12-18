@@ -26,7 +26,6 @@
 
 #include <boxpp/EnumConversions.hpp>
 #include <boxpp/service/ResultMacros.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::payplace
@@ -50,24 +49,10 @@ std::string getConversionErrorJson(const std::string& description) noexcept
 /// (getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-31).
 boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowOfType =
-    tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
+  const auto prm = OR_503(tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm));
 
-  if (!latestRowOfType.ok())
-  {
-    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(latestRowOfType));
-  }
+  const auto riskManager = OR_503(tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager));
 
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> byRiskManager =
-    tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
-
-  if (!byRiskManager.ok())
-  {
-    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(byRiskManager));
-  }
-
-  const std::optional<PaymentTransactionData>& prm         = *latestRowOfType.value;
-  const std::optional<PaymentTransactionData>& riskManager = *byRiskManager.value;
   if (!riskManager || !prm)
   {
     return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::of(riskManager ? riskManager : prm);
@@ -202,13 +187,8 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(*uuid));
-
-  if (!latestRowLocked)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(*uuid), billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
 
   const PaymentTransactionData& previous = *latestRowLocked;
   // TODO(billing): only a paid payout is final (bug B6 of payplace.md): a second process_failed or expired returns the
@@ -236,21 +216,15 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   const std::optional<billing_api::PayplaceTrxStatus> statusOf = getStatusOf(attributes.status());
 
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> requested =
-    tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+  const auto requested = OR_503(tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider));
 
-  if (!requested.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(requested));
-  }
-
-  if (!*requested.value || (*requested.value)->pspId() != psp)
+  if (!requested || requested->pspId() != psp)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found"));
   }
 
-  const PaymentTransactionData& payoutRow = **requested.value;
+  const PaymentTransactionData& payoutRow = *requested;
   if (payoutRow.currencyId() != billing_api::Currency::UAH)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(

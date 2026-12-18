@@ -32,7 +32,6 @@
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -311,10 +310,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDepositReques
   return storage.write<PaymentTransactionData>(
     [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      if (const boxpp::StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(locked)));
-      }
+      RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));
 
       // TODO(billing): today's code also refuses a player without a balance in the money config (intending 400
       // LackOfRequestedBalance, but answering 500 without a row, bug B3, DA:326-342). Billing holds no balance;

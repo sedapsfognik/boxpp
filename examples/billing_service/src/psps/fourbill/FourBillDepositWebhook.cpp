@@ -18,7 +18,6 @@
 
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace billing::psps::fourbill
 {
@@ -256,15 +255,9 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
 
   const bool mercadoPago = (*gatewayForPayment.value)->getMethod() == billing_api::PspId::FourBillMercadoPago;
 
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> link =
-    billing.getStorage().getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+  const auto link = OR_503(billing.getStorage().getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
 
-  if (!link.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(link));
-  }
-
-  if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(*latestRowOf.value, *link.value, transactionUuid))
+  if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(*latestRowOf.value, link, transactionUuid))
   {
     return refusedLatestRow;
   }
@@ -296,20 +289,14 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
     {
       const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
 
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> lockedLink =
-        tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+      const auto lockedLink = OR_503(tx.getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
 
-      if (!lockedLink.ok())
-      {
-        return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(boxpp::errorOf(lockedLink));
-      }
-
-      if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(latestRowLocked, *lockedLink.value, transactionUuid))
+      if (const std::optional<boxpp::ServiceError> refusedLatestRow = getRefusedLatestRow(latestRowLocked, lockedLink, transactionUuid))
       {
         return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*refusedLatestRow);
       }
 
-      return recordStatus(tx, billing, *latestRowLocked, *lockedLink.value, *depositRowType.value, response, findText);
+      return recordStatus(tx, billing, *latestRowLocked, lockedLink, *depositRowType.value, response, findText);
     });
 
   if (!written.ok())

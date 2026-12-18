@@ -19,7 +19,6 @@
 
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 // Today's legacy approval (approveWithdrawalByPrm V1, WithdrawalAPI.cpp:1060-1234): the approver's IP rule, the payment
@@ -39,13 +38,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
   const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
     [this, &request, &withdrawalRequestUuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(withdrawalRequestUuid));
-
-      if (!latestRowLocked)
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
+      const auto latestRowLocked = OR_400(tx.getLatestRowLocked(withdrawalRequestUuid),
+                                          billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                          "transaction not found");
 
       if (const std::optional<boxpp::ServiceError> refused =
             billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latestRowLocked))
@@ -53,19 +48,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
         return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
       }
 
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.getFirstRowOfType(withdrawalRequestUuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
-
-      if (!original.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(original)));
-      }
-
-      if (!*original.value)
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "original withdrawal request not found"));
-      }
+      const auto original = OR_400(tx.getFirstRowOfType(withdrawalRequestUuid, billing_api::TransactionType::WithdrawalRequestedByPlayer),
+                                   billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                   "original withdrawal request not found");
 
       // TODO(billing): the legacy approval row has no fee (V2 copies the latest row's); kept. Today:
       // WithdrawalAPI.cpp:1094-1098.
@@ -83,7 +68,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
         return boxpp::ServiceResult<PspAnswer>::ofError(*approval.error);
       }
 
-      return payOutLegacy(tx, getPlayers(), getIntegrations(), *approval.value, **original.value, request);
+      return payOutLegacy(tx, getPlayers(), getIntegrations(), *approval.value, *original, request);
     });
 
   return answered(paid, as400Or502Or503);

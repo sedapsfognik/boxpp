@@ -5,8 +5,8 @@
 
 #include <optional>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // A read, as the API's models: the engine's reads return the stored `…Data` models, and an
 // AccountBalance or an Account is the stored AccountData's ancestor. A database that is down or
@@ -21,18 +21,12 @@ boxpp::ServiceResult<WithdrawalRevision> LedgerService::getPlayerWithdrawalRevis
     return boxpp::ServiceResult<WithdrawalRevision>::ofError(boxpp::unavailable(logCorrupt("player " + player.toString() + " is no OwnerId")));
   }
 
-  const boxpp::StorageResult<std::optional<ledger::JournalEntryId>> read =
-    getEngine().getLatestJournalEntry(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
-
-  const std::optional<ledger::JournalEntryId>* const revision = boxpp::valueOf(read);
-  if (!revision)
-  {
-    return boxpp::ServiceResult<WithdrawalRevision>::ofError(boxpp::unavailable(getStorageErrorText(boxpp::errorOf(read))));
-  }
+  const auto latestJournalEntry =
+    OR_503(getEngine().getLatestJournalEntry(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested));
 
   return boxpp::ServiceResult<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
                                                                             .playerId = player,
-                                                                            .revision = *revision,
+                                                                            .revision = latestJournalEntry,
                                                                           }),
                                                                           "a withdrawal revision"));
 }

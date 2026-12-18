@@ -29,7 +29,6 @@
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/ServiceResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -176,12 +175,8 @@ std::string noArsBalanceText(const PaymentTransactionData& row) noexcept
 std::optional<boxpp::ServiceError>
 recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(uuid));
-
-  if (!latestRowLocked)
-  {
-    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(uuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
 
   const PaymentTransactionData& previous = *latestRowLocked;
   // TODO(billing): the found payment's provider and kind are not checked: another provider's uuid, or a
@@ -318,12 +313,8 @@ payments::LedgerEffect getPayoutEffect(billing_api::TransactionType type) noexce
 std::optional<boxpp::ServiceError>
 recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(uuid));
-
-  if (!latestRowLocked)
-  {
-    return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(uuid), billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
 
   const PaymentTransactionData& previous = *latestRowLocked;
   // TODO(billing): only "already paid out" is refused: a CANCELED after a CANCELED, or a CONFIRMED after

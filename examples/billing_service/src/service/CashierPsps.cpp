@@ -16,7 +16,6 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // The cashier: the providers the player may deposit with, and each one's amounts (today's GET
 // /public/players/{id}/psps, GE:150-262). Every failure answers 503.
@@ -40,13 +39,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
 
   const auto psps = OR_503(getStorage().getPsps());
 
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> withdrawals =
-    getStorage().getPlayerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
-
-  if (!withdrawals.ok())
-  {
-    return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(withdrawals))));
-  }
+  const auto withdrawals = OR_503(getStorage().getPlayerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt));
 
   // A fee is shown in the base currency when the entry's currency is the base one: the conversions the
   // decision needs, one per provider (none for a player who sees no provider). One that fails leaves the fee
@@ -70,7 +63,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   }
 
   const boxpp::ServiceResult<CashierPsps> entries =
-    getCashierEntries(*profile.value, visibleHints, psps, *withdrawals.value, baseCurrency, feesInBase, getSettings().maxDepositHints());
+    getCashierEntries(*profile.value, visibleHints, psps, withdrawals, baseCurrency, feesInBase, getSettings().maxDepositHints());
 
   return entries.ok() ? entries : boxpp::ServiceResult<CashierPsps>::ofError(as503(*entries.error));
 }

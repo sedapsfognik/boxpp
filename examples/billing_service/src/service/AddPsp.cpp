@@ -8,7 +8,6 @@
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Today's POST /private/psp (GE:41-96): the provider (active) and its one hints row in its currency. A refusal
 // answers 400, a database that failed 503. TODO(billing): review — changed from today: today's two inserts ran
@@ -27,10 +26,7 @@ boxpp::ServiceResult<PspRef> BillingService::addPsp(const PspCreate& psp) noexce
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
 
-                      if (const boxpp::StorageResult<void> added = tx.addPsp(psp); !added.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(added)));
-                      }
+                      RETURN_503_IF_FAILED(tx.addPsp(psp));
 
                       return boxpp::ServiceResult<PspRef>::of(getPspRef(psp.id()));
                     }),

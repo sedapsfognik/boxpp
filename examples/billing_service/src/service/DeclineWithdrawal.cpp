@@ -27,13 +27,9 @@ boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const W
       // TODO(billing): review — changed from today: the decline checked the transition before its
       // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
       // first. Today: WithdrawalAPI.cpp:2258-2270.
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(withdrawalRequestUuid));
-
-      if (!latestRowLocked)
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
+      const auto latestRowLocked = OR_400(tx.getLatestRowLocked(withdrawalRequestUuid),
+                                          billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                          "transaction not found");
 
       if (const std::optional<boxpp::ServiceError> refused =
             billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, latestRowLocked))

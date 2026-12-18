@@ -47,7 +47,6 @@
 #include <vector>
 
 #include <boxpp/service/ResultMacros.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -174,13 +173,8 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const boxpp::ServiceResult<PaymentTransactionData> requested = billing_.getStorage().read<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
-
-      if (!rowById)
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-          internal(billing_api::DepositErrorCode::DepositPreparationFailed, "the deposit's request row is missing"));
-      }
+      const auto rowById =
+        OR_500(tx.getRowById(context.requestedRowId()), billing_api::DepositErrorCode::DepositPreparationFailed, "the deposit's request row is missing");
 
       return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
     });
@@ -642,13 +636,9 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
 boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
 {
   const std::string uuidText = std::string(transactionUuid.value());
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
 
-  if (!latestRowLocked)
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(
-      badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(transactionUuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
 
   const PaymentTransactionData& held = *latestRowLocked;
   // TODO(billing): a card hold the pre-auth job voided is row 57 too, and is credited here though its money went back

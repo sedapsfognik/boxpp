@@ -22,7 +22,6 @@
 
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -151,13 +150,9 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       // TODO(billing): the payment is found by any row's id, of any provider, and its next row is written as
       // provider Test whatever the payment's provider is (bug B1); kept. Today: TestsPspAPI.cpp:290-296.
-      const auto rowById = OR_503(tx.getRowById(body.internalTransactionId()));
-
-      if (!rowById.has_value())
-      {
-        return boxpp::ServiceResult<boxpp::Uuid>::ofError(
-          badRequest(billing_api::DepositErrorCode::NoRequestedTransactionsToApproveDepositWebhook, "no requested transactions to process deposit webhook"));
-      }
+      const auto rowById = OR_400(tx.getRowById(body.internalTransactionId()),
+                                  billing_api::DepositErrorCode::NoRequestedTransactionsToApproveDepositWebhook,
+                                  "no requested transactions to process deposit webhook");
 
       const PaymentTransactionData requested                            = *rowById;
       const std::optional<billing_api::TestDepositWebhookStatus> status = boxpp::fromInt<billing_api::TestDepositWebhookStatus>(body.status());

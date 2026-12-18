@@ -12,7 +12,6 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
 
 namespace billing::psps::payplace
@@ -57,8 +56,8 @@ std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId
     return std::nullopt;
   }
 
-  const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
-  return saved.ok() ? std::nullopt : std::optional<boxpp::ServiceError>(boxpp::asServiceError(boxpp::errorOf(saved)));
+  RETURN_503_IF_FAILED(tx.savePaymentMethod(*method.model));
+  return std::nullopt;
 }
 
 std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept

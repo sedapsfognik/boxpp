@@ -32,7 +32,6 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/EnumConversions.hpp>
 #include <boxpp/service/ResultMacros.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -402,13 +401,8 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(*uuid));
-
-  if (!latestRowLocked)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(*uuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
 
   const PaymentTransactionData& previous = *latestRowLocked;
   // The duplicate guard (PayplacePp.cpp:426-438). TODO(billing): after approval every callback is refused, so a refund or

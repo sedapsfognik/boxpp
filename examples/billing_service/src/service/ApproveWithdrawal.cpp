@@ -33,13 +33,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
     {
       // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
       // payment's row lock, taken before the latest row is read (today read first, then locked).
-      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(withdrawalRequestUuid));
-
-      if (!latestRowLocked)
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
+      const auto latestRowLocked = OR_400(tx.getLatestRowLocked(withdrawalRequestUuid),
+                                          billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                          "transaction not found");
 
       return approveLocked(
         tx, getPlayers(), getSettings(), getIntegrations(), *latestRowLocked, response, request.failFundsConversion(), request.failWithdrawalPreparation());

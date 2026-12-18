@@ -78,13 +78,8 @@ std::optional<boxpp::ServiceError> baseCurrencyOffered(const BillingService& bil
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 boxpp::ServiceResult<PaymentTransactionData> getRequestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
-
-  if (!rowById)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      internal("MonoFop: no DepositRequestedByPlayer row " + std::to_string(context.requestedRowId().value())));
-  }
+  const auto rowById =
+    OR_500(tx.getRowById(context.requestedRowId()), "MonoFop: no DepositRequestedByPlayer row " + std::to_string(context.requestedRowId().value()));
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
 }
@@ -400,20 +395,10 @@ std::optional<boxpp::ServiceError> MonoFopIntegration::depositWebhook(const boxp
 
   // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
   // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> requested =
-    billing_.getStorage().getFirstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
+  const auto requested = OR_400(billing_.getStorage().getFirstRowOfType(transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer),
+                                "No transaction found by uuid: " + transactionUuidText);
 
-  if (!requested.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(requested));
-  }
-
-  if (!*requested.value)
-  {
-    return badRequest("No transaction found by uuid: " + transactionUuidText);
-  }
-
-  return recordDepositCallback(billing_, transactionUuid, (*requested.value)->amount().value(), *invoice.value, request.body());
+  return recordDepositCallback(billing_, transactionUuid, requested->amount().value(), *invoice.value, request.body());
 }
 
 } // namespace billing::psps::monofop

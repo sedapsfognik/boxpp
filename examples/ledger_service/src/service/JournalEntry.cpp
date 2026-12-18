@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -94,33 +95,21 @@ getJournalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::Acc
 
 boxpp::ServiceResult<JournalEntry> LedgerService::getJournalEntry(const ledger_api::JournalEntryId& id) noexcept
 {
-  const std::string named                                                  = "journal entry " + id.toString();
-  const boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry = getEngine().getJournalEntry(id);
-  const std::optional<JournalEntryData>* const found                       = boxpp::valueOf(journalEntry);
-  if (!found)
-  {
-    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(getStorageErrorText(boxpp::errorOf(journalEntry))));
-  }
-
-  if (!*found)
-  {
-    return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::notFound("no " + named));
-  }
-
-  const JournalEntryData& stored = **found;
+  const std::string named = "journal entry " + id.toString();
+  const auto journalEntry = OR_404(getEngine().getJournalEntry(id), "no " + named);
   std::map<ledger::AccountId, Account> accounts;
-  if (const std::optional<std::string> readTransferAccounts = getReadTransferAccounts(stored, named, accounts))
+  if (const std::optional<std::string> readTransferAccounts = getReadTransferAccounts(journalEntry, named, accounts))
   {
     return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(*readTransferAccounts));
   }
 
   std::vector<PostingLine> postings;
-  if (const std::optional<std::string> corrupt = addPostingLines(stored, named, accounts, postings))
+  if (const std::optional<std::string> corrupt = addPostingLines(journalEntry, named, accounts, postings))
   {
     return boxpp::ServiceResult<JournalEntry>::ofError(boxpp::unavailable(logCorrupt(*corrupt)));
   }
 
-  return boxpp::ServiceResult<JournalEntry>::of(getJournalEntryAnswer(stored, accounts, postings));
+  return boxpp::ServiceResult<JournalEntry>::of(getJournalEntryAnswer(journalEntry, accounts, postings));
 }
 
 std::optional<std::string>

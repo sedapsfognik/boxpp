@@ -8,7 +8,6 @@
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Today's PUT /private/psp (GE:97-149): the provider and its hints row changed in place (BillingTx::updatePsp;
 // bug B12 fixed there). A refusal answers 400, a database that failed 503.
@@ -27,10 +26,7 @@ boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) 
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
 
-                      if (const boxpp::StorageResult<void> updated = tx.updatePsp(update); !updated.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(updated)));
-                      }
+                      RETURN_503_IF_FAILED(tx.updatePsp(update));
 
                       // TODO(billing): review — changed from today: today the answer is the new row's new id (bug
                       // B12); here the id stays the provider's.

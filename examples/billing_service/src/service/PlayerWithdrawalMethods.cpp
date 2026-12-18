@@ -12,22 +12,16 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/ResultMacros.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
 BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> playerRows = tx.getPlayerRows(
+  const auto playerRows = OR_503(tx.getPlayerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
-    std::nullopt);
+    std::nullopt));
 
-  if (!playerRows.ok())
-  {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(playerRows));
-  }
-
-  std::vector<PaymentTransactionData> rows = *playerRows.value;
+  std::vector<PaymentTransactionData> rows = playerRows;
   std::sort(rows.begin(),
             rows.end(),
             [](const PaymentTransactionData& left, const PaymentTransactionData& right)
@@ -59,13 +53,7 @@ BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::P
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
 BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> deposits =
-    tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
-
-  if (!deposits.ok())
-  {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(deposits));
-  }
+  const auto deposits = OR_503(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
   const auto paymentMethods = OR_503(tx.getPaymentMethods(player));
 
@@ -89,7 +77,7 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
   // TODO(billing): today the deposits are filtered by the method's owner, not the row's player; the two
   // are the same player but for the Test webhook's hard-coded method. Today: WithdrawalAPI.cpp:2731-2735.
   std::vector<WithdrawalMethod> offered;
-  std::vector<PaymentTransactionData> oldestFirst = *deposits.value;
+  std::vector<PaymentTransactionData> oldestFirst = deposits;
   std::reverse(oldestFirst.begin(), oldestFirst.end());
   for (const PaymentTransactionData& deposit : oldestFirst)
   {

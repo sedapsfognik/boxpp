@@ -29,7 +29,6 @@
 
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::fourbill
@@ -60,12 +59,8 @@ recordAfterRequest(BillingService& billing,
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
-
-      if (!rowById)
-      {
-        return internal("the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
-      }
+      const auto rowById =
+        OR_500(tx.getRowById(context.requestedRowId()), "the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
 
       const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(*rowById);
       if (!row.ok())
@@ -124,16 +119,10 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
   return billing.getStorage().read<bool>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<bool>
     {
-      const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
-        tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+      const auto rows = OR_503(tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
-      if (!rows.ok())
-      {
-        return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(rows));
-      }
-
-      return boxpp::ServiceResult<bool>::of(std::any_of(rows.value->begin(),
-                                                        rows.value->end(),
+      return boxpp::ServiceResult<bool>::of(std::any_of(rows.begin(),
+                                                        rows.end(),
                                                         [&](const PaymentTransactionData& row)
                                                         {
                                                           return row.moneyTypeId() == moneyType && row.currencyId() == currency;

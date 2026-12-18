@@ -259,17 +259,12 @@ std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> latest =
-    billing.getStorage().getLatestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending});
-
-  if (!latest.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(latest));
-  }
+  const auto latest =
+    OR_503(billing.getStorage().getLatestRowsWithTypes(std::vector<billing_api::TransactionType>{billing_api::TransactionType::DepositWebhookAuthPending}));
 
   std::vector<PaymentTransactionData> pending;
   std::vector<std::string> externalIds;
-  for (const PaymentTransactionData& row : *latest.value)
+  for (const PaymentTransactionData& row : latest)
   {
     if (row.pspId() == billing_api::PspId::PayplaceCard || row.pspId() == billing_api::PspId::PayplaceAppleGooglePay)
     {

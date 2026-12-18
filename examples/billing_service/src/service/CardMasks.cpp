@@ -11,7 +11,6 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Today's GET /public/player_card_masks (getPlayerCardMasks, DA:986-1007 → PD:462-500). Every failure answers
 // 503.
@@ -22,15 +21,9 @@ boxpp::ServiceResult<CardMasks> BillingService::getCardMasks(const billing_api::
 
   // TODO(billing): today the latest approved deposit is the newest by created_at (PD:474-481); here the newest by
   // row id, the same order for rows billing writes.
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> approved =
-    getStorage().getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+  const auto approved = OR_503(getStorage().getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt));
 
-  if (!approved.ok())
-  {
-    return boxpp::ServiceResult<CardMasks>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(approved))));
-  }
-
-  return boxpp::ServiceResult<CardMasks>::of(getCardMasksOf(kycCards, *approved.value));
+  return boxpp::ServiceResult<CardMasks>::of(getCardMasksOf(kycCards, approved));
 }
 
 CardMasks BillingService::getCardMasksOf(const std::vector<KycCardData>& cards, const std::vector<PaymentTransactionData>& approvedNewestFirst) noexcept

@@ -9,8 +9,8 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // Today's GET /public/deposit/net (requestNetDeposit, GE:1282-1326). Every failure answers 503.
 
@@ -18,20 +18,14 @@ boxpp::ServiceResult<NetDeposit> BillingService::getNetDeposit(const NetDepositQ
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
-    getStorage().getPlayerRows(query.playerId(),
-                               {
-                                 billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
-                                 billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
-                               },
-                               std::nullopt);
+  const auto rows = OR_503(getStorage().getPlayerRows(query.playerId(),
+                                                      {
+                                                        billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
+                                                        billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
+                                                      },
+                                                      std::nullopt));
 
-  if (!rows.ok())
-  {
-    return boxpp::ServiceResult<NetDeposit>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(rows))));
-  }
-
-  return boxpp::ServiceResult<NetDeposit>::of(getNetDepositOf(*rows.value, query));
+  return boxpp::ServiceResult<NetDeposit>::of(getNetDepositOf(rows, query));
 }
 
 NetDeposit BillingService::getNetDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept

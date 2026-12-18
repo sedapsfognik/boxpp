@@ -17,7 +17,6 @@
 
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
-#include <boxpp/service/storage/StorageResultAccess.hpp>
 
 // The Risk Manager's review (today's riskManagerReview, WithdrawalAPI.cpp:833-1058): APPROVED pays out (as PRM's
 // approval), REJECTED declines, CANCELLED cancels, each with the review's envelope as the row's response. A refusal
@@ -94,13 +93,8 @@ ReviewComment BillingService::noReviewComment() noexcept
 
 boxpp::ServiceResult<PaymentTransactionData> BillingService::getLockedLatestRow(billing::BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(uuid));
-
-  if (!latestRowLocked)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(uuid), billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found");
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(*latestRowLocked);
 }
@@ -186,23 +180,13 @@ boxpp::ServiceResult<PspAnswer> BillingService::cancelReviewed(const billing::Bi
         return lockedLatestRow;
       }
 
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
-
-      if (!original.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(original));
-      }
-
-      if (!*original.value)
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-          billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
-      }
+      const auto original = OR_400(tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer),
+                                   billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
+                                   "transaction not found");
 
       return cancelWithdrawal(tx,
                               settings,
-                              (*original.value)->id(),
+                              original->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPrm,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,
                               envelope);

@@ -75,13 +75,8 @@ std::optional<boxpp::ServiceError> baseCurrencyOffered(const BillingService& bil
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 boxpp::ServiceResult<PaymentTransactionData> getRequestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
-
-  if (!rowById)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      internal("GumBallPay: no DepositRequestedByPlayer row " + std::to_string(context.requestedRowId().value())));
-  }
+  const auto rowById =
+    OR_500(tx.getRowById(context.requestedRowId()), "GumBallPay: no DepositRequestedByPlayer row " + std::to_string(context.requestedRowId().value()));
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
 }
