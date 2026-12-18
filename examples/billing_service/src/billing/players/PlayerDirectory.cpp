@@ -18,7 +18,7 @@ boxpp::ServiceResult<BillingPlayerProfile> PlayerDirectory::getProfile(const bil
   // TODO(billing): `OR_404(client_.getBillingProfile(…), …)` once billing's endpoints declare 502 (the folds,
   // as400Or503 among them, answer a BadGateway as 400 today); until then a failed call stays Unavailable.
   const boxpp::ServiceClientResult<std::optional<BillingPlayerProfile>> billingProfile = client_.getBillingProfile({.playerId = player});
-  if (!billingProfile.ok() || !billingProfile.data)
+  if (!billingProfile.ok())
   {
     return boxpp::ServiceResult<BillingPlayerProfile>::ofError(unavailable("account_service: " + billingProfile.error.value_or("no answer")));
   }
@@ -34,7 +34,7 @@ boxpp::ServiceResult<BillingPlayerProfile> PlayerDirectory::getProfile(const bil
 boxpp::ServiceResult<LimitCheckAnswer> PlayerDirectory::checkLimits(const LimitCheckRequest::Fields& request) const noexcept
 {
   const boxpp::ServiceClientResult<LimitCheckAnswer> answered = client_.checkLimits(request, {.playerId = request.playerId});
-  if (!answered.ok() || !answered.data)
+  if (!answered.ok())
   {
     return boxpp::ServiceResult<LimitCheckAnswer>::ofError(unavailable("account_service limits: " + answered.error.value_or("no answer")));
   }

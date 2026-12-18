@@ -17,7 +17,7 @@ boxpp::ServiceResult<billing_api::Cents> LedgerPort::getAvailableBalance(const b
   // TODO(billing): `TRY(reads_.getPlayerBalances(…))` once billing's endpoints declare 502 (the folds answer a
   // BadGateway as 400 today); until then a failed call stays Unavailable.
   const boxpp::ServiceClientResult<PlayerBalances> playerBalances = reads_.getPlayerBalances({.playerId = player});
-  if (!playerBalances.ok() || !playerBalances.data)
+  if (!playerBalances.ok())
   {
     return boxpp::ServiceResult<billing_api::Cents>::ofError(unavailable("the ledger's balances: " + playerBalances.error.value_or("no answer")));
   }
