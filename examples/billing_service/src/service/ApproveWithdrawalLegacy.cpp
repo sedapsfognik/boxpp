@@ -130,8 +130,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
 
   // TODO(billing): review — changed from today: the context carries account_service's profile, so the
   // legacy approval waits for account_service too (today it read nothing about the player).
-  const auto profile =
-    OR_404(accountService.getBillingProfile({.playerId = original.playerId()}), "player " + std::to_string(original.playerId().value()) + " not found");
+  const auto profile = OR_500(accountService.getBillingProfile({.playerId = original.playerId()}),
+                              "player " + std::to_string(original.playerId().value()) + " of a payment we hold is unknown to account_service");
 
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
     .request                   = legacyRequestOfRow,

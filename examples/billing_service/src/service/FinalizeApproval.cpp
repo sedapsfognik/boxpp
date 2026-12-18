@@ -106,8 +106,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const auto profile =
-    OR_404(accountService.getBillingProfile({.playerId = original.playerId()}), "player " + std::to_string(original.playerId().value()) + " not found");
+  const auto profile = OR_500(accountService.getBillingProfile({.playerId = original.playerId()}),
+                              "player " + std::to_string(original.playerId().value()) + " of a payment we hold is unknown to account_service");
 
   const auto payout = TRY(billing::withdrawals::getPayoutRequest(request, profile, pspId));
 

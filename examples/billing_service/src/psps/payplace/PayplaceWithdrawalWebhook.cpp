@@ -329,8 +329,8 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
 
   // The receipt (IBAN included, unlike deposits; WithdrawalAPI.cpp:2157-2170). TODO(account_service): today the e-mail
   // is read from account_service's tables; here through its API, the payment locked.
-  const auto profile = OR_404(billing.getAccountService().getBillingProfile({.playerId = previous.playerId()}),
-                              "player " + std::to_string(previous.playerId().value()) + " not found");
+  const auto profile = OR_500(billing.getAccountService().getBillingProfile({.playerId = previous.playerId()}),
+                              "player " + std::to_string(previous.playerId().value()) + " of a payment we hold is unknown to account_service");
 
   const std::optional<PayplacePaymentCard>& card = attributes.payload() ? attributes.payload()->paymentCard() : std::nullopt;
 

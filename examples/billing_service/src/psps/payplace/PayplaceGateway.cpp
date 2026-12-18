@@ -670,8 +670,8 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
   }
 
   // TODO(account_service): today the receipt's e-mail is read from account_service's tables (PayplacePp.cpp:94-111).
-  const auto profile =
-    OR_404(billing_.getAccountService().getBillingProfile({.playerId = held.playerId()}), "player " + std::to_string(held.playerId().value()) + " not found");
+  const auto profile = OR_500(billing_.getAccountService().getBillingProfile({.playerId = held.playerId()}),
+                              "player " + std::to_string(held.playerId().value()) + " of a payment we hold is unknown to account_service");
 
   // The credit (PayplacePp.cpp:142-166): the held row's funds and fee, the manager's comment.
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(held, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
