@@ -145,24 +145,30 @@ boxpp::ServiceError conversionFailed(
     return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
   }
 
-  const auto recorded = TRY(recordRow(billing,
-                                      NewPaymentTransactionData::Fields{
-                                        .uuid                  = context.transactionUuid(),
-                                        .playerId              = context.profile().playerId(),
-                                        .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
-                                        .moneyTypeId           = context.request().funds().moneyTypeId(),
-                                        .currencyId            = currency,
-                                        .amount                = *amount,
-                                        .fee                   = *zero,
-                                        .countryTax            = *zero,
-                                        .resolutionId          = std::nullopt,
-                                        .pspId                 = billing_api::PspId::UnityFinance,
-                                        .playerPaymentMethodId = std::nullopt,
-                                        .pspTransactionId      = std::nullopt,
-                                        .requestToPsp          = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
-                                        .pspResponse           = payments::getPayload(errorText),
-                                        .commentary            = std::nullopt,
-                                      }));
+  const boxpp::ServiceResult<PaymentTransactionData> recorded =
+    recordRow(billing,
+              NewPaymentTransactionData::Fields{
+                .uuid                  = context.transactionUuid(),
+                .playerId              = context.profile().playerId(),
+                .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
+                .moneyTypeId           = context.request().funds().moneyTypeId(),
+                .currencyId            = currency,
+                .amount                = *amount,
+                .fee                   = *zero,
+                .countryTax            = *zero,
+                .resolutionId          = std::nullopt,
+                .pspId                 = billing_api::PspId::UnityFinance,
+                .playerPaymentMethodId = std::nullopt,
+                .pspTransactionId      = std::nullopt,
+                .requestToPsp          = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
+                .pspResponse           = payments::getPayload(errorText),
+                .commentary            = std::nullopt,
+              });
+
+  if (!recorded.ok())
+  {
+    return *recorded.error;
+  }
 
   return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
 }

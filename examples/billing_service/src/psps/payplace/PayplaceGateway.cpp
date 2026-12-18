@@ -216,7 +216,8 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   // A failed conversion writes DepositCurrencyConversionFailed and throws today, so the core writes its
   // DepositLinkGenerationByPaymentProviderFailed after it (PayplacePp.cpp:208-281, DepositAPI.cpp:512-537).
   // TODO(billing): today's row keeps the KYC data the provider got as its request (name, tax id); kept.
-  const auto conversionFailed = [&](billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents, const std::string& text)
+  const auto conversionFailed =
+    [&](billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents, const std::string& text) -> boxpp::ServiceResult<DepositStarted>
   {
     NewPaymentTransactionData::Fields fields =
       getRowIn(*requested.value, billing_api::TransactionType::DepositCurrencyConversionFailed, moneyType, currency, cents);
@@ -316,7 +317,7 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
 
   // A refused or unreadable invoice: today's depositCreationFail (PayplacePp.cpp:283-316), its own row, then a
   // 500 without a row of the core's (today's provider returns the error rather than throwing).
-  const auto creationFailed = [&](const std::string& response, const std::string& text)
+  const auto creationFailed = [&](const std::string& response, const std::string& text) -> boxpp::ServiceResult<DepositStarted>
   {
     NewPaymentTransactionData::Fields rowIn = getRowIn(
       *requested.value, billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed, funds.moneyTypeId(), funds.currencyId(), *baseCents.value);
