@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -93,19 +94,15 @@ ReviewComment BillingService::noReviewComment() noexcept
 
 boxpp::ServiceResult<PaymentTransactionData> BillingService::getLockedLatestRow(billing::BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(uuid));
 
-  if (!*latestRowLocked.value)
+  if (!latestRowLocked)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
-  return boxpp::ServiceResult<PaymentTransactionData>::of(**latestRowLocked.value);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(*latestRowLocked);
 }
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::BillingStorage& storage,

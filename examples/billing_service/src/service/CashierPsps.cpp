@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -35,17 +36,9 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(billing::internal("No traffic country id found for player " + std::to_string(player.value()))));
   }
 
-  const boxpp::StorageResult<std::vector<PspHintsData>> visibleHints = getStorage().getVisibleHints(*profile.value->trafficCountryId(), player);
-  if (!visibleHints.ok())
-  {
-    return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(visibleHints))));
-  }
+  const auto visibleHints = OR_503(getStorage().getVisibleHints(*profile.value->trafficCountryId(), player));
 
-  const boxpp::StorageResult<std::vector<PspData>> psps = getStorage().getPsps();
-  if (!psps.ok())
-  {
-    return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(psps))));
-  }
+  const auto psps = OR_503(getStorage().getPsps());
 
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> withdrawals =
     getStorage().getPlayerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
@@ -61,9 +54,9 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   const billing_api::Currency baseCurrency = getExchange().getBaseCurrency();
   const bool seesPsps                      = profile.value->hasDepositLimit() && profile.value->depositLimitRemaining();
   std::map<billing_api::PspId, std::int64_t> feesInBase;
-  for (const PspHintsData& hints : seesPsps ? *visibleHints.value : std::vector<PspHintsData>{})
+  for (const PspHintsData& hints : seesPsps ? visibleHints : std::vector<PspHintsData>{})
   {
-    for (const PspData& psp : *psps.value)
+    for (const PspData& psp : psps)
     {
       if (psp.id() == hints.pspId() && hints.currencyId() == baseCurrency && !boxpp::valueAt(feesInBase, psp.id()))
       {
@@ -77,7 +70,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   }
 
   const boxpp::ServiceResult<CashierPsps> entries =
-    getCashierEntries(*profile.value, *visibleHints.value, *psps.value, *withdrawals.value, baseCurrency, feesInBase, getSettings().maxDepositHints());
+    getCashierEntries(*profile.value, visibleHints, psps, *withdrawals.value, baseCurrency, feesInBase, getSettings().maxDepositHints());
 
   return entries.ok() ? entries : boxpp::ServiceResult<CashierPsps>::ofError(as503(*entries.error));
 }

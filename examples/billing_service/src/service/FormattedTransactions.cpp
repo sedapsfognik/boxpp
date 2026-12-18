@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -47,13 +48,9 @@ boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions
   }
 
   logDroppedStatuses(search);
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> allPlayerRows = getStorage().getAllPlayerRows(player);
-  if (!allPlayerRows.ok())
-  {
-    return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(allPlayerRows))));
-  }
+  const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(player));
 
-  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(*allPlayerRows.value, search, *from.value, *to.value, transactionsReportLimit));
+  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(allPlayerRows, search, *from.value, *to.value, transactionsReportLimit));
 }
 
 std::optional<boxpp::ServiceError> BillingService::getReportLimitRefusal(const TransactionSearch& search, const std::uint32_t limitMax) noexcept

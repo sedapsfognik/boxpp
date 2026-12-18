@@ -8,6 +8,7 @@
 #include "storage/BillingStorage.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 
 // PRM approves a withdrawal (today's approveWithdrawalByPrmV2, WithdrawalAPI.cpp:1688-1804): the approver's IP rule,
@@ -32,26 +33,16 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
     {
       // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
       // payment's row lock, taken before the latest row is read (today read first, then locked).
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(withdrawalRequestUuid);
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(withdrawalRequestUuid));
 
-      if (!*latestRowLocked.value)
+      if (!latestRowLocked)
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
-      return approveLocked(tx,
-                           getPlayers(),
-                           getSettings(),
-                           getIntegrations(),
-                           **latestRowLocked.value,
-                           response,
-                           request.failFundsConversion(),
-                           request.failWithdrawalPreparation());
+      return approveLocked(
+        tx, getPlayers(), getSettings(), getIntegrations(), *latestRowLocked, response, request.failFundsConversion(), request.failWithdrawalPreparation());
     });
 
   return answered(paid, as400Or502Or503);

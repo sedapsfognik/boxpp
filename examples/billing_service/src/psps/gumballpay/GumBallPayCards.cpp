@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
 namespace billing::psps::gumballpay
@@ -41,25 +42,17 @@ std::optional<std::string> getCardMask(std::string_view cardNumber) noexcept
 
 boxpp::ServiceResult<std::optional<std::string>> getCardRefId(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(player);
-  if (!kycCards.ok())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(kycCards));
-  }
+  const auto kycCards = OR_503(tx.getKycCards(player));
 
-  const std::optional<KycCardData> cardWithMask = getCardWithMask(*kycCards.value, mask);
+  const std::optional<KycCardData> cardWithMask = getCardWithMask(kycCards, mask);
   return boxpp::ServiceResult<std::optional<std::string>>::of(cardWithMask ? std::optional<std::string>(cardWithMask->verificationId().value()) : std::nullopt);
 }
 
 boxpp::ServiceResult<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept
 {
-  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(player);
-  if (!kycCards.ok())
-  {
-    return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(kycCards));
-  }
+  const auto kycCards = OR_503(tx.getKycCards(player));
 
-  return boxpp::ServiceResult<bool>::of(getCardWithMask(*kycCards.value, mask).has_value());
+  return boxpp::ServiceResult<bool>::of(getCardWithMask(kycCards, mask).has_value());
 }
 
 } // namespace billing::psps::gumballpay

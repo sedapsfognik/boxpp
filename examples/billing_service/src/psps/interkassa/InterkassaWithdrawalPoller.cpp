@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
@@ -93,16 +94,12 @@ std::optional<std::uint64_t> getInterkassaId(const PaymentTransactionData& row) 
 boxpp::ServiceResult<std::vector<PaymentTransactionData>>
 getPendingWithdrawals(BillingService& billing, const InterkassaSettings& settings, const std::vector<billing_api::TransactionType>& types) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> latestRowsWithTypes = billing.getStorage().getLatestRowsWithTypes(types);
-  if (!latestRowsWithTypes.ok())
-  {
-    return boxpp::ServiceResult<std::vector<PaymentTransactionData>>::ofError(boxpp::errorOf(latestRowsWithTypes));
-  }
+  const auto latestRowsWithTypes = OR_503(billing.getStorage().getLatestRowsWithTypes(types));
 
   // TODO(billing): today's LIMIT applied to every provider's rows before the provider was looked at.
   const std::uint64_t limit = settings.withdrawalPollCount().value_or(100);
   std::vector<PaymentTransactionData> interkassa;
-  for (const PaymentTransactionData& row : *latestRowsWithTypes.value)
+  for (const PaymentTransactionData& row : latestRowsWithTypes)
   {
     if (row.pspId() == billing_api::PspId::InterKassa && interkassa.size() < limit)
     {
@@ -189,13 +186,9 @@ boxpp::ServiceResult<NewPaymentTransactionData> getPolledRow(const PaymentTransa
 /// it). TODO(billing): review — changed from today: today's poller wrote without a lock or a check.
 boxpp::ServiceResult<bool> stillPending(BillingTx& tx, const PaymentTransactionData& pending) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(pending.uuid());
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(pending.uuid()));
 
-  return boxpp::ServiceResult<bool>::of(latestRowLocked.value->has_value() && (*latestRowLocked.value)->id() == pending.id());
+  return boxpp::ServiceResult<bool>::of(latestRowLocked.has_value() && latestRowLocked->id() == pending.id());
 }
 
 /// Today's approveWithdrawalRequestByPp (InterkassaP2PPp.cpp:806-975): the payout made.

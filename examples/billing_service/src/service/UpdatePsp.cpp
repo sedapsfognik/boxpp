@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -17,19 +18,11 @@ boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) 
   return answered(getStorage().write<PspRef>(
                     [&update](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(update.id());
-                      if (!psp.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(psp)));
-                      }
+                      const auto psp = OR_503(tx.getPsp(update.id()));
 
-                      const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(update.id());
-                      if (!hintsOf.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(hintsOf)));
-                      }
+                      const auto hintsOf = OR_503(tx.getHintsOf(update.id()));
 
-                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(*psp.value, *hintsOf.value))
+                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(psp, hintsOf))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }

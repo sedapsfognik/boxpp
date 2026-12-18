@@ -31,6 +31,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -160,13 +161,9 @@ boxpp::ServiceResult<PayplaceMatch> getPaidVerdict(
 
   if (service == billing_api::PayplaceService::PaymentCardUahHpp)
   {
-    const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(profile.playerId());
-    if (!kycCards.ok())
-    {
-      return boxpp::ServiceResult<PayplaceMatch>::ofError(boxpp::errorOf(kycCards));
-    }
+    const auto kycCards = OR_503(tx.getKycCards(profile.playerId()));
 
-    return boxpp::ServiceResult<PayplaceMatch>::of(getCardMatch(attributes, *kycCards.value));
+    return boxpp::ServiceResult<PayplaceMatch>::of(getCardMatch(attributes, kycCards));
   }
 
   if (service == billing_api::PayplaceService::MtbUahInvoice)
@@ -405,19 +402,15 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(*uuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(*uuid));
 
-  if (!*latestRowLocked.value)
+  if (!latestRowLocked)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = *latestRowLocked;
   // The duplicate guard (PayplacePp.cpp:426-438). TODO(billing): after approval every callback is refused, so a refund or
   // chargeback of a credited deposit is never recorded (bug B12); kept.
   const billing_api::TransactionType typeId = previous.typeId();

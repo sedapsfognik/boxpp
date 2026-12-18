@@ -30,6 +30,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
@@ -55,15 +56,11 @@ std::optional<boxpp::ServiceError> expireLink(BillingService& billing, const Pay
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(link.uuid());
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(link.uuid()));
 
       // TODO(billing): review — changed from today: the payment is locked and its latest row read again, so a
       // row written since the round started wins (today no lock: two instances could act twice, bug #17).
-      if (!*latestRowLocked.value || (*latestRowLocked.value)->id() != link.id())
+      if (!latestRowLocked || latestRowLocked->id() != link.id())
       {
         return std::nullopt;
       }
@@ -183,19 +180,15 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
                                                 const boxpp::ServiceResult<std::int64_t>& converted,
                                                 const std::string& response) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
 
-  if (!*latestRowLocked.value)
+  if (!latestRowLocked)
   {
     // Today InternalErrorException{2, …}: the round stops.
     return internal("failed to find transaction id: " + transactionUuid.value());
   }
 
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = *latestRowLocked;
   // TODO(billing): review — changed from today: the payment is locked and must still be at its link, so a row
   // written since the round started wins (today no lock, bug #17).
   if (previous.typeId() != billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)

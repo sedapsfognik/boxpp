@@ -29,6 +29,7 @@
 
 #include <boxpp/client/HttpClientResponse.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
@@ -77,19 +78,15 @@ std::optional<boxpp::ServiceError> baseCurrencyOffered(const BillingService& bil
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 boxpp::ServiceResult<PaymentTransactionData> getRequestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requestedRowId());
-  if (!rowById.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(rowById));
-  }
+  const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
 
-  if (!*rowById.value)
+  if (!rowById)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       internal("MonoFop: no DepositRequestedByPlayer row " + std::to_string(context.requestedRowId().value())));
   }
 
-  return boxpp::ServiceResult<PaymentTransactionData>::of(**rowById.value);
+  return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
 }
 
 // A conversion failure: its row in its own transaction, then the boxpp::ServiceError today's {"error": {16, …}} answer

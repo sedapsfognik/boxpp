@@ -18,6 +18,7 @@
 
 #include <cstdint>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
@@ -92,23 +93,19 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
   return billing_.getStorage().write<DepositStarted>(
     [this, &context, &transactionUuid](BillingTx& tx) -> boxpp::ServiceResult<DepositStarted>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
 
       // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,
       // IncorrectPreviousTransactionTypeId) that the core turns into a LinkGenerationFailed row and a 500
       // DepositPreparationFailed with their text; here they are that answer at once and the core writes the row.
       // Today: InternalPp.cpp:181-197, DepositAPI.cpp:512-538.
-      if (!latestRowLocked.value->has_value())
+      if (!latestRowLocked.has_value())
       {
         return boxpp::ServiceResult<DepositStarted>::ofError(
           billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + transactionUuid.value()));
       }
 
-      const billing_api::TransactionType typeId = (*latestRowLocked.value)->typeId();
+      const billing_api::TransactionType typeId = latestRowLocked->typeId();
       const billing_api::TransactionType next   = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
       if (!depositOrderAllowed(typeId, next))
       {

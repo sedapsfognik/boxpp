@@ -31,6 +31,7 @@
 #include <vector>
 
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
@@ -88,19 +89,15 @@ std::map<std::string, std::string> getForm(const UnityFinanceProcessRequest& req
 /// nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noexcept
 {
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = billing.getStorage().getHintsOf(billing_api::PspId::UnityFinance);
-  if (!hintsOf.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(hintsOf));
-  }
+  const auto hintsOf = OR_503(billing.getStorage().getHintsOf(billing_api::PspId::UnityFinance));
 
-  if (hintsOf.value->empty())
+  if (hintsOf.empty())
   {
     return preparationFailed("failed to determine payment provider currencies");
   }
 
-  const bool listed = std::any_of(hintsOf.value->begin(),
-                                  hintsOf.value->end(),
+  const bool listed = std::any_of(hintsOf.begin(),
+                                  hintsOf.end(),
                                   [](const PspHintsData& row)
                                   {
                                     return row.currencyId() == depositCurrency;
@@ -119,18 +116,14 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// (nuance 4); right only while the provider row's currency is EUR.
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().getPsp(billing_api::PspId::UnityFinance);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(psp));
-  }
+  const auto psp = OR_503(billing.getStorage().getPsp(billing_api::PspId::UnityFinance));
 
-  if (!psp.value->has_value())
+  if (!psp.has_value())
   {
     return boxpp::ServiceResult<std::int64_t>::ofError(preparationFailed("no psp row for UnityFinance"));
   }
 
-  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(**psp.value, cents, true, true));
+  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(*psp, cents, true, true));
 }
 
 /// Appends one row of the deposit in its own transaction.

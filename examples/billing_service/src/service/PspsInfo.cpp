@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -19,31 +20,23 @@ boxpp::ServiceResult<PspsInfo> BillingService::getPspsInfo() noexcept
   return answered(getStorage().read<PspsInfo>(
                     [](billing::BillingTx& tx) -> boxpp::ServiceResult<PspsInfo>
                     {
-                      const boxpp::StorageResult<std::vector<PspData>> psps = tx.getPsps();
-                      if (!psps.ok())
-                      {
-                        return boxpp::ServiceResult<PspsInfo>::ofError(boxpp::asServiceError(boxpp::errorOf(psps)));
-                      }
+                      const auto psps = OR_503(tx.getPsps());
 
                       // The hints of every provider the exposure rule applies to: only those are shown.
                       std::map<billing_api::PspId, std::vector<PspHintsData>> hintsByPsp;
-                      for (const PspData& psp : *psps.value)
+                      for (const PspData& psp : psps)
                       {
                         if (!psp.exposureRuleApplies())
                         {
                           continue;
                         }
 
-                        const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp.id());
-                        if (!hintsOf.ok())
-                        {
-                          return boxpp::ServiceResult<PspsInfo>::ofError(boxpp::asServiceError(boxpp::errorOf(hintsOf)));
-                        }
+                        const auto hintsOf = OR_503(tx.getHintsOf(psp.id()));
 
-                        hintsByPsp.insert_or_assign(psp.id(), *hintsOf.value);
+                        hintsByPsp.insert_or_assign(psp.id(), hintsOf);
                       }
 
-                      return boxpp::ServiceResult<PspsInfo>::of(getPspsInfoOf(*psps.value, hintsByPsp));
+                      return boxpp::ServiceResult<PspsInfo>::of(getPspsInfoOf(psps, hintsByPsp));
                     }),
                   as503);
 }

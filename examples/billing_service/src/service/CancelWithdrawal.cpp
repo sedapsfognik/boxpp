@@ -7,6 +7,8 @@
 #include "service/BillingService.hpp"
 #include "storage/BillingTx.hpp"
 
+#include <boxpp/service/ResultMacros.hpp>
+
 boxpp::ServiceResult<PaymentTransactionData> BillingService::cancelWithdrawal(billing::BillingTx& tx,
                                                                               const BillingSettings& settings,
                                                                               const billing_api::PaymentTransactionRowId& requestRowId,
@@ -14,35 +16,27 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::cancelWithdrawal(bi
                                                                               billing_api::UpdateBalanceReason reason,
                                                                               const std::string& comment) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(requestRowId);
-  if (!rowById.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(rowById));
-  }
+  const auto rowById = OR_503(tx.getRowById(requestRowId));
 
-  if (!*rowById.value)
+  if (!rowById)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
-  const PaymentTransactionData& request = **rowById.value;
+  const PaymentTransactionData& request = *rowById;
 
   // Lock the payment before checking the transition, so an approval can't race the cancel into
   // returning money already paid out (today's FOR UPDATE).
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(request.uuid());
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(request.uuid()));
 
-  if (!*latestRowLocked.value)
+  if (!latestRowLocked)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
-  if (const std::optional<boxpp::ServiceError> refused = billing::withdrawals::checkTransition(type, *latestRowLocked.value))
+  if (const std::optional<boxpp::ServiceError> refused = billing::withdrawals::checkTransition(type, latestRowLocked))
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*refused);
   }

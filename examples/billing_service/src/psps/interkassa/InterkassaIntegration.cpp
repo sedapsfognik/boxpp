@@ -41,6 +41,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -123,14 +124,10 @@ std::map<std::string, std::string> getForm(const InterkassaWithdrawRequest& requ
 /// The provider's hints rows' currencies (today's ExchangeCalculator::getPspCurrencies).
 boxpp::ServiceResult<std::vector<billing_api::Currency>> getPspCurrencies(BillingTx& tx) noexcept
 {
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(billing_api::PspId::InterKassa);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<std::vector<billing_api::Currency>>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const auto hintsOf = OR_503(tx.getHintsOf(billing_api::PspId::InterKassa));
 
   std::vector<billing_api::Currency> currencies;
-  for (const PspHintsData& row : *hintsOf.value)
+  for (const PspHintsData& row : hintsOf)
   {
     currencies.push_back(row.currencyId());
   }
@@ -171,18 +168,14 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// rounded up, plus the flat fee).
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().getPsp(billing_api::PspId::InterKassa);
-  if (!psp.ok())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(psp));
-  }
+  const auto psp = OR_503(billing.getStorage().getPsp(billing_api::PspId::InterKassa));
 
-  if (!psp.value->has_value())
+  if (!psp.has_value())
   {
     return boxpp::ServiceResult<std::int64_t>::ofError(preparationFailed("no psp row for InterKassa"));
   }
 
-  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(**psp.value, cents, true, true));
+  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(*psp, cents, true, true));
 }
 
 /// Appends one row of the deposit in its own transaction.

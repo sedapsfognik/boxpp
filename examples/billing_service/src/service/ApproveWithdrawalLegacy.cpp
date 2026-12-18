@@ -17,6 +17,7 @@
 
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
@@ -38,20 +39,16 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
   const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
     [this, &request, &withdrawalRequestUuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(withdrawalRequestUuid);
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(withdrawalRequestUuid));
 
-      if (!*latestRowLocked.value)
+      if (!latestRowLocked)
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(
           billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
 
       if (const std::optional<boxpp::ServiceError> refused =
-            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, *latestRowLocked.value))
+            billing::withdrawals::checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latestRowLocked))
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
       }
@@ -73,7 +70,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
       // TODO(billing): the legacy approval row has no fee (V2 copies the latest row's); kept. Today:
       // WithdrawalAPI.cpp:1094-1098.
       const boxpp::ServiceResult<NewPaymentTransactionData> row =
-        billing::withdrawals::getDecisionRow(**latestRowLocked.value, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
+        billing::withdrawals::getDecisionRow(*latestRowLocked, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
 
       if (!row.ok())
       {

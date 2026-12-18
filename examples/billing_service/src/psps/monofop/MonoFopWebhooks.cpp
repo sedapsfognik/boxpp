@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 
@@ -117,18 +118,9 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
                                                               const MonoFopInvoiceWebhook& webhook,
                                                               const std::string& body) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const auto latestRowLocked = OR_400(tx.getLatestRowLocked(transactionUuid), "No transaction found by uuid: " + transactionUuid.value());
 
-  if (!*latestRowLocked.value)
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(badRequest("No transaction found by uuid: " + transactionUuid.value()));
-  }
-
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = latestRowLocked;
   // Webhooks may come out of order: the strict table refuses any step it doesn't expect.
   if (!isTrueDepositStatusOrder(previous.typeId(), newType))
   {

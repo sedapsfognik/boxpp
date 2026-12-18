@@ -17,6 +17,7 @@
 
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
@@ -93,32 +94,14 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 {
   // TODO(billing): no filter on the provider or the payment's kind: any payment with this provider id
   // matches (bug 2); kept. Today: P2PayPp.cpp:300-314.
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowByPspTxId = tx.getLatestRowByPspTxId(searchRequestId);
-  if (!latestRowByPspTxId.ok())
-  {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(latestRowByPspTxId));
-  }
-
-  if (!*latestRowByPspTxId.value)
-  {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(badRequest("failed to find transaction by uuid: " + searchRequestId.value()));
-  }
+  const auto latestRowByPspTxId = OR_400(tx.getLatestRowByPspTxId(searchRequestId), "failed to find transaction by uuid: " + searchRequestId.value());
 
   // TODO(billing): today the latest row with this provider id is the one read; here it is the payment's
   // latest row, locked (every later P2Pay row carries the id, so they are the same row).
-  const boxpp::Uuid uuid                                                            = (*latestRowByPspTxId.value)->uuid();
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const boxpp::Uuid uuid     = latestRowByPspTxId.uuid();
+  const auto latestRowLocked = OR_500(tx.getLatestRowLocked(uuid), "no payment transaction " + uuid.value());
 
-  if (!*latestRowLocked.value)
-  {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(internal("no payment transaction " + uuid.value()));
-  }
-
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved"; a repeated DONE answers
   // 400, which P2Pay may retry (bugs 5, 12); kept (the lock above is the one change: two concurrent DONEs no
   // longer both credit). Today: P2PayPp.cpp:321-324.
@@ -161,13 +144,9 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     return boxpp::ServiceResult<boxpp::Uuid>::ofError(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
 
-  const boxpp::StorageResult<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
-  if (!saved.ok())
-  {
-    return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(saved));
-  }
+  const auto saved = OR_503(tx.savePaymentMethod(*method.model));
 
-  const boxpp::ServiceResult<PaymentTransactionData> approved = recordWebhook(tx, settings, previous, depositRowType, saved.value->id(), searchRequestId, body);
+  const boxpp::ServiceResult<PaymentTransactionData> approved = recordWebhook(tx, settings, previous, depositRowType, saved.id(), searchRequestId, body);
   if (!approved.ok())
   {
     return boxpp::ServiceResult<boxpp::Uuid>::ofError(*approved.error);

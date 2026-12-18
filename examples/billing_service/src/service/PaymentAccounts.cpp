@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -15,13 +16,9 @@
 
 boxpp::ServiceResult<PaymentAccounts> BillingService::getPaymentAccounts(const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> paymentMethods = getStorage().getPaymentMethods(player);
-  if (!paymentMethods.ok())
-  {
-    return boxpp::ServiceResult<PaymentAccounts>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(paymentMethods))));
-  }
+  const auto paymentMethods = OR_503(getStorage().getPaymentMethods(player));
 
-  return boxpp::ServiceResult<PaymentAccounts>::of(getPaymentAccountsOf(*paymentMethods.value));
+  return boxpp::ServiceResult<PaymentAccounts>::of(getPaymentAccountsOf(paymentMethods));
 }
 
 PaymentAccounts BillingService::getPaymentAccountsOf(const std::vector<PlayerPaymentMethodData>& methods) noexcept

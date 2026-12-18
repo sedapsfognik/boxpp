@@ -46,6 +46,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -173,19 +174,15 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const boxpp::ServiceResult<PaymentTransactionData> requested = billing_.getStorage().read<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requestedRowId());
-      if (!rowById.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(rowById));
-      }
+      const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
 
-      if (!*rowById.value)
+      if (!rowById)
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "the deposit's request row is missing"));
       }
 
-      return boxpp::ServiceResult<PaymentTransactionData>::of(**rowById.value);
+      return boxpp::ServiceResult<PaymentTransactionData>::of(*rowById);
     });
 
   if (!requested.ok())
@@ -196,31 +193,23 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
   const boxpp::ServiceResult<PspData> pspRow = billing_.getStorage().read<PspData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PspData>
     {
-      const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp_);
-      if (!hintsOf.ok())
-      {
-        return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(hintsOf));
-      }
+      const auto hintsOf = OR_503(tx.getHintsOf(psp_));
 
-      if (hintsOf.value->empty())
+      if (hintsOf.empty())
       {
         return boxpp::ServiceResult<PspData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
       }
 
-      const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(psp_);
-      if (!psp.ok())
-      {
-        return boxpp::ServiceResult<PspData>::ofError(boxpp::errorOf(psp));
-      }
+      const auto psp = OR_503(tx.getPsp(psp_));
 
-      if (!*psp.value || !hasCurrency(*hintsOf.value, (*psp.value)->currencyId()))
+      if (!psp || !hasCurrency(hintsOf, psp->currencyId()))
       {
         return boxpp::ServiceResult<PspData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
       }
 
-      return boxpp::ServiceResult<PspData>::of(**psp.value);
+      return boxpp::ServiceResult<PspData>::of(*psp);
     });
 
   if (!pspRow.ok())
@@ -445,14 +434,10 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   {
     // matchWithdrawalAndDepositCard (BasePp.cpp:113-127). TODO(billing): today's query doesn't skip archived KYC
     // cards (bug B30); BillingTx::getKycCards reads what it reads; kept.
-    const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(context.profile().playerId());
-    if (!kycCards.ok())
-    {
-      return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(kycCards));
-    }
+    const auto kycCards = OR_503(tx.getKycCards(context.profile().playerId()));
 
-    const bool matches = std::any_of(kycCards.value->begin(),
-                                     kycCards.value->end(),
+    const bool matches = std::any_of(kycCards.begin(),
+                                     kycCards.end(),
                                      [&cardNumber](const KycCardData& card)
                                      {
                                        return card.cardMask() && cardMaskMatchesCardNumber(card.cardMask()->value(), cardNumber);
@@ -465,31 +450,23 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     }
   }
 
-  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp_);
-  if (!hintsOf.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(hintsOf));
-  }
+  const auto hintsOf = OR_503(tx.getHintsOf(psp_));
 
-  if (hintsOf.value->empty())
+  if (hintsOf.empty())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.getPsp(psp_);
-  if (!pspRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(pspRow));
-  }
+  const auto pspRow = OR_503(tx.getPsp(psp_));
 
-  if (!*pspRow.value || !hasCurrency(*hintsOf.value, (*pspRow.value)->currencyId()))
+  if (!pspRow || !hasCurrency(hintsOf, pspRow->currencyId()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
   }
 
-  const PspData& psp                        = **pspRow.value;
+  const PspData& psp                        = *pspRow;
   const billing_api::Currency currencyId    = psp.currencyId();
   const PaymentTransactionData& originalRow = context.originalRow();
   const std::int64_t grossCents             = originalRow.amount().value();
@@ -518,14 +495,10 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
     return conversionFailed("failed to get traffic country id for the player id " + std::to_string(playerId));
   }
 
-  const boxpp::StorageResult<std::vector<CountryTaxData>> countryTaxes = tx.getCountryTaxes(psp_, *context.profile().trafficCountryId());
-  if (!countryTaxes.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(countryTaxes));
-  }
+  const auto countryTaxes = OR_503(tx.getCountryTaxes(psp_, *context.profile().trafficCountryId()));
 
   // Ukraine's 18% income tax and 5% military levy, each rounded up on the gross (BasePp.cpp:83-105, payplace.md N7).
-  const std::int64_t taxCents                           = money::getCountryTax(*countryTaxes.value, grossCents, true);
+  const std::int64_t taxCents                           = money::getCountryTax(countryTaxes, grossCents, true);
   const boxpp::ServiceResult<std::int64_t> convertedTax = billing_.getExchange().getFromBaseToPsp(taxCents, originalRow.currencyId(), currencyId);
   if (!convertedTax.ok())
   {
@@ -668,20 +641,16 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
 
 boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept
 {
-  const std::string uuidText                                                        = std::string(transactionUuid.value());
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-  if (!latestRowLocked.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(latestRowLocked));
-  }
+  const std::string uuidText = std::string(transactionUuid.value());
+  const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
 
-  if (!*latestRowLocked.value)
+  if (!latestRowLocked)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const PaymentTransactionData& held = **latestRowLocked.value;
+  const PaymentTransactionData& held = *latestRowLocked;
   // TODO(billing): a card hold the pre-auth job voided is row 57 too, and is credited here though its money went back
   // to the card (bug B9). The payment's lock serialises this with the job and the webhooks, but doesn't fix it: the
   // void comes first, then the row, then a PRM; kept. Today: PayplaceCardPp.cpp:184-205, PayplacePp.cpp:79-87.

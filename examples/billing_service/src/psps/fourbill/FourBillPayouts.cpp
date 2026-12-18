@@ -22,6 +22,7 @@
 
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -71,19 +72,15 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const WithdrawalRequest& request          = context.request();
   const bool isPix                          = gateway.getMethod() == billing_api::PspId::FourBillPix;
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.getPsp(gateway.getMethod());
-  if (!pspRow.ok())
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::errorOf(pspRow));
-  }
+  const auto pspRow = OR_503(tx.getPsp(gateway.getMethod()));
 
-  if (!*pspRow.value)
+  if (!pspRow)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
   }
 
-  const PspData& psp                     = **pspRow.value;
+  const PspData& psp                     = *pspRow;
   const billing_api::Currency currencyId = psp.currencyId();
 
   const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =

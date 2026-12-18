@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
@@ -59,18 +60,14 @@ recordAfterRequest(BillingService& billing,
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requestedRowId());
-      if (!rowById.ok())
-      {
-        return boxpp::asServiceError(boxpp::errorOf(rowById));
-      }
+      const auto rowById = OR_503(tx.getRowById(context.requestedRowId()));
 
-      if (!*rowById.value)
+      if (!rowById)
       {
         return internal("the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
       }
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(**rowById.value);
+      const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(*rowById);
       if (!row.ok())
       {
         return row.error;
@@ -220,18 +217,14 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().playerId().value()));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing.getStorage().getPsp(gateway.getMethod());
-  if (!pspRow.ok())
-  {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(pspRow));
-  }
+  const auto pspRow = OR_503(billing.getStorage().getPsp(gateway.getMethod()));
 
-  if (!*pspRow.value)
+  if (!pspRow)
   {
     return thrown("invalid payment provider currency retrieived from settings");
   }
 
-  const PspData& psp                     = **pspRow.value;
+  const PspData& psp                     = *pspRow;
   const billing_api::Currency currencyId = psp.currencyId();
   const Funds& funds                     = request.funds();
   const std::int64_t requestedCents      = funds.amount().value();

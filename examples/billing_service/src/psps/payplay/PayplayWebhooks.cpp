@@ -29,6 +29,7 @@
 #include <vector>
 
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -81,15 +82,11 @@ boxpp::ServiceResult<Model> getTransactionOf(const nlohmann::ordered_json& body)
 /// PayplayPp.cpp:276-300).
 boxpp::ServiceResult<std::int64_t> getLinkFee(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = tx.getHistory(uuid);
-  if (!history.ok())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(history));
-  }
+  const auto history = OR_503(tx.getHistory(uuid));
 
   std::uint64_t links = 0;
   std::int64_t fee    = 0;
-  for (const PaymentTransactionData& row : *history.value)
+  for (const PaymentTransactionData& row : history)
   {
     if (row.typeId() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
     {
@@ -114,14 +111,10 @@ boxpp::ServiceResult<std::int64_t> getLinkFee(BillingTx& tx, const boxpp::Uuid& 
 /// getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-33).
 boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = tx.getHistory(uuid);
-  if (!history.ok())
-  {
-    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(history));
-  }
+  const auto history = OR_503(tx.getHistory(uuid));
 
   std::optional<PaymentTransactionData> approval = std::nullopt;
-  for (const PaymentTransactionData& row : *history.value)
+  for (const PaymentTransactionData& row : history)
   {
     if (row.typeId() == billing_api::TransactionType::WithdrawalApprovedByPrm || row.typeId() == billing_api::TransactionType::WithdrawalApprovedByRiskManager)
     {
@@ -234,18 +227,10 @@ boxpp::ServiceResult<std::int64_t> getPaidAmount(const PayplayDepositTransaction
 boxpp::ServiceResult<std::optional<boxpp::ServiceError>>
 recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayDepositTransaction& transaction, const std::string& bodies) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
-  if (!latestRowLocked.ok())
-  {
-    return rolledBack(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(uuid), billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
 
-  if (!*latestRowLocked.value)
-  {
-    return rolledBack(badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuid.toString()));
-  }
-
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): the found payment's provider and kind are not checked: another provider's uuid would be
   // processed; kept. Today: PayplayPp.cpp:273.
   if (previous.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
@@ -376,18 +361,10 @@ payments::LedgerEffect getPayoutEffect(billing_api::TransactionType type) noexce
 boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
   BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayWithdrawalTransaction& transaction, const std::string& bodies) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
-  if (!latestRowLocked.ok())
-  {
-    return rolledBack(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
-  }
+  const auto latestRowLocked =
+    OR_400(tx.getLatestRowLocked(uuid), billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuid.toString());
 
-  if (!*latestRowLocked.value)
-  {
-    return rolledBack(badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuid.toString()));
-  }
-
-  const PaymentTransactionData& previous = **latestRowLocked.value;
+  const PaymentTransactionData& previous = latestRowLocked;
   // TODO(billing): only "already paid out" is refused: a DECLINED after a DECLINED, or a COMPLETE after a
   // DECLINED, writes another row (bug 3, today a double refund). Here the payment's lock serialises
   // concurrent callbacks, and a repeated decline's ledger posting carries the same idempotency key

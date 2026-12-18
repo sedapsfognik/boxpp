@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -17,11 +18,7 @@
 
 boxpp::ServiceResult<CardMasks> BillingService::getCardMasks(const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = getStorage().getKycCards(player);
-  if (!kycCards.ok())
-  {
-    return boxpp::ServiceResult<CardMasks>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(kycCards))));
-  }
+  const auto kycCards = OR_503(getStorage().getKycCards(player));
 
   // TODO(billing): today the latest approved deposit is the newest by created_at (PD:474-481); here the newest by
   // row id, the same order for rows billing writes.
@@ -33,7 +30,7 @@ boxpp::ServiceResult<CardMasks> BillingService::getCardMasks(const billing_api::
     return boxpp::ServiceResult<CardMasks>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(approved))));
   }
 
-  return boxpp::ServiceResult<CardMasks>::of(getCardMasksOf(*kycCards.value, *approved.value));
+  return boxpp::ServiceResult<CardMasks>::of(getCardMasksOf(kycCards, *approved.value));
 }
 
 CardMasks BillingService::getCardMasksOf(const std::vector<KycCardData>& cards, const std::vector<PaymentTransactionData>& approvedNewestFirst) noexcept

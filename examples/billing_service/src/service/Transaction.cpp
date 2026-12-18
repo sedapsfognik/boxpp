@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -14,13 +15,9 @@
 
 boxpp::ServiceResult<TransactionView> BillingService::getTransaction(const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = getStorage().getHistory(uuid);
-  if (!history.ok())
-  {
-    return boxpp::ServiceResult<TransactionView>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(history))));
-  }
+  const auto history = OR_503(getStorage().getHistory(uuid));
 
-  const boxpp::ServiceResult<TransactionView> transactionOf = getTransactionOf(uuid, *history.value);
+  const boxpp::ServiceResult<TransactionView> transactionOf = getTransactionOf(uuid, history);
   return transactionOf.ok() ? transactionOf : boxpp::ServiceResult<TransactionView>::ofError(as404Or503(*transactionOf.error));
 }
 

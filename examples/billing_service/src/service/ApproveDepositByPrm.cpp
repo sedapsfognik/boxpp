@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
@@ -32,18 +33,14 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
   const boxpp::ServiceResult<PspAnswer> approved = getStorage().write<PspAnswer>(
     [this, &transactionUuid, &approvalComment](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(transactionUuid));
 
-      if (const std::optional<boxpp::ServiceError> prmApprovalRefusal = getPrmApprovalRefusal(transactionUuid, *latestRowLocked.value))
+      if (const std::optional<boxpp::ServiceError> prmApprovalRefusal = getPrmApprovalRefusal(transactionUuid, latestRowLocked))
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*prmApprovalRefusal);
       }
 
-      const billing_api::PspId pspId             = (*latestRowLocked.value)->pspId();
+      const billing_api::PspId pspId             = latestRowLocked->pspId();
       billing::PspIntegration* const integration = getIntegration(pspId);
       if (!integration)
       {
@@ -56,18 +53,9 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
         return answer;
       }
 
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRow = tx.getLatestRow(transactionUuid);
-      if (!latestRow.ok())
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRow)));
-      }
+      const auto latestRow = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
 
-      if (!*latestRow.value)
-      {
-        return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("deposit " + transactionUuid.value() + " has no row after its approval"));
-      }
-
-      if (const std::optional<boxpp::ServiceError> announced = announceDepositApproval(tx, getSettings(), pspId, **latestRow.value, *answer.value))
+      if (const std::optional<boxpp::ServiceError> announced = announceDepositApproval(tx, getSettings(), pspId, latestRow, *answer.value))
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*announced);
       }

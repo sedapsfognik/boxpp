@@ -16,6 +16,7 @@
 
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <nlohmann/json.hpp>
@@ -125,18 +126,14 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(*uuid.value);
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(*uuid.value));
 
-      if (!latestRowLocked.value->has_value())
+      if (!latestRowLocked.has_value())
       {
         return badRequest(notFound);
       }
 
-      const PaymentTransactionData& previous  = **latestRowLocked.value;
+      const PaymentTransactionData& previous  = *latestRowLocked;
       const billing_api::TransactionType next = billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
       if (!depositOrderAllowed(previous.typeId(), next))
       {

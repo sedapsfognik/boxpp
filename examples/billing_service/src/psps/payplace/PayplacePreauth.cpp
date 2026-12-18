@@ -23,6 +23,7 @@
 
 #include <boxpp/EnumConversions.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
@@ -105,18 +106,14 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(pending.uuid());
-      if (!latestRowLocked.ok())
-      {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
-      }
+      const auto latestRowLocked = OR_503(tx.getLatestRowLocked(pending.uuid()));
 
-      if (!*latestRowLocked.value || (*latestRowLocked.value)->typeId() != billing_api::TransactionType::DepositWebhookAuthPending)
+      if (!latestRowLocked || latestRowLocked->typeId() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(badRequest("the deposit is no longer waiting for its hold"));
       }
 
-      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(**latestRowLocked.value, type);
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(*latestRowLocked, type);
       fields.moneyTypeId                       = billing_api::MoneyType::RealMoney;
       fields.currencyId                        = billing.getExchange().getBaseCurrency();
       fields.amount                            = getCentsOf(baseCents);

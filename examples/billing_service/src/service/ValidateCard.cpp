@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
@@ -27,16 +28,12 @@ boxpp::ServiceResult<CardValidated> BillingService::validateCard(const billing_a
     return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(*cardValidationRefusal));
   }
 
-  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = getStorage().getKycCards(player);
-  if (!kycCards.ok())
-  {
-    return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(kycCards))));
-  }
+  const auto kycCards = OR_503(getStorage().getKycCards(player));
 
   // TODO(account_service): today a mask KYC doesn't know goes by e-mail (CardMask.csv, subject "Whitelist") to
   // payments.gum_ball_pay.whitelist_emails from a detached thread (DA:935-960); billing sends no e-mail. It should
   // be an event account_service mails; nothing is sent, the answer is today's.
-  return boxpp::ServiceResult<CardValidated>::of(getCardValidated(validation, *kycCards.value, std::chrono::system_clock::now()));
+  return boxpp::ServiceResult<CardValidated>::of(getCardValidated(validation, kycCards, std::chrono::system_clock::now()));
 }
 
 std::optional<std::string> BillingService::getCardMask(const std::string& cardNumber) noexcept

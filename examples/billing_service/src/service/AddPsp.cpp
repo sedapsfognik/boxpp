@@ -5,6 +5,7 @@
 
 #include <optional>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
@@ -19,13 +20,9 @@ boxpp::ServiceResult<PspRef> BillingService::addPsp(const PspCreate& psp) noexce
   return answered(getStorage().write<PspRef>(
                     [&psp](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const boxpp::StorageResult<std::optional<PspData>> existing = tx.getPsp(psp.id());
-                      if (!existing.ok())
-                      {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(existing)));
-                      }
+                      const auto existing = OR_503(tx.getPsp(psp.id()));
 
-                      if (const std::optional<boxpp::ServiceError> refused = addPspRefusal(psp, *existing.value))
+                      if (const std::optional<boxpp::ServiceError> refused = addPspRefusal(psp, existing))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }

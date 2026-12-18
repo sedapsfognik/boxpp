@@ -11,6 +11,7 @@
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
@@ -44,15 +45,11 @@ BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::P
       continue;
     }
 
-    const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = tx.getPaymentMethod(*row.playerPaymentMethodId());
-    if (!paymentMethod.ok())
-    {
-      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(paymentMethod));
-    }
+    const auto paymentMethod = OR_503(tx.getPaymentMethod(*row.playerPaymentMethodId()));
 
-    if (*paymentMethod.value)
+    if (paymentMethod)
     {
-      dataByMethod.emplace(row.playerPaymentMethodId()->value(), (*paymentMethod.value)->data().value());
+      dataByMethod.emplace(row.playerPaymentMethodId()->value(), paymentMethod->data().value());
     }
   }
 
@@ -70,11 +67,7 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
     return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(deposits));
   }
 
-  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> paymentMethods = tx.getPaymentMethods(player);
-  if (!paymentMethods.ok())
-  {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(paymentMethods));
-  }
+  const auto paymentMethods = OR_503(tx.getPaymentMethods(player));
 
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)
@@ -105,14 +98,14 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
       continue;
     }
 
-    const std::vector<PlayerPaymentMethodData>::const_iterator method = std::find_if(paymentMethods.value->begin(),
-                                                                                     paymentMethods.value->end(),
+    const std::vector<PlayerPaymentMethodData>::const_iterator method = std::find_if(paymentMethods.begin(),
+                                                                                     paymentMethods.end(),
                                                                                      [&deposit](const PlayerPaymentMethodData& candidate)
                                                                                      {
                                                                                        return candidate.id() == *deposit.playerPaymentMethodId();
                                                                                      });
 
-    if (method == paymentMethods.value->end())
+    if (method == paymentMethods.end())
     {
       continue;
     }

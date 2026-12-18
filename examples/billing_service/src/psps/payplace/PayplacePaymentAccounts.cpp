@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <spdlog/spdlog.h>
@@ -84,13 +85,9 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
   }
 
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(player);
-  if (!kycCards.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(kycCards));
-  }
+  const auto kycCards = OR_503(tx.getKycCards(player));
 
-  for (const KycCardData& card : *kycCards.value)
+  for (const KycCardData& card : kycCards)
   {
     if (card.cardMask() && cardMaskMatches(card.cardMask()->value(), getMaskPrefix(cardAccount), getMaskSuffix(cardAccount)))
     {
@@ -138,14 +135,10 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
   }
 
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
-  const std::string maskedIban                                  = getMaskedIban(iban);
-  const boxpp::StorageResult<std::vector<KycCardData>> kycCards = tx.getKycCards(player);
-  if (!kycCards.ok())
-  {
-    return boxpp::asServiceError(boxpp::errorOf(kycCards));
-  }
+  const std::string maskedIban = getMaskedIban(iban);
+  const auto kycCards          = OR_503(tx.getKycCards(player));
 
-  for (const KycCardData& card : *kycCards.value)
+  for (const KycCardData& card : kycCards)
   {
     if (card.ibanMask() && card.ibanMask()->value() == maskedIban)
     {

@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
@@ -186,20 +187,16 @@ BillingService::getMethodRequisite(const billing::BillingStorage& storage, const
     return boxpp::ServiceResult<std::optional<std::string>>::of(std::nullopt);
   }
 
-  const billing_api::PlayerPaymentMethodId& paymentMethodId                        = *request.paymentMethodId();
-  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = storage.getPaymentMethod(paymentMethodId);
-  if (!paymentMethod.ok())
-  {
-    return boxpp::ServiceResult<std::optional<std::string>>::ofError(boxpp::asServiceError(boxpp::errorOf(paymentMethod)));
-  }
+  const billing_api::PlayerPaymentMethodId& paymentMethodId = *request.paymentMethodId();
+  const auto paymentMethod                                  = OR_503(storage.getPaymentMethod(paymentMethodId));
 
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
-  if (!*paymentMethod.value || (*paymentMethod.value)->playerId() != player)
+  if (!paymentMethod || paymentMethod->playerId() != player)
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method not found for this player"));
   }
 
-  const PlayerPaymentMethodData& found = **paymentMethod.value;
+  const PlayerPaymentMethodData& found = *paymentMethod;
   if (found.pspId() != request.pspId())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method's provider does not match \"psp_id\""));
