@@ -21,7 +21,7 @@ namespace boxpp
  * requeued, so it comes back. Only for a handler whose effect is idempotent.
  *
  * of(outcome) and ofError(failure) answer a boxpp::ServiceResult / boxpp::ServiceError: an Unavailable failure
- * is a retry, every other kind an error.
+ * (our storage) or a BadGateway one (a service we depend on) is a retry, every other kind an error.
  *
  * A handler without a `response:` returns RmqResult<void>, spelled RmqAck (RmqAck.hpp).
  */
@@ -51,7 +51,7 @@ public:
   /// answers it.
   static RmqResult<Model> of(const ServiceResult<Model>& outcome) noexcept;
 
-  /// A failure: Unavailable is a retry (makeRetry), every other kind an error (makeError).
+  /// A failure: Unavailable and BadGateway are a retry (makeRetry), every other kind an error (makeError).
   static RmqResult<Model> ofError(const ServiceError& failure) noexcept;
 
   bool isError() const noexcept;

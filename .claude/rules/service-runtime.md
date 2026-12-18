@@ -177,8 +177,8 @@ Internal error, and is a template so that a braced `of({})` is always `of(T)`). 
 `Result::ofError(error)` answer the status the error's type maps to **only when the endpoint declares it**
 (`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the error logged
 (an Internal error always); `WsResult::of` / `ofError` reply with the type's status as the code (an
-Internal one as "internal error", logged); `RmqResult::of` / `ofError` retry an Unavailable error and
-nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from an error to
+Internal one as "internal error", logged); `RmqResult::of` / `ofError` retry an Unavailable (503) or a BadGateway
+(502) error and nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from an error to
 a status in a service: it is `errorStatus`'s.
 
 **Errors in one line: the result macros** (`ResultMacros.hpp`, decided 2026-12-18,
@@ -187,10 +187,12 @@ docs/proposals/ERROR_MACROS.md). A call that may fail is one line, its status wr
 `const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), [code,] "transaction not found …");`,
 `const auto answer = TRY(integration->approve(…));`, `TRY(tx.lockPlayerDeposits(player));`
 (the guide, with every shape and the services' examples: docs/RESULT_MACROS.md). `TRY` is "the call must get through": a storage call that failed
-answers 503, our own function's failure (a `ServiceResult`, a step's refusal) passes on with the status it
-chose, and the value is as it was given (an optional stays optional, a write gives nothing). `OR_<status>`
-is `TRY` and then a value: an empty optional or an empty array answers that status, so the number is only
-ever the answer for no value. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
+answers 503, a call to another service that failed (a generated client's `ClientResult` / `ClientVoidResult`:
+no answer, another status than its 2xx, a body that didn't read) answers 502 (decided 2026-12-18: 503 is our
+storage, 502 a service we depend on), our own function's failure (a `ServiceResult`, a step's refusal)
+passes on with the status it chose, and the value is as it was given (an optional stays optional, a write
+gives nothing). `OR_<status>` is `TRY` and then a value: an empty optional or an empty array, or another
+service's 404, answers that status, so the number is only ever the answer for no value. boxpp's `TRY` replaces Pistache's (`pistache/common.h`, read first through the precompiled
 runtime headers; `ResultMacros.hpp` says why). They return a `boxpp::Failure` (`Failure.hpp`), which
 becomes the enclosing `ServiceResult<T>` or `std::optional<ServiceError>`; inside a transaction's work
 that return rolls it back. The value macros are GCC/Clang statement expressions (`({ … })`), so boxpp

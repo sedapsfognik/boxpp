@@ -4,9 +4,11 @@
 // did the call get through, why not, did it give a value, the value. Not for service code: the macros
 // are the interface.
 //
-// A call that didn't get through always answers 503: a storage call that failed (its type the code, as
-// asServiceError names it). Our own function's failure keeps the status it chose. A call that got
-// through gives no value when its optional or its array is empty.
+// A storage call that didn't get through answers 503 (its type the code, as asServiceError names it); a
+// call to another service that didn't get through answers 502 (decided 2026-12-18: 503 says our storage
+// failed, 502 a service we depend on). Our own function's failure keeps the status it chose. A call that
+// got through gives no value when its optional or its array is empty, or, for another service, when it
+// answered 404.
 
 #include "generated/cpp/boxpp/ServiceError.hpp"
 
@@ -15,6 +17,8 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/client/ClientResult.hpp>
+#include <boxpp/client/ClientVoidResult.hpp>
 #include <boxpp/service/ServiceResult.hpp>
 #include <boxpp/service/storage/StorageResult.hpp>
 
@@ -32,6 +36,22 @@ bool gotThrough(const ServiceResult<T>& result) noexcept;
 /// A step that answers only a refusal didn't refuse.
 bool gotThrough(const std::optional<ServiceError>& refusal) noexcept;
 
+/// Another service answered, with a body that read as its model.
+template<typename T>
+bool gotThrough(const ClientResult<T>& result) noexcept;
+
+bool gotThrough(const ClientVoidResult& result) noexcept;
+
+/// What OR_<status> asks first: the call got through, or (another service) it answered 404, which is no value.
+template<typename T>
+bool answered(const StorageResult<T>& result) noexcept;
+
+template<typename T>
+bool answered(const ServiceResult<T>& result) noexcept;
+
+template<typename T>
+bool answered(const ClientResult<T>& result) noexcept;
+
 /// A storage call that failed: 503, the storage's message, its type the code.
 template<typename T>
 ServiceError unavailableFailure(const StorageResult<T>& result) noexcept;
@@ -46,6 +66,13 @@ ServiceError callFailure(const ServiceResult<T>& result) noexcept;
 
 /// A step's refusal, as it chose it.
 ServiceError callFailure(const std::optional<ServiceError>& refusal) noexcept;
+
+/// A call to another service that failed: 502, the client's text ("HTTP 503: …", "no answer", a body that
+/// didn't read as its model).
+template<typename T>
+ServiceError callFailure(const ClientResult<T>& result) noexcept;
+
+ServiceError callFailure(const ClientVoidResult& result) noexcept;
 
 /// A value that can be missing (an optional) is there, an array has an element; any other value is.
 template<typename T>
@@ -66,6 +93,12 @@ bool hasValue(const ServiceResult<std::vector<T>>& result) noexcept;
 template<typename T>
 bool hasValue(const ServiceResult<T>& result) noexcept;
 
+template<typename T>
+bool hasValue(const ClientResult<std::vector<T>>& result) noexcept;
+
+template<typename T>
+bool hasValue(const ClientResult<T>& result) noexcept;
+
 /// What the call gave, as it gave it (an optional stays an optional). Called only after gotThrough:
 /// no value then is a bug (boxpp::fatal).
 template<typename T>
@@ -81,6 +114,12 @@ void valueOfCall(ServiceResult<void>&& result) noexcept;
 
 void valueOfCall(std::optional<ServiceError>&& refusal) noexcept;
 
+/// Another service's answer, as its model (a copy of the client's shared one).
+template<typename T>
+T valueOfCall(ClientResult<T>&& result) noexcept;
+
+void valueOfCall(ClientVoidResult&& result) noexcept;
+
 /// The value inside: an optional's value, an array as it is. Called only after gotThrough and hasValue.
 template<typename T>
 T valueInside(StorageResult<std::optional<T>>&& result) noexcept;
@@ -93,6 +132,9 @@ T valueInside(ServiceResult<std::optional<T>>&& result) noexcept;
 
 template<typename T>
 T valueInside(ServiceResult<T>&& result) noexcept;
+
+template<typename T>
+T valueInside(ClientResult<T>&& result) noexcept;
 
 /// The failure of a line with no value: that status and message.
 ServiceError noValue(std::uint16_t status, const std::string& message) noexcept;

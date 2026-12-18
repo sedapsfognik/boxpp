@@ -14,6 +14,20 @@ ServiceError callFailure(const std::optional<ServiceError>& refusal) noexcept
   return refusal ? *refusal : internal("a step refused without a reason");
 }
 
+bool gotThrough(const ClientVoidResult& result) noexcept
+{
+  return result.ok();
+}
+
+ServiceError callFailure(const ClientVoidResult& result) noexcept
+{
+  return badGateway(result.error.value_or("no answer"));
+}
+
+void valueOfCall(ClientVoidResult&& /*result*/) noexcept
+{
+}
+
 void valueOfCall(StorageResult<void>&& /*result*/) noexcept
 {
 }

@@ -1681,8 +1681,8 @@ boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noe
 
 | Macro | The line |
 | --- | --- |
-| `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503, our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
-| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional or an empty array answers that status. The number is only ever the answer for no value |
+| `const auto x = TRY(call);` / `TRY(write);` | the call must get through: a storage call that failed answers 503, a call to another service (a generated client) 502, our own operation's or step's failure passes on with the status it chose. Its value as it is: an optional stays optional, a write gives nothing |
+| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | `TRY`, and then a value must be there: an empty optional or an empty array, or another service's 404, answers that status. The number is only ever the answer for no value |
 
 They return a `boxpp::Failure`, which becomes the function's `ServiceResult<T>` (or the
 `std::optional<ServiceError>` of a step that only refuses); inside a storage transaction's work the
@@ -1695,7 +1695,7 @@ every shape of call and examples from the services, is `docs/RESULT_MACROS.md`.
 | `NotFound` | `notFound(…)` | 404 | error 404 | nack |
 | `Conflict` | `conflict(…)` | 409 | error 409 | nack |
 | `Unavailable` | `unavailable(…)` | 503 | error 503 | nack + requeue (retry) |
-| `BadGateway` | `badGateway(…)` | 502 | error 502 | nack |
+| `BadGateway` | `badGateway(…)` | 502 | error 502 | nack + requeue (retry) |
 | `Internal` | `internal(…)` | boxpp's 500, logged | error 500 "internal error", logged | nack |
 
 Every transport's result answers a ServiceResult: the generated HTTP `Result::of(result)` sends the

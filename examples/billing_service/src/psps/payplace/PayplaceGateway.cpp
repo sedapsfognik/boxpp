@@ -556,24 +556,19 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
 
   attributesJson["fields"] = payee; // safe: checked to be an object above
 
-  const boxpp::ClientResult<PayplaceCreatedPayout> answered = payout_->createPayoutInvoice({
+  // TODO(billing): review — changed from today: today a failed payout call writes WithdrawalRequestDeclinedByPaymentProvider
+  // and a refund, then returns the JSON array ["error", "…"] (bug B11), which finalizeWithdrawalApproval doesn't see as
+  // an error: the approval commits and answers 200 as if paid. Here a failed payout answers BadGateway (502) and the
+  // approval rolls back. Today: PayplacePp.cpp:1403-1413, WithdrawalAPI.cpp:1495,1547.
+  const auto answered = TRY(payout_->createPayoutInvoice({
     .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create({
                           .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PayoutInvoices),
                           .attributes = getJsonText(attributesJson),
                         }),
                         "PayplacePayoutInvoiceCreateData"),
-  });
+  }));
 
-  // TODO(billing): review — changed from today: today a failed payout call writes WithdrawalRequestDeclinedByPaymentProvider
-  // and a refund, then returns the JSON array ["error", "…"] (bug B11), which finalizeWithdrawalApproval doesn't see as
-  // an error: the approval commits and answers 200 as if paid. Here a failed payout answers BadGateway (502) and the
-  // approval rolls back. Today: PayplacePp.cpp:1403-1413, WithdrawalAPI.cpp:1495,1547.
-  if (!answered.ok() || !answered.data)
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(badGateway("failed to create Payplace withdrawal transaction: " + answered.error.value_or("no answer")));
-  }
-
-  if (!answered.data->data().attributes())
+  if (!answered.data().attributes())
   {
     // TODO(billing): Payplace answered 201, so the payout may exist, yet the approval fails, as today (PayplacePp.cpp:1398-1401).
     return boxpp::ServiceResult<PspAnswer>::ofError(badGateway("failed to create Payplace withdrawal transaction: invalid withdrawal response structure"));
@@ -606,9 +601,9 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
   fields.countryTax            = getZeroOrMore(*convertedTax.value);
   fields.pspId                 = psp_;
   fields.playerPaymentMethodId = originalRow.playerPaymentMethodId();
-  fields.pspTransactionId      = getInvoiceId(answered.data->data().id());
+  fields.pspTransactionId      = getInvoiceId(answered.data().id());
   fields.requestToPsp          = payments::getPayload(getJsonText(storedRequest));
-  fields.pspResponse           = payments::getPayload(getJson<PayplaceCreatedPayout, PayplaceCreatedPayoutValidator>(*answered.data));
+  fields.pspResponse           = payments::getPayload(getJson<PayplaceCreatedPayout, PayplaceCreatedPayoutValidator>(answered));
   const auto written           = TRY(appendRow(tx, billing_.getSettings(), fields, payments::LedgerEffect{}));
 
   nlohmann::json answer     = nlohmann::json::object();

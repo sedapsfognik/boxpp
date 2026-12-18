@@ -32,7 +32,7 @@
 //   }                                                 // on the response's exchange / routing key
 //
 // Without `response:` the handler returns boxpp::RmqAck::ok() / ::makeError() (Result is RmqAck).
-// A failure (RmqResult::of, ::failed) is a retry when Unavailable, an error otherwise.
+// A failure (RmqResult::of, ::failed) is a retry when Unavailable or BadGateway, an error otherwise.
 // A message that does not parse or validate, has no or an unknown family
 // value, or whose handler returns an error is nacked (not requeued; makeRetry()
 // requeues); otherwise it is acked after the response is published
