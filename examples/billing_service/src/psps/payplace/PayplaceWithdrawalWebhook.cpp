@@ -202,13 +202,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished"));
   }
 
-  const auto approval = TRY(getApproval(tx, *uuid));
-
-  if (!approval)
-  {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(
-      internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found"));
-  }
+  const auto approval = OR_500(getApproval(tx, *uuid), billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found");
 
   const std::optional<billing_api::PayplaceTrxStatus> statusOf = getStatusOf(attributes.status());
 
@@ -298,7 +292,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, *rowType);
   fields.moneyTypeId                       = billing_api::MoneyType::RealMoney;
   fields.currencyId                        = billing.getExchange().getBaseCurrency();
-  fields.amount                            = (approval)->amount();
+  fields.amount                            = approval.amount();
   fields.fee                               = fee;
   fields.countryTax                        = getZeroOrMore(0);
   fields.pspId                             = psp;

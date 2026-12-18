@@ -215,16 +215,11 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
 std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
   // The handler's lookup and FourBillFactory (DepositAPI.cpp:1402-1416).
-  const auto latestRowOf = TRY(getLatestRowOf(billing, transactionUuid));
+  const auto latestRowOf = OR_400(getLatestRowOf(billing, transactionUuid), "no transaction with uuid found: " + transactionUuid.value());
 
-  if (!latestRowOf)
-  {
-    return badRequest("no transaction with uuid found: " + transactionUuid.value());
-  }
+  const auto gatewayForPayment = TRY(getGatewayForPayment(billing, latestRowOf.pspId()));
 
-  const auto gatewayForPayment = TRY(getGatewayForPayment(billing, (latestRowOf)->pspId()));
-
-  const bool mercadoPago = (gatewayForPayment)->getMethod() == billing_api::PspId::FourBillMercadoPago;
+  const bool mercadoPago = gatewayForPayment->getMethod() == billing_api::PspId::FourBillMercadoPago;
 
   const auto link = TRY(billing.getStorage().getLatestRowOfType(transactionUuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider));
 
@@ -232,7 +227,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
 
   // "4bill notifies us that transaction changed its status to the final one. In this case we should ask
   // directly the status via API" (Pix.cpp:377). The nudge has no signature: the truth is 4bill's signed answer.
-  const std::optional<FourBillFindResponse> transaction = (gatewayForPayment)->getTransaction(transactionUuid);
+  const std::optional<FourBillFindResponse> transaction = gatewayForPayment->getTransaction(transactionUuid);
   if (!transaction || !transaction->response())
   {
     return badRequest(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, "No 'response' field is provided in find response");

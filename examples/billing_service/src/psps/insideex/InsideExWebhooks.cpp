@@ -314,12 +314,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished");
   }
 
-  const auto approval = TRY(getApproval(tx, uuid));
-
-  if (!approval)
-  {
-    return internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found");
-  }
+  const auto approval = OR_500(getApproval(tx, uuid), billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found");
 
   const std::string statusText                            = data.status().value_or("");
   const std::optional<billing_api::InsideExStatus> status = boxpp::fromString<billing_api::InsideExStatus>(statusText);
@@ -363,7 +358,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   const auto callbackRow = TRY(getCallbackRow(previous,
                                               *withdrawalRowType,
                                               billing.getExchange().getBaseCurrency(),
-                                              (approval)->amount().value(),
+                                              approval.amount().value(),
                                               previous.fee().value(),
                                               data.payoutId().value_or(""),
                                               bodies));

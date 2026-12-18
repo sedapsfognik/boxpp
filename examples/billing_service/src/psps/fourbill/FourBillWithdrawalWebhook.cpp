@@ -256,16 +256,11 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
 std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
   // The handler's lookup and FourBillFactory (WithdrawalAPI.cpp:1817-1832).
-  const auto latestRowOf = TRY(getLatestRowOf(billing, transactionUuid));
+  const auto latestRowOf = OR_400(getLatestRowOf(billing, transactionUuid), "no transaction with uuid found: " + transactionUuid.value());
 
-  if (!latestRowOf)
-  {
-    return badRequest("no transaction with uuid found: " + transactionUuid.value());
-  }
+  const auto gatewayForPayment = TRY(getGatewayForPayment(billing, latestRowOf.pspId()));
 
-  const auto gatewayForPayment = TRY(getGatewayForPayment(billing, (latestRowOf)->pspId()));
-
-  const bool mercadoPago = (gatewayForPayment)->getMethod() == billing_api::PspId::FourBillMercadoPago;
+  const bool mercadoPago = gatewayForPayment->getMethod() == billing_api::PspId::FourBillMercadoPago;
   TRY(getRefusedLatestRow(latestRowOf, transactionUuid));
 
   const boxpp::ServiceResult<std::optional<PaymentTransactionData>> approval = billing.getStorage().read<std::optional<PaymentTransactionData>>(
@@ -285,7 +280,7 @@ std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, c
   }
 
   // Poll after the nudge: the status is 4bill's answer to /transaction/find (Pix.cpp:607).
-  const std::optional<FourBillFindResponse> transaction = (gatewayForPayment)->getTransaction(transactionUuid);
+  const std::optional<FourBillFindResponse> transaction = gatewayForPayment->getTransaction(transactionUuid);
   if (!transaction || !transaction->response())
   {
     return badRequest(billing_api::WithdrawalErrorCode::StatusExtractionFailed, "No 'response' field is provided in find response");
