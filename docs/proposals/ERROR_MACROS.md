@@ -94,7 +94,7 @@ of the getter it is initialised from):
 const auto latestRowLocked = FIND_OR_404(tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());
 const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
 const auto answer          = TRY(pspIntegration->approveDepositByPrm(tx, uuid, comment));   // the callee's status
-RETURN_400_IF(!getPrmApproves(latestRowLocked.pspId()), "payment provider does not support deposit approval");
+RETURN_400_IF(!prmApproves(latestRowLocked.pspId()), "payment provider does not support deposit approval");
 ```
 
 Standard C++ can't do this: a `return` is a statement, and an initialiser must be an expression.
