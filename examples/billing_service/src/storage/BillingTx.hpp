@@ -74,7 +74,7 @@ public:
   /// The latest row carrying the provider's own id (any provider), unlocked: how a webhook that names only
   /// the provider's id finds its payment (P2Pay's searchRequestId). Lock the payment after with
   /// getLatestRowLocked.
-  boxpp::StorageResult<std::optional<PaymentTransactionData>> getLatestRowByPspTxId(const billing_api::PspTxId& getPspTxId) noexcept;
+  boxpp::StorageResult<std::optional<PaymentTransactionData>> getLatestRowByPspTxId(const billing_api::PspTxId& pspTxId) noexcept;
 
   /// Every row of the uuid, oldest first.
   boxpp::StorageResult<std::vector<PaymentTransactionData>> getHistory(const boxpp::Uuid& uuid) noexcept;

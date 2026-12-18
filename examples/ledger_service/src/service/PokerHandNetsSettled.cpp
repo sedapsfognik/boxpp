@@ -150,7 +150,7 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
 
 // Participation rake, exact, in points: from the hand's house_rake_points_issuer to each player
 // with a share of the rake.
-Result<std::vector<TransferLine>> getRakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& getRakePointsMoneyConfig) noexcept
+Result<std::vector<TransferLine>> getRakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rakePointsMoneyConfig) noexcept
 {
   const std::vector<Cents> points            = splitRakePoints(asCents(request.rake().amount()), request.players());
   const Account houseRakePointsIssuerAccount = getHouseRakePointsIssuerAccount(rakePointsMoneyConfig, request.hand_id());

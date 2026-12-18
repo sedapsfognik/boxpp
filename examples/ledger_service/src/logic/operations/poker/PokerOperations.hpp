@@ -29,7 +29,7 @@ Result<JournalEntrySpec> boughtIn(const PlayerId& playerId,
                                   const MoneyConfig& moneyConfig,
                                   const ExternalRefId& waitlistEntryId,
                                   const ExternalRefId& tableId,
-                                  const IdempotencyKey& getIdempotencyKey) noexcept;
+                                  const IdempotencyKey& idempotencyKey) noexcept;
 
 // --- Hand settlement --------------------------------------------------------------------------
 

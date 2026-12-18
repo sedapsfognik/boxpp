@@ -12,7 +12,7 @@ namespace billing::withdrawals
 std::string getMaskIban(const std::string& iban) noexcept;
 
 /// Whether a stored account (a full IBAN or a legacy mask) and an IBAN mask the same.
-bool ibanMaskMatchesIban(const std::string& getStoredAccount, const std::string& iban) noexcept;
+bool ibanMaskMatchesIban(const std::string& storedAccount, const std::string& iban) noexcept;
 
 /// Whether a stored card mask ("535838+6605", "5358+6605") matches a card's prefix and suffix: never
 /// for a mask with '*' or without '+', or with both sides empty.

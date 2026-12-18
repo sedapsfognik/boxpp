@@ -240,7 +240,7 @@ boxpp::ServiceResult<DepositStarted> MonoFopIntegration::requestDeposit(const De
                                                                           "to payment currency funds: " + fromBaseToPsp.error->message()));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().psp(billing_api::PspId::MonoFop);
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().getPsp(billing_api::PspId::MonoFop);
   if (!pspRow.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed(boxpp::errorOf(pspRow).message()));

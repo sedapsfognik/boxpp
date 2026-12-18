@@ -22,7 +22,7 @@ boxpp::ServiceResult<NewPaymentTransactionData> getNextRow(const PaymentTransact
                                                            billing_api::Currency currency,
                                                            std::int64_t amountCents,
                                                            std::int64_t feeCents,
-                                                           const std::optional<billing_api::PlayerPaymentMethodId>& getPaymentMethod,
+                                                           const std::optional<billing_api::PlayerPaymentMethodId>& paymentMethod,
                                                            const std::optional<std::string>& pspTransactionId,
                                                            const std::optional<std::string>& sent,
                                                            const std::optional<std::string>& received) noexcept

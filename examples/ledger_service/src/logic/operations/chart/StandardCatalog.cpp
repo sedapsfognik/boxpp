@@ -563,7 +563,7 @@ std::shared_ptr<Catalog> getStandardCatalog() noexcept
 
   addAccountTypes(*catalog);
   addOperations(*catalog);
-  catalog->addBalanceLink(getRakePointsLink(), rakePointsMoneyConfig);
+  catalog->addBalanceLink(getRakePointsLink(), getRakePointsMoneyConfig);
   return catalog;
 }
 

@@ -35,8 +35,8 @@ public:
 
 private:
   // The steps writeJournalEntry runs, in order; each undoes itself on rollback.
-  boxpp::StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& getJournalEntry) noexcept;
-  boxpp::StorageResult<void> insertLinks(const JournalEntryId& getJournalEntry, const std::vector<JournalEntryLink>& links) noexcept;
+  boxpp::StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept;
+  boxpp::StorageResult<void> insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept;
   boxpp::StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept;
   boxpp::StorageResult<void> insertPostings(const std::vector<PostingData>& postings) noexcept;
   boxpp::StorageResult<bool> updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept;

@@ -171,7 +171,7 @@ AccountBalance getBalanceOfAccount(const AccountData& account, const bool closed
 
 PostingRun::PostingRun(StorageTx& tx,
                        const Catalog& catalog,
-                       const LedgerOperationDef& getOperationDef,
+                       const LedgerOperationDef& operationDef,
                        const JournalEntrySpec& spec,
                        const ServiceName& service,
                        const std::optional<JournalEntryId>& reverses) noexcept

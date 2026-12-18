@@ -96,7 +96,7 @@ std::optional<WithdrawalLimitVerdict> getRemainderVerdict(bool isBonusPlayer,
                                                           std::int64_t available,
                                                           std::int64_t delta,
                                                           bool hasDeposited,
-                                                          const std::optional<std::int64_t>& getPspMinimum,
+                                                          const std::optional<std::int64_t>& pspMinimum,
                                                           std::int64_t minimumWithBonus,
                                                           std::int64_t remainder) noexcept
 {

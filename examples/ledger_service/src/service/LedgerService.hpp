@@ -306,7 +306,7 @@ private:
   static Receipt refusedReceipt(ledger::PostingResult result, const std::string& why) noexcept;
   // A posting's outcome as a RabbitMQ answer: the EntryPosted to publish; Unavailable (requeued:
   // postings are idempotent) or a refusal (nacked: it needs a person, not a retry loop), logged.
-  static boxpp::ServiceResult<EntryPosted> getEntryPosted(const PostingOutcome& outcome, const std::string& getIdempotencyKey) noexcept;
+  static boxpp::ServiceResult<EntryPosted> getEntryPosted(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept;
   // The words of a posting's refusal, or "" when it wasn't refused.
   static std::string getRefusalText(const PostingOutcome& outcome) noexcept;
   // A storage failure in words, for a log line or an answer: "<type>: <message>".

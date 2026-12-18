@@ -87,7 +87,7 @@ bool matchesItsPostings(const TransferData& transfer, const std::vector<const Po
 
 // One journal entry: I1 (Σ = 0 per money config), I1b (two matching postings per transfer), I5 (no
 // transfer between money configs).
-void checkJournalEntry(const JournalEntryData& getJournalEntry, const std::map<AccountId, MoneyConfig>& moneyConfigs, ReconcileReport::Fields& report) noexcept
+void checkJournalEntry(const JournalEntryData& journalEntry, const std::map<AccountId, MoneyConfig>& moneyConfigs, ReconcileReport::Fields& report) noexcept
 {
   const std::uint64_t journalEntryId = journalEntry.id().value();
   std::map<MoneyConfig, __int128> sums;
@@ -310,7 +310,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }
 
   const OwnerTypeDef* const ownerType = accountType ? catalog_.getOwnerType(accountType->owner_type_id()) : nullptr;
-  if (accountType && getOwnerType && getOwnerType->has_owner_id() && reconciliation.ownerExists &&
+  if (accountType && ownerType && ownerType->has_owner_id() && reconciliation.ownerExists &&
       !reconciliation.ownerExists(accountType->owner_type_id(), account.owner_id()))
   {
     addViolation(report, "I10", id, "owner " + account.owner_id().toString() + " does not exist");
@@ -407,7 +407,7 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
       return std::nullopt;
     }
 
-    for (const JournalEntryData& getJournalEntry : *journalEntries)
+    for (const JournalEntryData& journalEntry : *journalEntries)
     {
       after = journalEntry.id();
       ++report.journal_entries_checked;

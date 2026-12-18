@@ -119,7 +119,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// (nuance 4); right only while the provider row's currency is EUR.
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().psp(billing_api::PspId::UnityFinance);
+  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().getPsp(billing_api::PspId::UnityFinance);
   if (!psp.ok())
   {
     return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(psp));

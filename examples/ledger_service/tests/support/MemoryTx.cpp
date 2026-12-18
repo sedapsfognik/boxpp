@@ -42,7 +42,7 @@ PostingData postingOf(const PostingLegData& leg, const JournalEntryId& journalEn
 
 // A journal entry as stored, before its links, transfers and postings: the one the engine writes
 // (NewJournalEntryData) with its id.
-JournalEntryData::Fields getJournalEntryFields(const NewJournalEntryData& getJournalEntry, const JournalEntryId& id) noexcept
+JournalEntryData::Fields getJournalEntryFields(const NewJournalEntryData& journalEntry, const JournalEntryId& id) noexcept
 {
   return JournalEntryData::Fields{
     .operation_id              = journalEntry.operation_id(),
@@ -300,7 +300,7 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
                                                                        "a written journal entry"));
 }
 
-boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntryData& getJournalEntry) noexcept
+boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept
 {
   const std::optional<IdempotencyKey>& key      = journalEntry.idempotency_key();
   const std::optional<JournalEntryId>& reverses = journalEntry.reverses_journal_entry_id();
@@ -345,7 +345,7 @@ boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJourn
   return boxpp::StorageResult<JournalEntryId>::of(id);
 }
 
-boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& getJournalEntry, const std::vector<JournalEntryLink>& links) noexcept
+boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept
 {
   const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
@@ -389,8 +389,8 @@ boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& getJourna
 
 boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData& transfer) noexcept
 {
-  const JournalEntryId& getJournalEntry = transfer.journal_entry_id();
-  const JournalEntryData* const stored  = boxpp::valueAt(tables_.journalEntries, journalEntry);
+  const JournalEntryId& journalEntry   = transfer.journal_entry_id();
+  const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
   {
     return boxpp::StorageResult<TransferId>::ofError(missingRow("journal entry", journalEntry.value()));
@@ -425,9 +425,9 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
 {
   for (const PostingData& posting : postings)
   {
-    const AccountId& account              = posting.account_id();
-    const JournalEntryId& getJournalEntry = posting.journal_entry_id();
-    const JournalEntryData* const stored  = boxpp::valueAt(tables_.journalEntries, journalEntry);
+    const AccountId& account             = posting.account_id();
+    const JournalEntryId& journalEntry   = posting.journal_entry_id();
+    const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
     if (!stored)
     {
       return boxpp::StorageResult<void>::ofError(missingRow("journal entry", journalEntry.value()));

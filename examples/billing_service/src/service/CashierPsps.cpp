@@ -22,7 +22,7 @@
 
 boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().profile(player);
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
   if (!profile.ok())
   {
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(*profile.error));
@@ -41,7 +41,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(visibleHints))));
   }
 
-  const boxpp::StorageResult<std::vector<PspData>> catalog = getStorage().psps();
+  const boxpp::StorageResult<std::vector<PspData>> catalog = getStorage().getPsps();
   if (!catalog.ok())
   {
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(catalog))));

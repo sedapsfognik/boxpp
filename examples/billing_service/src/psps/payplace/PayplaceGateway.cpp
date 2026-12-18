@@ -731,7 +731,7 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& 
   }
 
   // TODO(account_service): today the receipt's e-mail is read from account_service's tables (PayplacePp.cpp:94-111).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing_.getPlayers().profile(held.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing_.getPlayers().getProfile(held.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);

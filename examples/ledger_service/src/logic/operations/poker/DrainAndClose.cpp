@@ -10,7 +10,7 @@ namespace ledger::operations::poker
 
 Result<JournalEntrySpec> drainAndClose(const LedgerOperation ledgerOperation,
                                        const UpdateBalanceReason reason,
-                                       const IdempotencyKey& getIdempotencyKey,
+                                       const IdempotencyKey& idempotencyKey,
                                        const std::vector<JournalEntryLink>& links,
                                        const Account& fromAccount,
                                        const Account& toAccount,

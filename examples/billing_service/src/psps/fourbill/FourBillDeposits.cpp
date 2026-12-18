@@ -220,7 +220,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value()));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing.getStorage().psp(gateway.getMethod());
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing.getStorage().getPsp(gateway.getMethod());
   if (!pspRow.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(pspRow));
@@ -359,7 +359,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     if (const std::optional<boxpp::ServiceError> failed =
           recordAfterRequest(billing,
                              context,
-                             [&](const PaymentTransactionData& getRequestedRow)
+                             [&](const PaymentTransactionData& requestedRow)
                              {
                                return getNextRow(requestedRow,
                                                  billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
@@ -399,7 +399,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   if (const std::optional<boxpp::ServiceError> failed =
         recordAfterRequest(billing,
                            context,
-                           [&](const PaymentTransactionData& getRequestedRow)
+                           [&](const PaymentTransactionData& requestedRow)
                            {
                              return getNextRow(requestedRow,
                                                billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,

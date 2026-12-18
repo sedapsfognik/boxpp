@@ -367,7 +367,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, *currencyRefusal));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().psp(insideEx);
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().getPsp(insideEx);
   if (!pspRow.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(pspRow));

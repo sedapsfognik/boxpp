@@ -259,7 +259,7 @@ boxpp::ServiceResult<DepositStarted> PayplayIntegration::requestDeposit(const De
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, *currencyRefusal));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().psp(payplay);
+  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().getPsp(payplay);
   if (!pspRow.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(pspRow));

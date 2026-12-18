@@ -378,7 +378,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
 
   // The receipt (IBAN included, unlike deposits; WithdrawalAPI.cpp:2157-2170). TODO(account_service): today the e-mail
   // is read from account_service's tables; here through its API, the payment locked.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.getPlayers().profile(previous.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.getPlayers().getProfile(previous.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*profile.error);

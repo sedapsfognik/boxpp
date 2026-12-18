@@ -36,7 +36,7 @@ public:
   // operation's journal entry. Everything is borrowed for the run.
   PostingRun(StorageTx& tx,
              const Catalog& catalog,
-             const LedgerOperationDef& getOperationDef,
+             const LedgerOperationDef& operationDef,
              const JournalEntrySpec& spec,
              const ServiceName& service,
              const std::optional<JournalEntryId>& reverses) noexcept;

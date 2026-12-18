@@ -62,7 +62,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
   // DA:62-93, 318-321); here the request model refuses them first (boxpp's 400, without those codes).
   // TODO(billing): today an unknown player is a 500 ("player not found", DA:51-59); here account_service's 404
   // is a 400.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().profile(player);
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
   if (!profile.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*profile.error);

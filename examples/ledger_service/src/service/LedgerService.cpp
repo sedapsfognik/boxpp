@@ -180,7 +180,7 @@ std::string LedgerService::getStorageErrorText(const boxpp::StorageError& failur
   return boxpp::toStringStd(failure.type()) + ": " + failure.message();
 }
 
-boxpp::ServiceResult<EntryPosted> LedgerService::getEntryPosted(const PostingOutcome& outcome, const std::string& getIdempotencyKey) noexcept
+boxpp::ServiceResult<EntryPosted> LedgerService::getEntryPosted(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept
 {
   const std::string why = ledger_api::toStringStd(outcome.result()) + ": " + getRefusalText(outcome);
   switch (outcome.result())

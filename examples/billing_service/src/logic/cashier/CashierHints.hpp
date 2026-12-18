@@ -44,7 +44,7 @@ CashierPsp getCashierPsp(const PspData& psp,
                          const std::optional<Funds>& trafficMinimum,
                          std::int64_t depositLimitRemaining,
                          std::uint64_t finishedWithdrawals,
-                         const FundsOrZero& getDepositFee,
+                         const FundsOrZero& depositFee,
                          std::uint32_t maxHints) noexcept;
 
 } // namespace billing::cashier

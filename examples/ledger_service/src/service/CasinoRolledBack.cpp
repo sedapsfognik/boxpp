@@ -34,9 +34,9 @@ namespace
 const JournalEntryData* getCallbackJournalEntry(const std::vector<JournalEntryData>& linked, const std::string& callbackId) noexcept
 {
   const std::string key = "casino:" + callbackId;
-  for (const JournalEntryData& getJournalEntry : linked)
+  for (const JournalEntryData& journalEntry : linked)
   {
-    if (journalEntry.idempotency_key() && getJournalEntry.idempotency_key()->value() == key)
+    if (journalEntry.idempotency_key() && journalEntry.idempotency_key()->value() == key)
     {
       return &getJournalEntry;
     }

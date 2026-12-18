@@ -68,7 +68,7 @@ boxpp::ServiceResult<WithdrawalStarted> BillingService::requestWithdrawal(const 
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*availableBalance.error));
   }
 
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().profile(player);
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
   if (!profile.ok())
   {
     return boxpp::ServiceResult<WithdrawalStarted>::ofError(as400Or503(*profile.error));

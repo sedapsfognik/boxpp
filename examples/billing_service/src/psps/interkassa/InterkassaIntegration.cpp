@@ -171,7 +171,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// rounded up, plus the flat fee).
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().psp(billing_api::PspId::InterKassa);
+  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().getPsp(billing_api::PspId::InterKassa);
   if (!psp.ok())
   {
     return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(psp));

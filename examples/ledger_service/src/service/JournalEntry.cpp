@@ -24,7 +24,7 @@ namespace
 
 // The transfers of a stored journal entry, their accounts named by what they are. Every account
 // of the transfers is in `accounts`.
-std::vector<TransferLine> transferLines(const JournalEntryData& getJournalEntry, const std::map<ledger::AccountId, Account>& accounts) noexcept
+std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, const std::map<ledger::AccountId, Account>& accounts) noexcept
 {
   std::vector<TransferLine> lines;
   for (const TransferData& transfer : journalEntry.transfers())

@@ -131,7 +131,7 @@ boxpp::StorageResult<std::optional<JournalEntryId>> MemoryStorage::getLatestJour
     {
       const JournalEntryId& id                   = posting.journal_entry_id();
       const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
-      if (journalEntry && getJournalEntry->operation_id() == ledgerOperation && (!latest || *latest < id))
+      if (journalEntry && journalEntry->operation_id() == ledgerOperation && (!latest || *latest < id))
       {
         latest = id;
       }

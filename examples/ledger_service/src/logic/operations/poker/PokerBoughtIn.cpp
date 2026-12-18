@@ -20,7 +20,7 @@ Result<JournalEntrySpec> boughtIn(const PlayerId& playerId,
                                   const MoneyConfig& moneyConfig,
                                   const ExternalRefId& waitlistEntryId,
                                   const ExternalRefId& tableId,
-                                  const IdempotencyKey& getIdempotencyKey) noexcept
+                                  const IdempotencyKey& idempotencyKey) noexcept
 {
   const Account playerInWaitlistAccount = getPlayerInWaitlistAccount(playerId, moneyConfig, waitlistEntryId);
   const Account playerInPlayAccount     = getPlayerInPlayAccount(playerId, moneyConfig, tableId);

@@ -152,7 +152,7 @@ DepositChargedBack chargebackOf(const std::int64_t amount, const std::string& uu
 }
 
 // The house forgives player 1's EUR debt: the request's fields, then who did it and why (`staff`).
-std::string writeOffJson(const std::string& getIdempotencyKey, const std::string& staff) noexcept
+std::string writeOffJson(const std::string& idempotencyKey, const std::string& staff) noexcept
 {
   return R"({"player_id":1,"idempotency_key":")" + idempotencyKey + R"(","money_config":)" + test::moneyJson(kEur) + staff + "}";
 }
@@ -160,7 +160,7 @@ std::string writeOffJson(const std::string& getIdempotencyKey, const std::string
 // Who did a staff operation, and why.
 const std::string kStaff = R"(,"actor":"admin:7","comment":"support ticket 42")";
 
-DebtWrittenOff writeOffOf(const std::string& getIdempotencyKey) noexcept
+DebtWrittenOff writeOffOf(const std::string& idempotencyKey) noexcept
 {
   return test::request<DebtWrittenOffValidator>(writeOffJson(idempotencyKey, kStaff));
 }

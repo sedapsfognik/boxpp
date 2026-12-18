@@ -82,7 +82,7 @@ public:
 
   /// The latest row carrying the provider's own id (any provider): how a webhook that names only the
   /// provider's id finds its payment.
-  boxpp::StorageResult<std::optional<PaymentTransactionData>> getLatestRowByPspTxId(const billing_api::PspTxId& getPspTxId) const noexcept;
+  boxpp::StorageResult<std::optional<PaymentTransactionData>> getLatestRowByPspTxId(const billing_api::PspTxId& pspTxId) const noexcept;
 
   /// Every row of the uuid, oldest first.
   boxpp::StorageResult<std::vector<PaymentTransactionData>> getHistory(const boxpp::Uuid& uuid) const noexcept;

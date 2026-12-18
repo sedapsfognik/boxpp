@@ -16,7 +16,7 @@ namespace ledger::operations::poker
 // `fromAccount`; refused when `fromAccount` is already closed (`what`: "already closed").
 Result<JournalEntrySpec> drainAndClose(LedgerOperation ledgerOperation,
                                        UpdateBalanceReason reason,
-                                       const IdempotencyKey& getIdempotencyKey,
+                                       const IdempotencyKey& idempotencyKey,
                                        const std::vector<JournalEntryLink>& links,
                                        const Account& fromAccount,
                                        const Account& toAccount,

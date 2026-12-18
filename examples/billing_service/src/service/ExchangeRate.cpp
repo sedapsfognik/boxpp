@@ -20,7 +20,7 @@ boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRate(const E
   }
 
   const boxpp::ServiceResult<ExchangeRateAnswer> exchangeRateAnswer =
-    getExchangeRateAnswer(query, getExchange().rate(query.from_currency(), query.to_currency()));
+    getExchangeRateAnswer(query, getExchange().getRate(query.from_currency(), query.to_currency()));
 
   return exchangeRateAnswer.ok() ? exchangeRateAnswer : boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*exchangeRateAnswer.error));
 }

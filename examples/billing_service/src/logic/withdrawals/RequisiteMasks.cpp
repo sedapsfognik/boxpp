@@ -29,7 +29,7 @@ std::string getMaskIban(const std::string& iban) noexcept
   return std::string(boxpp::slice(clean, 0, 8)) + "+" + std::string(boxpp::slice(clean, size - 4));
 }
 
-bool ibanMaskMatchesIban(const std::string& getStoredAccount, const std::string& iban) noexcept
+bool ibanMaskMatchesIban(const std::string& storedAccount, const std::string& iban) noexcept
 {
   return getMaskIban(storedAccount) == getMaskIban(iban);
 }

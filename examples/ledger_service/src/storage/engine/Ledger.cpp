@@ -52,7 +52,7 @@ PostingOutcome exhausted(const std::uint32_t maxRetries, const std::string& why)
 
 // Every account the transfers of a stored journal entry move, by id, read inside `tx`. An account
 // that isn't there is a failure: the journal entry references a missing account.
-boxpp::StorageResult<std::map<AccountId, Account>> getAccountsOfTransfers(StorageTx& tx, const JournalEntryData& getJournalEntry) noexcept
+boxpp::StorageResult<std::map<AccountId, Account>> getAccountsOfTransfers(StorageTx& tx, const JournalEntryData& journalEntry) noexcept
 {
   std::map<AccountId, Account> accounts;
   for (const TransferData& transfer : journalEntry.transfers())

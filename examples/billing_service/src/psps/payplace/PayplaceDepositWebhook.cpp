@@ -461,7 +461,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
 
   // A paid invoice: whose money it is. TODO(account_service): today KYC is read from account_service's tables; here
   // through its API, inside the payment's transaction (the lock is held for the call).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.getPlayers().profile(previous.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.getPlayers().getProfile(previous.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*profile.error);

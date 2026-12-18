@@ -90,7 +90,7 @@ std::optional<std::string> checkReported(const HandSettlement& hand, const HandA
 // The hand's transfers: every edge of the allocation on the table (the rake to the hand's
 // house_rake), then the rake points from house_rake_points_issuer to each player who paid rake.
 Result<std::vector<TransferLine>>
-getHandTransfers(const HandSettlement& hand, const HandAllocation& allocated, const MoneyConfig& getRakePointsMoneyConfig) noexcept
+getHandTransfers(const HandSettlement& hand, const HandAllocation& allocated, const MoneyConfig& rakePointsMoneyConfig) noexcept
 {
   const MoneyConfig& moneyConfig             = hand.money_config();
   const Account houseRakeAccount             = getHouseRakeAccount(moneyConfig, hand.hand_id());
