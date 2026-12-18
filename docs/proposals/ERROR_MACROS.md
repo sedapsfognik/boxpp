@@ -84,6 +84,55 @@ the compiler checks rule 1.
 `code` is optional: today's `DepositErrorCode` / `WithdrawalErrorCode` (209 of billing's ~450 errors
 carry one), answered as the Error body's `code`.
 
+## The expression form (the owner's preference, 2026-12-18)
+
+The owner prefers the value to come out of the macro, so the line reads like an ordinary
+initialisation and follows the variable-naming rule (`cpp-code.md`, "Names": a variable takes the name
+of the getter it is initialised from):
+
+```cpp
+const auto latestRowLocked = FIND_OR_404(tx.getLatestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());
+const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
+const auto answer          = TRY(pspIntegration->approveDepositByPrm(tx, uuid, comment));   // the callee's status
+RETURN_400_IF(!getPrmApproves(latestRowLocked.pspId()), "payment provider does not support deposit approval");
+```
+
+Standard C++ can't do this: a `return` is a statement, and an initialiser must be an expression.
+GCC and Clang can, with a **statement expression**, `({ … })`. The block's last expression is its value,
+and a `return` inside it returns from the enclosing function:
+
+```cpp
+#define FIND_OR_404(expr, message)                                                   \
+  ({                                                                                 \
+    auto boxppFound = (expr);                                                        \
+    if (!boxppFound) { return boxpp::Failure{boxpp::statusError<503>(boxppFound)}; } \
+    if (!*boxppFound) { return boxpp::Failure{boxpp::statusError<404>(message)}; }   \
+    *std::move(*boxppFound);                                                         \
+  })
+```
+
+This is a well-known pattern:
+- SerenityOS / Ladybird write every fallible call as `auto file = TRY(Core::File::open(path));`.
+- Boost.Outcome offers it as `BOOST_OUTCOME_TRYX` beside the standard `BOOST_OUTCOME_TRY(var, expr)`.
+- The Linux kernel's macros are built on statement expressions.
+
+| Macro (expression form) | Gives | Failure |
+| --- | --- | --- |
+| `OR_<status>(expr)` | the value | that status, the callee's message |
+| `OR_<status>(expr, [code,] message)` | the pointer or the optional's value | that status, this message |
+| `FIND_OR_404` / `FIND_OR_500(expr, [code,] message)` | the found value | read failed → 503, missing → 404 / 500 |
+| `TRY(expr)` | the value | the callee's status and message (our own functions) |
+
+The statement macros stay as they are: `RETURN_<status>_IF(cond, [code,] message)`,
+`RETURN_<status>_IF_FAILED(expr)` and `RETURN_IF_FAILED(expr)`.
+
+What it costs, to decide with it:
+- **boxpp is then GCC/Clang only.** MSVC has no statement expressions, and `-Wpedantic` warns about them
+  (boxpp builds with GCC in Docker and Clang on the Mac, without `-Wpedantic`).
+- **`auto` on these lines.** The type comes from the macro, so `cpp-code.md`'s "`auto` only where the
+  type is written on the same line" gets an exception for them.
+- **The value is moved out of a temporary** the macro owns, so it is a value, never a reference into it.
+
 ## Each shape
 
 | Shape | Write |
@@ -204,5 +253,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
 6. **`Failure`'s implicit conversion** to any `ServiceResult<T>`. The "strong types have no
    conversions" rule is about value types, and `Failure` is a return marker, not a value type. But it
    is the one implicit conversion this adds, so it needs the owner's yes.
-7. **Migration order**: boxpp's types, the macros and their tests first; then billing file by file
+7. **The expression form** (above): the owner leans to it. Its names (`OR_503`, `TRY`, `FIND_OR_404`)
+   and the `auto` exception need the owner's yes, together with the GCC/Clang-only cost.
+8. **Migration order**: boxpp's types, the macros and their tests first; then billing file by file
    (with the spec changes above); then the ledger.
