@@ -83,6 +83,16 @@ ServiceError statusError(const std::uint16_t status, const std::string& message,
   return internal(message, code);
 }
 
+std::string errorCodeText(const std::string& code) noexcept
+{
+  return code;
+}
+
+std::string errorCodeText(const char* const code) noexcept
+{
+  return code;
+}
+
 ServiceError asServiceError(const StorageError& storageError) noexcept
 {
   const std::string code = toStringStd(storageError.type());

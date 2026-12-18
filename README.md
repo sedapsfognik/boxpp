@@ -1668,17 +1668,28 @@ An operation that may not give its value returns a `boxpp::ServiceResult<T>`: th
 `boxpp::ServiceError` (boxpp's own model, `service/spec/models/ServiceError.yaml`): a `kind`, a `message`
 and an optional `code`. The builders make one, `<boxpp/service/ServiceErrors.hpp>`:
 
+A call that may fail is one line, its status written there (`<boxpp/service/ResultMacros.hpp>`):
+
 ```cpp
 boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noexcept
 {
-  const std::optional<boxpp::CreateResult<Note>> found = storage_.getNote(publicId);
-  if (!found)
-  {
-    return boxpp::ServiceResult<Note>::ofError(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
-  }
-  return boxpp::ServiceResult<Note>::of(*found);   // a model its validator refused: an Internal failure
+  // the read failed → 503; no such note → 404 NOTE_NOT_FOUND; otherwise `note` is the Note
+  const auto note = OR_404(storage_.getNote(publicId), "NOTE_NOT_FOUND", "no note with public id " + publicId.value());
+  return boxpp::ServiceResult<Note>::of(note);
 }
 ```
+
+| Macro | The line |
+| --- | --- |
+| `const auto x = OR_503(call[, "what it reads"]);` | a storage call that must get through (503 otherwise); its value as it is, an optional stays optional |
+| `const auto x = OR_404(call, [code,] "message");` (`OR_400`, `OR_409`, `OR_500`, `OR_502`) | the call must get through (503) and give a value: an empty optional answers that status |
+| `const auto x = TRY(call);` / `RETURN_IF_FAILED(call);` | our own operation or step: its failure passes on with the status it chose |
+| `RETURN_503_IF_FAILED(write);` | a storage call with no value |
+| `RETURN_400_IF(cond, [code,] "message");` (and 404, 409, 500, 502, 503) | a refusal |
+
+They return a `boxpp::Failure`, which becomes the function's `ServiceResult<T>` (or the
+`std::optional<ServiceError>` of a step that only refuses); inside a storage transaction's work the
+return rolls it back. The value macros are GCC/Clang statement expressions, `({ … })`.
 
 | Kind (`boxpp::ServiceErrorType`) | Builder | HTTP | WebSocket | RabbitMQ |
 | --- | --- | --- | --- | --- |
@@ -1701,8 +1712,8 @@ braced value, so it never means the `CreateResult` overload.
 A storage answers in `boxpp::StorageResult<T>` (`<boxpp/service/storage/StorageResult.hpp>`): the
 value, or a `boxpp::StorageError` (boxpp's model: a `StorageErrorType` — `Unavailable`, `Retryable`,
 `Duplicate`, `ConcurrencyViolation`, `Corrupt`, `Rejected` — and a message); `StorageResult<void>` for a call with
-no value. The business code keeps what the storage answered and turns only its error into its
-ServiceResult's, `ServiceResult<T>::ofError(errorOf(result))`; an operation whose whole answer is one storage call
+no value. The business code reads it through the macros above (`OR_503`, `OR_404`, …,
+`RETURN_503_IF_FAILED`); an operation whose whole answer is one storage call
 is `ServiceResult<T>::of(result)`. The error is what `boxpp::asServiceError()` makes of its type
 (`Unavailable`/`Retryable`/`Duplicate` Unavailable, `ConcurrencyViolation`/`Corrupt`/`Rejected` Internal):
 

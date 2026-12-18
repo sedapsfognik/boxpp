@@ -51,9 +51,18 @@ ServiceError asServiceError(const StorageError& failure) noexcept;
 /// status is a bug (boxpp::fatal): the macros spell only these.
 ServiceError statusError(std::uint16_t status, const std::string& message, const std::optional<std::string>& code = std::nullopt) noexcept;
 
-/// The same with a service's own error code, a generated enum (its toStringStd names it).
+/// The same with a service's own error code: a generated enum (its toStringStd names it) or text.
 template<typename Code>
 ServiceError statusError(std::uint16_t status, Code code, const std::string& message) noexcept;
+
+/// An error code as the text an error carries: a generated enum's name.
+template<typename Code>
+std::string errorCodeText(Code code) noexcept;
+
+/// The same for a code that is already text ("NOTE_NOT_FOUND").
+std::string errorCodeText(const std::string& code) noexcept;
+
+std::string errorCodeText(const char* code) noexcept;
 
 /// The HTTP status an error of this type answers: 400, 404, 409, 503, 502, 500.
 std::uint16_t errorStatus(ServiceErrorType type) noexcept;
