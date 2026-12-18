@@ -185,8 +185,8 @@ a status in a service: it is `errorStatus`'s.
 docs/proposals/ERROR_MACROS.md). A call that may fail is one line, its status written where it is decided:
 `const auto rows = TRY(getStorage().getAllPlayerRows(player));`,
 `const auto latestRowLocked = OR_404(tx.getLatestRowLocked(uuid), [code,] "transaction not found …");`,
-`const auto answer = TRY(integration->approve(…));`, `TRY(tx.lockPlayerDeposits(player));`,
-`RETURN_400_IF(cond, [code,] "…");`. `TRY` is "the call must get through": a storage call that failed
+`const auto answer = TRY(integration->approve(…));`, `TRY(tx.lockPlayerDeposits(player));`
+(the guide, with every shape and the services' examples: docs/RESULT_MACROS.md). `TRY` is "the call must get through": a storage call that failed
 answers 503, our own function's failure (a `ServiceResult`, a step's refusal) passes on with the status it
 chose, and the value is as it was given (an optional stays optional, a write gives nothing). `OR_<status>`
 is `TRY` and then a value: an empty optional or an empty array answers that status, so the number is only

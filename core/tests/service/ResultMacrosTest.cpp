@@ -1,5 +1,5 @@
-// boxpp/service/ResultMacros.hpp — one line per call that may fail: TRY, OR_<status> and
-// RETURN_<status>_IF, over storage results, our own operations' results and a step's refusal.
+// boxpp/service/ResultMacros.hpp — one line per call that may fail: TRY and OR_<status>, over storage
+// results, our own operations' results and a step's refusal.
 
 #include "enums/StorageErrorTypeConversions.hpp"
 #include "generated/cpp/boxpp/ServiceError.hpp"
@@ -140,18 +140,6 @@ boxpp::ServiceResult<std::int64_t> finishThenGo(const bool succeeds) noexcept
   return boxpp::ServiceResult<std::int64_t>::of(1);
 }
 
-std::optional<boxpp::ServiceError> refuseWhen(const bool cond) noexcept
-{
-  RETURN_400_IF(cond, "the request breaks a rule");
-  return std::nullopt;
-}
-
-boxpp::ServiceResult<void> refuseWithCode(const bool cond) noexcept
-{
-  RETURN_409_IF(cond, boxpp::StorageErrorType::Duplicate, "already there");
-  return boxpp::ServiceResult<void>::of();
-}
-
 std::string describe(std::int32_t& calls) noexcept
 {
   ++calls;
@@ -244,14 +232,6 @@ TEST(ResultMacrosTest, TryOnOurOwnOperationWithNoValuePassesItsFailureOn)
 {
   EXPECT_EQ(*finishThenGo(true).value, 1);
   EXPECT_EQ(finishThenGo(false).error->type(), boxpp::ServiceErrorType::BadGateway);
-}
-
-TEST(ResultMacrosTest, ARefusalAnswersItsStatusAsTheFunctionsResult)
-{
-  EXPECT_FALSE(refuseWhen(false).has_value());
-  EXPECT_EQ(refuseWhen(true)->type(), boxpp::ServiceErrorType::BadRequest);
-  EXPECT_EQ(refuseWithCode(true).error->code(), std::optional<std::string>("Duplicate"));
-  EXPECT_TRUE(refuseWithCode(false).ok());
 }
 
 TEST(ResultMacrosTest, TheMessageIsBuiltOnlyOnFailure)
