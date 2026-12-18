@@ -51,7 +51,8 @@ Run only the checks for what changed, plus `/health`.
     (`docker exec demo-service-service cat /app/config/settings.json`) into a
     variable, without printing it.
   - Check every case: 200, 400 (bad input, for example a non-UUID path), 401
-    (no key), 404 (unknown id, or the path called on the wrong server).
+    (no key), 404 (the path called on the wrong server); an unknown note id is 200 with `null` (a read,
+    `json::optional<Note>`).
 - **WebSocket:**
   - Connect to `ws://localhost:9002/public` and `ws://localhost:9003/admin` with a
     short client script.

@@ -14,14 +14,11 @@
 
 // PRM approves a withdrawal (today's approveWithdrawalByPrmV2, WithdrawalAPI.cpp:1688-1804): the approver's IP rule,
 // the payment locked, approveLocked with the plain comment as the response; the provider's answer. The postings go
-// after the commit. A refusal answers 400, a failed payout 502, a database or a service that failed 503.
+// after the commit. A refusal answers 400, a failed payout or account_service failing 502, a database that failed 503.
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customerIp()))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
-  }
+  TRY(billing::withdrawals::checkRealIp(getSettings(), request.customerIp()));
 
   // TODO(billing): today a body without withdrawal_request_uuid answered 400 WithdrawalPreparationFailed
   // "has not identifier for transaction" and an empty one 400 NoRequestedTransactionsToApproveWithdrawalByPrm;
@@ -38,9 +35,15 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
                                           billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm,
                                           "transaction not found");
 
-      return approveLocked(
-        tx, getPlayers(), getSettings(), getIntegrations(), latestRowLocked, response, request.failFundsConversion(), request.failWithdrawalPreparation());
+      return approveLocked(tx,
+                           getAccountService(),
+                           getSettings(),
+                           getIntegrations(),
+                           latestRowLocked,
+                           response,
+                           request.failFundsConversion(),
+                           request.failWithdrawalPreparation());
     });
 
-  return answered(paid, as400Or502Or503);
+  return paid;
 }

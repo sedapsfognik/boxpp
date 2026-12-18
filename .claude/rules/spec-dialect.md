@@ -63,6 +63,36 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - **Every HTTP status is declared or boxpp's** (decided 2026-12-08): the
   handler answers only the statuses its spec declares (a generated `Result`),
   boxpp only 400, 401, 500 and 404 for no route, every error as a JSON `Error`.
+- **Every failure answers its own status, one per cause** (decided 2026-12-18,
+  docs/proposals/ERROR_MACROS.md 12–17), the same for every caller, a browser or another service:
+
+  | Cause | Status |
+  | --- | --- |
+  | The request fails validation, or breaks a rule of the operation | 400 |
+  | The `auth:` credential is missing or wrong | 401 |
+  | A command names a record that isn't there, or the path matches no route | 404 |
+  | A valid request the current state refuses | 409 |
+  | What we didn't expect: an exception, a broken invariant, a record our own data points at that isn't there, another of our services refusing our call | 500 |
+  | A service we depend on failed (5xx, no answer) | 502 |
+  | Our storage failed | 503 |
+
+  The status is written where the failure is decided (`OR_<status>`, a builder): no helper folds one
+  kind into another (billing's `as400Or503` and the others were removed for that). An endpoint declares
+  the error statuses it answers; a service whose operations answer them all declares them once, in a root
+  `responses:` block.
+- **A read answers `null`; a command on a missing record answers 404** (decided 2026-12-18):
+  - **A read** only gives back what is stored: a record by its id, a lookup, a list. "Nothing" is an
+    answer, not a failure: `200: json::optional<Model>` with `null` (a list answers `[]`). The caller
+    decides whether nothing is an error, with `TRY` or `OR_<status>`, exactly as it does for its own
+    storage's `std::optional`. A read never answers 404 for a record it didn't find.
+  - **A command** does something to a record the request names (approve deposit 7, cancel withdrawal 9,
+    set a payment's receipt, start a deposit for player 12). Nothing can't be its answer: the record the
+    request named isn't there, so it answers 404 (`OR_404` in its operation).
+  - **A record our own data points at** (a payment's player, the row the operation just wrote, the
+    original row of a withdrawal) that isn't there is our bug, not the caller's: 500 (`OR_500`), so a
+    provider retries a webhook instead of giving up.
+  - So between our services a 404 always means the caller got something wrong (a command on a record
+    that isn't there, or a path nothing answers), and the caller's `TRY` answers it as 500.
 - **A GET or DELETE has no body.** HTTP gives a GET body no meaning: browsers
   can't send one and proxies drop it. Their input is the path and a `query:`
   model; a read that needs a structured body is a POST.
@@ -258,6 +288,18 @@ properties:
 - Where the service is, its key and its timeout are settings, never spec keys. A missing field fails
   the settings' validation like any other, so the service never starts without it.
 - The client puts `api_key` where the called spec's `auth:` says; nothing is sent without one.
+- **A third party's API is `third_party: true`** at its spec's root (a payment provider's, an
+  exchange-rate feed's; decided 2026-12-18, docs/proposals/ERROR_MACROS.md, 16–17). Its client answers
+  `boxpp::ClientResult` / `ClientVoidResult`, and a request it refused to send is status 0. A spec
+  without the key is a boxpp service's: its client answers `boxpp::ServiceClientResult` /
+  `ServiceClientVoidResult`, which the result macros read by boxpp's contract between services (a 2xx
+  is the value, `null` or `[]` no value, a 4xx 500, a 5xx or no answer 502;
+  `service-runtime.md`, "Errors in one line"), and a request it refused to send is 400. Only `true`,
+  or left out.
+- **Between boxpp services a 404 is never "no value"** (decided 2026-12-18): no route and no record
+  can't be told apart, and the router, the load balancer and the ingress answer 404 for a path they
+  don't know. That is why a read answers `null` ("Decided": a read answers `null`, a command on a missing
+  record 404).
 - **Rejected:** `resources.clients` and `client/<name>` keys (gone, 2026-12-15), each with this form.
 
 ### HTTP: `http/<server>/<method>/<path>`
@@ -289,7 +331,8 @@ properties:
   GET and DELETE take no `body:`.
 - `responses:` declares every status the handler answers, each with its body:
   `<status>: <encoding>::<Model>` (`json::`, `protobuf::` for the 2xx;
-  `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx; `207` (`multiStatus`) is
+  `json::array<Model>` for a list; `json::optional<Model>` for a 2xx that may have nothing to give,
+  the model or `null`) or `<status>: none`. Exactly one 2xx; `207` (`multiStatus`) is
   for a list whose items carry their own status (a batch's receipts).
   `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
   boxpp answers 400 (an input fails validation), 401 (`auth:` fails) and

@@ -7,7 +7,6 @@
 // /public/fourbill/deposit_webhook/:external_transaction_id, DepositAPI.cpp:1387-1480): 4bill nudges us with
 // our own uuid and nothing else; billing asks 4bill for the status. No signature to check: the answer that
 // counts is 4bill's to our authenticated find. TODO(billing): only GET is routed, as today (bug 20).
-// TODO(billing): today a 500 is generic; here an Internal failure answers 503 with its text.
 
 BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)
 {

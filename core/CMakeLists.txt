@@ -333,6 +333,7 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/ServiceErrorsTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/ResultMacrosTest\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/RmqResultTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/outbox/.*")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/storage/.*")
     endif()
@@ -465,7 +466,7 @@ if(BOXPP_BUILD_TESTS)
         find_package(spdlog REQUIRED)
         target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram spdlog::spdlog)
         # boxpp::ServiceError (boxpp_service_models), its builders and boxpp::ServiceResult (ServiceErrorsTest.cpp), the
-        # result macros (ResultMacrosTest.cpp), and
+        # result macros (ResultMacrosTest.cpp), which failures a RabbitMQ consumer retries (RmqResultTest.cpp), and
         # boxpp::StorageResult, which a ServiceResult is made from (StorageResultTest.cpp);
         # how at-least-once calls are delivered, over an in-memory boxpp_outbox (outbox/OutboxDeliveryTest.cpp,
         # OutboxSettings from boxpp_service_settings).
@@ -474,6 +475,7 @@ if(BOXPP_BUILD_TESTS)
             ${BOXPP_SERVICE_SRC_DIR}/ServiceResult.cpp
             ${BOXPP_SERVICE_SRC_DIR}/Failure.cpp
             ${BOXPP_SERVICE_SRC_DIR}/detail/ResultMacroParts.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/rmq/RmqAck.cpp
             ${BOXPP_SERVICE_SRC_DIR}/storage/StorageErrors.cpp
             ${BOXPP_SERVICE_SRC_DIR}/storage/StorageResult.cpp
             ${BOXPP_SERVICE_SRC_DIR}/outbox/Deliveries.cpp

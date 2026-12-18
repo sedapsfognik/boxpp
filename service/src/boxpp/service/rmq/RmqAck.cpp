@@ -35,7 +35,8 @@ RmqResult<void> RmqResult<void>::of(const ServiceResult<void>& outcome) noexcept
 
 RmqResult<void> RmqResult<void>::ofError(const ServiceError& failure) noexcept
 {
-  return failure.type() == ServiceErrorType::Unavailable ? makeRetry(errorText(failure)) : makeError(errorText(failure));
+  return failure.type() == ServiceErrorType::Unavailable || failure.type() == ServiceErrorType::BadGateway ? makeRetry(errorText(failure))
+                                                                                                           : makeError(errorText(failure));
 }
 
 bool RmqResult<void>::isError() const noexcept

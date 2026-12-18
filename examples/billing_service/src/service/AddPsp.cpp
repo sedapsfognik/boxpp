@@ -16,18 +16,17 @@
 
 boxpp::ServiceResult<PspRef> BillingService::addPsp(const PspCreate& psp) noexcept
 {
-  return answered(getStorage().write<PspRef>(
-                    [&psp](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
-                    {
-                      const auto existing = TRY(tx.getPsp(psp.id()));
+  return getStorage().write<PspRef>(
+    [&psp](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
+    {
+      const auto existing = TRY(tx.getPsp(psp.id()));
 
-                      TRY(addPspRefusal(psp, existing));
+      TRY(addPspRefusal(psp, existing));
 
-                      TRY(tx.addPsp(psp));
+      TRY(tx.addPsp(psp));
 
-                      return boxpp::ServiceResult<PspRef>::of(getPspRef(psp.id()));
-                    }),
-                  as400Or503);
+      return boxpp::ServiceResult<PspRef>::of(getPspRef(psp.id()));
+    });
 }
 
 std::optional<boxpp::ServiceError> BillingService::addPspRefusal(const PspCreate& psp, const std::optional<PspData>& existing) noexcept

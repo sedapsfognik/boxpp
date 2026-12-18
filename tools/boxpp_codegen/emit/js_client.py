@@ -277,6 +277,8 @@ def _make_ts_return_type(op: Dict) -> str:
     rm = op.get("responseModel")
     if rm and op.get("responseArray"):
         rm += "[]"
+    if rm and op.get("responseOptional"):
+        rm += " | null"
     return f"Promise<ClientResult<{rm}>>" if rm else "Promise<ClientVoidResult>"
 
 
@@ -379,7 +381,7 @@ def _gen_ts_method(op: Dict, service_name: str) -> str:
     known = sorted({r["code"] for r in op.get("responses") or []} | set(op.get("derivedStatuses") or []))
     declared = "[" + ", ".join(str(c) for c in known if c != success) + "]"
     if response_model:
-        list_suffix = "[]" if op.get("responseArray") else ""
+        list_suffix = "[]" if op.get("responseArray") else (" | null" if op.get("responseOptional") else "")
         lines.append(f"    return {service_name}Client.parseJsonResponse<{response_model}{list_suffix}>(resp, {success}, {declared});")
     else:
         lines.append(f"    if (resp.statusCode !== {success}) {{")

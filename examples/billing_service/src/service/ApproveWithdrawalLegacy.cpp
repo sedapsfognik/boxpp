@@ -1,5 +1,5 @@
 #include "billing/payments/Recorder.hpp"
-#include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
@@ -28,10 +28,7 @@
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customerIp()))
-  {
-    return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
-  }
+  TRY(billing::withdrawals::checkRealIp(getSettings(), request.customerIp()));
 
   const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
   const std::string response               = request.comment() ? std::string(request.comment()->value()) : std::string();
@@ -59,10 +56,10 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
 
       const auto approval = TRY(billing::payments::record(tx, getSettings(), row));
 
-      return payOutLegacy(tx, getPlayers(), getIntegrations(), approval, original, request);
+      return payOutLegacy(tx, getAccountService(), getIntegrations(), approval, original, request);
     });
 
-  return answered(paid, as400Or502Or503);
+  return paid;
 }
 
 boxpp::ServiceResult<WithdrawalRequest> BillingService::getLegacyRequestOfRow(const PaymentTransactionData& original,
@@ -103,7 +100,7 @@ bool BillingService::isEmptyPspAnswer(const PspAnswer& answer) noexcept
 }
 
 boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx& tx,
-                                                             const billing::PlayerDirectory& players,
+                                                             const billing_api::AccountServiceApiPrivateClient& accountService,
                                                              const billing::PspIntegrations& integrations,
                                                              const PaymentTransactionData& approval,
                                                              const PaymentTransactionData& original,
@@ -133,7 +130,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
 
   // TODO(billing): review — changed from today: the context carries account_service's profile, so the
   // legacy approval waits for account_service too (today it read nothing about the player).
-  const auto profile = TRY(players.getProfile(original.playerId()));
+  const auto profile = OR_500(accountService.getBillingProfile({.playerId = original.playerId()}),
+                              "player " + std::to_string(original.playerId().value()) + " of a payment we hold is unknown to account_service");
 
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
     .request                   = legacyRequestOfRow,

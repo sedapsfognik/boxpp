@@ -1,10 +1,11 @@
-#include "billing/players/PlayerDirectory.hpp"
+#include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/models/ClearedMethodValidator.hpp"
 #include "generated/cpp/models/InadmissibleMethodValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/WithdrawalHintsValidator.hpp"
 #include "logic/core/ExpectValid.hpp"
 #include "logic/core/ServiceErrors.hpp"
+#include "logic/money/AvailableBalance.hpp"
 #include "logic/withdrawals/LimitRules.hpp"
 #include "logic/withdrawals/MandatoryMethods.hpp"
 #include "service/BillingService.hpp"
@@ -21,7 +22,7 @@
 
 // Today's POST /public/withdrawal/hints (WithdrawalAPI.cpp:2640-2780): the methods a withdrawal of the amount would
 // go to (the mandatory ones, then the deposits' providers for the rest), those the limits refuse, and the most the
-// global limits allow. A refusal answers 400, a database or a service that failed 503.
+// global limits allow. A refusal answers 400, a database that failed 503, the ledger or account_service failing 502.
 
 boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHints(const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
 {
@@ -32,26 +33,18 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHints(const b
                                                        }),
                                                        "MoneyConfig");
 
-  const boxpp::ServiceResult<billing_api::Cents> availableBalance = getLedger().getAvailableBalance(player, moneyConfig);
-  if (!availableBalance.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalHints>::ofError(as400Or503(*availableBalance.error));
-  }
+  const auto playerBalances                 = TRY(getLedgerPublic().getPlayerBalances({.playerId = player}));
+  const billing_api::Cents availableBalance = billing::money::getAvailableBalance(playerBalances, moneyConfig);
 
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<WithdrawalHints>::ofError(as400Or503(*profile.error));
-  }
+  const auto profile = OR_404(getAccountService().getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");
 
-  const std::int64_t availableCents = availableBalance.value->value();
+  const std::int64_t availableCents = availableBalance.value();
   const std::int64_t amount         = request.amount().value();
-  return answered(getStorage().read<WithdrawalHints>(
-                    [this, &profile, availableCents, &moneyConfig, amount](billing::BillingTx& tx)
-                    {
-                      return getWithdrawalHintsIn(getPlayers(), getSettings(), tx, *profile.value, availableCents, moneyConfig, amount);
-                    }),
-                  as400Or503);
+  return getStorage().read<WithdrawalHints>(
+    [this, &profile, availableCents, &moneyConfig, amount](billing::BillingTx& tx)
+    {
+      return getWithdrawalHintsIn(getAccountService(), getSettings(), tx, profile, availableCents, moneyConfig, amount);
+    });
 }
 
 InadmissibleMethod BillingService::getInadmissibleMethod(const WithdrawalMethod& method, const WithdrawalLimitVerdict& verdict) noexcept
@@ -65,7 +58,7 @@ InadmissibleMethod BillingService::getInadmissibleMethod(const WithdrawalMethod&
                               "InadmissibleMethod");
 }
 
-boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibleMethods(const billing::PlayerDirectory& players,
+boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibleMethods(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                                          const BillingSettings& settings,
                                                                                          billing::BillingTx& tx,
                                                                                          const BillingPlayerProfile& profile,
@@ -86,7 +79,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibl
 
     const std::int64_t amount = method.funds().amount().value();
 
-    const auto verdict = TRY(checkWithdrawalLimits(players, settings, tx, profile, available, moneyConfig, amount, method.pspId(), std::string()));
+    const auto verdict = TRY(checkWithdrawalLimits(accountService, settings, tx, profile, available, moneyConfig, amount, method.pspId(), std::string()));
 
     if (verdict.corrected().value() < amount)
     {
@@ -100,7 +93,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibl
   return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::of(std::move(allowed));
 }
 
-boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const billing::PlayerDirectory& players,
+boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                            const BillingSettings& settings,
                                                                            billing::BillingTx& tx,
                                                                            const BillingPlayerProfile& profile,
@@ -135,8 +128,8 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
 
     const auto optional = TRY(billing::withdrawals::withParsedAccounts(depositMethods));
 
-    const auto admissibleMethods =
-      TRY(getAdmissibleMethods(players, settings, tx, profile, available, moneyConfig, optional, lastMandatory->playerPaymentMethodId(), inadmissibleOptional));
+    const auto admissibleMethods = TRY(getAdmissibleMethods(
+      accountService, settings, tx, profile, available, moneyConfig, optional, lastMandatory->playerPaymentMethodId(), inadmissibleOptional));
 
     for (const WithdrawalMethod& method : admissibleMethods)
     {
@@ -152,8 +145,15 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
     // Amount 0 asks for the most the global limits allow.
     const std::int64_t wanted = amount == 0 ? allowance.allowed().value() : amount;
 
-    const auto admissibleMethods = TRY(getAdmissibleMethods(
-      players, settings, tx, profile, available, moneyConfig, billing::withdrawals::coverAmount(mandatory, wanted), std::nullopt, inadmissibleMandatory));
+    const auto admissibleMethods = TRY(getAdmissibleMethods(accountService,
+                                                            settings,
+                                                            tx,
+                                                            profile,
+                                                            available,
+                                                            moneyConfig,
+                                                            billing::withdrawals::coverAmount(mandatory, wanted),
+                                                            std::nullopt,
+                                                            inadmissibleMandatory));
 
     offered = admissibleMethods;
   }

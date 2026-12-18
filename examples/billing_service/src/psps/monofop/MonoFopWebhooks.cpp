@@ -142,7 +142,7 @@ boxpp::ServiceResult<std::optional<std::string>> appendStatus(BillingService& bi
   if (!newType)
   {
     // TODO(billing): an unknown status passes the order check, then today's updateBalance throws on its
-    // Invalid reason: 500 and Monobank retries forever (bug #4); kept (here 503, nothing written).
+    // Invalid reason: 500 and Monobank retries forever (bug #4); kept (here 500, nothing written).
     // Today: MonoFopPp.cpp:721-725, BalanceController.cpp:604-607.
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(
       internal("unknown MonoFop invoice status '" + webhook.status().value_or("") + "' for " + transactionUuid.value()));

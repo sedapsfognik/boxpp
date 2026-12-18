@@ -23,10 +23,7 @@
 
 boxpp::ServiceResult<CardValidated> BillingService::validateCard(const billing_api::PlayerId& player, const CardValidation& validation) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> cardValidationRefusal = getCardValidationRefusal(validation))
-  {
-    return boxpp::ServiceResult<CardValidated>::ofError(as400Or503(*cardValidationRefusal));
-  }
+  TRY(getCardValidationRefusal(validation));
 
   const auto kycCards = TRY(getStorage().getKycCards(player));
 

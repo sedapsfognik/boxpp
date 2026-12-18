@@ -18,24 +18,20 @@
 #include <boxpp/service/ServiceErrors.hpp>
 
 // The cashier: the providers the player may deposit with, and each one's amounts (today's GET
-// /public/players/{id}/psps, GE:150-262). Every failure answers 503.
+// /public/players/{id}/psps, GE:150-262). An unknown player answers 404, account_service failing 502, a database that failed 503.
 
 boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = getPlayers().getProfile(player);
-  if (!profile.ok())
-  {
-    return boxpp::ServiceResult<CashierPsps>::ofError(as503(*profile.error));
-  }
+  const auto profile = OR_404(getAccountService().getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");
 
   // TODO(account_service): today the player's main balance must exist and be real money, else 500
   // MainPlayerBalanceNotFound (GE:164-169); the profile doesn't say, so it isn't checked.
-  if (!profile.value->trafficCountryId())
+  if (!profile.trafficCountryId())
   {
-    return boxpp::ServiceResult<CashierPsps>::ofError(as503(billing::internal("No traffic country id found for player " + std::to_string(player.value()))));
+    return boxpp::ServiceResult<CashierPsps>::ofError(billing::internal("No traffic country id found for player " + std::to_string(player.value())));
   }
 
-  const auto visibleHints = TRY(getStorage().getVisibleHints(*profile.value->trafficCountryId(), player));
+  const auto visibleHints = TRY(getStorage().getVisibleHints(*profile.trafficCountryId(), player));
 
   const auto psps = TRY(getStorage().getPsps());
 
@@ -45,7 +41,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   // decision needs, one per provider (none for a player who sees no provider). One that fails leaves the fee
   // unconverted (GE:242-245).
   const billing_api::Currency baseCurrency = getExchange().getBaseCurrency();
-  const bool seesPsps                      = profile.value->hasDepositLimit() && profile.value->depositLimitRemaining();
+  const bool seesPsps                      = profile.hasDepositLimit() && profile.depositLimitRemaining();
   std::map<billing_api::PspId, std::int64_t> feesInBase;
   for (const PspHintsData& hints : seesPsps ? visibleHints : std::vector<PspHintsData>{})
   {
@@ -63,9 +59,9 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   }
 
   const boxpp::ServiceResult<CashierPsps> entries =
-    getCashierEntries(*profile.value, visibleHints, psps, withdrawals, baseCurrency, feesInBase, getSettings().maxDepositHints());
+    getCashierEntries(profile, visibleHints, psps, withdrawals, baseCurrency, feesInBase, getSettings().maxDepositHints());
 
-  return entries.ok() ? entries : boxpp::ServiceResult<CashierPsps>::ofError(as503(*entries.error));
+  return entries;
 }
 
 boxpp::ServiceResult<CashierPsps> BillingService::getCashierEntries(const BillingPlayerProfile& profile,

@@ -1,6 +1,7 @@
 boxpp: "1.0"
 name: CastaPayApi
 type: service
+third_party: true # a third party's API, not a boxpp service: its client answers boxpp::ClientResult
 info:
   version: 0.1.0
   title: CastaPay, the intermediary that creates MonoFop's Monobank invoices

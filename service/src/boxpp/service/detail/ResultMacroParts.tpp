@@ -22,6 +22,12 @@ bool gotThrough(const ServiceResult<T>& result) noexcept
 }
 
 template<typename T>
+bool gotThrough(const ServiceClientResult<T>& result) noexcept
+{
+  return result.ok();
+}
+
+template<typename T>
 ServiceError unavailableFailure(const StorageResult<T>& result) noexcept
 {
   const ServiceError failure = asServiceError(errorOf(result));
@@ -38,6 +44,12 @@ template<typename T>
 ServiceError callFailure(const ServiceResult<T>& result) noexcept
 {
   return result.error ? *result.error : internal("the operation failed without a reason");
+}
+
+template<typename T>
+ServiceError callFailure(const ServiceClientResult<T>& result) noexcept
+{
+  return serviceCallFailure(result.statusCode, result.error);
 }
 
 template<typename T>
@@ -77,6 +89,24 @@ bool hasValue(const ServiceResult<T>& /*result*/) noexcept
 }
 
 template<typename T>
+bool hasValue(const ServiceClientResult<std::optional<T>>& result) noexcept
+{
+  return result.data && result.data->has_value();
+}
+
+template<typename T>
+bool hasValue(const ServiceClientResult<std::vector<T>>& result) noexcept
+{
+  return result.data && !result.data->empty();
+}
+
+template<typename T>
+bool hasValue(const ServiceClientResult<T>& /*result*/) noexcept
+{
+  return true;
+}
+
+template<typename T>
 T valueOfCall(StorageResult<T>&& result) noexcept
 {
   if (!result.value)
@@ -96,6 +126,17 @@ T valueOfCall(ServiceResult<T>&& result) noexcept
   }
 
   return std::move(*result.value);
+}
+
+template<typename T>
+T valueOfCall(ServiceClientResult<T>&& result) noexcept
+{
+  if (!result.data)
+  {
+    fatal("boxpp result macros: another service's answer read before it got through");
+  }
+
+  return *result.data;
 }
 
 template<typename T>
@@ -136,6 +177,23 @@ template<typename Code>
 ServiceError noValue(const std::uint16_t status, const Code code, const std::string& message) noexcept
 {
   return statusError(status, code, message);
+}
+
+template<typename T>
+T valueInside(ServiceClientResult<std::optional<T>>&& result) noexcept
+{
+  if (!result.data || !result.data->has_value())
+  {
+    fatal("boxpp result macros: a missing value read");
+  }
+
+  return **result.data;
+}
+
+template<typename T>
+T valueInside(ServiceClientResult<T>&& result) noexcept
+{
+  return valueOfCall(std::move(result));
 }
 
 } // namespace boxpp::detail

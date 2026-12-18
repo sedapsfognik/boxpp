@@ -31,12 +31,25 @@ class ServiceSpecError(SpecError):
     """A service spec that breaks the dialect."""
 
 
+def third_party(spec: Dict, where: str = "") -> bool:
+    """`third_party: true` marks a spec that describes a third party's API (a payment provider's, an
+    exchange-rate feed's) in boxpp's dialect, not a boxpp service. Its generated client answers
+    `boxpp::ClientResult`; a boxpp service's client answers `boxpp::ServiceClientResult`, which the result
+    macros read by boxpp's contract between services (docs/proposals/ERROR_MACROS.md, 16)."""
+    value = spec.get("third_party", False)
+    if not isinstance(value, bool):
+        raise ServiceSpecError(f"{where or spec.get('name', 'spec')}: `third_party:` is true (a third party's API) "
+                               f"or left out (a boxpp service), not {value!r}")
+    return value
+
+
 def load_service_spec(path: Path) -> Dict:
     """The service spec at `path`: a mapping with `type: service` and a `name:`."""
     path = Path(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ServiceSpecError(f"{path.name}: a service spec is a mapping")
+    third_party(data, path.name)
     if data.get("type") != "service":
         raise ServiceSpecError(f"{path.name}: a service spec has `type: service` (got {data.get('type')!r})")
     if not data.get("name"):
@@ -321,6 +334,7 @@ _BODY_NOTATION = ("a body is `body: <encoding>::<Model>` — `json::`, `protobuf
                   "(`json::array<Model>` for a list)")
 
 _ARRAY = re.compile(r"^array<\s*([A-Za-z_][A-Za-z0-9_]*)\s*>$")
+_OPTIONAL_RESPONSE = re.compile(r"^json::optional<\s*([A-Za-z_][A-Za-z0-9_]*)\s*>$")
 _PAYLOAD = re.compile(r"^([a-z]+)::(.+)$")
 _HEADER = re.compile(r"^(optional<\s*)?([A-Za-z][A-Za-z0-9-]*)(\s*>)?$")
 
@@ -331,7 +345,8 @@ def _body_model(key: str, value: str, mime: str, what: str):
     m = _ARRAY.match(value)
     if not m:
         if value.startswith("array<") or "<" in value:
-            raise ServiceSpecError(f"{key}: {what} `{value}` — only a model or `array<Model>` (a list of one model)")
+            raise ServiceSpecError(f"{key}: {what} `{value}` — only a model or `array<Model>` (a list of one model; "
+                                   f"`json::optional<Model>` is for a 2xx response)")
         return value, False
     if mime != "application/json":
         raise ServiceSpecError(f"{key}: {what} `{value}` — a list is JSON only (`json::array<Model>`)")
@@ -407,9 +422,22 @@ def http_responses(key: str, block, where: str = "`responses:`") -> Dict[int, Di
             raise ServiceSpecError(f"{key}: response {status} is `{status}: <encoding>::<Model>` or `{status}: none`, "
                                    f"not a mapping — {_RESPONSE_NOTATION}")
         entry = {"code": status, "name": HTTP_STATUSES[status], "mime": None, "model": None, "array": False,
-                 "none": False}
+                 "optional": False, "none": False}
+        optional = _OPTIONAL_RESPONSE.match(value.strip()) if isinstance(value, str) else None
         if isinstance(value, str) and value.strip() == "none":
             entry["none"] = True
+        elif optional:
+            if not 200 <= status < 300:
+                raise ServiceSpecError(f"{key}: response {status} `{value.strip()}` — `json::optional<Model>` is a 2xx "
+                                       f"response (the model, or null for no value); an error is `{status}: json::Error`")
+            model = optional.group(1)
+            if model == ERROR_MODEL:
+                raise ServiceSpecError(f"{key}: response {status}: `Error` is an error body — `json::optional<Model>` "
+                                       f"names a model")
+            entry.update(mime=ENCODINGS["json"], model=model, optional=True)
+        elif isinstance(value, str) and re.match(r"^[a-z]+::optional<", value.strip()):
+            raise ServiceSpecError(f"{key}: response {status} `{value.strip()}` — an optional response is JSON only "
+                                   f"(`json::optional<Model>`)")
         else:
             allowed = ("json", "protobuf") if 200 <= status < 300 else ("json",)
             mime, model, is_array = payload(key, value, f"response {status}", allowed)
@@ -625,6 +653,8 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
             operation["responseModel"], operation["produces"] = ok["model"], ok["mime"]
             if ok["array"]:
                 operation["responseArray"] = True
+            if ok["optional"]:
+                operation["responseOptional"] = True
         if found["consumes"]:
             operation["consumes"] = found["consumes"]
         operations.append(operation)

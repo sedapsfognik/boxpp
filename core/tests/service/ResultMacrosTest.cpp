@@ -5,10 +5,13 @@
 #include "generated/cpp/boxpp/ServiceError.hpp"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include <boxpp/client/ServiceClientResult.hpp>
+#include <boxpp/client/ServiceClientVoidResult.hpp>
 #include <boxpp/service/ResultMacros.hpp>
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/ServiceResult.hpp>
@@ -42,6 +45,54 @@ boxpp::ServiceResult<std::vector<std::int64_t>> getOwnList(const bool succeeds, 
   }
 
   return boxpp::ServiceResult<std::vector<std::int64_t>>::of(filled ? std::vector<std::int64_t>{3, 4, 5} : std::vector<std::int64_t>{});
+}
+
+// Another of our services' answer, as its generated client gives it: 200 with a body, or a status with the
+// client's text (0: nothing came back).
+boxpp::ServiceClientResult<std::int64_t> getRemote(const std::int32_t status) noexcept
+{
+  if (status == 200)
+  {
+    return boxpp::ServiceClientResult<std::int64_t>{std::make_shared<const std::int64_t>(9), std::nullopt, 200};
+  }
+
+  return boxpp::ServiceClientResult<std::int64_t>{nullptr, status == 0 ? "no answer" : "HTTP " + std::to_string(status) + ": refused", status};
+}
+
+// A 200 whose body didn't read as its model.
+boxpp::ServiceClientResult<std::int64_t> getUnreadableRemote() noexcept
+{
+  return boxpp::ServiceClientResult<std::int64_t>{nullptr, "response parse error", 200};
+}
+
+// A `200: json::optional<Model>` answer: the value, or null.
+boxpp::ServiceClientResult<std::optional<std::int64_t>> getRemoteLookup(const std::int32_t status, const bool found) noexcept
+{
+  if (status == 200)
+  {
+    return boxpp::ServiceClientResult<std::optional<std::int64_t>>{
+      std::make_shared<const std::optional<std::int64_t>>(found ? std::optional<std::int64_t>{9} : std::nullopt),
+      std::nullopt,
+      200,
+    };
+  }
+
+  return boxpp::ServiceClientResult<std::optional<std::int64_t>>{nullptr, "HTTP " + std::to_string(status) + ": refused", status};
+}
+
+boxpp::ServiceClientResult<std::vector<std::int64_t>> getRemoteList(const bool filled) noexcept
+{
+  return boxpp::ServiceClientResult<std::vector<std::int64_t>>{
+    std::make_shared<const std::vector<std::int64_t>>(filled ? std::vector<std::int64_t>{1, 2} : std::vector<std::int64_t>{}),
+    std::nullopt,
+    200,
+  };
+}
+
+boxpp::ServiceClientVoidResult sendRemote(const std::int32_t status) noexcept
+{
+  return status == 204 ? boxpp::ServiceClientVoidResult{std::nullopt, 204}
+                       : boxpp::ServiceClientVoidResult{"HTTP " + std::to_string(status) + ": already sent", status};
 }
 
 boxpp::StorageResult<std::optional<std::int64_t>> getRow(const bool up, const bool found) noexcept
@@ -109,6 +160,42 @@ boxpp::ServiceResult<std::uint64_t> countListAsItIs(const bool filled) noexcept
 {
   const auto list = TRY(getList(true, filled));
   return boxpp::ServiceResult<std::uint64_t>::of(list.size());
+}
+
+boxpp::ServiceResult<std::int64_t> tryRemote(const std::int32_t status) noexcept
+{
+  const auto remote = TRY(getRemote(status));
+  return boxpp::ServiceResult<std::int64_t>::of(remote + 1);
+}
+
+boxpp::ServiceResult<std::int64_t> tryUnreadableRemote() noexcept
+{
+  const auto remote = TRY(getUnreadableRemote());
+  return boxpp::ServiceResult<std::int64_t>::of(remote);
+}
+
+boxpp::ServiceResult<bool> tryRemoteLookup(const bool found) noexcept
+{
+  const auto remoteLookup = TRY(getRemoteLookup(200, found));
+  return boxpp::ServiceResult<bool>::of(remoteLookup.has_value());
+}
+
+boxpp::ServiceResult<std::int64_t> findRemote(const std::int32_t status, const bool found) noexcept
+{
+  const auto remoteLookup = OR_404(getRemoteLookup(status, found), "no such remote thing");
+  return boxpp::ServiceResult<std::int64_t>::of(remoteLookup);
+}
+
+boxpp::ServiceResult<std::uint64_t> countRemoteList(const bool filled) noexcept
+{
+  const auto remoteList = OR_500(getRemoteList(filled), "the list must have an element");
+  return boxpp::ServiceResult<std::uint64_t>::of(remoteList.size());
+}
+
+boxpp::ServiceResult<void> sendThenGo(const std::int32_t status) noexcept
+{
+  TRY(sendRemote(status));
+  return boxpp::ServiceResult<void>::of();
 }
 
 boxpp::ServiceResult<std::int64_t> passOwn(const bool succeeds) noexcept
@@ -208,6 +295,65 @@ TEST(ResultMacrosTest, TryKeepsAnEmptyArrayAsItIs)
 {
   EXPECT_EQ(*countListAsItIs(true).value, 3U);
   EXPECT_EQ(*countListAsItIs(false).value, 0U);
+}
+
+TEST(ResultMacrosTest, TryOnAnotherServiceThatFailedAnswers502WithTheClientsWords)
+{
+  EXPECT_EQ(*tryRemote(200).value, 10);
+  const boxpp::ServiceResult<std::int64_t> failed = tryRemote(503);
+  EXPECT_EQ(failed.error->type(), boxpp::ServiceErrorType::BadGateway);
+  EXPECT_EQ(failed.error->message(), "HTTP 503: refused");
+  EXPECT_EQ(tryRemote(500).error->type(), boxpp::ServiceErrorType::BadGateway);
+  EXPECT_EQ(tryRemote(0).error->type(), boxpp::ServiceErrorType::BadGateway);
+  EXPECT_EQ(tryRemote(0).error->message(), "no answer");
+  EXPECT_EQ(tryUnreadableRemote().error->type(), boxpp::ServiceErrorType::BadGateway);
+}
+
+TEST(ResultMacrosTest, TryOnAnotherServicesRefusalAnswers500)
+{
+  for (const std::int32_t status : {400, 401, 403, 404, 409})
+  {
+    const boxpp::ServiceResult<std::int64_t> refused = tryRemote(status);
+    EXPECT_EQ(refused.error->type(), boxpp::ServiceErrorType::Internal) << status;
+    EXPECT_EQ(boxpp::errorStatus(refused.error->type()), 500) << status;
+  }
+
+  EXPECT_EQ(tryRemote(409).error->message(), "another service refused our call: HTTP 409: refused");
+}
+
+TEST(ResultMacrosTest, TryKeepsAnotherServicesNullAsAnEmptyOptional)
+{
+  EXPECT_TRUE(*tryRemoteLookup(true).value);
+  EXPECT_FALSE(*tryRemoteLookup(false).value);
+}
+
+TEST(ResultMacrosTest, OrStatusAnswersItsStatusForAnotherServicesNull)
+{
+  EXPECT_EQ(*findRemote(200, true).value, 9);
+  const boxpp::ServiceResult<std::int64_t> missing = findRemote(200, false);
+  EXPECT_EQ(missing.error->type(), boxpp::ServiceErrorType::NotFound);
+  EXPECT_EQ(missing.error->message(), "no such remote thing");
+}
+
+TEST(ResultMacrosTest, OrStatusTakesAnotherServices404AsAFailureNotAsNoValue)
+{
+  EXPECT_EQ(findRemote(404, false).error->type(), boxpp::ServiceErrorType::Internal);
+  EXPECT_EQ(findRemote(502, false).error->type(), boxpp::ServiceErrorType::BadGateway);
+}
+
+TEST(ResultMacrosTest, OrStatusAnswersItsStatusForAnotherServicesEmptyArray)
+{
+  EXPECT_EQ(*countRemoteList(true).value, 2U);
+  EXPECT_EQ(countRemoteList(false).error->type(), boxpp::ServiceErrorType::Internal);
+}
+
+TEST(ResultMacrosTest, TryOnAnotherServicesCallWithNoBody)
+{
+  EXPECT_TRUE(sendThenGo(204).ok());
+  const boxpp::ServiceResult<void> refused = sendThenGo(409);
+  EXPECT_EQ(refused.error->type(), boxpp::ServiceErrorType::Internal);
+  EXPECT_EQ(refused.error->message(), "another service refused our call: HTTP 409: already sent");
+  EXPECT_EQ(sendThenGo(503).error->type(), boxpp::ServiceErrorType::BadGateway);
 }
 
 TEST(ResultMacrosTest, TryPassesOurOwnFailureOnAsItChoseIt)

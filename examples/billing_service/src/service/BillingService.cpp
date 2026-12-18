@@ -54,8 +54,6 @@ BillingService::BillingService(const BillingSettings& settings) noexcept
       {
         return getEventsRmq();
       })
-  , ledger_(ledgerPublic_)
-  , players_(accountService_)
   , exchange_(settings, exchangeRates_, settings.exchangeRates())
   , integrations_()
 {
@@ -69,14 +67,14 @@ const billing::BillingStorage& BillingService::getStorage() const noexcept
   return storage_;
 }
 
-const billing::ledger::LedgerPort& BillingService::getLedger() const noexcept
+const billing_api::LedgerServicePublicClient& BillingService::getLedgerPublic() const noexcept
 {
-  return ledger_;
+  return ledgerPublic_;
 }
 
-const billing::PlayerDirectory& BillingService::getPlayers() const noexcept
+const billing_api::AccountServiceApiPrivateClient& BillingService::getAccountService() const noexcept
 {
-  return players_;
+  return accountService_;
 }
 
 billing::money::Exchange& BillingService::getExchange() noexcept
@@ -97,53 +95,6 @@ bool BillingService::onInit() noexcept
 
 void BillingService::onShutdown() noexcept
 {
-}
-
-boxpp::ServiceError BillingService::as400Or503(const boxpp::ServiceError& failure) noexcept
-{
-  switch (failure.type())
-  {
-    case boxpp::ServiceErrorType::BadRequest:
-    case boxpp::ServiceErrorType::NotFound:
-    case boxpp::ServiceErrorType::Conflict:
-    case boxpp::ServiceErrorType::BadGateway:
-      return boxpp::serviceError(boxpp::ServiceErrorType::BadRequest, failure.message(), failure.code());
-    case boxpp::ServiceErrorType::Unavailable:
-    case boxpp::ServiceErrorType::Internal:
-      return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
-  }
-
-  return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
-}
-
-boxpp::ServiceError BillingService::as400Or502Or503(const boxpp::ServiceError& failure) noexcept
-{
-  return failure.type() == boxpp::ServiceErrorType::BadGateway ? failure : as400Or503(failure);
-}
-
-boxpp::ServiceError BillingService::as404Or503(const boxpp::ServiceError& failure) noexcept
-{
-  return failure.type() == boxpp::ServiceErrorType::NotFound ? failure : as503(failure);
-}
-
-boxpp::ServiceError BillingService::as503(const boxpp::ServiceError& failure) noexcept
-{
-  return boxpp::serviceError(boxpp::ServiceErrorType::Unavailable, failure.message(), failure.code());
-}
-
-boxpp::ServiceError BillingService::as400(const boxpp::ServiceError& failure) noexcept
-{
-  return boxpp::serviceError(boxpp::ServiceErrorType::BadRequest, failure.message(), failure.code());
-}
-
-boxpp::ServiceResult<void> BillingService::answered(const std::optional<boxpp::ServiceError>& failed, const Fold fold) noexcept
-{
-  if (failed)
-  {
-    return boxpp::ServiceResult<void>::ofError(fold(*failed));
-  }
-
-  return boxpp::ServiceResult<void>::of();
 }
 
 PspRef BillingService::getPspRef(const billing_api::PspId id) noexcept

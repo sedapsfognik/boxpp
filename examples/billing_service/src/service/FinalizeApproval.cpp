@@ -1,5 +1,5 @@
-#include "billing/players/PlayerDirectory.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
+#include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
@@ -79,7 +79,7 @@ BalanceUpdated::Fields getNotice(const PaymentTransactionData& original, const W
 } // namespace billing::withdrawals
 
 boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billing::BillingTx& tx,
-                                                                           const billing::PlayerDirectory& players,
+                                                                           const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                            const BillingSettings& settings,
                                                                            const billing::PspIntegrations& integrations,
                                                                            const PaymentTransactionData& approval,
@@ -98,7 +98,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   billing::PspIntegration* const integration = dispatched ? billing::PspIntegration::find(integrations, pspId) : nullptr;
   if (!integration)
   {
-    // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
+    // Today a std::logic_error, a 500 after the rollback; here Internal, 500 too.
     return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("no such payment provider [" + std::to_string(billing_api::toInt(pspId)) +
                                                                       "] available for transaction id: " + std::to_string(original.id().value())));
   }
@@ -106,7 +106,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const auto profile = TRY(players.getProfile(original.playerId()));
+  const auto profile = OR_500(accountService.getBillingProfile({.playerId = original.playerId()}),
+                              "player " + std::to_string(original.playerId().value()) + " of a payment we hold is unknown to account_service");
 
   const auto payout = TRY(billing::withdrawals::getPayoutRequest(request, profile, pspId));
 

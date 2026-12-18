@@ -1051,14 +1051,19 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn('"/items/" + urlEncode(queryModel.id().value())', client)
         self.assertIn('buildQueryString<ItemRef, ItemRefValidator>(queryModel, {"id"})', client)
         # A request model is taken as its Fields and built by the client: a value its validator
-        # refuses is the call's error, named after the parameter, with status 0 (nothing sent).
+        # refuses is the call's error, named after the parameter, nothing sent. A boxpp service's client
+        # answers it as 400, what the server would say (a third party's: 0).
         self.assertIn("httpMainGetItemsId(const ItemRef::Fields& query, std::optional<std::string> xRequestId = std::nullopt) const noexcept;", header)
         self.assertIn("putItem(const Item::Fields& request) const noexcept;", header)
         self.assertIn("const boxpp::CreateResult<ItemRef> queryResult = ItemRefValidator::create(query);", client)
-        self.assertIn('return { nullptr, "query: " + queryResult.error.value_or("invalid"), 0 };', client)
+        self.assertIn('return { nullptr, "query: " + queryResult.error.value_or("invalid"), 400 };', client)
         self.assertIn("const ItemRef& queryModel = *queryResult.model;", client)
         self.assertIn('Validator::write<nlohmann::json>(requestModel, "application/json")', client)
-        self.assertIn('return { "request: " + requestResult.error.value_or("invalid"), 0 };', client)  # no response model
+        self.assertIn('return { "request: " + requestResult.error.value_or("invalid"), 400 };', client)  # no response model
+        # A boxpp service's client answers ServiceClientResult, which the result macros read.
+        self.assertIn("#include <boxpp/client/ServiceClientResult.hpp>", header)
+        self.assertIn("boxpp::ServiceClientResult<Item> ", header)
+        self.assertNotIn("boxpp::ClientResult<", header)
         # Works without the service: the JSON writer is registered before use.
         self.assertIn("boxpp::ensureNlohmannJsonWriterRegistered();", client)
         self.assertIn("transport_->put(url", client)
@@ -1200,6 +1205,46 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("const boxpp::CreateResult<Item> itemResult = ItemValidator::create(item);", client)
         self.assertIn('"request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid")', client)
         self.assertIn("for (const auto& item : requestModels) {", client)
+
+    def test_cpp_client_optional_response_and_third_party(self):
+        # `200: json::optional<Model>` is a std::optional of the model, empty for null; a third party's spec
+        # (`third_party: true`) gets ClientResult, which the result macros don't take, and 0 for a refused request.
+        service = """
+            name: {name}
+            type: service
+            {third_party}
+            resources:
+              http: [main]
+
+            http/main/get/items/{{id}}:
+              operationId: getItemLookup
+              query: ItemRef
+              responses:
+                200: json::optional<Item>
+            """
+        ours = self.p.write("service/LookupService.yaml", service.format(name="LookupService", third_party=""))
+        _run("cpp-client", ours, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
+        header = (self.p.out / "LookupServiceMainClient.hpp").read_text()
+        client = (self.p.out / "LookupServiceMainClient.cpp").read_text()
+        self.assertIn("boxpp::ServiceClientResult<std::optional<Item>> getItemLookup(const ItemRef::Fields& query) const noexcept;", header)
+        self.assertIn("return parseJsonOptionalResponse<Item, ItemValidator>(response);", client)
+        self.assertIn("if (body.is_null()) {", client)
+
+        theirs = self.p.write("service/ProviderApi.yaml", service.format(name="ProviderApi", third_party="third_party: true"))
+        _run("cpp-client", theirs, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
+        header = (self.p.out / "ProviderApiMainClient.hpp").read_text()
+        client = (self.p.out / "ProviderApiMainClient.cpp").read_text()
+        self.assertIn("#include <boxpp/client/ClientResult.hpp>", header)
+        self.assertIn("boxpp::ClientResult<std::optional<Item>> getItemLookup(", header)
+        self.assertNotIn("ServiceClientResult", header + client)
+        self.assertIn('return { nullptr, "query: " + queryResult.error.value_or("invalid"), 0 };', client)
+
+        wrong = self.p.write("service/WrongApi.yaml", service.format(name="WrongApi", third_party="third_party: yes please"))
+        with self.assertRaisesRegex(Exception, r"`third_party:` is true \(a third party's API\) or left out"):
+            _run("cpp-client", wrong, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
+
+        _run("js-client", ours, "-o", self.p.out, "--models", self.p.spec / "models")
+        self.assertIn("Promise<ClientResult<Item | null>>", (self.p.out / "LookupServiceClient.ts").read_text())
 
     def test_cpp_client_field_text(self):
         cpp_client._type_registry = load_registry(str(self.spec))

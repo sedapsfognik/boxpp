@@ -34,6 +34,21 @@ resources:
 # gateway or account_service, which authenticated the player and checked the Deposit/Withdraw permission)
 # names the player in the path. docs/HANDOVER.md, decision D5.
 
+# Every endpoint answers each failure with its own status, boxpp's contract between services
+# (.claude/rules/spec-dialect.md, "Decided"; docs/proposals/ERROR_MACROS.md, 12). An endpoint's comment on one
+# of them (`400: json::Error # the code is a WithdrawalErrorCode`) only says more.
+responses:
+  400: json::Error # Bad Request: an operation refuses the request (it breaks a rule, often with billing's error code).
+                   # boxpp answers a request that fails validation 400 by itself; this line lets operations answer it too
+  404: json::Error # Not Found: a command names a record that isn't there (a read answers null instead); no route is boxpp's own 404
+  409: json::Error # Conflict: a valid request the current state refuses
+  502: json::Error # Bad Gateway: a service billing depends on failed (the ledger, account_service, a provider)
+  503: json::Error # Service Unavailable: billing's own storage failed
+  # Not declared here, because boxpp answers them itself and a spec may not declare them:
+  # 401 Unauthorized: the key an endpoint's `auth:` asks for is missing or wrong (endpoints with `auth:` only)
+  # 500 Internal Server Error: the unexpected (a bug, a broken invariant, a record our own data points at that
+  #     isn't there, another of our services refusing our call); its text is logged, never sent
+
 # --- public: the player's -------------------------------------------------------------------------
 
 http/public/get/health:
@@ -59,7 +74,6 @@ http/public/get/players/{player_id}/psps:
   query: PlayerPath
   responses:
     200: json::CashierPsps
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/get/transactions/{transaction_uuid}:
@@ -67,9 +81,7 @@ http/public/get/transactions/{transaction_uuid}:
   operationId: handleGetTransaction
   query: TransactionPath
   responses:
-    200: json::TransactionView
-    404: json::Error
-    503: json::Error
+    200: json::optional<TransactionView> # null: no such payment (a read answers null, not 404)
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/transactions:
@@ -79,8 +91,6 @@ http/public/post/players/{player_id}/transactions:
   body: json::TransactionSearch
   responses:
     200: json::TransactionPage
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/transactions/formatted:
@@ -90,8 +100,6 @@ http/public/post/players/{player_id}/transactions/formatted:
   body: json::TransactionSearch
   responses:
     200: json::TransactionReport
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/get/transactions/{transaction_uuid}/receipt_id:
@@ -99,9 +107,7 @@ http/public/get/transactions/{transaction_uuid}/receipt_id:
   operationId: handleGetReceiptId
   query: TransactionPath
   responses:
-    200: json::ReceiptRef
-    404: json::Error
-    503: json::Error
+    200: json::optional<ReceiptRef> # null: no such payment, or no receipt yet (a read answers null, not 404)
   auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/card_masks:
@@ -110,7 +116,6 @@ http/public/get/players/{player_id}/card_masks:
   query: PlayerPath
   responses:
     200: json::CardMasks
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/payment_accounts:
@@ -119,7 +124,6 @@ http/public/get/players/{player_id}/payment_accounts:
   query: PlayerPath
   responses:
     200: json::PaymentAccounts
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/cards/validate:
@@ -129,8 +133,6 @@ http/public/post/players/{player_id}/cards/validate:
   body: json::CardValidation
   responses:
     200: json::CardValidated
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/deposits/net:
@@ -139,7 +141,6 @@ http/public/get/players/{player_id}/deposits/net:
   query: NetDepositQuery
   responses:
     200: json::NetDeposit
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/post/exchange_rate:
@@ -148,7 +149,6 @@ http/public/post/exchange_rate:
   body: json::ExchangeRateQuery
   responses:
     200: json::ExchangeRateAnswer
-    400: json::Error
   auth: key(header x-auth-token)
 
 http/public/get/limits/global:
@@ -166,7 +166,6 @@ http/public/post/players/{player_id}/withdrawals:
   responses:
     200: json::WithdrawalStarted
     400: json::Error # the code is a WithdrawalErrorCode
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals/legacy:
@@ -176,8 +175,6 @@ http/public/post/players/{player_id}/withdrawals/legacy:
   body: json::WithdrawalRequestV1
   responses:
     200: json::WithdrawalsStarted
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals/hints:
@@ -187,8 +184,6 @@ http/public/post/players/{player_id}/withdrawals/hints:
   body: json::WithdrawalHintsRequest
   responses:
     200: json::WithdrawalHints
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals/cancel:
@@ -198,8 +193,6 @@ http/public/post/players/{player_id}/withdrawals/cancel:
   body: json::WithdrawalCancelByPlayer
   responses:
     200: none
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 # --- admin: staff (backoffice, the support and PRM bots) and other services ----------------------
@@ -210,8 +203,6 @@ http/admin/post/deposits/approve:
   body: json::DepositApproveByPrm
   responses:
     200: none
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/players/{player_id}/deposits:
@@ -221,8 +212,6 @@ http/admin/post/players/{player_id}/deposits:
   body: json::DepositRequest
   responses:
     200: json::DepositStarted
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/psps:
@@ -231,8 +220,6 @@ http/admin/post/psps:
   body: json::PspCreate
   responses:
     200: json::PspRef
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/put/psps:
@@ -241,8 +228,6 @@ http/admin/put/psps:
   body: json::PspUpdate
   responses:
     200: json::PspRef
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/get/psps/info:
@@ -250,7 +235,6 @@ http/admin/get/psps/info:
   operationId: handleGetPspsInfo
   responses:
     200: json::PspsInfo
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/transactions/{transaction_uuid}/receipt:
@@ -261,8 +245,6 @@ http/admin/post/transactions/{transaction_uuid}/receipt:
   responses:
     200: none
     400: json::Error # the body names another payment than the path
-    404: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/risk_review:
@@ -271,9 +253,7 @@ http/admin/post/withdrawals/risk_review:
   body: json::WithdrawalRiskReview
   responses:
     200: json::PspAnswer
-    400: json::Error
     502: json::Error # the provider's payout failed: its answer, as today (500 there)
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/approve:
@@ -282,9 +262,7 @@ http/admin/post/withdrawals/approve:
   body: json::WithdrawalApprove
   responses:
     200: json::PspAnswer
-    400: json::Error
     502: json::Error # the provider's payout failed: its answer
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/approve/legacy:
@@ -293,9 +271,7 @@ http/admin/post/withdrawals/approve/legacy:
   body: json::WithdrawalApprove
   responses:
     200: json::PspAnswer
-    400: json::Error
     502: json::Error # the provider's payout failed: its answer
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/decline:
@@ -304,8 +280,6 @@ http/admin/post/withdrawals/decline:
   body: json::WithdrawalDecision
   responses:
     200: json::TerminalDecision
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/cancel:
@@ -314,8 +288,6 @@ http/admin/post/withdrawals/cancel:
   body: json::WithdrawalDecision
   responses:
     200: none
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/test/deposit_webhook:
@@ -324,8 +296,6 @@ http/admin/post/test/deposit_webhook:
   body: json::TestDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/test/withdrawal_webhook:
@@ -334,8 +304,6 @@ http/admin/post/test/withdrawal_webhook:
   body: json::TestWithdrawalWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 http/admin/post/internal/deposit_webhook:
@@ -344,8 +312,6 @@ http/admin/post/internal/deposit_webhook:
   body: json::InternalDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
   auth: key(header x-auth-token)
 
 # --- callbacks: the providers' webhooks ----------------------------------------------------------
@@ -359,32 +325,24 @@ http/callbacks/post/interkassa/deposit_webhook:
   operationId: handleInterkassaDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/p2pay/deposit_webhook:
   summary: "P2Pay deposit (POST /public/p2pay/deposit_webhook)"
   operationId: handleP2PayDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/kvitum/deposit_webhook:
   summary: "Kvitum deposit (POST /public/kvitum/deposit_webhook, form). TODO(boxpp): Kvitum wants the text OK; boxpp answers only JSON or nothing"
   operationId: handleKvitumDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/casta_pay/deposit_webhook:
   summary: "MonoFop (CastaPay) deposit (POST /public/casta_pay/deposit_webhook)"
   operationId: handleMonoFopDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/get/fourbill/deposit_webhook/{transaction_uuid}:
   summary: "4bill deposit: a nudge with our uuid; billing asks 4bill (GET /public/fourbill/deposit_webhook/:id)"
@@ -392,8 +350,6 @@ http/callbacks/get/fourbill/deposit_webhook/{transaction_uuid}:
   query: TransactionPath
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/get/fourbill/withdrawal_webhook/{transaction_uuid}:
   summary: "4bill payout: a nudge with our uuid (GET /public/fourbill/withdrawal_webhook/:id)"
@@ -401,64 +357,48 @@ http/callbacks/get/fourbill/withdrawal_webhook/{transaction_uuid}:
   query: TransactionPath
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/unityfinance/deposit_webhook:
   summary: "UnityFinance deposit (POST /public/unityfinance/deposit_webhook, form)"
   operationId: handleUnityFinanceDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/insideex/deposit_webhook:
   summary: "InsideEx deposit (POST /public/insideex/deposit_webhook)"
   operationId: handleInsideExDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/insideex/withdrawal_webhook:
   summary: "InsideEx payout (POST /public/insideex/withdrawal_webhook)"
   operationId: handleInsideExWithdrawalWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/payplay/deposit_webhook:
   summary: "Payplay deposit (POST /public/payplay/deposit_webhook)"
   operationId: handlePayplayDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/payplay/withdrawal_webhook:
   summary: "Payplay payout (POST /public/payplay/withdrawal_webhook)"
   operationId: handlePayplayWithdrawalWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/payplace/deposit_webhook:
   summary: "Payplace deposit, IBAN, card or Apple/Google Pay (POST /public/payplace/deposit_webhook)"
   operationId: handlePayplaceDepositWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 http/callbacks/post/payplace/withdrawal_webhook:
   summary: "Payplace payout (POST /public/payplace/withdrawal_webhook)"
   operationId: handlePayplaceWithdrawalWebhook
   responses:
     200: none
-    400: json::Error
-    503: json::Error
 
 # --- background ---------------------------------------------------------------------------------
 # What billing owes the ledger and RabbitMQ are at-least-once calls (docs/proposals/OUTBOX.md): boxpp

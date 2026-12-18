@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include <boxpp/CheckedAccess.hpp>
@@ -88,6 +89,22 @@ int main()
   expect(headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000001", "GET note: header");
   expect(headerOf(transport->last, "x-api-key") == "the-key", "GET note: API key");
 
+  // `200: json::optional<Note>`, a read: the note, or an empty optional for null (no such note: the caller's
+  // TRY keeps it, its OR_404 answers its own 404).
+  transport->reply = {200,
+                      "application/json",
+                      R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "text": "x", "pinned": false, "created_at": 1764800000000})",
+                      {}};
+
+  const boxpp::ServiceClientResult<std::optional<Note>> foundNote = admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
+  expect(foundNote.ok() && foundNote.data && foundNote.data->has_value() && (*foundNote.data)->text().value() == "x",
+         "json::optional: the note (" + foundNote.error.value_or("") + ")");
+
+  transport->reply                                                  = {200, "application/json", "null", {}};
+  const boxpp::ServiceClientResult<std::optional<Note>> missingNote = admin.getNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
+  expect(missingNote.ok() && missingNote.data && !missingNote.data->has_value(),
+         "json::optional: null is an empty optional (" + missingNote.error.value_or("") + ")");
+
   // A JSON body (POST /notes), and the response read back into a Note.
   const boxpp::CreateResult<CreateNoteRequest> draft =
     CreateNoteRequestValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"text": "a b/c?", "pinned": true})"));
@@ -99,29 +116,30 @@ int main()
   }
 
   transport->reply.body = R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "text": "a b/c?", "pinned": true, "created_at": 1764800000000})";
-  const boxpp::ClientResult<Note> stored = admin.httpDemoCreateNote(draft.model->fields());
+  const boxpp::ServiceClientResult<Note> stored = admin.httpDemoCreateNote(draft.model->fields());
   expect(transport->last.method == "POST" && transport->last.url == "http://localhost:9081/notes",
          "POST notes: method and URL (" + transport->last.method + " " + transport->last.url + ")");
   expect(transport->last.contentType == "application/json" && transport->last.body.find("a b/c?") != std::string::npos,
          "POST notes: JSON body (" + transport->last.body + ")");
   expect(stored.ok() && stored.data && stored.data->text().value() == "a b/c?", "POST notes: response parsed (" + stored.error.value_or("") + ")");
 
-  // A value the request model refuses (remind_in under a minute) is an error before anything is sent.
+  // A value the request model refuses (remind_in under a minute) is an error before anything is sent:
+  // 400, what the server would answer, so the result macros read it as a call we got wrong (500).
   transport->last = {};
 
-  const boxpp::ClientResult<Note> refused = admin.httpDemoCreateNote({
+  const boxpp::ServiceClientResult<Note> refused = admin.httpDemoCreateNote({
     .text     = draft.model->text(),
     .pinned   = false,
     .remindIn = std::chrono::milliseconds{1000},
   });
 
-  expect(!refused.ok() && refused.statusCode == 0 && refused.error.value_or("").rfind("request: ", 0) == 0,
+  expect(!refused.ok() && refused.statusCode == 400 && refused.error.value_or("").rfind("request: ", 0) == 0,
          "a refused request is an error (" + refused.error.value_or("") + ")");
   expect(transport->last.method.empty(), "a refused request is not sent");
 
   // A non-200 answer is an error result.
-  transport->reply                          = {401, "application/json", R"({"error": "no key"})", {}};
-  const boxpp::ClientResult<NoteList> notes = admin.getNotes();
+  transport->reply                                 = {401, "application/json", R"({"error": "no key"})", {}};
+  const boxpp::ServiceClientResult<NoteList> notes = admin.getNotes();
   expect(!notes.ok() && notes.statusCode == 401, "401 is an error result");
 
   // The public server's endpoints show the other places of `auth:`. Its client takes a JWT provider too:
@@ -153,8 +171,8 @@ int main()
          "health: no credential (" + transport->last.url + ")");
 
   // auth: key(query access_key) — the key is a query parameter, not a header.
-  transport->reply                              = {200, "application/json", R"({"items": []})", {}};
-  const boxpp::ClientResult<NoteList> notesFeed = publicServer.getNotesFeed();
+  transport->reply                                     = {200, "application/json", R"({"items": []})", {}};
+  const boxpp::ServiceClientResult<NoteList> notesFeed = publicServer.getNotesFeed();
   expect(transport->last.url == "http://localhost:9080/notes/feed?access_key=the-public-key",
          "key(query access_key): the key in the URL (" + transport->last.url + ")");
   expect(headerOf(transport->last, "authorization").empty() && headerOf(transport->last, "x-api-key").empty(), "key(query access_key): no credential header");

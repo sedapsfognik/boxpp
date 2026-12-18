@@ -65,8 +65,7 @@ http/public/get/entries/{journal_entry_id}:
   operationId: handleGetEntry
   query: JournalEntryRef
   responses:
-    200: json::JournalEntry
-    404: json::Error # No such entry
+    200: json::optional<JournalEntry> # null: no entry with that id (a read answers null, not 404)
     503: json::Error # the database is down or busy
   auth: key(header x-api-key)
 

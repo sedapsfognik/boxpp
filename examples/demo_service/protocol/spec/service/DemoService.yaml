@@ -114,14 +114,16 @@ http/admin/get/notes/{public_id}:
   description: >
     Demonstrates derived types in a path and a header: public_id (a uuid) is
     validated from the URL path, X-Request-Id (a uuid) from the headers, and
-    the handler receives them as boxpp::Uuid values. 404 when no note has that
-    public id.
+    the handler receives them as boxpp::Uuid values. A read, so no note with that
+    public id is 200 with null (`json::optional<Note>`), not 404: the caller
+    decides with TRY or OR_<status> whether no note is an error, as it does for
+    a storage read (spec-dialect.md, "Decided": a read answers null, a command
+    on a missing record 404).
   operationId: handleGetNote
   headers: [x-request-id]
   query: NoteRef
   responses:
-    200: json::Note
-    404: json::Error # No note with that public id
+    200: json::optional<Note>
   auth: key(header x-api-key)
 
 # WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and

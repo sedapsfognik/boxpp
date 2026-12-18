@@ -57,7 +57,8 @@ RmqResult<Model> RmqResult<Model>::of(const ServiceResult<Model>& outcome) noexc
 template<typename Model>
 RmqResult<Model> RmqResult<Model>::ofError(const ServiceError& failure) noexcept
 {
-  return failure.type() == ServiceErrorType::Unavailable ? makeRetry(errorText(failure)) : makeError(errorText(failure));
+  return failure.type() == ServiceErrorType::Unavailable || failure.type() == ServiceErrorType::BadGateway ? makeRetry(errorText(failure))
+                                                                                                           : makeError(errorText(failure));
 }
 
 template<typename Model>

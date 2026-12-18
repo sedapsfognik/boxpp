@@ -22,7 +22,7 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
 
   // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
   // payment's row lock (cancelWithdrawal locks it), which also serialises replicas.
-  const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
+  TRY(getStorage().write<PaymentTransactionData>(
     [this, &player, &withdrawalRequestUuid](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       const auto history = TRY(tx.getHistory(withdrawalRequestUuid));
@@ -35,9 +35,9 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
                               billing_api::TransactionType::WithdrawalCancelledByPlayer,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,
                               std::string());
-    });
+    }));
 
-  return cancelled.ok() ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(as400Or503(*cancelled.error));
+  return boxpp::ServiceResult<void>::of();
 }
 
 boxpp::ServiceResult<PaymentTransactionData> BillingService::getPlayerCancellableRow(const billing_api::PlayerId& player,

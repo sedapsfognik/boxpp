@@ -24,7 +24,9 @@ not public.
   - readers and validators: `std::optional<std::string>`
   - model creation: `CreateResult<T>` (`model`, `error`, `ok()`)
   - writing: `WriteResult<T>` (`error`, `id` for an inserted SQL row, `data`)
-  - client calls: `ClientResult<T>` (`data`, `error`, `statusCode`)
+  - client calls: `ServiceClientResult<T>` / `ServiceClientVoidResult` (a boxpp service's client, read by
+    the result macros) and `ClientResult<T>` / `ClientVoidResult` (a `third_party: true` spec's), the same
+    fields: `data`, `error`, `statusCode`
   - committing a writer: `CommitResult` (`id`, `error`, `ok()`): a database or
     Redis error comes back here, caught at the one call that runs it
 - An error message names the field and the constraint that failed.

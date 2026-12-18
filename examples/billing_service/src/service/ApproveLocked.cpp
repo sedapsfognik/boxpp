@@ -11,7 +11,7 @@
 #include <boxpp/service/ResultMacros.hpp>
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx& tx,
-                                                              const billing::PlayerDirectory& players,
+                                                              const billing_api::AccountServiceApiPrivateClient& accountService,
                                                               const BillingSettings& settings,
                                                               const billing::PspIntegrations& integrations,
                                                               const PaymentTransactionData& latest,
@@ -33,5 +33,5 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveLocked(billing::BillingTx
   // WithdrawalApproveByPrm (reason 7) moves no money: no posting.
   const auto approval = TRY(billing::payments::record(tx, settings, row));
 
-  return finalizeWithdrawalApproval(tx, players, settings, integrations, approval, original, request, failFundsConversion, failWithdrawalPreparation);
+  return finalizeWithdrawalApproval(tx, accountService, settings, integrations, approval, original, request, failFundsConversion, failWithdrawalPreparation);
 }

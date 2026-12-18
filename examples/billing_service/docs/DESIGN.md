@@ -153,8 +153,9 @@ examples/billing_service/
                                   machine, fees (taking BillingService& for what they need)
     psps/<provider>/ one folder per provider: its PspId implementation,
                                   its transport, its status mapping
-    billing/ledger/               the ledger: its balances (LedgerPort), the postings billing owes
-                                  (LedgerRequests, at least once), the verdict on its 207s
+    billing/ledger/               the ledger: the postings billing owes (LedgerRequests, at least
+                                  once), the verdict on its 207s; its balances are read through its
+                                  generated client (logic/money/AvailableBalance picks the one)
     storage/              the storage: BillingStorage (every read) + BillingTx (a transaction),
                                   the only door to the data, returning …Data models
   db/billing/migrations/          dbmate; schema.sql snapshot → sqlpp11 tables at build time
@@ -188,7 +189,7 @@ examples/billing_service/
 | Balances (`BalanceController`, `FundsTransaction`) | The ledger, through its client (COMPATIBILITY.md maps every reason). |
 | Deposit promo / bonuses on approval | An event (`DepositApproved` on `rabbitmq/events`), consumed by account_service. `TODO(billing)` where today's code calls it inline and uses the answer. |
 | Notifications (push "deposit approved", unfinished-deposit reminder) | Events, same. |
-| Player data (country, KYC level, limits, test flag) | `billing/players/PlayerDirectory` port; the version here reads what the request carries and is marked `TODO(billing): account_service API`. |
+| Player data (country, KYC level, limits, test flag) | account_service's generated client (`getAccountService()`: `getBillingProfile`, a `json::optional`, read with `OR_404`; `checkLimits`), marked `TODO(account_service)`: the endpoints don't exist yet. |
 | Exchange rates | Billing's own table (`exchange_rate`), as today's (`currencies_exchange`). |
 
 ## 7. Steps after this port

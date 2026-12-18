@@ -16,14 +16,12 @@
 // method and answers the result (`return Result::of(service.requestDeposit(query->playerId(), *body));`).
 // The methods hand the request to billing's code (src/billing/: deposits/, withdrawals/, psps/, …), which
 // takes this service for what it needs, and answer a boxpp::ServiceResult whose failure kind is the status the
-// endpoint answers with today (answered(), below). Each operation is defined in its own file,
+// endpoint answers (boxpp::errorStatus; the spec declares every status service-wide). Each operation is defined in its own file,
 // src/service/<Operation>.cpp, named after the method (RequestDeposit.cpp); BillingService.cpp holds the
 // members, the lifetime and what the operations share.
 
-#include "billing/ledger/LedgerPort.hpp"
 #include "billing/ledger/LedgerVerdicts.hpp"
 #include "billing/money/Exchange.hpp"
-#include "billing/players/PlayerDirectory.hpp"
 #include "generated/cpp/boxpp/Delivery.hpp"
 #include "generated/cpp/boxpp/OutboxCallData.hpp"
 #include "generated/cpp/boxpp/ServiceError.hpp"
@@ -124,8 +122,12 @@ public:
 
   /// The only door to billing's data (on the `billing` pool).
   const billing::BillingStorage& getStorage() const noexcept;
-  const billing::ledger::LedgerPort& getLedger() const noexcept;
-  const billing::PlayerDirectory& getPlayers() const noexcept;
+  /// The ledger's public server: the player's balances (what billing books goes at least once, through
+  /// the storage's transaction).
+  const billing_api::LedgerServicePublicClient& getLedgerPublic() const noexcept;
+  /// account_service: the player's profile and limits. TODO(account_service): the endpoints don't exist yet
+  /// (docs/HANDOVER.md D6).
+  const billing_api::AccountServiceApiPrivateClient& getAccountService() const noexcept;
   billing::money::Exchange& getExchange() noexcept;
   /// The provider's integration; nullptr for a provider billing has none for (1-4, retired before it).
   billing::PspIntegration* getIntegration(billing_api::PspId psp) const noexcept;
@@ -185,11 +187,10 @@ public:
   /// their times, absent without any (NetDeposit.cpp; pure). TODO(billing): withdrawals are added, not
   /// subtracted: the value is the volume, not the net (bug B24, GE:1300-1310); kept.
   static NetDeposit getNetDepositOf(const std::vector<PaymentTransactionData>& rows, const NetDepositQuery& query) noexcept;
-  boxpp::ServiceResult<TransactionView> getTransaction(const boxpp::Uuid& uuid) noexcept;
+  boxpp::ServiceResult<std::optional<TransactionView>> getTransaction(const boxpp::Uuid& uuid) noexcept;
   /// The payment at its latest row that isn't an InstantFixedDepositBonus, with the Payplace failure reason
-  /// (Transaction.cpp; pure); NotFound when it has none.
-  static boxpp::ServiceResult<TransactionView> getTransactionOf(const boxpp::Uuid& uuid,
-                                                                const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept;
+  /// (Transaction.cpp; pure); nothing when it has none.
+  static std::optional<TransactionView> getTransactionOf(const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept;
   boxpp::ServiceResult<TransactionPage> getTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept;
   /// A page of the player's payments at their latest status, newest first (10 by default, at most `limitMax`),
   /// the time bounds on each payment's first row, the statuses on its latest (Transactions.cpp; pure).
@@ -207,10 +208,10 @@ public:
                                                 const std::optional<std::chrono::system_clock::time_point>& from,
                                                 const std::optional<std::chrono::system_clock::time_point>& to,
                                                 std::uint32_t limitMax) noexcept;
-  boxpp::ServiceResult<ReceiptRef> getReceiptId(const boxpp::Uuid& uuid) noexcept;
-  /// The payment's fiscal receipt id (ReceiptId.cpp; pure): NotFound "Resource not found" for no row, "Receipt
-  /// not found" for a payment without a receipt.
-  static boxpp::ServiceResult<ReceiptRef> getReceiptRef(const std::vector<PaymentTransactionData>& history) noexcept;
+  boxpp::ServiceResult<std::optional<ReceiptRef>> getReceiptId(const boxpp::Uuid& uuid) noexcept;
+  /// The payment's fiscal receipt id (ReceiptId.cpp; pure): nothing for no row, or for a payment without a
+  /// receipt yet.
+  static std::optional<ReceiptRef> getReceiptRef(const std::vector<PaymentTransactionData>& history) noexcept;
   boxpp::ServiceResult<CardMasks> getCardMasks(const billing_api::PlayerId& player) noexcept;
   /// The player's KYC card masks, the one of their latest approved deposit (the first of
   /// `approvedNewestFirst`) first (CardMasks.cpp; pure).
@@ -323,20 +324,6 @@ protected:
   static InadmissibleMethod getInadmissibleMethod(const WithdrawalMethod& method, const WithdrawalLimitVerdict& verdict) noexcept;
 
 private:
-  /// How an endpoint answers a failure today (account_service's statuses, which the port keeps): a fold
-  /// turns the failure's kind into the kind boxpp answers with that status (boxpp::errorStatus), its
-  /// message and code unchanged.
-  using Fold = boxpp::ServiceError (*)(const boxpp::ServiceError& failure);
-
-  /// 400 or 503, most endpoints: BadRequest, NotFound and BadGateway answer 400 (BadRequest); Unavailable
-  /// and Internal 503 (Unavailable).
-  static boxpp::ServiceError as400Or503(const boxpp::ServiceError& failure) noexcept;
-  /// The withdrawal approvals: as as400Or503(), but BadGateway (the provider's payout failed) answers 502.
-  static boxpp::ServiceError as400Or502Or503(const boxpp::ServiceError& failure) noexcept;
-  /// NotFound answers 404, every other kind 503.
-  static boxpp::ServiceError as404Or503(const boxpp::ServiceError& failure) noexcept;
-  /// Every kind answers 503.
-  static boxpp::ServiceError as503(const boxpp::ServiceError& failure) noexcept;
   /// A deposit request, the player's or staff's (RequestDeposit.cpp): `isBot` skips every limit.
   boxpp::ServiceResult<DepositStarted> startDeposit(const billing_api::PlayerId& player, const DepositRequest& request, bool isBot) noexcept;
   /// A provider's reference, the answer of AddPsp and UpdatePsp.
@@ -348,7 +335,7 @@ private:
   /// latest row's amount and fee, `response` as its response), then finalizeWithdrawalApproval. The caller
   /// delivers the postings after its commit.
   static boxpp::ServiceResult<PspAnswer> approveLocked(billing::BillingTx& tx,
-                                                       const billing::PlayerDirectory& players,
+                                                       const billing_api::AccountServiceApiPrivateClient& accountService,
                                                        const BillingSettings& settings,
                                                        const billing::PspIntegrations& integrations,
                                                        const PaymentTransactionData& latest,
@@ -379,7 +366,7 @@ private:
   /// approval back, the provider's rows included, as today; the caller delivers the postings after its
   /// commit. The Test provider's flags come from the approval's body.
   static boxpp::ServiceResult<PspAnswer> finalizeWithdrawalApproval(billing::BillingTx& tx,
-                                                                    const billing::PlayerDirectory& players,
+                                                                    const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                     const BillingSettings& settings,
                                                                     const billing::PspIntegrations& integrations,
                                                                     const PaymentTransactionData& approval,
@@ -446,9 +433,9 @@ private:
   /// The verdict on withdrawing `delta` of `moneyConfig` to `provider` for the player of `profile`, whose
   /// available balance is `available` (the ledger's): Ludoman (account_service), the Mastercard BIN of a
   /// PayplaceCard card, the requisite match of the Payplace payouts, the provider's bounds, the mandatory
-  /// remainder of bonus players, the low balance and the global limits, in today's order. `externalId` is
+  /// remainder of bonus accountService, the low balance and the global limits, in today's order. `externalId` is
   /// the card or IBAN the payout goes to ("" when the caller has none: the legacy request and the hints).
-  static boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const billing::PlayerDirectory& players,
+  static boxpp::ServiceResult<WithdrawalLimitVerdict> checkWithdrawalLimits(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                             const BillingSettings& settings,
                                                                             billing::BillingTx& tx,
                                                                             const BillingPlayerProfile& profile,
@@ -473,7 +460,7 @@ private:
     billing::BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept;
   // ApproveWithdrawalLegacy.cpp
   static boxpp::ServiceResult<PspAnswer> payOutLegacy(billing::BillingTx& tx,
-                                                      const billing::PlayerDirectory& players,
+                                                      const billing_api::AccountServiceApiPrivateClient& accountService,
                                                       const billing::PspIntegrations& integrations,
                                                       const PaymentTransactionData& approval,
                                                       const PaymentTransactionData& original,
@@ -508,8 +495,10 @@ private:
                                                                            const std::optional<LimitCheckAnswer>& account,
                                                                            const boxpp::Uuid& uuid,
                                                                            const std::string& kept) noexcept;
-  static boxpp::ServiceResult<std::optional<LimitCheckAnswer>>
-  getAccountDepositLimits(const billing::PlayerDirectory& players, const billing_api::PlayerId& player, const DepositRequest& request, bool isBot) noexcept;
+  static boxpp::ServiceResult<std::optional<LimitCheckAnswer>> getAccountDepositLimits(const billing_api::AccountServiceApiPrivateClient& accountService,
+                                                                                       const billing_api::PlayerId& player,
+                                                                                       const DepositRequest& request,
+                                                                                       bool isBot) noexcept;
   static void notifyDepositStarted(const billing::BillingStorage& storage,
                                    const BillingSettings& settings,
                                    const billing_api::PlayerId& player,
@@ -536,7 +525,7 @@ private:
   /// The locked latest row of the uuid, or 400 "transaction not found".
   static boxpp::ServiceResult<PaymentTransactionData> getLockedLatestRow(billing::BillingTx& tx, const boxpp::Uuid& uuid) noexcept;
   static boxpp::ServiceResult<PspAnswer> approveReviewed(const billing::BillingStorage& storage,
-                                                         const billing::PlayerDirectory& players,
+                                                         const billing_api::AccountServiceApiPrivateClient& accountService,
                                                          const BillingSettings& settings,
                                                          const billing::PspIntegrations& integrations,
                                                          const WithdrawalRiskReview& request,
@@ -548,7 +537,7 @@ private:
   // WithdrawalHints.cpp
   /// Splits `methods` into those the limits allow (returned) and those they refuse (appended to
   /// `inadmissible`); a method with the method id `kept` is always allowed.
-  static boxpp::ServiceResult<std::vector<WithdrawalMethod>> getAdmissibleMethods(const billing::PlayerDirectory& players,
+  static boxpp::ServiceResult<std::vector<WithdrawalMethod>> getAdmissibleMethods(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                                   const BillingSettings& settings,
                                                                                   billing::BillingTx& tx,
                                                                                   const BillingPlayerProfile& profile,
@@ -557,7 +546,7 @@ private:
                                                                                   const std::vector<WithdrawalMethod>& methods,
                                                                                   const std::optional<billing_api::PlayerPaymentMethodId>& kept,
                                                                                   std::vector<InadmissibleMethod>& inadmissible) noexcept;
-  static boxpp::ServiceResult<WithdrawalHints> getWithdrawalHintsIn(const billing::PlayerDirectory& players,
+  static boxpp::ServiceResult<WithdrawalHints> getWithdrawalHintsIn(const billing_api::AccountServiceApiPrivateClient& accountService,
                                                                     const BillingSettings& settings,
                                                                     billing::BillingTx& tx,
                                                                     const BillingPlayerProfile& profile,
@@ -567,15 +556,6 @@ private:
 
   /// Logs the statuses a transaction search asks for that aren't reportable (Transactions, FormattedTransactions).
   static void logDroppedStatuses(const TransactionSearch& search) noexcept;
-  /// Every kind answers 400.
-  static boxpp::ServiceError as400(const boxpp::ServiceError& failure) noexcept;
-
-  /// The outcome, its failure folded.
-  template<typename T>
-  static boxpp::ServiceResult<T> answered(const boxpp::ServiceResult<T>& outcome, Fold fold) noexcept;
-  /// An operation with no value (std::nullopt: done) as a ServiceResult<void>, its failure folded.
-  static boxpp::ServiceResult<void> answered(const std::optional<boxpp::ServiceError>& failed, Fold fold) noexcept;
-
   // The services billing calls, built from their settings over clientTransport(); first, since the members
   // below keep references to them.
   const billing_api::LedgerServiceAdminClient ledgerAdmin_;
@@ -589,10 +569,6 @@ private:
   const billing_api::LedgerServiceAdminSender ledgerAdminSender_;
   const boxpp::Outbox outbox_;
   billing::BillingStorage storage_;
-  billing::ledger::LedgerPort ledger_;
-  billing::PlayerDirectory players_;
   billing::money::Exchange exchange_;
   billing::PspIntegrations integrations_;
 };
-
-#include "service/BillingService.tpp"
