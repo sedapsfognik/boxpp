@@ -61,6 +61,12 @@ can't tell from the call site what the client gets.
    undefines it, the `#undef min` after `<windows.h>` pattern: Pistache uses it only in its own headers,
    read by then, and a Pistache header read later fails the build ("TRY" redefined) instead of
    silently taking either.
+10. **A call to another service that didn't get through answers 502.** No answer, a status other than
+    its 2xx, or a body that didn't read: `TRY(client.getX(…))` answers 502 with the client's text. 503
+    then always says *our storage* failed, and 502 *a service we depend on*. `OR_<status>` reads the
+    other service's 404 (and an empty list) as "no value".
+11. **RabbitMQ retries a 502 as well as a 503.** A consumer whose dependency failed requeues the message
+    (`RmqResult::ofError`) instead of dropping it.
 
 ## How other languages do it
 
