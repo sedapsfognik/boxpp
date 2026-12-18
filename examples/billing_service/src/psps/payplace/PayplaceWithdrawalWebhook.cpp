@@ -217,15 +217,17 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   const std::optional<billing_api::PayplaceTrxStatus> statusOf = getStatusOf(attributes.status());
 
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
-  const auto requested = TRY(tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider));
+  const auto requested = OR_500(tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider),
+                                billing_api::WithdrawalErrorCode::WithdrawalInsufficientData,
+                                "No initial withdrawal amount found");
 
-  if (!requested || requested->pspId() != psp)
+  if (requested.pspId() != psp)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found"));
   }
 
-  const PaymentTransactionData& payoutRow = *requested;
+  const PaymentTransactionData& payoutRow = requested;
   if (payoutRow.currencyId() != billing_api::Currency::UAH)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(

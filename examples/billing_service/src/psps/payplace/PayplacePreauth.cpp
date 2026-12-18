@@ -106,14 +106,14 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
   const boxpp::ServiceResult<PaymentTransactionData> written = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const auto latestRowLocked = TRY(tx.getLatestRowLocked(pending.uuid()));
+      const auto latestRowLocked = OR_400(tx.getLatestRowLocked(pending.uuid()), "the deposit is no longer waiting for its hold");
 
-      if (!latestRowLocked || latestRowLocked->typeId() != billing_api::TransactionType::DepositWebhookAuthPending)
+      if (latestRowLocked.typeId() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(badRequest("the deposit is no longer waiting for its hold"));
       }
 
-      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(*latestRowLocked, type);
+      NewPaymentTransactionData::Fields fields = payments::getNextRowFields(latestRowLocked, type);
       fields.moneyTypeId                       = billing_api::MoneyType::RealMoney;
       fields.currencyId                        = billing.getExchange().getBaseCurrency();
       fields.amount                            = getCentsOf(baseCents);

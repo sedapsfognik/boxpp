@@ -1,3 +1,4 @@
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/WithdrawalMethodValidator.hpp"
@@ -177,9 +178,12 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
   }
 
   const billing_api::PlayerPaymentMethodId& withdrawalMethodId = *request.withdrawalMethodId();
-  const auto paymentMethod                                     = TRY(storage.getPaymentMethod(withdrawalMethodId));
 
-  if (!paymentMethod || paymentMethod->playerId() != player)
+  const auto paymentMethod = OR_400(storage.getPaymentMethod(withdrawalMethodId),
+                                    billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError,
+                                    "requested payment method and offered by the system differ");
+
+  if (paymentMethod.playerId() != player)
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "requested payment method and offered by the system differ"));
@@ -200,9 +204,9 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
 
   const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
     .depositId             = std::nullopt,
-    .playerPaymentMethodId = paymentMethod->id(),
-    .pspId                 = paymentMethod->pspId(),
-    .account               = paymentMethod->data().value(),
+    .playerPaymentMethodId = paymentMethod.id(),
+    .pspId                 = paymentMethod.pspId(),
+    .account               = paymentMethod.data().value(),
     .funds                 = funds,
   });
 

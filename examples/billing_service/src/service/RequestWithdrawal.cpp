@@ -188,15 +188,15 @@ BillingService::getMethodRequisite(const billing::BillingStorage& storage, const
   }
 
   const billing_api::PlayerPaymentMethodId& paymentMethodId = *request.paymentMethodId();
-  const auto paymentMethod                                  = TRY(storage.getPaymentMethod(paymentMethodId));
+  const billing_api::WithdrawalErrorCode code               = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
+  const auto paymentMethod = OR_400(storage.getPaymentMethod(paymentMethodId), code, "payment method not found for this player");
 
-  const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
-  if (!paymentMethod || paymentMethod->playerId() != player)
+  if (paymentMethod.playerId() != player)
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method not found for this player"));
   }
 
-  const PlayerPaymentMethodData& found = *paymentMethod;
+  const PlayerPaymentMethodData& found = paymentMethod;
   if (found.pspId() != request.pspId())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(billing::badRequest(code, "payment method's provider does not match \"psp_id\""));

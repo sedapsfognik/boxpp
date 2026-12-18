@@ -196,15 +196,16 @@ boxpp::ServiceResult<DepositStarted> PayplaceGateway::requestDeposit(const Depos
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to determine payment provider currencies"));
       }
 
-      const auto psp = TRY(tx.getPsp(psp_));
+      const auto psp =
+        OR_500(tx.getPsp(psp_), billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency");
 
-      if (!psp || !hasCurrency(hintsOf, psp->currencyId()))
+      if (!hasCurrency(hintsOf, psp.currencyId()))
       {
         return boxpp::ServiceResult<PspData>::ofError(
           internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
       }
 
-      return boxpp::ServiceResult<PspData>::of(*psp);
+      return boxpp::ServiceResult<PspData>::of(psp);
     });
 
   if (!pspRow.ok())
@@ -453,15 +454,16 @@ boxpp::ServiceResult<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
   }
 
-  const auto pspRow = TRY(tx.getPsp(psp_));
+  const auto pspRow =
+    OR_500(tx.getPsp(psp_), billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency");
 
-  if (!pspRow || !hasCurrency(hintsOf, pspRow->currencyId()))
+  if (!hasCurrency(hintsOf, pspRow.currencyId()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
   }
 
-  const PspData& psp                        = *pspRow;
+  const PspData& psp                        = pspRow;
   const billing_api::Currency currencyId    = psp.currencyId();
   const PaymentTransactionData& originalRow = context.originalRow();
   const std::int64_t grossCents             = originalRow.amount().value();
