@@ -155,23 +155,29 @@ What it costs, to decide with it:
 
 ## Before and after
 
-`BillingService::approveDepositByPrm`, 57 lines:
+Today's `BillingService::approveDepositByPrm` is 57 lines
+([ApproveDepositByPrm.cpp](../../examples/billing_service/src/service/ApproveDepositByPrm.cpp)): five
+`if (!x.ok())` blocks, each converting the error through `errorOf` → `asServiceError` → `ofError`,
+and `as400Or503` folding the status at the end.
+
+### With the expression form (the owner's preference)
 
 ```cpp
 boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositApproveByPrm& approval) noexcept
 {
-  const boxpp::Uuid& uuid   = approval.transaction_uuid();
-  const std::string comment = approvalComment(approval);
+  const boxpp::Uuid& transactionUuid = approval.transactionUuid();
+  const std::string approvalComment  = getApprovalComment(approval);
 
-  RETURN_IF_FAILED(storage().write<PspAnswer>(
+  RETURN_IF_FAILED(getStorage().write<PspAnswer>(
     [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      FIND_OR_404(row, tx.latestRowLocked(uuid), "transaction not found by uuid: " + uuid.value());
-      RETURN_400_IF(!prmApproves(row.psp_id()), "payment provider does not support deposit approval: " + toStringStd(row.psp_id()));
-      ASSIGN_OR_400(pspIntegration, integration(row.psp_id()), "can't handle payment provider: " + toStringStd(row.psp_id()));
-      ASSIGN_OR_RETURN(answer, pspIntegration->approveDepositByPrm(tx, uuid, comment));
-      FIND_OR_500(credited, tx.latestRow(uuid), "deposit " + uuid.value() + " has no row after its approval");
-      RETURN_503_IF_FAILED(announceDepositApproval(tx, settings(), row.psp_id(), credited, answer));
+      const auto latestRowLocked = FIND_OR_404(tx.getLatestRowLocked(transactionUuid), "transaction not found by uuid: " + transactionUuid.value());
+      const billing_api::PspId pspId = latestRowLocked.pspId();
+      RETURN_400_IF(!prmApproves(pspId), "payment provider does not support deposit approval: " + toStringStd(pspId));
+      const auto integration = OR_400(getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));
+      const auto answer      = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
+      const auto latestRow   = FIND_OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
+      RETURN_503_IF_FAILED(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
       return boxpp::ServiceResult<PspAnswer>::of(answer);
     }));
 
@@ -179,15 +185,41 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
 }
 ```
 
-`BillingService::transactions`:
+```cpp
+boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const billing_api::PlayerId& playerId, const TransactionSearch& search) noexcept
+{
+  const auto fromSearchBound = OR_400(billing::transactions::getSearchBound(search.from(), false, std::nullopt));
+  const auto toSearchBound   = OR_400(billing::transactions::getSearchBound(search.to(), true, std::nullopt));
+  RETURN_400_IF_FAILED(billing::transactions::getTimeRangeRefusal(fromSearchBound, toSearchBound));
+  logDroppedStatuses(search);
+  const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(playerId));
+  return boxpp::ServiceResult<TransactionPage>::of(
+    getTransactionPage(allPlayerRows, search, fromSearchBound, toSearchBound, getSettings().transactionsHistoryMaxCount()));
+}
+```
+
+How each line reads:
+- **The variable is named after the getter** (`latestRowLocked = …getLatestRowLocked(…)`), and the line
+  says what happens when there is nothing to name: 404, 500, 503, or the callee's own status (`TRY`).
+- **Every status is written where it is decided.** Nothing converts it afterwards.
+- **What is left is the operation:** read, read, decide, write, answer.
+- **When one getter is called twice in a function**, the names say which call is which
+  (`fromSearchBound`, `toSearchBound`).
+
+### The same in standard C++ (the name as the macro's argument)
+
+If the expression form is turned down (it is GCC/Clang only), the macros take the variable's name and
+declare it themselves (`const auto <name> = …`), as Abseil's and Chromium's do:
 
 ```cpp
-  ASSIGN_OR_400(from, billing::transactions::searchBound(search.from(), false, std::nullopt));
-  ASSIGN_OR_400(to, billing::transactions::searchBound(search.to(), true, std::nullopt));
-  RETURN_400_IF_FAILED(billing::transactions::timeRangeRefusal(from, to));
-  logDroppedStatuses(search);
-  ASSIGN_OR_503(rows, storage().allPlayerRows(player));
-  return boxpp::ServiceResult<TransactionPage>::of(transactionPageOf(rows, search, from, to, settings().transactions_history_max_count()));
+FIND_OR_404(latestRowLocked, tx.getLatestRowLocked(transactionUuid), "transaction not found by uuid: " + transactionUuid.value());
+const billing_api::PspId pspId = latestRowLocked.pspId();
+RETURN_400_IF(!prmApproves(pspId), "payment provider does not support deposit approval: " + toStringStd(pspId));
+ASSIGN_OR_400(integration, getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));
+ASSIGN_OR_RETURN(answer, integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
+FIND_OR_500(latestRow, tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
+RETURN_503_IF_FAILED(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
+return boxpp::ServiceResult<PspAnswer>::of(answer);
 ```
 
 ## How it works
