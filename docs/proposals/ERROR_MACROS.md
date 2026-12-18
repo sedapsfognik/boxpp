@@ -78,7 +78,8 @@ choose. Third-party APIs (the payment providers, the exchange-rate API) are left
     | What happened | Status |
     | --- | --- |
     | The request fails validation and never reaches the trigger | 400 |
-    | The record the request names isn't there | 404 |
+    | Authorization failed: the key or token the endpoint's `auth:` asks for is missing or wrong | 401 |
+    | The record the request names isn't there, or the path matches no route | 404 |
     | A valid request the current state refuses | 409 |
     | Our storage failed | 503 |
     | A service we depend on failed | 502 |
