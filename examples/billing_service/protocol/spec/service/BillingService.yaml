@@ -38,7 +38,8 @@ resources:
 # (.claude/rules/spec-dialect.md, "Decided"; docs/proposals/ERROR_MACROS.md, 12). An endpoint's comment on one
 # of them (`400: json::Error # the code is a WithdrawalErrorCode`) only says more.
 responses:
-  400: json::Error # Bad Request: the request is refused (it breaks a rule; a body that fails validation is boxpp's own 400)
+  400: json::Error # Bad Request: an operation refuses the request (it breaks a rule, often with billing's error code).
+                   # boxpp answers a request that fails validation 400 by itself; this line lets operations answer it too
   404: json::Error # Not Found: a command names a record that isn't there (a read answers null instead); no route is boxpp's own 404
   409: json::Error # Conflict: a valid request the current state refuses
   502: json::Error # Bad Gateway: a service billing depends on failed (the ledger, account_service, a provider)
