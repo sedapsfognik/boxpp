@@ -77,12 +77,12 @@ void bindRmqRoutes(BaseService& service, const std::vector<RmqRoute>& routes, co
 {
   for (const RmqQueueDef& queue : queues)
   {
-    RmqClient& client = service.getRmq(queue.connection);
-    client.declareQueue(queue.queue, /*durable=*/true);
+    RmqClient& rmq = service.getRmq(queue.connection);
+    rmq.declareQueue(queue.queue, /*durable=*/true);
     for (const auto& [exchange, routingKey] : queue.bindings)
     {
-      client.declareExchange(exchange, "topic");
-      client.bindQueue(queue.queue, exchange, routingKey);
+      rmq.declareExchange(exchange, "topic");
+      rmq.bindQueue(queue.queue, exchange, routingKey);
     }
 
     const std::map<std::string, RmqRoute> queueRoutes = routesOfQueue(service, routes, queue);
@@ -91,11 +91,11 @@ void bindRmqRoutes(BaseService& service, const std::vector<RmqRoute>& routes, co
       spdlog::error("[rmq] queue {} has no handler — every message will be nacked", queue.queue);
     }
 
-    client.consume(queue.queue,
-                   [&service, queue, queueRoutes](const std::string& body, const std::string& /*routingKey*/, const std::uint64_t deliveryTag)
-                   {
-                     dispatchRmqMessage(service, queue, queueRoutes, body, deliveryTag);
-                   });
+    rmq.consume(queue.queue,
+                [&service, queue, queueRoutes](const std::string& body, const std::string& /*routingKey*/, const std::uint64_t deliveryTag)
+                {
+                  dispatchRmqMessage(service, queue, queueRoutes, body, deliveryTag);
+                });
   }
 }
 

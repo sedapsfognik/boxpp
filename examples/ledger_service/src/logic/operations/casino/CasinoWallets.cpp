@@ -11,13 +11,13 @@ namespace ledger::operations::casino
 CasinoWallet getWallet(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return expectValid(CasinoWalletValidator::create({
-                       .restricted       = getPlayerBonusDepositAccount(playerId, moneyConfig, bonusId),
-                       .winnings         = getPlayerBonusWinningsAccount(playerId, moneyConfig, bonusId),
-                       .allowance        = getBonusAllowanceAccount(playerId, getAllowanceMoneyConfig(moneyConfig.currency_id()), bonusId),
-                       .allowance_source = getBonusControlSourceAccount(getAllowanceMoneyConfig(moneyConfig.currency_id()), playerId),
-                       .live             = getBonusLiveAccount(playerId, getSlotMoneyConfig(moneyConfig.currency_id()), bonusId),
-                       .slot             = getBonusLiveSlotAccount(playerId, getSlotMoneyConfig(moneyConfig.currency_id())),
-                       .slot_source      = getBonusControlSourceAccount(getSlotMoneyConfig(moneyConfig.currency_id()), playerId),
+                       .restricted      = getPlayerBonusDepositAccount(playerId, moneyConfig, bonusId),
+                       .winnings        = getPlayerBonusWinningsAccount(playerId, moneyConfig, bonusId),
+                       .allowance       = getBonusAllowanceAccount(playerId, getAllowanceMoneyConfig(moneyConfig.currencyId()), bonusId),
+                       .allowanceSource = getBonusControlSourceAccount(getAllowanceMoneyConfig(moneyConfig.currencyId()), playerId),
+                       .live            = getBonusLiveAccount(playerId, getSlotMoneyConfig(moneyConfig.currencyId()), bonusId),
+                       .slot            = getBonusLiveSlotAccount(playerId, getSlotMoneyConfig(moneyConfig.currencyId())),
+                       .slotSource      = getBonusControlSourceAccount(getSlotMoneyConfig(moneyConfig.currencyId()), playerId),
                      }),
                      "a casino wallet");
 }
@@ -25,7 +25,7 @@ CasinoWallet getWallet(const PlayerId& playerId, const MoneyConfig& moneyConfig,
 std::vector<Account> getWalletReads(const CasinoWallet& wallet, std::initializer_list<Account> more) noexcept
 {
   std::vector<Account> reads{
-    wallet.restricted(), wallet.winnings(), wallet.allowance(), wallet.allowance_source(), wallet.live(), wallet.slot(), wallet.slot_source()};
+    wallet.restricted(), wallet.winnings(), wallet.allowance(), wallet.allowanceSource(), wallet.live(), wallet.slot(), wallet.slotSource()};
   reads.insert(reads.end(), more.begin(), more.end());
   return reads;
 }

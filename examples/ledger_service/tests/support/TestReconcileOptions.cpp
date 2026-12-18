@@ -10,9 +10,9 @@ namespace ledger::test
 ReconcileOptions testReconcileOptions() noexcept
 {
   return expectValid(ReconcileOptionsValidator::create({
-                       .save_checkpoints      = true,
-                       .journal_entries_after = 0,
-                       .batch                 = expectValid(ledger_api::ReconcileBatch::create(1000), "a reconciliation batch of 1000"),
+                       .saveCheckpoints     = true,
+                       .journalEntriesAfter = 0,
+                       .batch               = expectValid(ledger_api::ReconcileBatch::create(1000), "a reconciliation batch of 1000"),
                      }),
                      "the tests' reconciliation");
 }

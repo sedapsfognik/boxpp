@@ -25,21 +25,21 @@ boxpp::ServiceResult<NewPaymentTransactionData> getInternalRow(billing_api::PspI
   }
 
   return payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid                     = uuid,
-    .player_id                = player,
-    .type_id                  = type,
-    .money_type_id            = moneyType,
-    .currency_id              = currency,
-    .amount                   = *cents,
-    .fee                      = *noCents,
-    .country_tax              = *noCents,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = psp,
-    .player_payment_method_id = method,
-    .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt,
-    .psp_response             = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt,
-    .commentary               = std::nullopt,
+    .uuid                  = uuid,
+    .playerId              = player,
+    .typeId                = type,
+    .moneyTypeId           = moneyType,
+    .currencyId            = currency,
+    .amount                = *cents,
+    .fee                   = *noCents,
+    .countryTax            = *noCents,
+    .resolutionId          = std::nullopt,
+    .pspId                 = psp,
+    .playerPaymentMethodId = method,
+    .pspTransactionId      = std::nullopt,
+    .requestToPsp          = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt,
+    .pspResponse           = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt,
+    .commentary            = std::nullopt,
   });
 }
 

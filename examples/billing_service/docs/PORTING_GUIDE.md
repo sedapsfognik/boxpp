@@ -142,7 +142,7 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | Hashes and MACs | `logic/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
 | Forms | `psps/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `psps/transport/FormModel.hpp` (`getFormModel<M, MValidator>(fields)`) |
 | Provider authentication | `psps/transport/SigningTransport.hpp` (derive), `HeaderTransport.hpp` (static headers) |
-| Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor. Its methods take the request's `Fields` (`client_->getTransaction({.auth = …, .external_transaction_id = …})`) and build the model themselves: never build a request model only to pass it to a client; a refused value is the call's error |
+| Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor. Its methods take the request's `Fields` (`client_->getTransaction({.auth = …, .externalTransactionId = …})`) and build the model themselves: never build a request model only to pass it to a client; a refused value is the call's error |
 
 Generated code: models are in the global namespace (`#include "generated/cpp/models/<folder>/<Model>.hpp"`,
 validators `…Validator.hpp`), enums and strong types in `billing_api` (`generated/cpp/enums/<Enum>.hpp`,

@@ -26,12 +26,12 @@ bool isPayplace(billing_api::PspId psp) noexcept
 
 std::optional<std::uint32_t> getPayplaceFailureReasonId(const PaymentTransactionData& row) noexcept
 {
-  if (!isPayplace(row.psp_id()) || !row.psp_response() || row.psp_response()->value().empty())
+  if (!isPayplace(row.pspId()) || !row.pspResponse() || row.pspResponse()->value().empty())
   {
     return std::nullopt;
   }
 
-  const json stored = json::parse(std::string(row.psp_response()->value()), nullptr, false);
+  const json stored = json::parse(std::string(row.pspResponse()->value()), nullptr, false);
   if (stored.is_discarded() || !stored.is_object())
   {
     return std::nullopt;
@@ -59,21 +59,21 @@ std::optional<std::uint32_t> getPayplaceFailureReasonId(const PaymentTransaction
 
 TransactionView getTransactionView(const PaymentTransactionData& row, bool withFailureReason) noexcept
 {
-  const std::optional<std::string> riskComment = row.psp_response() ? getRiskReviewComment(std::string(row.psp_response()->value())) : std::nullopt;
+  const std::optional<std::string> riskComment = row.pspResponse() ? getRiskReviewComment(std::string(row.pspResponse()->value())) : std::nullopt;
   return expectValid(TransactionViewValidator::create({
-                       .uuid              = row.uuid(),
-                       .psp_id            = row.psp_id(),
-                       .psp               = billing_api::toStringStd(row.psp_id()),
-                       .money_type_id     = row.money_type_id(),
-                       .currency_id       = row.currency_id(),
-                       .amount            = row.amount(),
-                       .fee               = row.fee(),
-                       .type_id           = row.type_id(),
-                       .resolution_id     = row.resolution_id(),
-                       .date              = row.created_at(),
-                       .risk_comment      = riskComment,
-                       .failure_reason_id = withFailureReason ? getPayplaceFailureReasonId(row) : std::nullopt,
-                       .bonuses           = {},
+                       .uuid            = row.uuid(),
+                       .pspId           = row.pspId(),
+                       .psp             = billing_api::toStringStd(row.pspId()),
+                       .moneyTypeId     = row.moneyTypeId(),
+                       .currencyId      = row.currencyId(),
+                       .amount          = row.amount(),
+                       .fee             = row.fee(),
+                       .typeId          = row.typeId(),
+                       .resolutionId    = row.resolutionId(),
+                       .date            = row.createdAt(),
+                       .riskComment     = riskComment,
+                       .failureReasonId = withFailureReason ? getPayplaceFailureReasonId(row) : std::nullopt,
+                       .bonuses         = {},
                      }),
                      "TransactionView");
 }

@@ -15,8 +15,8 @@ void bindWsRoutes(BaseService& service, const std::vector<WsRoute>& routes) noex
 {
   for (const WsRoute& route : routes)
   {
-    const WsSettings::CPtr settings = service.getWsSettings(route.server);
-    const bool logRequests          = settings && settings->log_request().value_or(false);
+    const WsSettings::CPtr wsSettings = service.getWsSettings(route.server);
+    const bool logRequests            = wsSettings && wsSettings->logRequest().value_or(false);
     service.getWsServer(route.server)
       .registerHandler(route.path,
                        route.typeId,

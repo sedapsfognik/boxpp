@@ -21,7 +21,7 @@ namespace
 PayplaceMatch matched(std::optional<std::string> commentary) noexcept
 {
   return expectValid(PayplaceMatchValidator::create({
-                       .held_as    = std::nullopt,
+                       .heldAs     = std::nullopt,
                        .commentary = std::move(commentary),
                      }),
                      "PayplaceMatch");
@@ -30,7 +30,7 @@ PayplaceMatch matched(std::optional<std::string> commentary) noexcept
 PayplaceMatch held(billing_api::TransactionType type, std::string commentary) noexcept
 {
   return expectValid(PayplaceMatchValidator::create({
-                       .held_as    = billing_api::toInt(type),
+                       .heldAs     = billing_api::toInt(type),
                        .commentary = std::move(commentary),
                      }),
                      "PayplaceMatch");
@@ -38,12 +38,12 @@ PayplaceMatch held(billing_api::TransactionType type, std::string commentary) no
 
 std::string getStoredFullName(const KycPersonalData& kyc) noexcept
 {
-  return trimmed(kyc.full_name().value_or(""));
+  return trimmed(kyc.fullName().value_or(""));
 }
 
 std::string getStoredTaxId(const KycPersonalData& kyc) noexcept
 {
-  return kyc.document_id().value_or("");
+  return kyc.documentId().value_or("");
 }
 
 } // namespace
@@ -87,28 +87,28 @@ getPersonMatch(const std::optional<KycPersonalData>& kyc, std::string_view callb
 
 PayplaceMatch getCardMatch(const PayplaceInvoiceAttributes& attributes, const std::vector<KycCardData>& verifiedCards) noexcept
 {
-  if (!attributes.payload() || !attributes.payload()->payment_card())
+  if (!attributes.payload() || !attributes.payload()->paymentCard())
   {
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard, "No payment card data in payload from payment provider");
   }
 
-  const std::optional<std::string>& rawMask = attributes.payload()->payment_card()->mask();
-  if (!rawMask)
+  const std::optional<std::string>& mask = attributes.payload()->paymentCard()->mask();
+  if (!mask)
   {
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard, "No card mask in payload from payment provider");
   }
 
-  const std::string normalizedCardMask = getNormalizedCardMask(*rawMask);
+  const std::string normalizedCardMask = getNormalizedCardMask(*mask);
   std::string verifiedMasks;
   for (const KycCardData& card : verifiedCards)
   {
-    if (!card.card_mask())
+    if (!card.cardMask())
     {
       // TODO(billing): today's query reads every row, a NULL mask as its empty value; it never matches.
       continue;
     }
 
-    const std::string stored = std::string(card.card_mask()->value());
+    const std::string stored = std::string(card.cardMask()->value());
     if (cardMaskMatches(stored, getMaskPrefix(normalizedCardMask), getMaskSuffix(normalizedCardMask)))
     {
       return matched(std::nullopt);
@@ -123,7 +123,7 @@ PayplaceMatch getCardMatch(const PayplaceInvoiceAttributes& attributes, const st
 
 std::optional<billing_api::TransactionType> getHeldAs(const PayplaceMatch& match) noexcept
 {
-  return match.held_as() ? boxpp::fromInt<billing_api::TransactionType>(*match.held_as()) : std::nullopt;
+  return match.heldAs() ? boxpp::fromInt<billing_api::TransactionType>(*match.heldAs()) : std::nullopt;
 }
 
 PayplaceMatch getAccountMatch(const std::optional<KycPersonalData>& kyc, const PayplaceInvoiceAttributes& attributes) noexcept
@@ -134,7 +134,7 @@ PayplaceMatch getAccountMatch(const std::optional<KycPersonalData>& kyc, const P
   }
 
   const std::string storedTaxId = getStoredTaxId(*kyc);
-  const std::string senderTaxId = attributes.payload() ? attributes.payload()->sender_identifycode().value_or("") : std::string();
+  const std::string senderTaxId = attributes.payload() ? attributes.payload()->senderIdentifycode().value_or("") : std::string();
   if (!senderTaxId.empty() && !storedTaxId.empty() && senderTaxId == storedTaxId)
   {
     return matched("Tax ID matched via sender_identifycode");

@@ -30,7 +30,7 @@ boxpp::ServiceResult<TransactionView> BillingService::getTransactionOf(const box
   // The last row that isn't a bonus (GE:543-558).
   for (auto row = historyOldestFirst.rbegin(); row != historyOldestFirst.rend(); ++row)
   {
-    if (row->type_id() != billing_api::TransactionType::InstantFixedDepositBonus)
+    if (row->typeId() != billing_api::TransactionType::InstantFixedDepositBonus)
     {
       return boxpp::ServiceResult<TransactionView>::of(billing::transactions::getTransactionView(*row, true));
     }

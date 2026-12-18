@@ -55,16 +55,16 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCurrencyConverted(co
   }
 
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::CurrencyConverted,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = ledger::UpdateBalanceReason::CurrencyConverted,
-    .idempotency_key   = request.idempotency_key(),
-    .metadata          = ledger::operations::currency::getRateMetadata(request.rate()),
-    .transfers         = {ledger::operations::transfer(ledger::operations::getPlayerAvailableAccount(request.player_id(), fromMoneyConfig),
-                                               ledger::operations::getHouseFxPositionAccount(fromMoneyConfig, request.player_id()),
+    .operationId      = ledger::LedgerOperation::CurrencyConverted,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = ledger::UpdateBalanceReason::CurrencyConverted,
+    .idempotencyKey   = request.idempotencyKey(),
+    .metadata         = ledger::operations::currency::getRateMetadata(request.rate()),
+    .transfers        = {ledger::operations::transfer(ledger::operations::getPlayerAvailableAccount(request.playerId(), fromMoneyConfig),
+                                               ledger::operations::getHouseFxPositionAccount(fromMoneyConfig, request.playerId()),
                                                request.from().amount()),
-                          ledger::operations::transfer(ledger::operations::getHouseFxPositionAccount(toMoneyConfig, request.player_id()),
-                                               ledger::operations::getPlayerAvailableAccount(request.player_id(), toMoneyConfig),
+                         ledger::operations::transfer(ledger::operations::getHouseFxPositionAccount(toMoneyConfig, request.playerId()),
+                                               ledger::operations::getPlayerAvailableAccount(request.playerId(), toMoneyConfig),
                                                request.to().amount())},
   });
 }

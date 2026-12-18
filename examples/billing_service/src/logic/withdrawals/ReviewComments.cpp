@@ -66,9 +66,9 @@ boxpp::ServiceResult<std::optional<ReviewComment>>
 getComment(const std::optional<std::uint64_t>& tgManagerId, const std::string& text, const nlohmann::json& canonical) noexcept
 {
   return boxpp::ServiceResult<std::optional<ReviewComment>>::of(expectValid(ReviewCommentValidator::create({
-                                                                              .tg_manager_id = tgManagerId,
-                                                                              .text          = text,
-                                                                              .canonical     = getTextOf(canonical),
+                                                                              .tgManagerId = tgManagerId,
+                                                                              .text        = text,
+                                                                              .canonical   = getTextOf(canonical),
                                                                             }),
                                                                             "ReviewComment"));
 }

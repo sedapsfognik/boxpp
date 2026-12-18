@@ -21,13 +21,13 @@ bool isFourBill(billing_api::PspId psp) noexcept
 
 std::shared_ptr<FourBillGateway> getGateway(const BillingService& billing, billing_api::PspId method) noexcept
 {
-  const std::optional<FourBillSettings>& settings = billing.getSettings().psps().fourbill();
-  if (!settings || !isFourBill(method))
+  const std::optional<FourBillSettings>& fourbill = billing.getSettings().psps().fourbill();
+  if (!fourbill || !isFourBill(method))
   {
     return nullptr;
   }
 
-  return std::make_shared<FourBillGateway>(billing.clientTransport(), *settings, method);
+  return std::make_shared<FourBillGateway>(billing.clientTransport(), *fourbill, method);
 }
 
 boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> getGatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept

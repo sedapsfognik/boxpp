@@ -17,8 +17,8 @@ Plan rejected(const std::string& why) noexcept
 Plan planned(std::vector<TransferLine> transfers, std::vector<Account> closeAfter) noexcept
 {
   return expectValid(PlanValidator::create({
-                       .transfers   = std::move(transfers),
-                       .close_after = std::move(closeAfter),
+                       .transfers  = std::move(transfers),
+                       .closeAfter = std::move(closeAfter),
                      }),
                      "a plan");
 }

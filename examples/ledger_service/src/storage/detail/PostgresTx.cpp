@@ -273,11 +273,11 @@ std::string getJournalEntryPart(const NewJournalEntryData& entry, Parameters& pa
 {
   return "je AS (INSERT INTO ledger_journal_entry (operation_id, operation_version, reason_id, service, idempotency_key, request_hash, metadata, "
          "reverses_journal_entry_id, actor, comment) VALUES (" +
-         getNumber(parameters, boxpp::enumColumn(entry.operation_id())) + ", " + getNumber(parameters, std::int64_t{entry.operation_version().value()}) + ", " +
-         getNumber(parameters, boxpp::enumColumn(entry.reason_id())) + ", " + getText(parameters, entry.service().value()) + ", " +
-         getParameter(parameters, getTextOf(entry.idempotency_key()), "text") + ", " + getText(parameters, entry.request_hash().value()) + ", " +
-         getParameter(parameters, entry.metadata(), "jsonb") + ", " + getParameter(parameters, getNumberOf(entry.reverses_journal_entry_id()), "bigint") +
-         ", " + getParameter(parameters, getTextOf(entry.actor()), "text") + ", " + getParameter(parameters, getTextOf(entry.comment()), "text") +
+         getNumber(parameters, boxpp::enumColumn(entry.operationId())) + ", " + getNumber(parameters, std::int64_t{entry.operationVersion().value()}) + ", " +
+         getNumber(parameters, boxpp::enumColumn(entry.reasonId())) + ", " + getText(parameters, entry.service().value()) + ", " +
+         getParameter(parameters, getTextOf(entry.idempotencyKey()), "text") + ", " + getText(parameters, entry.requestHash().value()) + ", " +
+         getParameter(parameters, entry.metadata(), "jsonb") + ", " + getParameter(parameters, getNumberOf(entry.reversesJournalEntryId()), "bigint") + ", " +
+         getParameter(parameters, getTextOf(entry.actor()), "text") + ", " + getParameter(parameters, getTextOf(entry.comment()), "text") +
          ") ON CONFLICT DO NOTHING RETURNING id)";
 }
 
@@ -286,7 +286,7 @@ std::string getLinksPart(const std::vector<JournalEntryLink>& links, Parameters&
   std::string rows;
   for (const JournalEntryLink& link : links)
   {
-    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, boxpp::enumColumn(link.type_id())) + ", " + getText(parameters, link.ref().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, boxpp::enumColumn(link.typeId())) + ", " + getText(parameters, link.ref().value()) + ")";
   }
 
   return "lk AS (INSERT INTO ledger_journal_entry_link (journal_entry_id, type_id, ref) SELECT je.id, v.type_id, v.ref FROM je, (VALUES " + rows +
@@ -303,14 +303,13 @@ std::string getTransfersPart(const std::vector<TransferWriteData>& transfers, Pa
   {
     ++order;
     transferRows += (transferRows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " +
-                    getNumber(parameters, boxpp::bigintOf(transfer.from_account_id())) + ", " +
-                    getNumber(parameters, boxpp::bigintOf(transfer.to_account_id())) + ", " + getNumber(parameters, transfer.amount().value()) + ", " +
-                    getParameter(parameters, getTextOf(transfer.group_ref()), "text") + ")";
+                    getNumber(parameters, boxpp::bigintOf(transfer.fromAccountId())) + ", " + getNumber(parameters, boxpp::bigintOf(transfer.toAccountId())) +
+                    ", " + getNumber(parameters, transfer.amount().value()) + ", " + getParameter(parameters, getTextOf(transfer.groupRef()), "text") + ")";
     for (const PostingLegData* const leg : {&transfer.debit(), &transfer.credit()})
     {
-      postingRows += (postingRows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " + getNumber(parameters, boxpp::bigintOf(leg->account_id())) +
+      postingRows += (postingRows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " + getNumber(parameters, boxpp::bigintOf(leg->accountId())) +
                      ", " + getNumber(parameters, boxpp::bigintOf(leg->seq())) + ", " + getNumber(parameters, leg->amount().value()) + ", " +
-                     getNumber(parameters, leg->balance_after().value()) + ")";
+                     getNumber(parameters, leg->balanceAfter().value()) + ")";
     }
   }
 
@@ -331,9 +330,9 @@ std::string getAccountsPart(const std::vector<AccountWriteData>& accounts, Param
   std::string rows;
   for (const AccountWriteData& account : accounts)
   {
-    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, boxpp::bigintOf(account.account_id())) + ", " +
+    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, boxpp::bigintOf(account.accountId())) + ", " +
             getNumber(parameters, account.balance().value()) + ", " + getNumber(parameters, boxpp::bigintOf(account.seq())) + ", " +
-            getNumber(parameters, boxpp::bigintOf(account.expected_seq())) + ", " + getFlag(parameters, account.close()) + ")";
+            getNumber(parameters, boxpp::bigintOf(account.expectedSeq())) + ", " + getFlag(parameters, account.close()) + ")";
   }
 
   const std::string open   = std::to_string(boxpp::enumColumn(AccountStatus::Open));
@@ -426,8 +425,8 @@ boxpp::StorageResult<WrittenJournalEntryData> getWrittenFrom(const PGresult* con
   }
 
   const Result<WrittenJournalEntryData> written = asResult(WrittenJournalEntryDataValidator::create({
-    .journal_entry_id = *journalEntryId,
-    .transfer_ids     = std::move(transferIds),
+    .journalEntryId = *journalEntryId,
+    .transferIds    = std::move(transferIds),
   }));
 
   return written.value ? boxpp::StorageResult<WrittenJournalEntryData>::of(*written.value)
@@ -444,9 +443,9 @@ std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parame
   for (const Account& account : accounts)
   {
     ++order;
-    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " + getNumber(parameters, boxpp::enumColumn(account.type_id())) + ", " +
-            getNumber(parameters, boxpp::bigintOf(account.owner_id())) + ", " + getNumber(parameters, boxpp::enumColumn(account.money_type_id())) + ", " +
-            getNumber(parameters, boxpp::enumColumn(account.currency_id())) + ", " + getText(parameters, account.ref().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + getNumber(parameters, order) + ", " + getNumber(parameters, boxpp::enumColumn(account.typeId())) + ", " +
+            getNumber(parameters, boxpp::bigintOf(account.ownerId())) + ", " + getNumber(parameters, boxpp::enumColumn(account.moneyTypeId())) + ", " +
+            getNumber(parameters, boxpp::enumColumn(account.currencyId())) + ", " + getText(parameters, account.ref().value()) + ")";
   }
 
   const std::string sameAccount =
@@ -503,15 +502,15 @@ boxpp::StorageResult<std::optional<AccountData>> getAccountRow(const PGresult* c
   }
 
   const Result<AccountData> data = asResult(AccountDataValidator::create({
-    .money_type_id = account.money_type_id(),
-    .currency_id   = account.currency_id(),
-    .type_id       = account.type_id(),
-    .owner_id      = account.owner_id(),
-    .ref           = account.ref(),
-    .balance       = *cents,
-    .status_id     = *statusId,
-    .id            = *accountId,
-    .seq           = *version,
+    .moneyTypeId = account.moneyTypeId(),
+    .currencyId  = account.currencyId(),
+    .typeId      = account.typeId(),
+    .ownerId     = account.ownerId(),
+    .ref         = account.ref(),
+    .balance     = *cents,
+    .statusId    = *statusId,
+    .id          = *accountId,
+    .seq         = *version,
   }));
 
   return data.value ? boxpp::StorageResult<std::optional<AccountData>>::of(*data.value)
@@ -575,8 +574,8 @@ boxpp::StorageResult<std::optional<PostedEntryData>> getPostedEntryFrom(const PG
   }
 
   const Result<PostedEntryData> data = asResult(PostedEntryDataValidator::create({
-    .id           = *journalEntryId,
-    .request_hash = *hash,
+    .id          = *journalEntryId,
+    .requestHash = *hash,
   }));
 
   return data.value ? boxpp::StorageResult<std::optional<PostedEntryData>>::of(*data.value)
@@ -711,8 +710,8 @@ boxpp::StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(c
     }
 
     return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
-                                                                      .accounts      = **read,
-                                                                      .posted_before = *postedBefore,
+                                                                      .accounts     = **read,
+                                                                      .postedBefore = *postedBefore,
                                                                     }),
                                                                     "locked accounts and the entry posted before"));
   }
@@ -806,7 +805,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::getJournalEntriesW
       const db::ledger::LedgerJournalEntryLink links{};
       return journalEntryIdsFrom(connection_(sqlpp::select(links.journalEntryId)
                                                .from(links)
-                                               .where(links.typeId == boxpp::enumColumn(link.type_id()) && links.ref == link.ref().value())
+                                               .where(links.typeId == boxpp::enumColumn(link.typeId()) && links.ref == link.ref().value())
                                                .order_by(links.journalEntryId.asc())
                                                .for_update()));
     });
@@ -819,7 +818,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresTx::getJournalEntriesW
 boxpp::StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
   Parameters parameters;
-  std::string journalEntryPart = getJournalEntryPart(write.journal_entry(), parameters);
+  std::string journalEntryPart = getJournalEntryPart(write.journalEntry(), parameters);
   if (!write.links().empty())
   {
     journalEntryPart += ", " + getLinksPart(write.links(), parameters);

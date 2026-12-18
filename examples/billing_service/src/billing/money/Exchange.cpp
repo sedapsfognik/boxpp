@@ -37,42 +37,42 @@ double sixDecimals(double rate) noexcept
 Exchange::Exchange(const BillingSettings& settings, const billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept
   : settings_(settings)
   , api_(api)
-  , configured_(apiSettings.api_key().has_value() && apiSettings.base_url() != "INVALID_EXCHANGE_RATE_API_URL")
+  , configured_(apiSettings.apiKey().has_value() && apiSettings.baseUrl() != "INVALID_EXCHANGE_RATE_API_URL")
 {
 }
 
 billing_api::Currency Exchange::getBaseCurrency() const noexcept
 {
-  return settings_.base_currency();
+  return settings_.baseCurrency();
 }
 
 std::optional<double> Exchange::getFixedRate(billing_api::Currency from, billing_api::Currency to) const noexcept
 {
-  const FixedRates& fixed = settings_.fixed_rates();
-  const bool fromUsd      = from == billing_api::Currency::USD;
-  const bool toUsd        = to == billing_api::Currency::USD;
+  const FixedRates& fixedRates = settings_.fixedRates();
+  const bool fromUsd           = from == billing_api::Currency::USD;
+  const bool toUsd             = to == billing_api::Currency::USD;
   // UAH: the setting is UAH per USD ×100.
-  if (fixed.uah_to_usd_rate() && *fixed.uah_to_usd_rate() != 0 &&
+  if (fixedRates.uahToUsdRate() && *fixedRates.uahToUsdRate() != 0 &&
       ((fromUsd && to == billing_api::Currency::UAH) || (from == billing_api::Currency::UAH && toUsd)))
   {
-    const double rate = hundredths(*fixed.uah_to_usd_rate());
+    const double rate = hundredths(*fixedRates.uahToUsdRate());
     return fromUsd ? rate : 1.0 / rate;
   }
 
   // EUR: USD per EUR ×100.
-  if (fixed.eur_to_usd_rate() && *fixed.eur_to_usd_rate() != 0 &&
+  if (fixedRates.eurToUsdRate() && *fixedRates.eurToUsdRate() != 0 &&
       ((fromUsd && to == billing_api::Currency::EUR) || (from == billing_api::Currency::EUR && toUsd)))
   {
-    const double rate = hundredths(*fixed.eur_to_usd_rate());
+    const double rate = hundredths(*fixedRates.eurToUsdRate());
     return fromUsd ? 1.0 / rate : rate;
   }
 
   // ARS: the same orientation as EUR. TODO(billing): an integer ×100 can't hold a realistic ARS rate
   // (bug B16); kept.
-  if (fixed.ars_to_usd_rate() && *fixed.ars_to_usd_rate() != 0 &&
+  if (fixedRates.arsToUsdRate() && *fixedRates.arsToUsdRate() != 0 &&
       ((fromUsd && to == billing_api::Currency::ARS) || (from == billing_api::Currency::ARS && toUsd)))
   {
-    const double rate = hundredths(*fixed.ars_to_usd_rate());
+    const double rate = hundredths(*fixedRates.arsToUsdRate());
     return fromUsd ? 1.0 / rate : rate;
   }
 
@@ -137,7 +137,7 @@ boxpp::ServiceResult<double> Exchange::getApiRate(billing_api::Currency from, bi
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     cache_.insert_or_assign(fromName + "_to_" + toName + "_exchange_rate",
-                            std::make_pair(rate, std::chrono::steady_clock::now() + std::chrono::seconds(settings_.rate_cache_ttl_seconds())));
+                            std::make_pair(rate, std::chrono::steady_clock::now() + std::chrono::seconds(settings_.rateCacheTtlSeconds())));
   }
 
   return boxpp::ServiceResult<double>::of(rate);
@@ -165,13 +165,14 @@ boxpp::ServiceResult<std::int64_t> Exchange::convert(std::int64_t cents, billing
     return boxpp::ServiceResult<std::int64_t>::of(cents);
   }
 
-  const billing_api::Currency base        = settings_.base_currency();
-  const std::optional<std::uint32_t>& uah = settings_.fixed_rates().uah_to_usd_rate();
-  const double major                      = static_cast<double>(cents) / 100.0;
+  const billing_api::Currency baseCurrency         = settings_.baseCurrency();
+  const std::optional<std::uint32_t>& uahToUsdRate = settings_.fixedRates().uahToUsdRate();
+  const double major                               = static_cast<double>(cents) / 100.0;
   // TODO(billing): this fast path assumes the base currency is USD (bug B17); kept.
-  if (uah && *uah != 0 && ((from == billing_api::Currency::UAH && to == base) || (to == billing_api::Currency::UAH && from == base)))
+  if (uahToUsdRate && *uahToUsdRate != 0 &&
+      ((from == billing_api::Currency::UAH && to == baseCurrency) || (to == billing_api::Currency::UAH && from == baseCurrency)))
   {
-    const double rate = hundredths(*uah);
+    const double rate = hundredths(*uahToUsdRate);
     return boxpp::ServiceResult<std::int64_t>::of(getCentsOfMajor(from == billing_api::Currency::UAH ? major / rate : major * rate));
   }
 
@@ -186,7 +187,7 @@ boxpp::ServiceResult<std::int64_t> Exchange::convert(std::int64_t cents, billing
 
 boxpp::ServiceResult<std::int64_t> Exchange::getFromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept
 {
-  if (from != settings_.base_currency())
+  if (from != settings_.baseCurrency())
   {
     return boxpp::ServiceResult<std::int64_t>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "funds are not in the base currency: " + billing_api::toStringStd(from)));
@@ -197,7 +198,7 @@ boxpp::ServiceResult<std::int64_t> Exchange::getFromBaseToPsp(std::int64_t cents
 
 boxpp::ServiceResult<std::int64_t> Exchange::toBase(std::int64_t cents, billing_api::Currency from) noexcept
 {
-  return convert(cents, from, settings_.base_currency());
+  return convert(cents, from, settings_.baseCurrency());
 }
 
 } // namespace billing::money

@@ -18,15 +18,15 @@ Receipt LedgerService::withdrawalReturned(const WithdrawalReturned& request) noe
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planWithdrawalReturned(const WithdrawalReturned& request) noexcept
 {
   const MoneyConfig moneyConfig    = ledger::operations::getMoneyConfig(request.funds());
-  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transaction_id(), "withdrawal_returned");
-  const Account pendingAccount     = ledger::operations::getPlayerPendingWithdrawalAccount(request.player_id(), moneyConfig);
-  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transactionId(), "withdrawal_returned");
+  const Account pendingAccount     = ledger::operations::getPlayerPendingWithdrawalAccount(request.playerId(), moneyConfig);
+  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::WithdrawalReturned,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = request.reason_id(),
-    .idempotency_key   = key,
-    .links             = ledger::operations::payments::getLinks(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
-    .transfers         = {ledger::operations::transfer(pendingAccount, availableAccount, request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::WithdrawalReturned,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = request.reasonId(),
+    .idempotencyKey   = key,
+    .links            = ledger::operations::payments::getLinks(request.transactionId(), request.stateRowId(), request.providerTxId()),
+    .transfers        = {ledger::operations::transfer(pendingAccount, availableAccount, request.funds().amount())},
   });
 }

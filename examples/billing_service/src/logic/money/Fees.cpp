@@ -7,8 +7,8 @@ namespace billing::money
 
 std::int64_t getPspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept
 {
-  const std::optional<billing_api::PspFeeRatio>& ratio = isDeposit ? psp.deposit_fee_ratio() : psp.withdrawal_fee_ratio();
-  const std::int64_t fixed                             = isDeposit ? psp.deposit_fee_cents().value() : psp.withdrawal_fee_cents().value();
+  const std::optional<billing_api::PspFeeRatio>& ratio = isDeposit ? psp.depositFeeRatio() : psp.withdrawalFeeRatio();
+  const std::int64_t fixed                             = isDeposit ? psp.depositFeeCents().value() : psp.withdrawalFeeCents().value();
   const double amount                                  = static_cast<double>(cents);
   const double ratioValue                              = ratio ? ratio->value() : 0.0;
   const double proportional  = ratioValue <= 0.0 ? 0.0 : isDeposit ? amount / (1.0 - ratioValue) - amount : std::ceil(amount - amount / (1.0 + ratioValue));

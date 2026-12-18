@@ -7,5 +7,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, TransactionPath query, ReceiptSet body)
 {
-  return Result::of(service.setReceipt(query->transaction_uuid(), body->receipt_id()));
+  return Result::of(service.setReceipt(query->transactionUuid(), body->receiptId()));
 }

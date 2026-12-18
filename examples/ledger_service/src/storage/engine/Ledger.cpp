@@ -57,7 +57,7 @@ boxpp::StorageResult<std::map<AccountId, Account>> getAccountsOfTransfers(Storag
   std::map<AccountId, Account> accounts;
   for (const TransferData& transfer : journalEntry.transfers())
   {
-    for (const AccountId& accountId : {transfer.from_account_id(), transfer.to_account_id()})
+    for (const AccountId& accountId : {transfer.fromAccountId(), transfer.toAccountId()})
     {
       if (accounts.find(accountId) != accounts.end())
       {
@@ -100,7 +100,7 @@ PostingOutcome closeIfEmpty(StorageTx& tx, const AccountId& id) noexcept
     return getOutcome(PostingResult::Unavailable, "lockAccounts returned the wrong number of rows");
   }
 
-  if (state->status_id() != AccountStatus::Open)
+  if (state->statusId() != AccountStatus::Open)
   {
     return getOutcome(PostingResult::AlreadyPosted);
   }
@@ -121,7 +121,7 @@ PostingOutcome closeIfEmpty(StorageTx& tx, const AccountId& id) noexcept
 // Whether an account is measured in `moneyConfig` (its money type and currency).
 bool inMoneyConfig(const AccountData& account, const MoneyConfig& moneyConfig) noexcept
 {
-  return account.money_type_id() == moneyConfig.money_type_id() && account.currency_id() == moneyConfig.currency_id();
+  return account.moneyTypeId() == moneyConfig.moneyTypeId() && account.currencyId() == moneyConfig.currencyId();
 }
 
 } // namespace
@@ -168,7 +168,7 @@ PostingOutcome Ledger::withRetries(const std::function<PostingOutcome(StorageTx&
     return getOutcome(PostingResult::Invalid, notReady(catalog_));
   }
 
-  const std::uint32_t maxRetries = options_.max_retries();
+  const std::uint32_t maxRetries = options_.maxRetries();
   for (std::uint32_t attempt = 1;; ++attempt)
   {
     const bool lastAttempt                                       = attempt >= maxRetries;
@@ -279,7 +279,7 @@ PostingOutcome Ledger::postReversal(
   }
 
   const JournalEntryData& original = **found;
-  if (original.reverses_journal_entry_id())
+  if (original.reversesJournalEntryId())
   {
     return getOutcome(PostingResult::Invalid, "a reversal can't be reversed");
   }
@@ -295,18 +295,18 @@ PostingOutcome Ledger::postReversal(
   std::vector<TransferLine> transfers;
   for (const TransferData& storedTransfer : original.transfers())
   {
-    const Account* const from = boxpp::valueAt(*accounts, storedTransfer.to_account_id());
-    const Account* const to   = boxpp::valueAt(*accounts, storedTransfer.from_account_id());
+    const Account* const from = boxpp::valueAt(*accounts, storedTransfer.toAccountId());
+    const Account* const to   = boxpp::valueAt(*accounts, storedTransfer.fromAccountId());
     if (!from || !to)
     {
       return getOutcome(PostingResult::Unavailable, "journal entry " + id.toString() + ": an account of its transfers wasn't loaded");
     }
 
     const Result<TransferLine> mirrored = asResult(TransferLineValidator::create({
-      .from      = *from,
-      .to        = *to,
-      .amount    = storedTransfer.amount(),
-      .group_ref = storedTransfer.group_ref(),
+      .from     = *from,
+      .to       = *to,
+      .amount   = storedTransfer.amount(),
+      .groupRef = storedTransfer.groupRef(),
     }));
 
     if (!mirrored.value)
@@ -324,14 +324,14 @@ PostingOutcome Ledger::postReversal(
   }
 
   const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create({
-    .operation_id      = original.operation_id(),
-    .operation_version = original.operation_version(),
-    .reason_id         = reason,
-    .idempotency_key   = *key.value,
-    .actor             = actor,
-    .comment           = comment,
-    .links             = original.links(),
-    .transfers         = std::move(transfers),
+    .operationId      = original.operationId(),
+    .operationVersion = original.operationVersion(),
+    .reasonId         = reason,
+    .idempotencyKey   = *key.value,
+    .actor            = actor,
+    .comment          = comment,
+    .links            = original.links(),
+    .transfers        = std::move(transfers),
   }));
 
   if (!draft.value)
@@ -434,7 +434,7 @@ Ledger::getBalances(const OwnerType ownerType, const OwnerId& owner, const std::
   std::vector<AccountType> types;
   for (const auto& [id, definition] : getCatalog().getAccountTypes())
   {
-    if (definition.owner_type_id() == ownerType)
+    if (definition.ownerTypeId() == ownerType)
     {
       types.push_back(id);
     }

@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, PlayerPath query, CardValidation body)
 {
-  return Result::of(service.validateCard(query->player_id(), *body));
+  return Result::of(service.validateCard(query->playerId(), *body));
 }

@@ -59,7 +59,7 @@ recordAfterRequest(BillingService& billing,
   return billing.getStorage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requested_row_id());
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(context.requestedRowId());
       if (!rowById.ok())
       {
         return boxpp::asServiceError(boxpp::errorOf(rowById));
@@ -67,7 +67,7 @@ recordAfterRequest(BillingService& billing,
 
       if (!*rowById.value)
       {
-        return internal("the deposit's requested row " + std::to_string(context.requested_row_id().value()) + " is gone");
+        return internal("the deposit's requested row " + std::to_string(context.requestedRowId().value()) + " is gone");
       }
 
       const boxpp::ServiceResult<NewPaymentTransactionData> row = rowAfter(**rowById.value);
@@ -139,7 +139,7 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
                                                         rows.value->end(),
                                                         [&](const PaymentTransactionData& row)
                                                         {
-                                                          return row.money_type_id() == moneyType && row.currency_id() == currency;
+                                                          return row.moneyTypeId() == moneyType && row.currencyId() == currency;
                                                         }));
     });
 }
@@ -147,17 +147,17 @@ hasApprovedDeposits(BillingService& billing, const billing_api::PlayerId& player
 // Today's validateClientDataBeforeRequest (Pix.cpp:861-869, MP.cpp:932-947): present but empty is refused here.
 std::optional<std::string> getMissingClientData(const DepositRequest& request, bool mercadoPago) noexcept
 {
-  if (!request.document_id() || request.document_id()->empty())
+  if (!request.documentId() || request.documentId()->empty())
   {
     return std::string("No tax id provided");
   }
 
-  if (mercadoPago && (!request.first_name() || request.first_name()->empty()))
+  if (mercadoPago && (!request.firstName() || request.firstName()->empty()))
   {
     return std::string("No first name provided");
   }
 
-  if (mercadoPago && (!request.last_name() || request.last_name()->empty()))
+  if (mercadoPago && (!request.lastName() || request.lastName()->empty()))
   {
     return std::string("No last name provided");
   }
@@ -187,11 +187,11 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
 {
   const DepositRequest& request = context.request();
   const bool mercadoPago        = gateway.getMethod() == billing_api::PspId::FourBillMercadoPago;
-  const std::string customerIp  = request.customer_ip() ? std::string(request.customer_ip()->value()) : std::string();
+  const std::string customerIp  = request.customerIp() ? std::string(request.customerIp()->value()) : std::string();
   // TODO(billing): require_real_ip stands for today's ip_data.key != "INVALID_IP_DATA_API_KEY" check, and the
   // code (DepositEmptyXRealIp here, SignUpErrorCode::EmptyXRealIp in the base, bug 11) is lost in the core's
   // 500 DepositPreparationFailed, as today. Today: Pix.cpp:35-38, FourBillPp.cpp:43-46.
-  if (customerIp.empty() && billing.getSettings().require_real_ip())
+  if (customerIp.empty() && billing.getSettings().requireRealIp())
   {
     return thrown("X-Real-Ip is empty");
   }
@@ -199,17 +199,17 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   // TODO(billing): a missing document id or name is the player's mistake but answers 500: today's
   // BadRequestException is rethrown and the core turns any throw into 500 DepositPreparationFailed (bug 13);
   // kept. Today: Pix.cpp:40-45, MP.cpp:44-54, 169-172.
-  if (!request.document_id())
+  if (!request.documentId())
   {
     return thrown("No document id provided");
   }
 
-  if (mercadoPago && !request.first_name())
+  if (mercadoPago && !request.firstName())
   {
     return thrown("No first name provided");
   }
 
-  if (mercadoPago && !request.last_name())
+  if (mercadoPago && !request.lastName())
   {
     return thrown("No last name provided");
   }
@@ -217,7 +217,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   const std::optional<billing_api::EmailAddress>& email = context.profile().email();
   if (!email)
   {
-    return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value()));
+    return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().playerId().value()));
   }
 
   const boxpp::StorageResult<std::optional<PspData>> pspRow = billing.getStorage().getPsp(gateway.getMethod());
@@ -231,17 +231,17 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("invalid payment provider currency retrieived from settings");
   }
 
-  const PspData& psp                      = **pspRow.value;
-  const billing_api::Currency pspCurrency = psp.currency_id();
-  const Funds& requested                  = request.funds();
-  const std::int64_t requestedCents       = requested.amount().value();
+  const PspData& psp                     = **pspRow.value;
+  const billing_api::Currency currencyId = psp.currencyId();
+  const Funds& funds                     = request.funds();
+  const std::int64_t requestedCents      = funds.amount().value();
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing.getExchange().getFromBaseToPsp(requestedCents, requested.currency_id(), pspCurrency);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing.getExchange().getFromBaseToPsp(requestedCents, funds.currencyId(), currencyId);
   if (!fromBaseToPsp.ok())
   {
     const std::string errorText = "to payment currency funds: " + fromBaseToPsp.error->message();
     if (const std::optional<boxpp::ServiceError> failed =
-          recordConversionFailure(billing, context, requested.money_type_id(), requested.currency_id(), requestedCents, errorText))
+          recordConversionFailure(billing, context, funds.moneyTypeId(), funds.currencyId(), requestedCents, errorText))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
     }
@@ -256,12 +256,12 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("the deposit's amount with its fee overflows: " + std::to_string(*fromBaseToPsp.value) + " + " + std::to_string(depositFee));
   }
 
-  const boxpp::ServiceResult<std::int64_t> base = billing.getExchange().toBase(requestedCents, requested.currency_id());
+  const boxpp::ServiceResult<std::int64_t> base = billing.getExchange().toBase(requestedCents, funds.currencyId());
   if (!base.ok())
   {
     const std::string errorText = "to base currency funds: " + base.error->message();
     if (const std::optional<boxpp::ServiceError> failed =
-          recordConversionFailure(billing, context, requested.money_type_id(), requested.currency_id(), requestedCents, errorText))
+          recordConversionFailure(billing, context, funds.moneyTypeId(), funds.currencyId(), requestedCents, errorText))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
     }
@@ -271,12 +271,11 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown(getConversionErrorJson(errorText));
   }
 
-  const boxpp::ServiceResult<std::int64_t> feeBase = billing.getExchange().toBase(depositFee, pspCurrency);
+  const boxpp::ServiceResult<std::int64_t> feeBase = billing.getExchange().toBase(depositFee, currencyId);
   if (!feeBase.ok())
   {
     const std::string errorText = "to base currency fee funds: " + feeBase.error->message();
-    if (const std::optional<boxpp::ServiceError> failed =
-          recordConversionFailure(billing, context, requested.money_type_id(), pspCurrency, depositFee, errorText))
+    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailure(billing, context, funds.moneyTypeId(), currencyId, depositFee, errorText))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
     }
@@ -286,7 +285,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
 
   // TODO(billing): today asks for approved deposits in the provider's currency (BRL, ARS), but approvals are
   // recorded in the base currency, so every deposit is "ftd" (bug 8); kept. Today: Pix.cpp:165, MP.cpp:176.
-  const boxpp::ServiceResult<bool> deposited = hasApprovedDeposits(billing, context.profile().player_id(), requested.money_type_id(), pspCurrency);
+  const boxpp::ServiceResult<bool> deposited = hasApprovedDeposits(billing, context.profile().playerId(), funds.moneyTypeId(), currencyId);
   if (!deposited.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*deposited.error);
@@ -307,19 +306,19 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
 
   const FourBillSettings& settings             = gateway.getSettings();
   const FourBillMethodSettings& methodSettings = gateway.getMethodSettings();
-  const std::string uuid                       = context.transaction_uuid().value();
+  const std::string uuid                       = context.transactionUuid().value();
 
   const boxpp::CreateResult<FourBillDepositFields> payer = FourBillDepositFieldsValidator::create({
-    .traffic_type = trafficType,
-    .first_name   = mercadoPago ? request.first_name() : std::nullopt,
-    .last_name    = mercadoPago ? request.last_name() : std::nullopt,
-    .email        = email->value(),
-    .tax_id       = *request.document_id(),
+    .trafficType = trafficType,
+    .firstName   = mercadoPago ? request.firstName() : std::nullopt,
+    .lastName    = mercadoPago ? request.lastName() : std::nullopt,
+    .email       = email->value(),
+    .taxId       = *request.documentId(),
   });
 
   const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create({
-    .return_url   = std::string(settings.result_url().value()) + uuid,
-    .callback_url = withUuid(settings.deposit_webhook_url().value(), uuid),
+    .returnUrl   = std::string(settings.resultUrl().value()) + uuid,
+    .callbackUrl = withUuid(settings.depositWebhookUrl().value(), uuid),
   });
 
   if (!payer.model || !point.model)
@@ -328,18 +327,18 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   }
 
   const boxpp::CreateResult<FourBillCreateDepositRequest> made = FourBillCreateDepositRequestValidator::create({
-    .auth                    = *auth,
-    .payer                   = *payer.model,
-    .account_id              = settings.account_id(),
-    .wallet_id               = methodSettings.wallet_id(),
-    .service_id              = methodSettings.payin_service_id(),
-    .amount                  = *depositTotal,
-    .amount_currency         = billing_api::toStringStd(pspCurrency),
-    .locale                  = getLocaleFor(context.profile().language(), settings.available_languages()),
-    .external_customer_id    = context.profile().player_id().value(),
-    .customer_ip_address     = customerIp,
-    .external_transaction_id = context.transaction_uuid(),
-    .point                   = *point.model,
+    .auth                  = *auth,
+    .payer                 = *payer.model,
+    .accountId             = settings.accountId(),
+    .walletId              = methodSettings.walletId(),
+    .serviceId             = methodSettings.payinServiceId(),
+    .amount                = *depositTotal,
+    .amountCurrency        = billing_api::toStringStd(currencyId),
+    .locale                = getLocaleFor(context.profile().language(), settings.availableLanguages()),
+    .externalCustomerId    = context.profile().playerId().value(),
+    .customerIpAddress     = customerIp,
+    .externalTransactionId = context.transactionUuid(),
+    .point                 = *point.model,
   });
 
   if (!made.model)
@@ -363,7 +362,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
                              {
                                return getNextRow(requestedRow,
                                                  billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                 requested.money_type_id(),
+                                                 funds.moneyTypeId(),
                                                  billing.getExchange().getBaseCurrency(),
                                                  *base.value,
                                                  *feeBase.value,
@@ -380,19 +379,19 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   }
 
   const std::string received = answerToWire(getJson<FourBillCreateDepositResponse, FourBillCreateDepositResponseValidator>(*answer.data));
-  const std::optional<FourBillDepositAnswer>& created = answer.data->response();
-  const std::optional<FourBillDepositResult> result   = created ? created->result() : std::nullopt;
-  if (!result || !result->pay_url())
+  const std::optional<FourBillDepositAnswer>& response = answer.data->response();
+  const std::optional<FourBillDepositResult> result    = response ? response->result() : std::nullopt;
+  if (!result || !result->payUrl())
   {
     // TODO(billing): a 200 without response.result.pay_url fails after 4bill created its transaction, which
     // then has no link row here (bug 14); kept. Today: Pix.cpp:187-191 throws to the core.
     return thrown("FourBill deposit answer has no response.result.pay_url: " + received);
   }
 
-  const std::optional<billing_api::Url> url = billing_api::Url::create(*result->pay_url()).value;
+  const std::optional<billing_api::Url> url = billing_api::Url::create(*result->payUrl()).value;
   if (!url)
   {
-    return thrown("FourBill deposit answer's pay_url is not a URL: " + *result->pay_url());
+    return thrown("FourBill deposit answer's pay_url is not a URL: " + *result->payUrl());
   }
 
   const std::string pspTransactionId = std::to_string(result->id().value_or(0));
@@ -403,8 +402,8 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
                            {
                              return getNextRow(requestedRow,
                                                billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                               requested.money_type_id(),
-                                               pspCurrency,
+                                               funds.moneyTypeId(),
+                                               currencyId,
                                                *fromBaseToPsp.value,
                                                depositFee,
                                                std::nullopt,
@@ -417,9 +416,9 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   }
 
   return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
-                                                                .transaction_uuid = context.transaction_uuid(),
-                                                                .url              = *url,
-                                                                .transaction_id   = std::nullopt,
+                                                                .transactionUuid = context.transactionUuid(),
+                                                                .url             = *url,
+                                                                .transactionId   = std::nullopt,
                                                               }),
                                                               "DepositStarted"));
 }

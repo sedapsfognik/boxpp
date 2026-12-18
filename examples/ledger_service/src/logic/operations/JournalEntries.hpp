@@ -12,19 +12,19 @@
 //   Result<JournalEntrySpec> held(const DepositHeld& request) noexcept
 //   {
 //     const MoneyConfig moneyConfig = getMoneyConfig(request.funds());
-//     const Result<IdempotencyKey> key = asResult(IdempotencyKey::create(request.transaction_id().value() + ":deposit_held"));
+//     const Result<IdempotencyKey> key = asResult(IdempotencyKey::create(request.transactionId().value() + ":deposit_held"));
 //     if (!key.value)
 //     {
 //       return Result<JournalEntrySpec>::fail(key.error);
 //     }
 //     return getJournalEntrySpec({
-//       .operation_id      = LedgerOperation::DepositHeld,
-//       .operation_version = chart::version1(),
-//       .reason_id        = UpdateBalanceReason::DepositHeld,
-//       .idempotency_key  = *key.value,
-//       .links            = {getPaymentTransactionLink(request.transaction_id())},
-//       .transfers        = {transfer(getPspClearingAccount(request.provider(), moneyConfig, request.transaction_id()),
-//                                     getPlayerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id()),
+//       .operationId      = LedgerOperation::DepositHeld,
+//       .operationVersion = chart::version1(),
+//       .reasonId        = UpdateBalanceReason::DepositHeld,
+//       .idempotencyKey  = *key.value,
+//       .links            = {getPaymentTransactionLink(request.transactionId())},
+//       .transfers        = {transfer(getPspClearingAccount(request.provider(), moneyConfig, request.transactionId()),
+//                                     getPlayerDepositHoldAccount(request.playerId(), moneyConfig, request.transactionId()),
 //                                     request.funds().amount())},
 //     });
 //   }

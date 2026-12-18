@@ -26,17 +26,17 @@ boxpp::ServiceError preparationFailed(const std::string& text) noexcept
 boxpp::ServiceResult<std::map<std::string, std::string>>
 getOrderFields(const GumBallPaySettings& settings, const boxpp::Uuid& clientOrderId, const std::string& orderId) noexcept
 {
-  const std::optional<std::string> orderControl = getOrderControl(settings.login(), clientOrderId.value(), orderId, settings.control_key());
+  const std::optional<std::string> orderControl = getOrderControl(settings.login(), clientOrderId.value(), orderId, settings.controlKey());
   if (!orderControl)
   {
     return boxpp::ServiceResult<std::map<std::string, std::string>>::ofError(preparationFailed("GumBallPay: SHA-1 failed"));
   }
 
   const boxpp::CreateResult<GumBallPayOrderRequest> request = GumBallPayOrderRequestValidator::create({
-    .client_orderid = clientOrderId,
-    .control        = *orderControl,
-    .login          = settings.login(),
-    .orderid        = orderId,
+    .clientOrderid = clientOrderId,
+    .control       = *orderControl,
+    .login         = settings.login(),
+    .orderid       = orderId,
   });
 
   if (!request.model)
@@ -46,7 +46,7 @@ getOrderFields(const GumBallPaySettings& settings, const boxpp::Uuid& clientOrde
   }
 
   return boxpp::ServiceResult<std::map<std::string, std::string>>::of(std::map<std::string, std::string>{
-    {"client_orderid", request.model->client_orderid().value()},
+    {"client_orderid", request.model->clientOrderid().value()},
     {"control", request.model->control()},
     {"login", request.model->login()},
     {"orderid", request.model->orderid()},
@@ -110,10 +110,10 @@ createCardRef(const BillingService& billing, const GumBallPaySettings& settings,
       formModel.model->status().value_or("") != billing_api::toStringStd(billing_api::GumBallPayOrderStatus::Approved))
   {
     return boxpp::ServiceResult<std::string>::ofError(
-      preparationFailed("gumBallPay create-card-ref error: error type calling create-card-ref, error code " + formModel.model->error_code().value_or("0")));
+      preparationFailed("gumBallPay create-card-ref error: error type calling create-card-ref, error code " + formModel.model->errorCode().value_or("0")));
   }
 
-  return boxpp::ServiceResult<std::string>::of(formModel.model->card_ref_id().value_or(""));
+  return boxpp::ServiceResult<std::string>::of(formModel.model->cardRefId().value_or(""));
 }
 
 } // namespace billing::psps::gumballpay

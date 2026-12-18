@@ -49,7 +49,7 @@ boxpp::ServiceResult<std::vector<PaymentTransactionData>> getRows(billing::Billi
   std::vector<PaymentTransactionData> kept;
   for (const PaymentTransactionData& row : *playerRows.value)
   {
-    if (row.money_type_id() == moneyType && row.currency_id() == currency)
+    if (row.moneyTypeId() == moneyType && row.currencyId() == currency)
     {
       kept.push_back(row);
     }
@@ -69,16 +69,16 @@ getLudomanVerdict(const billing::PlayerDirectory& players, const billing_api::Pl
   }
 
   const Funds funds = expectValid(FundsValidator::create({
-                                    .money_type_id = moneyConfig.money_type_id(),
-                                    .currency_id   = moneyConfig.currency_id(),
-                                    .amount        = *amount,
+                                    .moneyTypeId = moneyConfig.moneyTypeId(),
+                                    .currencyId  = moneyConfig.currencyId(),
+                                    .amount      = *amount,
                                   }),
                                   "Funds");
 
   const boxpp::ServiceResult<LimitCheckAnswer> answer = players.checkLimits({
-    .player_id     = player,
-    .funds         = funds,
-    .is_withdrawal = true,
+    .playerId     = player,
+    .funds        = funds,
+    .isWithdrawal = true,
   });
 
   if (!answer.ok())
@@ -133,9 +133,9 @@ boxpp::ServiceResult<std::set<std::string>> getDepositAccounts(billing::BillingT
   std::set<std::string> accounts;
   for (const PlayerPaymentMethodData& method : *paymentMethods.value)
   {
-    if (method.payment_account() && !method.payment_account()->value().empty())
+    if (method.paymentAccount() && !method.paymentAccount()->value().empty())
     {
-      accounts.insert(method.payment_account()->value());
+      accounts.insert(method.paymentAccount()->value());
     }
   }
 
@@ -157,7 +157,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> getRequisiteVerdict(
   }
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> rows = getRows(
-    tx, player, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, moneyConfig.money_type_id(), moneyConfig.currency_id(), std::nullopt);
+    tx, player, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, moneyConfig.moneyTypeId(), moneyConfig.currencyId(), std::nullopt);
 
   if (!rows.ok())
   {
@@ -194,7 +194,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> getRequisiteVerdict(
     bool cardMatchedWithKyc  = false;
     for (const KycCardData& card : *kycCards.value)
     {
-      if (card.card_mask() && cardMaskMatchesPrefixSuffix(card.card_mask()->value(), prefix, suffix))
+      if (card.cardMask() && cardMaskMatchesPrefixSuffix(card.cardMask()->value(), prefix, suffix))
       {
         cardMatchedWithKyc = true;
         break;
@@ -220,7 +220,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> getRequisiteVerdict(
   bool ibanMatchedWithKyc    = false;
   for (const KycCardData& card : *kycCards.value)
   {
-    ibanMatchedWithKyc = ibanMatchedWithKyc || (card.iban_mask() && card.iban_mask()->value() == maskIban);
+    ibanMatchedWithKyc = ibanMatchedWithKyc || (card.ibanMask() && card.ibanMask()->value() == maskIban);
   }
 
   if (ibanMatchedWithKyc)
@@ -251,7 +251,7 @@ boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> getRequisiteVerdict(
 boxpp::ServiceResult<std::optional<std::int64_t>>
 getPspMinimum(billing::BillingTx& tx, const billing_api::PlayerId& player, const std::optional<PspHintsData>& hints, billing_api::Currency currency) noexcept
 {
-  if (!hints || hints->withdrawal_steps().empty())
+  if (!hints || hints->withdrawalSteps().empty())
   {
     return boxpp::ServiceResult<std::optional<std::int64_t>>::of(std::nullopt);
   }
@@ -270,7 +270,7 @@ getPspMinimum(billing::BillingTx& tx, const billing_api::PlayerId& player, const
     withdrawals.insert(payout.uuid().value());
   }
 
-  return boxpp::ServiceResult<std::optional<std::int64_t>>::of(getMinimumWithdrawal(hints->withdrawal_steps(), withdrawals.size()));
+  return boxpp::ServiceResult<std::optional<std::int64_t>>::of(getMinimumWithdrawal(hints->withdrawalSteps(), withdrawals.size()));
 }
 
 // Whether the player ever deposited real money in the base currency (PlayerData::getDepositsSum > 0).
@@ -280,7 +280,7 @@ boxpp::ServiceResult<bool> hasDepositedInBase(const BillingSettings& settings, b
                                                                                  player,
                                                                                  billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
                                                                                  billing_api::MoneyType::RealMoney,
-                                                                                 settings.base_currency(),
+                                                                                 settings.baseCurrency(),
                                                                                  std::nullopt);
 
   if (!rows.ok())
@@ -327,8 +327,8 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
                                                                                    billing_api::PspId psp,
                                                                                    const std::string& externalId) noexcept
 {
-  const billing_api::PlayerId& player                                       = profile.player_id();
-  const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> ludoman = billing::withdrawals::getLudomanVerdict(players, player, moneyConfig, delta);
+  const billing_api::PlayerId& playerId                                     = profile.playerId();
+  const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> ludoman = billing::withdrawals::getLudomanVerdict(players, playerId, moneyConfig, delta);
   if (!ludoman.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*ludoman.error);
@@ -348,7 +348,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
   {
     // TODO(billing): billing reads the BIN rule from its own settings (today regex.mastercard_bin), and
     // searches with Boost.Regex instead of std::regex. Today: BalanceController.cpp:2796-2806.
-    const std::optional<bool> mastercard = billing::withdrawals::getSearches(externalId, settings.mastercard_bin_regex());
+    const std::optional<bool> mastercard = billing::withdrawals::getSearches(externalId, settings.mastercardBinRegex());
     if (!mastercard)
     {
       return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(billing::internal("the Mastercard BIN pattern doesn't compile"));
@@ -362,7 +362,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
   }
 
   const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> requisite =
-    billing::withdrawals::getRequisiteVerdict(tx, player, externalId, psp, moneyConfig);
+    billing::withdrawals::getRequisiteVerdict(tx, playerId, externalId, psp, moneyConfig);
 
   if (!requisite.ok())
   {
@@ -374,19 +374,19 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::of(**requisite.value);
   }
 
-  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(psp, moneyConfig.currency_id());
+  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(psp, moneyConfig.currencyId());
   if (!hints.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(boxpp::errorOf(hints));
   }
 
-  const boxpp::ServiceResult<std::optional<std::int64_t>> minimum = billing::withdrawals::getPspMinimum(tx, player, *hints.value, moneyConfig.currency_id());
+  const boxpp::ServiceResult<std::optional<std::int64_t>> minimum = billing::withdrawals::getPspMinimum(tx, playerId, *hints.value, moneyConfig.currencyId());
   if (!minimum.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*minimum.error);
   }
 
-  const std::int64_t maximum            = *hints.value ? (*hints.value)->max_withdrawal().value() : 0;
+  const std::int64_t maximum            = *hints.value ? (*hints.value)->maxWithdrawal().value() : 0;
   const WithdrawalLimitVerdict pspLimit = billing::withdrawals::getPspLimitVerdict(delta, *minimum.value, maximum);
   if (billing::withdrawals::isCriticalFail(pspLimit.result()))
   {
@@ -395,9 +395,9 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
 
   verdicts.push_back(pspLimit);
 
-  if (profile.is_bonus_player() && available >= delta)
+  if (profile.isBonusPlayer() && available >= delta)
   {
-    const boxpp::ServiceResult<bool> deposited = billing::withdrawals::hasDepositedInBase(settings, tx, player);
+    const boxpp::ServiceResult<bool> deposited = billing::withdrawals::hasDepositedInBase(settings, tx, playerId);
     if (!deposited.ok())
     {
       return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*deposited.error);
@@ -407,7 +407,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
     // limits.global.withdrawal.remainder and .minimum_w_bonus), and whether the player got a sign-up bonus
     // from account_service's profile. Today: BalanceController.cpp:3396-3440.
     const std::optional<WithdrawalLimitVerdict> remainder = billing::withdrawals::getRemainderVerdict(
-      true, available, delta, *deposited.value, *minimum.value, settings.withdrawal_minimum_with_bonus().value(), settings.withdrawal_remainder().value());
+      true, available, delta, *deposited.value, *minimum.value, settings.withdrawalMinimumWithBonus().value(), settings.withdrawalRemainder().value());
 
     // TODO(billing): today's early return for a critical remainder result tests the provider's result
     // instead, so a critical remainder never returns early; it is the smallest verdict anyway (corrected
@@ -423,7 +423,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
     verdicts.push_back(*lowBalance);
   }
 
-  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, player, moneyConfig);
+  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, playerId, moneyConfig);
   if (!globalWithdrawalUsage.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*globalWithdrawalUsage.error);
@@ -447,11 +447,11 @@ boxpp::ServiceResult<std::vector<GlobalWindowUsage>> BillingService::getGlobalWi
                                                                                               const billing_api::PlayerId& player,
                                                                                               const MoneyConfig& moneyConfig) noexcept
 {
-  const GlobalLimitSettings& limits = settings.global_withdrawal_limits();
+  const GlobalLimitSettings& globalWithdrawalLimits = settings.globalWithdrawalLimits();
   const std::vector<std::pair<billing_api::GlobalLimitWindow, std::optional<billing_api::CentsOrZero>>> windows{
-    {billing_api::GlobalLimitWindow::Daily, limits.daily()},
-    {billing_api::GlobalLimitWindow::Weekly, limits.weekly()},
-    {billing_api::GlobalLimitWindow::Monthly, limits.monthly()},
+    {billing_api::GlobalLimitWindow::Daily, globalWithdrawalLimits.daily()},
+    {billing_api::GlobalLimitWindow::Weekly, globalWithdrawalLimits.weekly()},
+    {billing_api::GlobalLimitWindow::Monthly, globalWithdrawalLimits.monthly()},
   };
 
   std::vector<GlobalWindowUsage> usages;
@@ -475,8 +475,8 @@ boxpp::ServiceResult<std::vector<GlobalWindowUsage>> BillingService::getGlobalWi
       billing::withdrawals::getRows(tx,
                                     player,
                                     billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
-                                    moneyConfig.money_type_id(),
-                                    moneyConfig.currency_id(),
+                                    moneyConfig.moneyTypeId(),
+                                    moneyConfig.currencyId(),
                                     std::chrono::system_clock::now() - length);
 
     if (!payouts.ok())

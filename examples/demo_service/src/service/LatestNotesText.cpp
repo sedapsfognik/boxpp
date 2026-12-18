@@ -23,7 +23,7 @@ std::string DemoService::getLatestNotesTextOf(const boxpp::ServiceResult<NoteLis
   std::string text = "Latest notes:";
   for (const Note& note : notes.value->items())
   {
-    text += "\n#" + note.id().toString() + " " + note.public_id().value() + ": " + note.text().value();
+    text += "\n#" + note.id().toString() + " " + note.publicId().value() + ": " + note.text().value();
   }
 
   return text;

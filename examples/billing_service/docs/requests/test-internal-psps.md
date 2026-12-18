@@ -14,7 +14,7 @@ the three admin handlers). The code is written as if 1 were merged; 2 and 3 are 
   (which already has both) into the context it passes to the provider.
 - **Why**: today `prepareTestsPspWithdrawal` reads them from the approve request's body
   (TestsPspAPI.cpp:155, 180; WithdrawalAPI.cpp:1643-1678). `TestIntegration::requestWithdrawal`
-  reads `context.fail_funds_conversion()` / `context.fail_withdrawal_preparation()`; it doesn't compile without them.
+  reads `context.failFundsConversion()` / `context.failWithdrawalPreparation()`; it doesn't compile without them.
 
 ## 2. Which method the approval flow calls (for the withdrawal flow's owner)
 
@@ -41,7 +41,7 @@ writes its own row and answers `internal(DepositCurrencyConversionFailed, …)`:
   `{"body": {"transaction_uuid": "<uuid>"}}`. Proposed: `transaction_uuid: string` instead (a string, not `uuid`,
   so that a missing or malformed one still answers today's 400 "failed to find transaction by uuid: …").
 - **Where it touches**: `InternalWebhooks::depositWebhook` reads `webhook.body()` (the inner JSON) for the uuid and
-  stores it as the row's response; with the flat model it would read `webhook.transaction_uuid()` and store the
+  stores it as the row's response; with the flat model it would read `webhook.transactionUuid()` and store the
   model's JSON. A five-line change; the code is written against the spec as it is, marked `TODO(billing)` in
   `src/triggers/HttpAdminPostInternalDepositWebhook.cpp`.
 

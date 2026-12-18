@@ -42,7 +42,7 @@ Planner winIntoBonusWallet(
       {
         const Cents paid = std::min(amount, balances.getBalance(wallet.allowance()));
         return moves({transferIfAny(clearingAccount, availableAccount, paid),
-                      transferIfAny(wallet.allowance(), wallet.allowance_source(), paid),
+                      transferIfAny(wallet.allowance(), wallet.allowanceSource(), paid),
                       transferIfAny(clearingAccount, forfeitAccount, asCents(amount - paid))});
       }
       case CasinoBonusState::Cancelled:
@@ -69,19 +69,19 @@ Result<JournalEntrySpec> getBonusWin(const CasinoRound& round, const FundsOrZero
   }
 
   const MoneyConfig moneyConfig                 = getMoneyConfig(funds);
-  const CasinoWallet wallet                     = getWallet(round.player_id(), moneyConfig, bonusId);
-  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.player_id(), moneyConfig);
-  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const Account houseBonusForfeitAccount        = getHouseBonusForfeitAccount(moneyConfig, round.player_id());
+  const CasinoWallet wallet                     = getWallet(round.playerId(), moneyConfig, bonusId);
+  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.playerId(), moneyConfig);
+  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregatorId(), moneyConfig, round.roundId());
+  const Account houseBonusForfeitAccount        = getHouseBonusForfeitAccount(moneyConfig, round.playerId());
   return getJournalEntrySpec(
     {
-      .operation_id      = LedgerOperation::CasinoWinPaid,
-      .operation_version = chart::version1(),
-      .reason_id         = round.reason_id(),
-      .idempotency_key   = *roundKey.value,
-      .links             = getRoundLinks(round),
-      .reads             = getWalletReads(wallet, {playerAvailableAccount, casinoAggregatorClearingAccount, houseBonusForfeitAccount}),
-      .planner_input     = funds.amount().toString(),
+      .operationId      = LedgerOperation::CasinoWinPaid,
+      .operationVersion = chart::version1(),
+      .reasonId         = round.reasonId(),
+      .idempotencyKey   = *roundKey.value,
+      .links            = getRoundLinks(round),
+      .reads            = getWalletReads(wallet, {playerAvailableAccount, casinoAggregatorClearingAccount, houseBonusForfeitAccount}),
+      .plannerInput     = funds.amount().toString(),
     },
     winIntoBonusWallet(asCents(funds.amount()), wallet, playerAvailableAccount, casinoAggregatorClearingAccount, houseBonusForfeitAccount));
 }
@@ -96,20 +96,20 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
   }
 
   const MoneyConfig moneyConfig                 = getMoneyConfig(funds);
-  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.player_id(), moneyConfig);
-  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
+  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.playerId(), moneyConfig);
+  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregatorId(), moneyConfig, round.roundId());
   if (funds.amount() == 0)
   {
     // A lost round: accepted, nothing moves.
     return getJournalEntrySpec(
       {
-        .operation_id      = LedgerOperation::CasinoWinPaid,
-        .operation_version = chart::version1(),
-        .reason_id         = round.reason_id(),
-        .idempotency_key   = *roundKey.value,
-        .links             = getRoundLinks(round),
-        .reads             = {playerAvailableAccount},
-        .planner_input     = "zero",
+        .operationId      = LedgerOperation::CasinoWinPaid,
+        .operationVersion = chart::version1(),
+        .reasonId         = round.reasonId(),
+        .idempotencyKey   = *roundKey.value,
+        .links            = getRoundLinks(round),
+        .reads            = {playerAvailableAccount},
+        .plannerInput     = "zero",
       },
       nothingToMove);
   }
@@ -121,12 +121,12 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
   }
 
   return getJournalEntrySpec({
-    .operation_id      = LedgerOperation::CasinoWinPaid,
-    .operation_version = chart::version1(),
-    .reason_id         = round.reason_id(),
-    .idempotency_key   = *roundKey.value,
-    .links             = getRoundLinks(round),
-    .transfers         = {*win.value},
+    .operationId      = LedgerOperation::CasinoWinPaid,
+    .operationVersion = chart::version1(),
+    .reasonId         = round.reasonId(),
+    .idempotencyKey   = *roundKey.value,
+    .links            = getRoundLinks(round),
+    .transfers        = {*win.value},
   });
 }
 
@@ -137,7 +137,7 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoWinPaid(const CasinoWinPaid& request) noexcept
 {
   const CasinoRound round = CasinoWinPaidValidator::toCasinoRound(request);
-  if (const std::optional<ledger::ExternalRefId>& bonusId = round.bonus_id())
+  if (const std::optional<ledger::ExternalRefId>& bonusId = round.bonusId())
   {
     return ledger::operations::casino::getBonusWin(round, request.funds(), *bonusId);
   }

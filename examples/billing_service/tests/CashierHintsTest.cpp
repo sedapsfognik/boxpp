@@ -80,9 +80,9 @@ billing_api::PspName pspName(const std::string& name)
 Funds funds(billing_api::Currency currency, std::int64_t amount)
 {
   return billing::expectValid(FundsValidator::create({
-                                .money_type_id = billing_api::MoneyType::RealMoney,
-                                .currency_id   = currency,
-                                .amount        = positive(amount),
+                                .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                .currencyId  = currency,
+                                .amount      = positive(amount),
                               }),
                               "Funds");
 }
@@ -91,16 +91,16 @@ PspHintsData uahHints()
 {
   // Today's (18, UAH) row (MIG V1.313, V1.317, V1.318).
   return billing::expectValid(PspHintsDataValidator::create({
-                                .psp_id             = billing_api::PspId::PayplaceIban,
-                                .currency_id        = billing_api::Currency::UAH,
-                                .min_deposit        = getCents(10000),
-                                .max_deposit        = getCents(2999900),
-                                .default_deposit    = getCents(100000),
-                                .deposit_hints      = amounts({20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 3500000}),
-                                .withdrawal_steps   = amounts({10000, 20000}),
-                                .max_withdrawal     = getCents(2999900),
-                                .default_withdrawal = getCents(100000),
-                                .withdrawal_hints   = amounts({20000, 50000}),
+                                .pspId             = billing_api::PspId::PayplaceIban,
+                                .currencyId        = billing_api::Currency::UAH,
+                                .minDeposit        = getCents(10000),
+                                .maxDeposit        = getCents(2999900),
+                                .defaultDeposit    = getCents(100000),
+                                .depositHints      = amounts({20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 3500000}),
+                                .withdrawalSteps   = amounts({10000, 20000}),
+                                .maxWithdrawal     = getCents(2999900),
+                                .defaultWithdrawal = getCents(100000),
+                                .withdrawalHints   = amounts({20000, 50000}),
                               }),
                               "PspHintsData");
 }
@@ -108,19 +108,19 @@ PspHintsData uahHints()
 PspData iban()
 {
   return billing::expectValid(PspDataValidator::create({
-                                .id                    = billing_api::PspId::PayplaceIban,
-                                .name                  = pspName("PayplaceIban"),
-                                .currency_id           = billing_api::Currency::UAH,
-                                .deposit_fee_ratio     = billing_api::PspFeeRatio::create(0.05).value,
-                                .deposit_fee_cents     = getCents(0),
-                                .withdrawal_fee_ratio  = std::nullopt,
-                                .withdrawal_fee_cents  = getCents(100),
-                                .logo_url              = std::nullopt,
-                                .exposure_rule_applies = true,
-                                .active                = true,
-                                .created_at            = std::chrono::system_clock::time_point{},
-                                .updated_at            = std::chrono::system_clock::time_point{},
-                                .archived_at           = std::nullopt,
+                                .id                  = billing_api::PspId::PayplaceIban,
+                                .name                = pspName("PayplaceIban"),
+                                .currencyId          = billing_api::Currency::UAH,
+                                .depositFeeRatio     = billing_api::PspFeeRatio::create(0.05).value,
+                                .depositFeeCents     = getCents(0),
+                                .withdrawalFeeRatio  = std::nullopt,
+                                .withdrawalFeeCents  = getCents(100),
+                                .logoUrl             = std::nullopt,
+                                .exposureRuleApplies = true,
+                                .active              = true,
+                                .createdAt           = std::chrono::system_clock::time_point{},
+                                .updatedAt           = std::chrono::system_clock::time_point{},
+                                .archivedAt          = std::nullopt,
                               }),
                               "PspData");
 }
@@ -128,9 +128,9 @@ PspData iban()
 FundsOrZero noFee()
 {
   return billing::expectValid(FundsOrZeroValidator::create({
-                                .money_type_id = billing_api::MoneyType::RealMoney,
-                                .currency_id   = billing_api::Currency::UAH,
-                                .amount        = getCents(0),
+                                .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                .currencyId  = billing_api::Currency::UAH,
+                                .amount      = getCents(0),
                               }),
                               "FundsOrZero");
 }
@@ -178,34 +178,34 @@ TEST(CashierHints, EntryBoundsFeesAndPicks)
 {
   const CashierPsp cashierPsp = getCashierPsp(iban(), uahHints(), std::nullopt, 5000000, 1, noFee(), 3);
   EXPECT_EQ(cashierPsp.psp(), "PayplaceIban");
-  EXPECT_EQ(cashierPsp.currency_id(), billing_api::Currency::UAH);
-  EXPECT_EQ(cashierPsp.min_deposit().value(), 10000);
-  EXPECT_EQ(cashierPsp.max_deposit().value(), 2999900);
-  EXPECT_EQ(raw(cashierPsp.deposit_hints()), (std::vector<std::int64_t>{20000, 50000, 100000}));
-  EXPECT_EQ(cashierPsp.default_deposit().value(), 50000);
-  EXPECT_DOUBLE_EQ(cashierPsp.deposit_fee_ratio(), 0.05);
-  EXPECT_DOUBLE_EQ(cashierPsp.withdrawal_fee_ratio(), 0.0);
-  EXPECT_EQ(cashierPsp.withdrawal_fee_cents().value(), 100);
-  EXPECT_EQ(cashierPsp.min_withdrawal().value(), 20000);
-  EXPECT_EQ(cashierPsp.max_withdrawal().value(), 2999900);
-  EXPECT_FALSE(cashierPsp.deposit_promo().has_value());
+  EXPECT_EQ(cashierPsp.currencyId(), billing_api::Currency::UAH);
+  EXPECT_EQ(cashierPsp.minDeposit().value(), 10000);
+  EXPECT_EQ(cashierPsp.maxDeposit().value(), 2999900);
+  EXPECT_EQ(raw(cashierPsp.depositHints()), (std::vector<std::int64_t>{20000, 50000, 100000}));
+  EXPECT_EQ(cashierPsp.defaultDeposit().value(), 50000);
+  EXPECT_DOUBLE_EQ(cashierPsp.depositFeeRatio(), 0.05);
+  EXPECT_DOUBLE_EQ(cashierPsp.withdrawalFeeRatio(), 0.0);
+  EXPECT_EQ(cashierPsp.withdrawalFeeCents().value(), 100);
+  EXPECT_EQ(cashierPsp.minWithdrawal().value(), 20000);
+  EXPECT_EQ(cashierPsp.maxWithdrawal().value(), 2999900);
+  EXPECT_FALSE(cashierPsp.depositPromo().has_value());
 }
 
 TEST(CashierHints, DepositLimitLowersTheMaximum)
 {
   const CashierPsp cashierPsp = getCashierPsp(iban(), uahHints(), std::nullopt, 40000, 0, noFee(), 3);
-  EXPECT_EQ(cashierPsp.min_deposit().value(), 10000);
-  EXPECT_EQ(cashierPsp.max_deposit().value(), 40000);
+  EXPECT_EQ(cashierPsp.minDeposit().value(), 10000);
+  EXPECT_EQ(cashierPsp.maxDeposit().value(), 40000);
 }
 
 TEST(CashierHints, MaximumBelowMinimumClosesDeposits)
 {
   const CashierPsp cashierPsp = getCashierPsp(iban(), uahHints(), std::nullopt, 5000, 0, noFee(), 3);
-  EXPECT_EQ(cashierPsp.min_deposit().value(), 0);
-  EXPECT_EQ(cashierPsp.max_deposit().value(), 0);
-  EXPECT_EQ(cashierPsp.default_deposit().value(), 0);
+  EXPECT_EQ(cashierPsp.minDeposit().value(), 0);
+  EXPECT_EQ(cashierPsp.maxDeposit().value(), 0);
+  EXPECT_EQ(cashierPsp.defaultDeposit().value(), 0);
   // The picks stay, as today.
-  EXPECT_EQ(cashierPsp.deposit_hints().size(), 3U);
+  EXPECT_EQ(cashierPsp.depositHints().size(), 3U);
 }
 
 } // namespace

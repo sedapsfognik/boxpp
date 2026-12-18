@@ -519,8 +519,8 @@ def _create_param(f: FieldConstraint) -> str:
     rest by const reference."""
     base = _get_base_field_type(f)
     if _is_scalar_type(base) and not _holds_optional(f):
-        return f"{base} {f.field_name}"
-    return f"const {_get_member_type(f)}& {f.field_name}"
+        return f"{base} {camel_case(f.field_name)}"
+    return f"const {_get_member_type(f)}& {camel_case(f.field_name)}"
 
 
 def _create_params(defn: "ModelDef") -> str:
@@ -528,7 +528,8 @@ def _create_params(defn: "ModelDef") -> str:
 
 
 def _param_names(defn: "ModelDef") -> List[str]:
-    return [f.field_name for f in _unique_fields(defn)]
+    """The C++ names of create()'s parameters and Fields' members: camelCase (`public_id` → `publicId`)."""
+    return [camel_case(f.field_name) for f in _unique_fields(defn)]
 
 
 def _get_reader_method_for_cpp_type(cpp_type: str) -> str:
@@ -905,7 +906,7 @@ def _upcast_arg(df: FieldConstraint, bf: FieldConstraint) -> Tuple[List[str], st
     """The parent's create() argument for one field, from `model`: (the statements that build it
     first, the expression). An array of strong values is converted element by element into a
     local vector before the call."""
-    getter = f"model.{df.field_name}()"
+    getter = f"model.{camel_case(df.field_name)}()"
     needs_conversion = _upcast_value("x", df, bf) != "x"
     if not needs_conversion:
         if _get_member_type(df) == _get_member_type(bf):
@@ -948,7 +949,7 @@ def _generate_upcast(defn: ModelDef, ancestor: str, ancestor_def: ModelDef) -> T
     args: List[str] = []
     for bf in _create_param_fields(ancestor_def):
         if bf.field_name in consts:
-            args.append(f"std::string(model.{bf.field_name}())")
+            args.append(f"std::string(model.{camel_case(bf.field_name)}())")
             continue
         before, arg = _upcast_arg(by_name[bf.field_name], bf)
         statements += before
@@ -1210,7 +1211,7 @@ def _generate_static_create_decls(defn: ModelDef) -> str:
     A braced list always means Fields: create(fields…) takes one argument per field, so with two
     or more it can't take a braced list, and with none it takes no argument. With exactly one it
     is a template (a braced list deduces nothing), which takes anything that converts to the field."""
-    example = f".{_unique_fields(defn)[0].field_name} = …" if _unique_fields(defn) else ""
+    example = f".{camel_case(_unique_fields(defn)[0].field_name)} = …" if _unique_fields(defn) else ""
     fields_create = (f"    /// The fields by name: `create({{{example}}})` (C++20), `create({{…}})` in member order\n"
                      f"    /// (C++17). Validates like create(fields…).\n"
                      f"    static CreateResult create({_fields_parameter(defn)}) noexcept;\n")
@@ -1220,7 +1221,7 @@ def _generate_static_create_decls(defn: ModelDef) -> str:
     return (f"    /// One field: a template, so that a braced list goes to create(Fields). `value` is\n"
             f"    /// anything that converts to {_get_member_type(single)}.\n"
             f"    template <typename Value>\n"
-            f"    static CreateResult create(Value&& {single.field_name}) noexcept;\n" + fields_create)
+            f"    static CreateResult create(Value&& {camel_case(single.field_name)}) noexcept;\n" + fields_create)
 
 
 def _generate_single_field_create_def(defn: ModelDef) -> str:
@@ -1230,10 +1231,10 @@ def _generate_single_field_create_def(defn: ModelDef) -> str:
         return ""
     class_name = f"{defn.object_name}Validator"
     return (f"\ntemplate <typename Value>\n"
-            f"{class_name}::CreateResult {class_name}::create(Value&& {single.field_name}) noexcept\n"
+            f"{class_name}::CreateResult {class_name}::create(Value&& {camel_case(single.field_name)}) noexcept\n"
             f"{{\n"
             f"    {class_name} validator;\n"
-            f"    return validator.createFromMemory(std::forward<Value>({single.field_name}));\n"
+            f"    return validator.createFromMemory(std::forward<Value>({camel_case(single.field_name)}));\n"
             f"}}\n")
 
 
@@ -1403,12 +1404,12 @@ def _generate_field_members(defn: ModelDef) -> str:
     for f in _unique_fields(defn):
         if f.strong_type and f.is_required and not f.is_array:
             # Strong types have no default constructor; the model's constructor sets every member.
-            lines.append(f"    {_get_member_type(f)} {f.field_name}_{{boxpp::detail::StrongTypeAccess::placeholder<{f.strong_type}>()}};\n")
+            lines.append(f"    {_get_member_type(f)} {camel_case(f.field_name)}_{{boxpp::detail::StrongTypeAccess::placeholder<{f.strong_type}>()}};\n")
         elif _is_nested_model(f) and not _holds_optional(f):
             # A model has no default constructor either; the model's constructor sets it.
-            lines.append(f"    {_get_member_type(f)} {f.field_name}_;\n")
+            lines.append(f"    {_get_member_type(f)} {camel_case(f.field_name)}_;\n")
         else:
-            lines.append(f"    {_get_member_type(f)} {f.field_name}_{{}};\n")
+            lines.append(f"    {_get_member_type(f)} {camel_case(f.field_name)}_{{}};\n")
     return "".join(lines)
 
 
@@ -1434,7 +1435,7 @@ def _getter_return_type(f: FieldConstraint) -> str:
 
 def _generate_getter_declaration(f: FieldConstraint) -> str:
     """Generate getter declaration (without body) for class definition."""
-    return f"    {_getter_return_type(f)} {f.field_name}() const noexcept;\n"
+    return f"    {_getter_return_type(f)} {camel_case(f.field_name)}() const noexcept;\n"
 
 
 def _generate_getter_implementations(defn: ModelDef) -> str:
@@ -1452,8 +1453,8 @@ def _generate_getter_implementations(defn: ModelDef) -> str:
 
 def _generate_getter_implementation(class_name: str, f: FieldConstraint) -> str:
     """A getter, defined in <Model>.cpp."""
-    return (f"{_getter_return_type(f)} {class_name}::{f.field_name}() const noexcept\n"
-            f"{{\n    return {f.field_name}_;\n}}\n\n")
+    return (f"{_getter_return_type(f)} {class_name}::{camel_case(f.field_name)}() const noexcept\n"
+            f"{{\n    return {camel_case(f.field_name)}_;\n}}\n\n")
 
 
 def _fields_member(f: FieldConstraint) -> str:
@@ -1462,10 +1463,10 @@ def _fields_member(f: FieldConstraint) -> str:
     required strong type or model doesn't compile."""
     member_type = _get_member_type(f)
     if _holds_optional(f):
-        return f"        {member_type} {f.field_name} = std::nullopt;\n"
+        return f"        {member_type} {camel_case(f.field_name)} = std::nullopt;\n"
     if f.is_array:
-        return f"        {member_type} {f.field_name} = {{}};\n"
-    return f"        {member_type} {f.field_name};\n"
+        return f"        {member_type} {camel_case(f.field_name)} = {{}};\n"
+    return f"        {member_type} {camel_case(f.field_name)};\n"
 
 
 def _generate_fields_struct(defn: ModelDef) -> str:
@@ -1490,7 +1491,7 @@ def _generate_fields_function_decl(defn: ModelDef) -> str:
 
 def _generate_fields_impl(defn: ModelDef) -> str:
     cls = defn.object_name
-    values = ", ".join(f"{f.field_name}_" for f in _unique_fields(defn))
+    values = ", ".join(f"{camel_case(f.field_name)}_" for f in _unique_fields(defn))
     return f"{cls}::Fields {cls}::fields() const noexcept\n{{\n    return Fields{{{values}}};\n}}\n\n"
 
 
@@ -1525,7 +1526,7 @@ def _digest_value(field: FieldConstraint, expr: str) -> str:
 def _digest_field(field: FieldConstraint) -> List[str]:
     """The lines that add one field to the digest: a presence flag for an optional, the size then
     the elements for an array."""
-    member = f"{field.field_name}_"
+    member = f"{camel_case(field.field_name)}_"
     lines: List[str] = []
     indent = "    "
     value = member
@@ -1607,8 +1608,8 @@ def _generate_comparison_impls(defn: ModelDef) -> str:
     if not fields:
         equal, less, other = "true", "false", "/*other*/"
     else:
-        mine = ", ".join(f"{f.field_name}_" for f in fields)
-        theirs = ", ".join(f"other.{f.field_name}_" for f in fields)
+        mine = ", ".join(f"{camel_case(f.field_name)}_" for f in fields)
+        theirs = ", ".join(f"other.{camel_case(f.field_name)}_" for f in fields)
         equal = f"std::tie({mine}) == std::tie({theirs})"
         less = f"std::tie({mine}) < std::tie({theirs})"
         other = "other"
@@ -1670,7 +1671,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("\n")
     for c in defn.consts:
         out.append(f"    /// `{c.field_name}: const {c.const_value}` in the spec — the same for every {class_name}.\n")
-        out.append(f"    static {_const_cpp_type(c)} {c.field_name}() noexcept;\n")
+        out.append(f"    static {_const_cpp_type(c)} {camel_case(c.field_name)}() noexcept;\n")
     if defn.consts:
         out.append("\n")
     out.append(_generate_fields_function_decl(defn))
@@ -1707,7 +1708,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     impl.append("\n")
     for c in defn.consts:
         cpp = _const_cpp_type(c)
-        impl.append(f"{cpp} {class_name}::{c.field_name}() noexcept\n{{\n    return {_const_name(c)};\n}}\n\n")
+        impl.append(f"{cpp} {class_name}::{camel_case(c.field_name)}() noexcept\n{{\n    return {_const_name(c)};\n}}\n\n")
     impl.append(_generate_fields_impl(defn))
     impl.append(_generate_getter_implementations(defn))
     impl.append(_generate_comparison_impls(defn))
@@ -1718,7 +1719,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
 
 def _ctor_params(defn: ModelDef) -> str:
     """The constructor's parameters: every field by value (moved into its member), in the spec's order."""
-    return ", ".join(f"{_get_member_type(f)} {f.field_name}" for f in _unique_fields(defn))
+    return ", ".join(f"{_get_member_type(f)} {camel_case(f.field_name)}" for f in _unique_fields(defn))
 
 
 def _generate_private_ctor_decl(defn: ModelDef) -> str:
@@ -1738,7 +1739,7 @@ def _generate_private_ctor(defn: ModelDef) -> str:
     params = _ctor_params(defn)
     if not params:
         return f"{class_name}::{class_name}(ConstructKey /*key*/) noexcept\n{{\n}}\n"
-    initializers = "\n    , ".join(f"{f.field_name}_(std::move({f.field_name}))" for f in _unique_fields(defn))
+    initializers = "\n    , ".join(f"{camel_case(f.field_name)}_(std::move({camel_case(f.field_name)}))" for f in _unique_fields(defn))
     return (f"{class_name}::{class_name}(ConstructKey /*key*/, {params}) noexcept\n"
             f"    : {initializers}\n"
             "{\n}\n")
@@ -1766,29 +1767,29 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
             if has_min or has_max:
                 if f.is_required:
                     if has_min:
-                        lines.append(f"    if ({f.field_name}.size() < {f.min_length}u) {{\n")
-                        lines.append(f"        errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({f.field_name}.size()) + \" is less than minimum required length {f.min_length}\");\n")
+                        lines.append(f"    if ({camel_case(f.field_name)}.size() < {f.min_length}u) {{\n")
+                        lines.append(f"        errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({camel_case(f.field_name)}.size()) + \" is less than minimum required length {f.min_length}\");\n")
                         lines.append("    }\n")
                     if has_max:
-                        lines.append(f"    if ({f.field_name}.size() > {f.max_length}u) {{\n")
-                        lines.append(f"        errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({f.field_name}.size()) + \" exceeds maximum allowed length {f.max_length}\");\n")
+                        lines.append(f"    if ({camel_case(f.field_name)}.size() > {f.max_length}u) {{\n")
+                        lines.append(f"        errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({camel_case(f.field_name)}.size()) + \" exceeds maximum allowed length {f.max_length}\");\n")
                         lines.append("    }\n")
                 else:
                     if has_min or has_max:
-                        lines.append(f"    if ({f.field_name}.has_value()) {{\n")
+                        lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n")
                         if has_min:
-                            lines.append(f"        if ({f.field_name}->size() < {f.min_length}u) {{\n")
-                            lines.append(f"            errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({f.field_name}->size()) + \" is less than minimum required length {f.min_length}\");\n")
+                            lines.append(f"        if ({camel_case(f.field_name)}->size() < {f.min_length}u) {{\n")
+                            lines.append(f"            errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({camel_case(f.field_name)}->size()) + \" is less than minimum required length {f.min_length}\");\n")
                             lines.append("        }\n")
                         if has_max:
-                            lines.append(f"        if ({f.field_name}->size() > {f.max_length}u) {{\n")
-                            lines.append(f"            errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({f.field_name}->size()) + \" exceeds maximum allowed length {f.max_length}\");\n")
+                            lines.append(f"        if ({camel_case(f.field_name)}->size() > {f.max_length}u) {{\n")
+                            lines.append(f"            errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({camel_case(f.field_name)}->size()) + \" exceeds maximum allowed length {f.max_length}\");\n")
                             lines.append("        }\n")
                         lines.append("    }\n")
             if f.strong_type:
                 # Every element must be a valid value of its strong type.
-                container = f.field_name if f.is_required else f"*{f.field_name}"
-                lines.append(f"    if ({f.field_name}.has_value()) {{\n" if not f.is_required else "    {\n")
+                container = camel_case(f.field_name) if f.is_required else f"*{camel_case(f.field_name)}"
+                lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n" if not f.is_required else "    {\n")
                 lines.append("        std::uint64_t i = 0;\n")
                 lines.append(f"        for (const auto& element : {container}) {{\n")
                 lines.append(f"            if (const boxpp::ValueResult<{f.strong_type}> checked = {f.strong_type}::create(element.value()); checked.error) {{\n")
@@ -1799,8 +1800,8 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
                 lines.append("    }\n")
             elif _is_float_array(f):
                 # No NaN element: a model compares and orders field by field (see DoubleFieldValidator).
-                container = f.field_name if f.is_required else f"*{f.field_name}"
-                lines.append(f"    if ({f.field_name}.has_value()) {{\n" if not f.is_required else "    {\n")
+                container = camel_case(f.field_name) if f.is_required else f"*{camel_case(f.field_name)}"
+                lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n" if not f.is_required else "    {\n")
                 lines.append("        std::uint64_t i = 0;\n")
                 lines.append(f"        for (const auto element : {container}) {{\n")
                 lines.append("            if (std::isnan(element)) {\n")
@@ -1811,8 +1812,8 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
                 lines.append("    }\n")
             elif _is_enum_array(f):
                 # Every element is one of the enum's values (a cast can make any other).
-                container = f.field_name if f.is_required else f"*{f.field_name}"
-                lines.append(f"    if ({f.field_name}.has_value()) {{\n" if not f.is_required else "    {\n")
+                container = camel_case(f.field_name) if f.is_required else f"*{camel_case(f.field_name)}"
+                lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n" if not f.is_required else "    {\n")
                 lines.append("        std::uint64_t i = 0;\n")
                 lines.append(f"        for (const auto element : {container}) {{\n")
                 lines.append(f"            if (!{_GENERATED_NS}::toString(element).has_value()) {{\n")
@@ -1834,13 +1835,13 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
             ext = f.external_type_info
             validator_var = f"{f.field_name}Validator_"
             if f.is_required:
-                wire = ext.unwrap.replace("{value}", f.field_name)
+                wire = ext.unwrap.replace("{value}", camel_case(f.field_name))
                 lines.append(f"    if (const std::optional<std::string> fieldError = {validator_var}.validateValue({wire})) {{\n")
                 lines.append(f"        errors.add(\"[{f.field_name}] \" + *fieldError);\n")
                 lines.append("    }\n")
             else:
-                wire = _fill(ext.unwrap, f"*{f.field_name}")
-                lines.append(f"    if ({f.field_name}.has_value()) {{\n")
+                wire = _fill(ext.unwrap, f"*{camel_case(f.field_name)}")
+                lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n")
                 lines.append(f"        if (const std::optional<std::string> fieldError = {validator_var}.validateValue({wire})) {{\n")
                 lines.append(f"            errors.add(\"[{f.field_name}] \" + *fieldError);\n")
                 lines.append("        }\n")
@@ -1851,27 +1852,27 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
 
         if f.type == "string_enum":
             if not f.is_required:
-                lines.append(f"    if ({f.field_name}.has_value()) {{\n")
-                lines.append(f"        if (const std::optional<std::string_view> enumName = {_GENERATED_NS}::toString(*{f.field_name})) {{\n")
+                lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n")
+                lines.append(f"        if (const std::optional<std::string_view> enumName = {_GENERATED_NS}::toString(*{camel_case(f.field_name)})) {{\n")
                 lines.append(f"            if (const std::optional<std::string> fieldError = {validator_name_var}.validateValue(std::string(*enumName))) {{\n")
                 lines.append(f"                errors.add(\"[{f.field_name}] \" + *fieldError);\n")
                 lines.append("            }\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
             else:
-                lines.append(f"    if (const std::optional<std::string_view> enumName = {_GENERATED_NS}::toString({f.field_name})) {{\n")
+                lines.append(f"    if (const std::optional<std::string_view> enumName = {_GENERATED_NS}::toString({camel_case(f.field_name)})) {{\n")
                 lines.append(f"        if (const std::optional<std::string> fieldError = {validator_name_var}.validateValue(std::string(*enumName))) {{\n")
                 lines.append(f"            errors.add(\"[{f.field_name}] \" + *fieldError);\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
         elif not f.is_required:
-            lines.append(f"    if ({f.field_name}.has_value()) {{\n")
-            lines.append(f"        if (const std::optional<std::string> fieldError = {validator_name_var}.validateValue(*{f.field_name})) {{\n")
+            lines.append(f"    if ({camel_case(f.field_name)}.has_value()) {{\n")
+            lines.append(f"        if (const std::optional<std::string> fieldError = {validator_name_var}.validateValue(*{camel_case(f.field_name)})) {{\n")
             lines.append(f"            errors.add(\"[{f.field_name}] \" + *fieldError);\n")
             lines.append("        }\n")
             lines.append("    }\n")
         else:
-            lines.append(f"    if (const std::optional<std::string> fieldError = {validator_name_var}.validateValue({f.field_name})) {{\n")
+            lines.append(f"    if (const std::optional<std::string> fieldError = {validator_name_var}.validateValue({camel_case(f.field_name)})) {{\n")
             lines.append(f"        errors.add(\"[{f.field_name}] \" + *fieldError);\n")
             lines.append("    }\n")
 
@@ -1899,7 +1900,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
     for c in defn.consts:
         camel = camel_case(c.field_name)
         cpp = _get_primitive_type_name(c.type)
-        lines.append(f"    // {c.field_name} is const {c.const_value}: it may be left out; when given it must be {c.const_value}\n")
+        lines.append(f"    // {camel_case(c.field_name)} is const {c.const_value}: it may be left out; when given it must be {c.const_value}\n")
         lines.append(f"    std::optional<{cpp}> {camel};\n")
         lines.append(f"    if (const std::optional<std::string> readError = {_build_reader_call(c, camel, 'reader')}; readError.has_value()) {{\n")
         lines.append(f"        errors.add(*readError);\n")
@@ -2243,7 +2244,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
         seen.add(f.field_name)
         if f.is_array or f.is_custom_type:
             continue
-        getter = f"model.{f.field_name}()"
+        getter = f"model.{camel_case(f.field_name)}()"
         if not f.is_required:
             lines.append(f"    if ({getter}.has_value()) {{\n")
             lines.append(f"        if (const std::optional<std::string> fieldError = {_build_writer_call(f, '*' + getter)}) {{\n")
@@ -2268,7 +2269,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : model.{camel_case(fld)}()) {{\n")
             lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::DataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
             lines.append(f"            if (elementError.has_value()) {{\n")
             lines.append(f"                return {{ *elementError }};\n")
@@ -2279,9 +2280,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
-            lines.append(f"    if (model.{fld}().has_value()) {{\n")
+            lines.append(f"    if (model.{camel_case(fld)}().has_value()) {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : *model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : *model.{camel_case(fld)}()) {{\n")
             lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::DataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
             lines.append(f"            if (elementError.has_value()) {{\n")
             lines.append(f"                return {{ *elementError }};\n")
@@ -2310,7 +2311,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : model.{camel_case(fld)}()) {{\n")
             lines.append(f"            items.add({elem_expr});\n")
             lines.append(f"        }}\n")
             lines.append(f"        if (const std::optional<std::string> fieldError = writer.setRawJsonField(\"{fld}\", items.str())) {{\n")
@@ -2318,9 +2319,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
-            lines.append(f"    if (model.{fld}().has_value()) {{\n")
+            lines.append(f"    if (model.{camel_case(fld)}().has_value()) {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
-            lines.append(f"        for (const auto& element : *model.{fld}()) {{\n")
+            lines.append(f"        for (const auto& element : *model.{camel_case(fld)}()) {{\n")
             lines.append(f"            items.add({elem_expr});\n")
             lines.append(f"        }}\n")
             lines.append(f"        if (const std::optional<std::string> fieldError = writer.setRawJsonField(\"{fld}\", items.str())) {{\n")
@@ -2340,10 +2341,10 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if not _holds_optional(f):
             lines.append(f"    {{\n")
-            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(model.{fld}(), nestedWriter); }});\n")
+            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(model.{camel_case(fld)}(), nestedWriter); }});\n")
         else:
-            lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
+            lines.append(f"    if (model.{camel_case(fld)}().has_value()) {{\n")
+            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeJsonText([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{camel_case(fld)}(), nestedWriter); }});\n")
         lines.append(f"        if (nestedResult.error.has_value()) {{\n")
         lines.append(f"            return {{ *nestedResult.error }};\n")
         lines.append(f"        }}\n")

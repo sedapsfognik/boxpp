@@ -19,11 +19,11 @@ opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBa
   }
 
   return getJournalEntrySpec({
-    .operation_id      = LedgerOperation::BalanceOpened,
-    .operation_version = chart::version1(),
-    .reason_id         = reason,
-    .idempotency_key   = *idempotencyKey.value,
-    .transfers         = {transfer(getHouseOpeningBalanceAccount(getMoneyConfig(openedAccount), openedAccount.owner_id()), openedAccount, amount)},
+    .operationId      = LedgerOperation::BalanceOpened,
+    .operationVersion = chart::version1(),
+    .reasonId         = reason,
+    .idempotencyKey   = *idempotencyKey.value,
+    .transfers        = {transfer(getHouseOpeningBalanceAccount(getMoneyConfig(openedAccount), openedAccount.ownerId()), openedAccount, amount)},
   });
 }
 

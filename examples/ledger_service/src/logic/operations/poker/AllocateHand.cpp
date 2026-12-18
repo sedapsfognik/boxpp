@@ -106,10 +106,10 @@ Result<HandEdge> getHandEdge(const PlayerId& from, const std::optional<PlayerId>
   }
 
   return asResult(HandEdgeValidator::create({
-    .from_player_id = from,
-    .to_player_id   = to,
-    .amount         = *moved.value,
-    .pot            = pot,
+    .fromPlayerId = from,
+    .toPlayerId   = to,
+    .amount       = *moved.value,
+    .pot          = pot,
   }));
 }
 
@@ -121,7 +121,7 @@ Result<std::vector<std::int64_t>> getContributions(const Pot& pot, const std::st
   Cents total = asCents(0);
   for (const PotContribution& contribution : pot.contributions())
   {
-    if (!seen.insert(contribution.player_id()).second)
+    if (!seen.insert(contribution.playerId()).second)
     {
       return Result<std::vector<std::int64_t>>::fail(where + "player contributes twice");
     }
@@ -151,7 +151,7 @@ Result<std::vector<std::int64_t>> getWinnerShares(const Pot& pot, const std::str
   std::vector<std::int64_t> shares;
   for (const PotWinner& potWinner : pot.winners())
   {
-    if (!seen.insert(potWinner.player_id()).second)
+    if (!seen.insert(potWinner.playerId()).second)
     {
       return Result<std::vector<std::int64_t>>::fail(where + "winner listed twice");
     }
@@ -201,7 +201,7 @@ Result<std::vector<HandEdge>> getPotEdges(const Pot& pot, const std::uint32_t po
 
     if (*rakeShare > 0)
     {
-      const Result<HandEdge> handEdge = getHandEdge(contribution.player_id(), std::nullopt, *rakeShare, potIndex);
+      const Result<HandEdge> handEdge = getHandEdge(contribution.playerId(), std::nullopt, *rakeShare, potIndex);
       if (!handEdge.value)
       {
         return Result<std::vector<HandEdge>>::fail(where + handEdge.error);
@@ -215,12 +215,12 @@ Result<std::vector<HandEdge>> getPotEdges(const Pot& pot, const std::uint32_t po
     for (const PotWinner& winner : pot.winners())
     {
       const Cents* const prize = boxpp::elementAt(prizes, winnerIndex++);
-      if (!prize || *prize == 0 || winner.player_id() == contribution.player_id())
+      if (!prize || *prize == 0 || winner.playerId() == contribution.playerId())
       {
         continue;
       }
 
-      const Result<HandEdge> handEdge = getHandEdge(contribution.player_id(), winner.player_id(), *prize, potIndex);
+      const Result<HandEdge> handEdge = getHandEdge(contribution.playerId(), winner.playerId(), *prize, potIndex);
       if (!handEdge.value)
       {
         return Result<std::vector<HandEdge>>::fail(where + handEdge.error);
@@ -239,7 +239,7 @@ Result<std::vector<PlayerNet>> getNets(const std::vector<HandEdge>& edges) noexc
   std::map<PlayerId, Cents> net;
   for (const HandEdge& edge : edges)
   {
-    Cents& from                     = net.try_emplace(edge.from_player_id(), asCents(0)).first->second;
+    Cents& from                     = net.try_emplace(edge.fromPlayerId(), asCents(0)).first->second;
     const std::optional<Cents> lost = checked::sub(from, asCents(edge.amount()));
     if (!lost)
     {
@@ -247,9 +247,9 @@ Result<std::vector<PlayerNet>> getNets(const std::vector<HandEdge>& edges) noexc
     }
 
     from = *lost;
-    if (const std::optional<PlayerId>& winner = edge.to_player_id())
+    if (const std::optional<PlayerId>& toPlayerId = edge.toPlayerId())
     {
-      Cents& to                      = net.try_emplace(*winner, asCents(0)).first->second;
+      Cents& to                      = net.try_emplace(*toPlayerId, asCents(0)).first->second;
       const std::optional<Cents> won = checked::add(to, asCents(edge.amount()));
       if (!won)
       {
@@ -265,8 +265,8 @@ Result<std::vector<PlayerNet>> getNets(const std::vector<HandEdge>& edges) noexc
   for (const auto& [player, amount] : net)
   {
     nets.push_back(expectValid(PlayerNetValidator::create({
-                                 .player_id = player,
-                                 .net       = amount,
+                                 .playerId = player,
+                                 .net      = amount,
                                }),
                                "a player's net"));
   }

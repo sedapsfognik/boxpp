@@ -114,13 +114,13 @@ std::optional<boxpp::ServiceError> PayplaceIntegration::checkDepositSignature(co
     return unprocessableService(*document.value, depositService);
   }
 
-  const std::optional<PayplaceSettings>& settings = billing_.getSettings().psps().payplace();
-  if (!settings)
+  const std::optional<PayplaceSettings>& payplace = billing_.getSettings().psps().payplace();
+  if (!payplace)
   {
     return internal("Payplace is not configured (psps.payplace)");
   }
 
-  return getKeyRefusal(*signature, getAccounts(*settings, *depositPsp).payin().private_api_key(), request);
+  return getKeyRefusal(*signature, getAccounts(*payplace, *depositPsp).payin().privateApiKey(), request);
 }
 
 std::optional<boxpp::ServiceError> PayplaceIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
@@ -143,13 +143,13 @@ std::optional<boxpp::ServiceError> PayplaceIntegration::checkWithdrawalSignature
     return unprocessableService(*document.value, withdrawalService);
   }
 
-  const std::optional<PayplaceSettings>& settings = billing_.getSettings().psps().payplace();
-  if (!settings)
+  const std::optional<PayplaceSettings>& payplace = billing_.getSettings().psps().payplace();
+  if (!payplace)
   {
     return internal("Payplace is not configured (psps.payplace)");
   }
 
-  return getKeyRefusal(*signature, getAccounts(*settings, *withdrawalPsp).payout().private_api_key(), request);
+  return getKeyRefusal(*signature, getAccounts(*payplace, *withdrawalPsp).payout().privateApiKey(), request);
 }
 
 std::optional<boxpp::ServiceError> PayplaceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept

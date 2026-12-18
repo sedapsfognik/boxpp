@@ -111,22 +111,22 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
       }
 
-      if (!*latestRowLocked.value || (*latestRowLocked.value)->type_id() != billing_api::TransactionType::DepositWebhookAuthPending)
+      if (!*latestRowLocked.value || (*latestRowLocked.value)->typeId() != billing_api::TransactionType::DepositWebhookAuthPending)
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(badRequest("the deposit is no longer waiting for its hold"));
       }
 
       NewPaymentTransactionData::Fields fields = payments::getNextRowFields(**latestRowLocked.value, type);
-      fields.money_type_id                     = billing_api::MoneyType::RealMoney;
-      fields.currency_id                       = billing.getExchange().getBaseCurrency();
+      fields.moneyTypeId                       = billing_api::MoneyType::RealMoney;
+      fields.currencyId                        = billing.getExchange().getBaseCurrency();
       fields.amount                            = getCentsOf(baseCents);
       // TODO(billing): Payplace's fee is in UAH and is stored in the base currency's config (bug B23); kept.
       fields.fee                                             = getZeroOrMore(feeCents);
-      fields.country_tax                                     = getZeroOrMore(0);
-      fields.psp_id                                          = pending.psp_id();
-      fields.player_payment_method_id                        = std::nullopt;
-      fields.psp_transaction_id                              = pending.psp_transaction_id();
-      fields.psp_response                                    = payments::getPayload(answer);
+      fields.countryTax                                      = getZeroOrMore(0);
+      fields.pspId                                           = pending.pspId();
+      fields.playerPaymentMethodId                           = std::nullopt;
+      fields.pspTransactionId                                = pending.pspTransactionId();
+      fields.pspResponse                                     = payments::getPayload(answer);
       const boxpp::ServiceResult<PaymentTransactionData> row = appendRow(tx, billing.getSettings(), fields, payments::LedgerEffect{});
       if (!row.ok())
       {
@@ -136,11 +136,11 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       if (const std::optional<boxpp::ServiceError> notNotified = notifyBalance(tx,
                                                                                billing.getSettings(),
                                                                                BalanceUpdated::Fields{
-                                                                                 .player_id        = pending.player_id(),
-                                                                                 .reason           = reason,
-                                                                                 .transaction_uuid = pending.uuid(),
-                                                                                 .psp_id           = pending.psp_id(),
-                                                                                 .bonuses_updated  = false,
+                                                                                 .playerId        = pending.playerId(),
+                                                                                 .reason          = reason,
+                                                                                 .transactionUuid = pending.uuid(),
+                                                                                 .pspId           = pending.pspId(),
+                                                                                 .bonusesUpdated  = false,
                                                                                }))
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notNotified);
@@ -163,13 +163,13 @@ std::optional<PaymentTransactionData>
 checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, const PaymentTransactionData& pending) noexcept
 {
   const std::string uuid = std::string(pending.uuid().value());
-  if (!pending.psp_transaction_id())
+  if (!pending.pspTransactionId())
   {
     spdlog::warn("[payplace] preauth check: empty externalId for uuid: {}", uuid);
     return std::nullopt;
   }
 
-  const PayplaceInvoicePath::Fields path{.id = std::string(pending.psp_transaction_id()->value())};
+  const PayplaceInvoicePath::Fields path{.id = std::string(pending.pspTransactionId()->value())};
   const boxpp::ClientResult<PayplaceInvoice> paymentInvoice = client.getPaymentInvoice(path);
   if (!paymentInvoice.ok() || !paymentInvoice.data)
   {
@@ -191,7 +191,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 
   if (statusOf == billing_api::PayplaceTrxStatus::Authorized)
   {
-    const boxpp::StorageResult<std::vector<KycCardData>> kycCards = billing.getStorage().getKycCards(pending.player_id());
+    const boxpp::StorageResult<std::vector<KycCardData>> kycCards = billing.getStorage().getKycCards(pending.playerId());
     if (!kycCards.ok())
     {
       spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, boxpp::errorOf(kycCards).message());
@@ -199,7 +199,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
     }
 
     const PayplaceMatch cardMatch               = getCardMatch(attributes, *kycCards.value);
-    const bool checksOk                         = !cardMatch.held_as();
+    const bool checksOk                         = !cardMatch.heldAs();
     const std::optional<std::int64_t> baseCents = getBaseCents(billing, getPaidCents(attributes), attributes, uuid);
     if (!baseCents)
     {
@@ -251,14 +251,14 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
 {
   const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-  const std::optional<PayplaceSettings>& settings     = billing.getSettings().psps().payplace();
-  if (!settings)
+  const std::optional<PayplaceSettings>& payplace     = billing.getSettings().psps().payplace();
+  if (!payplace)
   {
     return std::nullopt;
   }
 
   // Card payin credentials for every hold, Apple/Google Pay's too (PayplaceCardPp.cpp:48).
-  const std::shared_ptr<billing_api::PayplaceApiApiClient> clientFor = getClientFor(billing.clientTransport(), *settings, settings->card().payin());
+  const std::shared_ptr<billing_api::PayplaceApiApiClient> clientFor = getClientFor(billing.clientTransport(), *payplace, payplace->card().payin());
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
@@ -274,10 +274,10 @@ std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
   std::vector<std::string> externalIds;
   for (const PaymentTransactionData& row : *latest.value)
   {
-    if (row.psp_id() == billing_api::PspId::PayplaceCard || row.psp_id() == billing_api::PspId::PayplaceAppleGooglePay)
+    if (row.pspId() == billing_api::PspId::PayplaceCard || row.pspId() == billing_api::PspId::PayplaceAppleGooglePay)
     {
       pending.push_back(row);
-      externalIds.push_back(row.psp_transaction_id() ? std::string(row.psp_transaction_id()->value()) : std::string());
+      externalIds.push_back(row.pspTransactionId() ? std::string(row.pspTransactionId()->value()) : std::string());
     }
   }
 
@@ -299,12 +299,12 @@ std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
       continue;
     }
 
-    const std::string externalId = hold.psp_transaction_id() ? std::string(hold.psp_transaction_id()->value()) : std::string();
-    if (written->type_id() == billing_api::TransactionType::DepositWebhookAuthorized)
+    const std::string externalId = hold.pspTransactionId() ? std::string(hold.pspTransactionId()->value()) : std::string();
+    if (written->typeId() == billing_api::TransactionType::DepositWebhookAuthorized)
     {
       captured.push_back(externalId);
     }
-    else if (written->type_id() == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard)
+    else if (written->typeId() == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard)
     {
       voided.push_back(externalId);
     }

@@ -58,24 +58,24 @@ bool isSuccess(const std::string& state) noexcept
 
 std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
-  const bool approved                                    = row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  const bool approved                                    = row.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
   const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(row.amount().value());
 
   const boxpp::CreateResult<FundsOrZero> delta = approved && credited ? FundsOrZeroValidator::create({
-                                                                          .money_type_id = row.money_type_id(),
-                                                                          .currency_id   = row.currency_id(),
-                                                                          .amount        = *credited,
+                                                                          .moneyTypeId = row.moneyTypeId(),
+                                                                          .currencyId  = row.currencyId(),
+                                                                          .amount      = *credited,
                                                                         })
                                                                       : boxpp::CreateResult<FundsOrZero>{};
 
   // The approval's notice names InterKassa by hand today (DepositAPI.cpp:1280): the same provider.
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
-    .player_id        = row.player_id(),
-    .reason           = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
-    .transaction_uuid = row.uuid(),
-    .psp_id           = billing_api::PspId::InterKassa,
-    .delta            = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
-    .bonuses_updated  = approved,
+    .playerId        = row.playerId(),
+    .reason          = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
+    .transactionUuid = row.uuid(),
+    .pspId           = billing_api::PspId::InterKassa,
+    .delta           = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
+    .bonusesUpdated  = approved,
   });
 
   if (!event.model)
@@ -104,21 +104,21 @@ Settled conversionFailed(BillingTx& tx,
   }
 
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid                     = latest.uuid(),
-    .player_id                = latest.player_id(),
-    .type_id                  = billing_api::TransactionType::DepositCurrencyConversionFailed,
-    .money_type_id            = billing_api::MoneyType::RealMoney,
-    .currency_id              = currency,
-    .amount                   = *amount,
-    .fee                      = *zero,
-    .country_tax              = *zero,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = billing_api::PspId::InterKassa,
-    .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::getPspTxId(pspId.value_or("")),
-    .request_to_psp           = std::nullopt,
-    .psp_response             = payments::getPayload(errorText),
-    .commentary               = std::nullopt,
+    .uuid                  = latest.uuid(),
+    .playerId              = latest.playerId(),
+    .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
+    .moneyTypeId           = billing_api::MoneyType::RealMoney,
+    .currencyId            = currency,
+    .amount                = *amount,
+    .fee                   = *zero,
+    .countryTax            = *zero,
+    .resolutionId          = std::nullopt,
+    .pspId                 = billing_api::PspId::InterKassa,
+    .playerPaymentMethodId = std::nullopt,
+    .pspTransactionId      = payments::getPspTxId(pspId.value_or("")),
+    .requestToPsp          = std::nullopt,
+    .pspResponse           = payments::getPayload(errorText),
+    .commentary            = std::nullopt,
   });
 
   if (!row.ok())
@@ -154,14 +154,14 @@ Settled settle(BillingTx& tx,
   // InterkassaP2PPp.cpp:34-39), which the handler dropped: the texts are the answer.
   if (!*latestRowLocked.value)
   {
-    return Settled::ofError(badRequest("failed to find transaction by uuid: " + notification.ik_pm_no()));
+    return Settled::ofError(badRequest("failed to find transaction by uuid: " + notification.ikPmNo()));
   }
 
   const PaymentTransactionData& latest = **latestRowLocked.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after a decline
   // credits, and a repeated success answers 400 (bug B10); kept (the lock above is the one change: two
   // concurrent successes no longer both credit).
-  if (latest.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+  if (latest.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return Settled::ofError(badRequest("transaction is already finished"));
   }
@@ -172,26 +172,26 @@ Settled settle(BillingTx& tx,
     return Settled::ofError(internal("no such 'ua' geo found in Interkassa settings"));
   }
 
-  if (notification.ik_co_id() != checkoutFor->id())
+  if (notification.ikCoId() != checkoutFor->id())
   {
-    return Settled::ofError(badRequest("checkoutId is different: " + notification.ik_co_id()));
+    return Settled::ofError(badRequest("checkoutId is different: " + notification.ikCoId()));
   }
 
   // TODO(billing): truncates ("10.29" → 1028, bug B11); kept. Today a text that isn't a number threw
   // boost::bad_lexical_cast, a 500; Internal here.
-  const std::optional<std::int64_t> paid = money::getCentsTruncated(notification.ik_am());
+  const std::optional<std::int64_t> paid = money::getCentsTruncated(notification.ikAm());
   if (!paid)
   {
-    return Settled::ofError(internal("bad lexical cast: ik_am " + notification.ik_am()));
+    return Settled::ofError(internal("bad lexical cast: ik_am " + notification.ikAm()));
   }
 
-  const std::optional<billing_api::Currency> currency = getCurrency(notification.ik_cur());
+  const std::optional<billing_api::Currency> currency = getCurrency(notification.ikCur());
   if (!currency)
   {
     // TODO(billing): today an unknown currency read as Invalid and its conversion failed with this row; the
     // row can't hold an invalid currency, so it is recorded in the payment's currency.
     return conversionFailed(
-      tx, billing, latest, latest.currency_id(), *paid, notification.ik_trn_id(), "to base currency funds: unknown currency " + notification.ik_cur());
+      tx, billing, latest, latest.currencyId(), *paid, notification.ikTrnId(), "to base currency funds: unknown currency " + notification.ikCur());
   }
 
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate needs
@@ -199,7 +199,7 @@ Settled settle(BillingTx& tx,
   const boxpp::ServiceResult<std::int64_t> paidBase = billing.getExchange().toBase(*paid, *currency);
   if (!paidBase.ok())
   {
-    return conversionFailed(tx, billing, latest, *currency, *paid, notification.ik_trn_id(), "to base currency funds: " + paidBase.error->message());
+    return conversionFailed(tx, billing, latest, *currency, *paid, notification.ikTrnId(), "to base currency funds: " + paidBase.error->message());
   }
 
   // What was paid, at today's rate, less the latest row's fee (the link row's, or a later decline's copy of
@@ -207,7 +207,7 @@ Settled settle(BillingTx& tx,
   const std::int64_t delta = *paidBase.value - latest.fee().value();
   // TODO(billing): every state but success is recorded and notified as a decline, intermediate ones
   // (process, waitAccept) too, and a later success still credits (bug B9); kept.
-  const bool approved = isSuccess(notification.ik_inv_st());
+  const bool approved = isSuccess(notification.ikInvSt());
   // TODO(billing): a payment smaller than the fee gives a negative credit, which today's balance code refused
   // with a logic_error: a 500 on every retry; kept as Internal. Today: BalanceController.cpp:1037-1040.
   if (approved && delta < 0)
@@ -223,22 +223,22 @@ Settled settle(BillingTx& tx,
   }
 
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid      = latest.uuid(),
-    .player_id = latest.player_id(),
-    .type_id =
+    .uuid     = latest.uuid(),
+    .playerId = latest.playerId(),
+    .typeId =
       approved ? billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider : billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider,
-    .money_type_id            = billing_api::MoneyType::RealMoney,
-    .currency_id              = billing.getExchange().getBaseCurrency(),
-    .amount                   = *amount,
-    .fee                      = latest.fee(),
-    .country_tax              = *zero,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = billing_api::PspId::InterKassa,
-    .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::getPspTxId(notification.ik_trn_id().value_or("")),
-    .request_to_psp           = std::nullopt,
-    .psp_response             = payments::getPayload(getWebhookJson(fields)),
-    .commentary               = std::nullopt,
+    .moneyTypeId           = billing_api::MoneyType::RealMoney,
+    .currencyId            = billing.getExchange().getBaseCurrency(),
+    .amount                = *amount,
+    .fee                   = latest.fee(),
+    .countryTax            = *zero,
+    .resolutionId          = std::nullopt,
+    .pspId                 = billing_api::PspId::InterKassa,
+    .playerPaymentMethodId = std::nullopt,
+    .pspTransactionId      = payments::getPspTxId(notification.ikTrnId().value_or("")),
+    .requestToPsp          = std::nullopt,
+    .pspResponse           = payments::getPayload(getWebhookJson(fields)),
+    .commentary            = std::nullopt,
   });
 
   if (!row.ok())

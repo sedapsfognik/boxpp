@@ -25,13 +25,13 @@ std::optional<Account> getConfiscatedFrom(const FundsConfiscated& request, const
   switch (request.from())
   {
     case ledger_api::ConfiscatedFrom::Available:
-      return getPlayerAvailableAccount(request.player_id(), moneyConfig);
+      return getPlayerAvailableAccount(request.playerId(), moneyConfig);
     case ledger_api::ConfiscatedFrom::PendingWithdrawal:
-      return getPlayerPendingWithdrawalAccount(request.player_id(), moneyConfig);
+      return getPlayerPendingWithdrawalAccount(request.playerId(), moneyConfig);
     case ledger_api::ConfiscatedFrom::Withheld:
-      if (request.transaction_id())
+      if (request.transactionId())
       {
-        return getPlayerWithheldAccount(request.player_id(), moneyConfig, *request.transaction_id());
+        return getPlayerWithheldAccount(request.playerId(), moneyConfig, *request.transactionId());
       }
 
       break;
@@ -56,13 +56,13 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planFundsConfiscated(con
   }
 
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::FundsConfiscated,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = ledger::UpdateBalanceReason::FundsConfiscated,
-    .idempotency_key   = request.idempotency_key(),
-    .actor             = request.actor(),
-    .comment           = request.comment(),
-    .transfers         = {ledger::operations::transfer(
-      *fromAccount, ledger::operations::getHouseConfiscationAccount(moneyConfig, request.player_id()), request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::FundsConfiscated,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = ledger::UpdateBalanceReason::FundsConfiscated,
+    .idempotencyKey   = request.idempotencyKey(),
+    .actor            = request.actor(),
+    .comment          = request.comment(),
+    .transfers        = {ledger::operations::transfer(
+      *fromAccount, ledger::operations::getHouseConfiscationAccount(moneyConfig, request.playerId()), request.funds().amount())},
   });
 }

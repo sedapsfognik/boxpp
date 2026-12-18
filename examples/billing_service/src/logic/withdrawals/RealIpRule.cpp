@@ -7,7 +7,7 @@ namespace billing::withdrawals
 
 std::optional<boxpp::ServiceError> checkRealIp(const BillingSettings& settings, const std::optional<billing_api::IpAddress>& customerIp) noexcept
 {
-  if (customerIp || !settings.require_real_ip())
+  if (customerIp || !settings.requireRealIp())
   {
     return std::nullopt;
   }

@@ -64,8 +64,8 @@ boxpp::StorageResult<LockedAccountsData> lockAccounts(StorageTx& tx, const std::
   }
 
   return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
-                                                                    .accounts      = *lockedRows,
-                                                                    .posted_before = std::nullopt,
+                                                                    .accounts     = *lockedRows,
+                                                                    .postedBefore = std::nullopt,
                                                                   }),
                                                                   "a posting's locked accounts"));
 }
@@ -85,7 +85,7 @@ boxpp::StorageResult<std::optional<PostingOutcome>> checkIdempotency(StorageTx& 
     return boxpp::StorageResult<std::optional<PostingOutcome>>::of(std::nullopt);
   }
 
-  return boxpp::StorageResult<std::optional<PostingOutcome>>::of(answerToKeyUsedBefore(key, (*header)->id(), (*header)->request_hash(), requestHash));
+  return boxpp::StorageResult<std::optional<PostingOutcome>>::of(answerToKeyUsedBefore(key, (*header)->id(), (*header)->requestHash(), requestHash));
 }
 
 // The link from a journal entry to one it acts on (a rollback's target).
@@ -98,8 +98,8 @@ Result<JournalEntryLink> getActedOnLink(const JournalEntryId& id) noexcept
   }
 
   return asResult(JournalEntryLinkValidator::create({
-    .type_id = LinkType::JournalEntry,
-    .ref     = *ref.value,
+    .typeId = LinkType::JournalEntry,
+    .ref    = *ref.value,
   }));
 }
 
@@ -146,10 +146,10 @@ Result<PostingLegData> getLeg(const AccountData& after, const Cents& amount) noe
   }
 
   return asResult(PostingLegDataValidator::create({
-    .account_id    = after.id(),
-    .seq           = after.seq(),
-    .amount        = *signedAmount.value,
-    .balance_after = after.balance(),
+    .accountId    = after.id(),
+    .seq          = after.seq(),
+    .amount       = *signedAmount.value,
+    .balanceAfter = after.balance(),
   }));
 }
 
@@ -163,7 +163,7 @@ AccountBalance getBalanceOfAccount(const AccountData& account, const bool closed
   }
 
   AccountBalance::Fields changed = balance.fields();
-  changed.status_id              = AccountStatus::Closed;
+  changed.statusId               = AccountStatus::Closed;
   return expectValid(AccountBalanceValidator::create(changed), "a closed account's balance");
 }
 
@@ -183,7 +183,7 @@ PostingRun::PostingRun(StorageTx& tx,
   , reverses_(reverses)
   , requestHash_(requestHash(spec, service))
   , transfers_(spec.transfers())
-  , closeAfter_(spec.close_after())
+  , closeAfter_(spec.closeAfter())
 {
 }
 
@@ -241,20 +241,20 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
     declared.insert(transferLine.to());
   }
 
-  declared.insert(spec_.close_after().begin(), spec_.close_after().end());
+  declared.insert(spec_.closeAfter().begin(), spec_.closeAfter().end());
 
   // One call: every account resolved (created where new) and locked in ascending id order, and with
   // a key, the journal entry already posted under it, read under those locks (one round trip on
   // PostgreSQL).
   const std::vector<Account> accounts(declared.begin(), declared.end());
-  const boxpp::StorageResult<LockedAccountsData> locked = lockAccounts(tx_, accounts, spec_.idempotency_key());
+  const boxpp::StorageResult<LockedAccountsData> locked = lockAccounts(tx_, accounts, spec_.idempotencyKey());
   const LockedAccountsData* const lockedData            = valueOf(locked);
   if (!lockedData)
   {
     return getStorageOutcome(errorOf(locked));
   }
 
-  postedUnderKey_                                  = lockedData->posted_before();
+  postedUnderKey_                                  = lockedData->postedBefore();
   const std::vector<AccountData>* const lockedRows = &lockedData->accounts();
   if (lockedRows->size() != accounts.size())
   {
@@ -273,9 +273,9 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
 
 boxpp::StorageResult<std::optional<PostingOutcome>> PostingRun::getPostedBefore() noexcept
 {
-  if (spec_.idempotency_key())
+  if (spec_.idempotencyKey())
   {
-    const boxpp::StorageResult<std::optional<PostingOutcome>> idempotent = checkIdempotency(tx_, *spec_.idempotency_key(), requestHash_);
+    const boxpp::StorageResult<std::optional<PostingOutcome>> idempotent = checkIdempotency(tx_, *spec_.idempotencyKey(), requestHash_);
     const std::optional<PostingOutcome>* const seen                      = valueOf(idempotent);
     if (!seen || *seen)
     {
@@ -309,10 +309,10 @@ boxpp::StorageResult<std::optional<PostingOutcome>> PostingRun::getReversedBefor
 std::optional<PostingOutcome> PostingRun::answerIfPostedBefore() noexcept
 {
   // The key was looked up with the locks (lockDeclaredAccounts).
-  const std::optional<IdempotencyKey>& key = spec_.idempotency_key();
-  if (key && postedUnderKey_)
+  const std::optional<IdempotencyKey>& idempotencyKey = spec_.idempotencyKey();
+  if (idempotencyKey && postedUnderKey_)
   {
-    return answerToKeyUsedBefore(*key, postedUnderKey_->id(), postedUnderKey_->request_hash(), requestHash_);
+    return answerToKeyUsedBefore(*idempotencyKey, postedUnderKey_->id(), postedUnderKey_->requestHash(), requestHash_);
   }
 
   const boxpp::StorageResult<std::optional<PostingOutcome>> reversedBefore = getReversedBefore();
@@ -344,7 +344,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOn() noexcept
     }
   }
 
-  for (const JournalEntryId& target : spec_.acts_on())
+  for (const JournalEntryId& target : spec_.actsOn())
   {
     if (const std::optional<PostingOutcome> answer = checkActedOnTarget(target))
     {
@@ -430,7 +430,7 @@ std::optional<PostingOutcome> PostingRun::runPlanner() noexcept
     transfers_.push_back(transferLine);
   }
 
-  for (const Account& account : plan.close_after())
+  for (const Account& account : plan.closeAfter())
   {
     if (lockedStates_.find(account) == lockedStates_.end())
     {
@@ -460,7 +460,7 @@ PostingOutcome PostingRun::closeEmptyAccounts() noexcept
       return getOutcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + account.toJson());
     }
 
-    if (state->status_id() == AccountStatus::Open && std::find(closed.begin(), closed.end(), account) == closed.end())
+    if (state->statusId() == AccountStatus::Open && std::find(closed.begin(), closed.end(), account) == closed.end())
     {
       if (const boxpp::StorageResult<void> failure = tx_.closeAccount(*id); !failure.ok())
       {
@@ -489,7 +489,7 @@ std::optional<PostingOutcome> PostingRun::collectMovedAccounts() noexcept
         return getOutcome(PostingResult::Invalid, "a transfer on an undeclared account: " + account->toJson());
       }
 
-      if (state->status_id() != AccountStatus::Open)
+      if (state->statusId() != AccountStatus::Open)
       {
         return getOutcome(PostingResult::AccountClosed, "ledger account closed: " + account->toJson());
       }
@@ -524,13 +524,13 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
 
     // Every posting, not just the final balance: the reconciler checks each balance_after (I4), so
     // an operation that dips an account below zero inside the journal entry is refused here.
-    const AccountTypeDef* const accountType = catalog_.getAccountType(transferLine.from().type_id());
+    const AccountTypeDef* const accountType = catalog_.getAccountType(transferLine.from().typeId());
     if (!accountType)
     {
       return getOutcome(PostingResult::Invalid, "unknown account type: " + transferLine.from().toJson());
     }
 
-    if (debited.value->balance().value() < 0 && !accountType->allow_negative())
+    if (debited.value->balance().value() < 0 && !accountType->allowNegative())
     {
       return getOutcome(PostingResult::InsufficientFunds, "insufficient funds on " + accountType->code().value() + " (" + transferLine.from().toJson() + ")");
     }
@@ -555,13 +555,13 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
 {
   for (const auto& [account, after] : accountsAfter_)
   {
-    const AccountTypeDef* const accountType = catalog_.getAccountType(account.type_id());
+    const AccountTypeDef* const accountType = catalog_.getAccountType(account.typeId());
     if (!accountType)
     {
       return getOutcome(PostingResult::Invalid, "unknown account type: " + account.toJson());
     }
 
-    if (after.balance().value() < 0 && !accountType->allow_negative())
+    if (after.balance().value() < 0 && !accountType->allowNegative())
     {
       return getOutcome(PostingResult::InsufficientFunds, "insufficient funds on " + accountType->code().value() + " (" + account.toJson() + ")");
     }
@@ -601,7 +601,7 @@ PostingOutcome PostingRun::write() noexcept
     return answerToFailedInsert(errorOf(written));
   }
 
-  if (const std::optional<PostingOutcome> answer = recordPostedTransfers(ids->transfer_ids()))
+  if (const std::optional<PostingOutcome> answer = recordPostedTransfers(ids->transferIds()))
   {
     return *answer;
   }
@@ -614,7 +614,7 @@ PostingOutcome PostingRun::write() noexcept
     }
   }
 
-  return posted(ids->journal_entry_id());
+  return posted(ids->journalEntryId());
 }
 
 Result<JournalEntryWriteData> PostingRun::getJournalEntryWrite() const noexcept
@@ -626,7 +626,7 @@ Result<JournalEntryWriteData> PostingRun::getJournalEntryWrite() const noexcept
   }
 
   std::vector<JournalEntryLink> links = spec_.links();
-  for (const JournalEntryId& target : spec_.acts_on())
+  for (const JournalEntryId& target : spec_.actsOn())
   {
     const Result<JournalEntryLink> actedOnLink = getActedOnLink(target);
     if (!actedOnLink.value)
@@ -651,12 +651,12 @@ Result<JournalEntryWriteData> PostingRun::getJournalEntryWrite() const noexcept
     }
 
     const Result<TransferWriteData> transfer = asResult(TransferWriteDataValidator::create({
-      .from_account_id = *fromId,
-      .to_account_id   = *toId,
-      .amount          = transferLine.amount(),
-      .group_ref       = transferLine.group_ref(),
-      .debit           = *debit,
-      .credit          = *credit,
+      .fromAccountId = *fromId,
+      .toAccountId   = *toId,
+      .amount        = transferLine.amount(),
+      .groupRef      = transferLine.groupRef(),
+      .debit         = *debit,
+      .credit        = *credit,
     }));
 
     if (!transfer.value)
@@ -675,10 +675,10 @@ Result<JournalEntryWriteData> PostingRun::getJournalEntryWrite() const noexcept
   }
 
   return asResult(JournalEntryWriteDataValidator::create({
-    .journal_entry = *newJournalEntry.value,
-    .links         = std::move(links),
-    .transfers     = std::move(transfers),
-    .accounts      = *accountWrites.value,
+    .journalEntry = *newJournalEntry.value,
+    .links        = std::move(links),
+    .transfers    = std::move(transfers),
+    .accounts     = *accountWrites.value,
   }));
 }
 
@@ -697,11 +697,11 @@ Result<std::vector<AccountWriteData>> PostingRun::getAccountWrites() const noexc
     }
 
     accounts.push_back(expectValid(AccountWriteDataValidator::create({
-                                     .account_id   = after.id(),
-                                     .balance      = after.balance(),
-                                     .seq          = after.seq(),
-                                     .expected_seq = locked->seq(),
-                                     .close        = std::find(closeAfter_.begin(), closeAfter_.end(), account) != closeAfter_.end(),
+                                     .accountId   = after.id(),
+                                     .balance     = after.balance(),
+                                     .seq         = after.seq(),
+                                     .expectedSeq = locked->seq(),
+                                     .close       = std::find(closeAfter_.begin(), closeAfter_.end(), account) != closeAfter_.end(),
                                    }),
                                    "an account's write"));
 
@@ -719,11 +719,11 @@ Result<std::vector<AccountWriteData>> PostingRun::getAccountWrites() const noexc
     if (written.insert(account).second)
     {
       accounts.push_back(expectValid(AccountWriteDataValidator::create({
-                                       .account_id   = locked->id(),
-                                       .balance      = locked->balance(),
-                                       .seq          = locked->seq(),
-                                       .expected_seq = locked->seq(),
-                                       .close        = true,
+                                       .accountId   = locked->id(),
+                                       .balance     = locked->balance(),
+                                       .seq         = locked->seq(),
+                                       .expectedSeq = locked->seq(),
+                                       .close       = true,
                                      }),
                                      "an account's close"));
     }
@@ -751,13 +751,13 @@ std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vecto
     }
 
     const Result<PostedTransfer> postedTransfer = asResult(PostedTransferValidator::create({
-      .from            = transferLine.from(),
-      .to              = transferLine.to(),
-      .amount          = transferLine.amount(),
-      .group_ref       = transferLine.group_ref(),
-      .id              = transferIds.at(index),
-      .from_account_id = *fromId,
-      .to_account_id   = *toId,
+      .from          = transferLine.from(),
+      .to            = transferLine.to(),
+      .amount        = transferLine.amount(),
+      .groupRef      = transferLine.groupRef(),
+      .id            = transferIds.at(index),
+      .fromAccountId = *fromId,
+      .toAccountId   = *toId,
     }));
 
     if (!postedTransfer.value)
@@ -780,16 +780,16 @@ Result<NewJournalEntryData> PostingRun::getNewJournalEntry() const noexcept
   }
 
   return asResult(NewJournalEntryDataValidator::create({
-    .operation_id              = spec_.operation_id(),
-    .operation_version         = spec_.operation_version(),
-    .reason_id                 = spec_.reason_id(),
-    .service                   = service_,
-    .idempotency_key           = spec_.idempotency_key(),
-    .reverses_journal_entry_id = reverses_,
-    .actor                     = spec_.actor(),
-    .comment                   = spec_.comment(),
-    .request_hash              = *storedHash.value,
-    .metadata                  = spec_.metadata(),
+    .operationId            = spec_.operationId(),
+    .operationVersion       = spec_.operationVersion(),
+    .reasonId               = spec_.reasonId(),
+    .service                = service_,
+    .idempotencyKey         = spec_.idempotencyKey(),
+    .reversesJournalEntryId = reverses_,
+    .actor                  = spec_.actor(),
+    .comment                = spec_.comment(),
+    .requestHash            = *storedHash.value,
+    .metadata               = spec_.metadata(),
   }));
 }
 
@@ -824,10 +824,10 @@ PostingOutcome PostingRun::posted(const JournalEntryId& journalEntryId) const no
   }
 
   return getOutcomeOf({
-    .result           = PostingResult::Posted,
-    .journal_entry_id = journalEntryId,
-    .balances         = std::move(balances),
-    .transfers        = postedTransfers_,
+    .result         = PostingResult::Posted,
+    .journalEntryId = journalEntryId,
+    .balances       = std::move(balances),
+    .transfers      = postedTransfers_,
   });
 }
 

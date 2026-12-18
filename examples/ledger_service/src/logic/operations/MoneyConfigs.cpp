@@ -9,35 +9,35 @@ namespace ledger::operations
 MoneyConfig getMoneyConfig(const MoneyType moneyType, const Currency currency) noexcept
 {
   return expectValid(MoneyConfigValidator::create({
-                       .money_type_id = moneyType,
-                       .currency_id   = currency,
+                       .moneyTypeId = moneyType,
+                       .currencyId  = currency,
                      }),
                      "a money config");
 }
 
 MoneyConfig getMoneyConfig(const Funds& funds) noexcept
 {
-  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.moneyTypeId(), funds.currencyId());
 }
 
 MoneyConfig getMoneyConfig(const FundsOrZero& funds) noexcept
 {
-  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.moneyTypeId(), funds.currencyId());
 }
 
 MoneyConfig getMoneyConfig(const FundsChange& funds) noexcept
 {
-  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.moneyTypeId(), funds.currencyId());
 }
 
 MoneyConfig getMoneyConfig(const SignedFunds& funds) noexcept
 {
-  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.moneyTypeId(), funds.currencyId());
 }
 
 MoneyConfig getMoneyConfig(const Account& account) noexcept
 {
-  return getMoneyConfig(account.money_type_id(), account.currency_id());
+  return getMoneyConfig(account.moneyTypeId(), account.currencyId());
 }
 
 bool inMoneyConfig(const std::optional<Funds>& funds, const MoneyConfig& moneyConfig) noexcept

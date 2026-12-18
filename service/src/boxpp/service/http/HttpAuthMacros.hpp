@@ -17,13 +17,13 @@
 #include <boxpp/service/http/KeyAuthorization.hpp>
 
 #define BOXPP_AUTH_KEY(req, res, httpSettings, credential)                                                                                                     \
-  if (!boxpp::authorizeKey((req), (res), (credential), (httpSettings)->api_key()))                                                                             \
+  if (!boxpp::authorizeKey((req), (res), (credential), (httpSettings)->apiKey()))                                                                              \
   {                                                                                                                                                            \
     return;                                                                                                                                                    \
   }
 
 #define BOXPP_AUTH_JWT(req, res, httpSettings, credential)                                                                                                     \
-  if (!boxpp::authorizeJwt((req), (res), (credential), (httpSettings)->jwt_hs512key()))                                                                        \
+  if (!boxpp::authorizeJwt((req), (res), (credential), (httpSettings)->jwtHs512key()))                                                                         \
   {                                                                                                                                                            \
     return;                                                                                                                                                    \
   }

@@ -20,7 +20,7 @@ namespace
 
 std::string callText(const OutboxCallData& call) noexcept
 {
-  const std::string key = call.ordering_key() ? " [" + *call.ordering_key() + "]" : "";
+  const std::string key = call.orderingKey() ? " [" + *call.orderingKey() + "]" : "";
   return "call " + std::to_string(call.id()) + " (" + call.client() + " " + call.endpoint() + key + ")";
 }
 
@@ -86,16 +86,16 @@ std::vector<OutboxDelivery::Attempt> OutboxDelivery::send(const std::vector<Outb
   std::set<std::string> stoppedKeys;
   for (const OutboxCallData& call : calls)
   {
-    if (call.ordering_key() && stoppedKeys.count(*call.ordering_key()) != 0)
+    if (call.orderingKey() && stoppedKeys.count(*call.orderingKey()) != 0)
     {
       attempts.push_back(Attempt{.call = call, .delivery = std::nullopt});
       continue;
     }
 
     const Delivery delivery = sendOne(call);
-    if (delivery.type() != DeliveryType::Delivered && call.ordering_key())
+    if (delivery.type() != DeliveryType::Delivered && call.orderingKey())
     {
-      stoppedKeys.insert(*call.ordering_key());
+      stoppedKeys.insert(*call.orderingKey());
     }
 
     attempts.push_back(Attempt{.call = call, .delivery = delivery});
@@ -133,7 +133,7 @@ std::vector<OutboxDelivery::Attempt> OutboxDelivery::recordVerdicts(OutboxStore&
     const std::uint32_t tries            = attempt.call.attempts() + 1;
     const std::string reason             = delivery.reason().value_or(toStringStd(delivery.type()));
     const std::chrono::milliseconds wait = backoffAfter(tries);
-    if (tries >= settings_.loud_after())
+    if (tries >= settings_.loudAfter())
     {
       spdlog::error("[outbox] {} still not delivered after {} attempts, retried in {} ms: {}", callText(attempt.call), tries, wait.count(), reason);
     }
@@ -167,7 +167,7 @@ void OutboxDelivery::recordRefusal(OutboxStore& store, const Attempt& refusal, c
   const Delivery delivery    = refusal.delivery.value_or(retry("not sent"));
   const std::string reason   = delivery.reason().value_or(toStringStd(delivery.type()));
   spdlog::error("[outbox] {} refused after {} attempt(s): {}", callText(call), call.attempts() + 1, reason);
-  if (const std::optional<std::string> notBegun = whyNot(store.begin(settings_.lock_timeout())))
+  if (const std::optional<std::string> notBegun = whyNot(store.begin(settings_.lockTimeout())))
   {
     spdlog::error("[outbox] {}: the refusal wasn't recorded: {}", callText(call), *notBegun);
     store.markDue({call.id()});
@@ -203,14 +203,14 @@ std::uint32_t OutboxDelivery::deliveredIn(const std::vector<Attempt>& attempts) 
 
 std::chrono::milliseconds OutboxDelivery::backoffAfter(const std::uint32_t attempts) const noexcept
 {
-  const std::chrono::milliseconds longest = settings_.max_backoff();
-  std::chrono::milliseconds wait          = settings_.first_backoff();
-  for (std::uint32_t attempt = 1; attempt < attempts && wait < longest; ++attempt)
+  const std::chrono::milliseconds maxBackoff = settings_.maxBackoff();
+  std::chrono::milliseconds firstBackoff     = settings_.firstBackoff();
+  for (std::uint32_t attempt = 1; attempt < attempts && firstBackoff < maxBackoff; ++attempt)
   {
-    wait *= 2;
+    firstBackoff *= 2;
   }
 
-  return std::min(wait, longest);
+  return std::min(firstBackoff, maxBackoff);
 }
 
 const OutboxSettings& OutboxDelivery::settings() const noexcept

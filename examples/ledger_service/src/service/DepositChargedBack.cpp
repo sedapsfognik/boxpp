@@ -25,22 +25,22 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planDepositChargedBack(c
 
   // A uuid (36), ":chargeback:" (12) and a ExternalRefId (at most 64) always fit an IdempotencyKey (128).
   const ledger::IdempotencyKey key = ledger::expectValid(
-    ledger::IdempotencyKey::create(request.transaction_id().value() + ":chargeback:" + request.provider_status().value()), "chargeback idempotency key");
+    ledger::IdempotencyKey::create(request.transactionId().value() + ":chargeback:" + request.providerStatus().value()), "chargeback idempotency key");
 
   const ledger::PositiveCents amount = request.funds().amount();
-  const Account availableAccount     = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
-  const Account debtAccount          = ledger::operations::getPlayerDebtAccount(request.player_id(), moneyConfig);
-  const Account clearingAccount      = ledger::operations::getPspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
+  const Account availableAccount     = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
+  const Account debtAccount          = ledger::operations::getPlayerDebtAccount(request.playerId(), moneyConfig);
+  const Account clearingAccount      = ledger::operations::getPspClearingAccount(request.provider(), moneyConfig, request.transactionId());
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::DepositChargedBack,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = ledger::UpdateBalanceReason::DepositChargedBack,
-      .idempotency_key   = key,
-      .links             = ledger::operations::payments::getLinks(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
-      .reads             = {availableAccount, debtAccount, clearingAccount},
-      .planner_input =
-        ledger::operations::payments::getPlannerInput({request.player_id().toString(), ledger_api::toStringStd(request.provider()), amount.toString()}),
+      .operationId      = ledger::LedgerOperation::DepositChargedBack,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = ledger::UpdateBalanceReason::DepositChargedBack,
+      .idempotencyKey   = key,
+      .links            = ledger::operations::payments::getLinks(request.transactionId(), request.stateRowId(), request.providerTxId()),
+      .reads            = {availableAccount, debtAccount, clearingAccount},
+      .plannerInput =
+        ledger::operations::payments::getPlannerInput({request.playerId().toString(), ledger_api::toStringStd(request.provider()), amount.toString()}),
     },
     [amount, availableAccount, debtAccount, clearingAccount](const ledger::BalanceView& balances) noexcept
     {

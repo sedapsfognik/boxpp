@@ -21,7 +21,7 @@ namespace
 std::shared_ptr<billing_api::FourBillApiApiClient> getClient(const std::shared_ptr<boxpp::HttpTransport>& shared, const FourBillSettings& settings) noexcept
 {
   return std::make_shared<billing_api::FourBillApiApiClient>(std::make_shared<FourBillTransport>(shared),
-                                                             getPspClientSettings(settings.base_url(), settings.timeout()));
+                                                             getPspClientSettings(settings.baseUrl(), settings.timeout()));
 }
 
 } // namespace
@@ -45,7 +45,7 @@ const FourBillSettings& FourBillGateway::getSettings() const noexcept
 
 const FourBillMethodSettings& FourBillGateway::getMethodSettings() const noexcept
 {
-  return method_ == billing_api::PspId::FourBillMercadoPago ? settings_.mercado_pago() : settings_.pix();
+  return method_ == billing_api::PspId::FourBillMercadoPago ? settings_.mercadoPago() : settings_.pix();
 }
 
 std::optional<FourBillAuth> FourBillGateway::getAuth() const noexcept
@@ -73,8 +73,8 @@ std::optional<FourBillFindResponse> FourBillGateway::getTransaction(const boxpp:
   }
 
   const boxpp::ClientResult<FourBillFindResponse> transaction = client_->getTransaction({
-    .auth                    = *auth,
-    .external_transaction_id = transactionUuid,
+    .auth                  = *auth,
+    .externalTransactionId = transactionUuid,
   });
 
   if (!transaction.ok() || !transaction.data)

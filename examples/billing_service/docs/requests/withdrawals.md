@@ -13,8 +13,8 @@ written as if 1 and 2 were merged; it doesn't compile without them.
   ```
   and the values to `config/billing.json` (today's values from account_service's settings; the regex as is).
 - **Why**: today's checkLimits reads them (BalanceController.cpp:2796-2806, 3396-3440; Settings.cpp:244, 365-366).
-  Used in `billing/withdrawals/WithdrawalLimits.cpp` as `settings.withdrawal_remainder()`,
-  `settings.withdrawal_minimum_with_bonus()`, `settings.mastercard_bin_regex()`.
+  Used in `billing/withdrawals/WithdrawalLimits.cpp` as `settings.withdrawalRemainder()`,
+  `settings.withdrawalMinimumWithBonus()`, `settings.mastercardBinRegex()`.
 
 ## 2. `InadmissibleMethod.limit` is an amount (needed: the code uses it)
 
@@ -41,7 +41,7 @@ written as if 1 and 2 were merged; it doesn't compile without them.
   billing's codes travel by name and neither DepositErrorCode nor WithdrawalErrorCode has it, so
   `withdrawals/RealIpRule.cpp` sends no code (marked TODO(billing)).
 
-## 5. account_service (TODO(account_service) in the code)
+## 5. accountService (TODO(account_service) in the code)
 
 - Its limit check (`PlayerDirectory::checkLimits`) must log the player out on a Ludoman
   hit or a failed Ludoman check, as today's (BalanceController.cpp:3149-3170), the read-only hints included.

@@ -10,7 +10,7 @@ namespace ledger
 
 // A generated model from its validator's answer, as a Result: the model by value, or the
 // validator's words. The one bridge from boxpp's CreateResult to the ledger's results:
-//   const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create({ .operation_id = …, … }));
+//   const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create({ .operationId = …, … }));
 template<class Model>
 Result<Model> asResult(const boxpp::CreateResult<Model>& created) noexcept;
 

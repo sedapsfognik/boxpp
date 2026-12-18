@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from boxpp_codegen.common.naming import pascal
+from boxpp_codegen.common.naming import camel, pascal
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
 from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
@@ -545,7 +545,7 @@ def _resources_of(resources: Dict[str, List[str]]) -> str:
         model = RESOURCE_SETTINGS[kind][0]
         entries = "".join(f"\n          boxpp::NamedSettings<{model}>{{\n"
                           f'              .name     = "{name}",\n'
-                          f"              .settings = std::shared_ptr<const {model}>(settings, &settings->{resource_key(kind, name)}()),\n"
+                          f"              .settings = std::shared_ptr<const {model}>(settings, &settings->{camel(resource_key(kind, name))}()),\n"
                           f"          }},"
                           for name in resources[kind])
         lines.append(f"      .{kind} = {{{entries}\n      }}," if entries else f"      .{kind} = {{}},")

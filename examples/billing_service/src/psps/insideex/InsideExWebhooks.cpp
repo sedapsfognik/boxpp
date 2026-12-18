@@ -59,7 +59,7 @@ boxpp::ServiceResult<std::int64_t> getLinkFee(BillingTx& tx, const boxpp::Uuid& 
   std::int64_t fee    = 0;
   for (const PaymentTransactionData& row : *history.value)
   {
-    if (row.type_id() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
+    if (row.typeId() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
     {
       ++links;
       fee = row.fee().value();
@@ -92,8 +92,7 @@ boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingT
   std::optional<PaymentTransactionData> approval = std::nullopt;
   for (const PaymentTransactionData& row : *history.value)
   {
-    if (row.type_id() == billing_api::TransactionType::WithdrawalApprovedByPrm ||
-        row.type_id() == billing_api::TransactionType::WithdrawalApprovedByRiskManager)
+    if (row.typeId() == billing_api::TransactionType::WithdrawalApprovedByPrm || row.typeId() == billing_api::TransactionType::WithdrawalApprovedByRiskManager)
     {
       approval = row;
     }
@@ -122,16 +121,16 @@ boxpp::ServiceResult<NewPaymentTransactionData> getCallbackRow(const PaymentTran
   }
 
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, type);
-  fields.money_type_id                     = billing_api::MoneyType::RealMoney;
-  fields.currency_id                       = baseCurrency;
+  fields.moneyTypeId                       = billing_api::MoneyType::RealMoney;
+  fields.currencyId                        = baseCurrency;
   fields.amount                            = *rowAmount;
   fields.fee                               = *rowFee;
-  fields.country_tax                       = *noTax;
-  fields.psp_id                            = insideEx;
-  fields.player_payment_method_id          = std::nullopt;
-  fields.psp_transaction_id                = payments::getPspTxId(externalId);
-  fields.request_to_psp                    = payments::getPayload(bodies);
-  fields.psp_response                      = payments::getPayload(bodies);
+  fields.countryTax                        = *noTax;
+  fields.pspId                             = insideEx;
+  fields.playerPaymentMethodId             = std::nullopt;
+  fields.pspTransactionId                  = payments::getPspTxId(externalId);
+  fields.requestToPsp                      = payments::getPayload(bodies);
+  fields.pspResponse                       = payments::getPayload(bodies);
   return payments::getNewRow(fields);
 }
 
@@ -145,9 +144,9 @@ std::optional<FundsOrZero> getDelta(const PaymentTransactionData& row) noexcept
   }
 
   return expectValid(FundsOrZeroValidator::create({
-                       .money_type_id = row.money_type_id(),
-                       .currency_id   = row.currency_id(),
-                       .amount        = *amount,
+                       .moneyTypeId = row.moneyTypeId(),
+                       .currencyId  = row.currencyId(),
+                       .amount      = *amount,
                      }),
                      "FundsOrZero");
 }
@@ -157,17 +156,17 @@ std::optional<boxpp::ServiceError> notifyPlayer(
   BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row, billing_api::UpdateBalanceReason reason, bool approvedDeposit) noexcept
 {
   const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create({
-                                             .player_id         = row.player_id(),
-                                             .reason            = reason,
-                                             .transaction_uuid  = row.uuid(),
-                                             .psp_id            = insideEx,
-                                             .delta             = approvedDeposit ? getDelta(row) : std::nullopt,
-                                             .card_holder_name  = std::nullopt,
-                                             .phone_number      = std::nullopt,
-                                             .crypto_wallet     = std::nullopt,
-                                             .failure_reason_id = std::nullopt,
-                                             .resolution_id     = std::nullopt,
-                                             .bonuses_updated   = approvedDeposit,
+                                             .playerId        = row.playerId(),
+                                             .reason          = reason,
+                                             .transactionUuid = row.uuid(),
+                                             .pspId           = insideEx,
+                                             .delta           = approvedDeposit ? getDelta(row) : std::nullopt,
+                                             .cardHolderName  = std::nullopt,
+                                             .phoneNumber     = std::nullopt,
+                                             .cryptoWallet    = std::nullopt,
+                                             .failureReasonId = std::nullopt,
+                                             .resolutionId    = std::nullopt,
+                                             .bonusesUpdated  = approvedDeposit,
                                            }),
                                            "BalanceUpdated");
 
@@ -178,7 +177,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(
 /// balance, so updateBalance throws before writing (BalanceController.cpp:212-218).
 std::string noArsBalanceText(const PaymentTransactionData& row) noexcept
 {
-  return "updateBalance: no balance found for player: " + std::to_string(row.player_id().value()) + " of type: RealMoney ARS";
+  return "updateBalance: no balance found for player: " + std::to_string(row.playerId().value()) + " of type: RealMoney ARS";
 }
 
 std::optional<boxpp::ServiceError>
@@ -200,7 +199,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   // withdrawal's, would be processed (bug B22); kept. Today: InsideExPp.cpp:295.
   // TODO(billing): only an approved deposit is final: a callback after a decline or an expiry writes
   // another row; kept. Today: InsideExPp.cpp:324-328.
-  if (previous.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+  if (previous.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished");
   }
@@ -263,7 +262,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   const std::int64_t delta = *paid.value - *linkFee.value;
 
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
-    getCallbackRow(previous, *depositRowType, billing.getExchange().getBaseCurrency(), delta, *linkFee.value, data.transaction_id().value_or(""), bodies);
+    getCallbackRow(previous, *depositRowType, billing.getExchange().getBaseCurrency(), delta, *linkFee.value, data.transactionId().value_or(""), bodies);
 
   if (!row.ok())
   {
@@ -347,7 +346,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   // concurrent callbacks, and a repeated decline's ledger posting carries the same idempotency key
   // ({uuid}:WithdrawalReturn), so the ledger returns the money once; the duplicate row stays. Today:
   // InsideExPp.cpp:518-525, 545-550.
-  if (previous.type_id() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider)
+  if (previous.typeId() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider)
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished");
   }
@@ -407,7 +406,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
                                                                                      billing.getExchange().getBaseCurrency(),
                                                                                      (*approval.value)->amount().value(),
                                                                                      previous.fee().value(),
-                                                                                     data.payout_id().value_or(""),
+                                                                                     data.payoutId().value_or(""),
                                                                                      bodies);
 
   if (!callbackRow.ok())

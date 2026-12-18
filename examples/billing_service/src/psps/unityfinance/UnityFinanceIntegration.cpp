@@ -61,22 +61,22 @@ std::string dumped(const nlohmann::json& json) noexcept
 std::map<std::string, std::string> getForm(const UnityFinanceProcessRequest& request) noexcept
 {
   std::map<std::string, std::string> form{
-    {"ik_act", std::string(UnityFinanceProcessRequest::ik_act())},
-    {"ik_am", request.ik_am()},
-    {"ik_co_id", request.ik_co_id()},
-    {"ik_cur", request.ik_cur()},
-    {"ik_customer_email", std::string(request.ik_customer_email().value())},
-    {"ik_desc", request.ik_desc()},
-    {"ik_ia_u", std::string(request.ik_ia_u().value())},
-    {"ik_payment_currency", request.ik_payment_currency()},
-    {"ik_payment_method", request.ik_payment_method()},
-    {"ik_pm_no", std::string(request.ik_pm_no().value())},
-    {"ik_result_url", std::string(request.ik_result_url().value())},
+    {"ik_act", std::string(UnityFinanceProcessRequest::ikAct())},
+    {"ik_am", request.ikAm()},
+    {"ik_co_id", request.ikCoId()},
+    {"ik_cur", request.ikCur()},
+    {"ik_customer_email", std::string(request.ikCustomerEmail().value())},
+    {"ik_desc", request.ikDesc()},
+    {"ik_ia_u", std::string(request.ikIaU().value())},
+    {"ik_payment_currency", request.ikPaymentCurrency()},
+    {"ik_payment_method", request.ikPaymentMethod()},
+    {"ik_pm_no", std::string(request.ikPmNo().value())},
+    {"ik_result_url", std::string(request.ikResultUrl().value())},
   };
 
-  if (request.ik_sign())
+  if (request.ikSign())
   {
-    form.insert_or_assign("ik_sign", *request.ik_sign());
+    form.insert_or_assign("ik_sign", *request.ikSign());
   }
 
   return form;
@@ -103,7 +103,7 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
                                   hintsOf.value->end(),
                                   [](const PspHintsData& row)
                                   {
-                                    return row.currency_id() == depositCurrency;
+                                    return row.currencyId() == depositCurrency;
                                   });
 
   if (!listed)
@@ -165,21 +165,21 @@ boxpp::ServiceError conversionFailed(
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     recordRow(billing,
               NewPaymentTransactionData::Fields{
-                .uuid                     = context.transaction_uuid(),
-                .player_id                = context.profile().player_id(),
-                .type_id                  = billing_api::TransactionType::DepositCurrencyConversionFailed,
-                .money_type_id            = context.request().funds().money_type_id(),
-                .currency_id              = currency,
-                .amount                   = *amount,
-                .fee                      = *zero,
-                .country_tax              = *zero,
-                .resolution_id            = std::nullopt,
-                .psp_id                   = billing_api::PspId::UnityFinance,
-                .player_payment_method_id = std::nullopt,
-                .psp_transaction_id       = std::nullopt,
-                .request_to_psp           = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
-                .psp_response             = payments::getPayload(errorText),
-                .commentary               = std::nullopt,
+                .uuid                  = context.transactionUuid(),
+                .playerId              = context.profile().playerId(),
+                .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
+                .moneyTypeId           = context.request().funds().moneyTypeId(),
+                .currencyId            = currency,
+                .amount                = *amount,
+                .fee                   = *zero,
+                .countryTax            = *zero,
+                .resolutionId          = std::nullopt,
+                .pspId                 = billing_api::PspId::UnityFinance,
+                .playerPaymentMethodId = std::nullopt,
+                .pspTransactionId      = std::nullopt,
+                .requestToPsp          = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
+                .pspResponse           = payments::getPayload(errorText),
+                .commentary            = std::nullopt,
               });
 
   if (!recorded.ok())
@@ -194,8 +194,8 @@ boxpp::ServiceError conversionFailed(
 boxpp::CreateResult<UnityFinanceProcessRequest>
 getInvoice(const UnityFinanceSettings& settings, const DepositContext& context, const billing_api::EmailAddress& email, std::int64_t totalCents) noexcept
 {
-  const std::string uuid                          = std::string(context.transaction_uuid().value());
-  const std::optional<billing_api::Url> resultUrl = billing_api::Url::create(std::string(settings.result_url().value()) + uuid).value;
+  const std::string uuid                          = std::string(context.transactionUuid().value());
+  const std::optional<billing_api::Url> resultUrl = billing_api::Url::create(std::string(settings.resultUrl().value()) + uuid).value;
   if (!resultUrl)
   {
     return boxpp::CreateResult<UnityFinanceProcessRequest>{
@@ -205,17 +205,17 @@ getInvoice(const UnityFinanceSettings& settings, const DepositContext& context, 
   }
 
   return UnityFinanceProcessRequestValidator::create({
-    .ik_am               = money::getDecimalText(totalCents),
-    .ik_co_id            = settings.checkout_id(),
-    .ik_cur              = billing_api::toStringStd(depositCurrency),
-    .ik_customer_email   = email,
-    .ik_desc             = settings.deposit_description(),
-    .ik_ia_u             = settings.deposit_webhook_url(),
-    .ik_payment_currency = billing_api::toStringStd(depositCurrency),
-    .ik_payment_method   = billing_api::toStringStd(getPaymentMethodOf(context.request().platform())),
-    .ik_pm_no            = context.transaction_uuid(),
-    .ik_result_url       = *resultUrl,
-    .ik_sign             = std::nullopt,
+    .ikAm              = money::getDecimalText(totalCents),
+    .ikCoId            = settings.checkoutId(),
+    .ikCur             = billing_api::toStringStd(depositCurrency),
+    .ikCustomerEmail   = email,
+    .ikDesc            = settings.depositDescription(),
+    .ikIaU             = settings.depositWebhookUrl(),
+    .ikPaymentCurrency = billing_api::toStringStd(depositCurrency),
+    .ikPaymentMethod   = billing_api::toStringStd(getPaymentMethodOf(context.request().platform())),
+    .ikPmNo            = context.transactionUuid(),
+    .ikResultUrl       = *resultUrl,
+    .ikSign            = std::nullopt,
   });
 }
 
@@ -232,13 +232,13 @@ billing_api::PspId UnityFinanceIntegration::getPsp() const noexcept
 
 boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing_.getSettings().psps().unity_finance();
-  if (!configured)
+  const std::optional<UnityFinanceSettings>& unityFinance = billing_.getSettings().psps().unityFinance();
+  if (!unityFinance)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("UnityFinance is not configured"));
   }
 
-  const UnityFinanceSettings& settings = *configured;
+  const UnityFinanceSettings& settings = *unityFinance;
   if (const std::optional<boxpp::ServiceError> refused = checkCurrencies(billing_))
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*refused);
@@ -248,18 +248,17 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
   if (!email)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
-      preparationFailed("failed to generate deposit link since no email found for playerId " + context.profile().player_id().toString()));
+      preparationFailed("failed to generate deposit link since no email found for playerId " + context.profile().playerId().toString()));
   }
 
-  const Funds& requested = context.request().funds();
+  const Funds& funds = context.request().funds();
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =
-    billing_.getExchange().getFromBaseToPsp(requested.amount().value(), requested.currency_id(), depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(funds.amount().value(), funds.currencyId(), depositCurrency);
 
   if (!fromBaseToPsp.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
-      conversionFailed(billing_, context, requested.currency_id(), requested.amount().value(), "to payment currency funds: " + fromBaseToPsp.error->message()));
+      conversionFailed(billing_, context, funds.currencyId(), funds.amount().value(), "to payment currency funds: " + fromBaseToPsp.error->message()));
   }
 
   const boxpp::ServiceResult<std::int64_t> fee = getFee(billing_, *fromBaseToPsp.value);
@@ -275,7 +274,7 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
   }
 
   std::map<std::string, std::string> form                = getForm(*invoice.model);
-  const std::optional<std::string> unityFinanceSignature = getUnityFinanceSignature(form, settings.signature_key());
+  const std::optional<std::string> unityFinanceSignature = getUnityFinanceSignature(form, settings.signatureKey());
   if (!unityFinanceSignature)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("UnityFinance signature: OpenSSL failed"));
@@ -284,7 +283,7 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
   form.insert_or_assign("ik_sign", *unityFinanceSignature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (UnityFinancePp.cpp:152-160).
-  const bool isTest = billing_.getSettings().allow_test_mode() && context.request().is_test().value_or(false);
+  const bool isTest = billing_.getSettings().allowTestMode() && context.request().isTest().value_or(false);
 
   const boxpp::ServiceResult<UnityFinanceRedirect> redirect =
     isTest ? boxpp::ServiceResult<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
@@ -303,7 +302,7 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
   // (as Interkassa's bug B17): on a failure the player has a live payment page while billing answers 500.
   // The amount is the requested one converted from the base currency to itself (UnityFinancePp.cpp:163-166).
   const billing_api::Currency baseCurrency            = billing_.getExchange().getBaseCurrency();
-  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(requested.amount().value(), requested.currency_id());
+  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(funds.amount().value(), funds.currencyId());
   if (!baseAmount.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
@@ -327,21 +326,21 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
 
   const boxpp::ServiceResult<PaymentTransactionData> link = recordRow(billing_,
                                                                       NewPaymentTransactionData::Fields{
-                                                                        .uuid          = context.transaction_uuid(),
-                                                                        .player_id     = context.profile().player_id(),
-                                                                        .type_id       = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                                                        .money_type_id = requested.money_type_id(),
-                                                                        .currency_id   = baseCurrency,
-                                                                        .amount        = *amount,
-                                                                        .fee           = *feeCents,
-                                                                        .country_tax   = *zero,
-                                                                        .resolution_id = std::nullopt,
-                                                                        .psp_id        = billing_api::PspId::UnityFinance,
-                                                                        .player_payment_method_id = std::nullopt,
-                                                                        .psp_transaction_id       = std::nullopt,
-                                                                        .request_to_psp           = payments::getPayload(dumped(nlohmann::json(form))),
-                                                                        .psp_response             = payments::getPayload(redirect.value->answer()),
-                                                                        .commentary               = std::nullopt,
+                                                                        .uuid         = context.transactionUuid(),
+                                                                        .playerId     = context.profile().playerId(),
+                                                                        .typeId       = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
+                                                                        .moneyTypeId  = funds.moneyTypeId(),
+                                                                        .currencyId   = baseCurrency,
+                                                                        .amount       = *amount,
+                                                                        .fee          = *feeCents,
+                                                                        .countryTax   = *zero,
+                                                                        .resolutionId = std::nullopt,
+                                                                        .pspId        = billing_api::PspId::UnityFinance,
+                                                                        .playerPaymentMethodId = std::nullopt,
+                                                                        .pspTransactionId      = std::nullopt,
+                                                                        .requestToPsp          = payments::getPayload(dumped(nlohmann::json(form))),
+                                                                        .pspResponse           = payments::getPayload(redirect.value->answer()),
+                                                                        .commentary            = std::nullopt,
                                                                       });
 
   if (!link.ok())
@@ -354,21 +353,21 @@ boxpp::ServiceResult<DepositStarted> UnityFinanceIntegration::requestDeposit(con
   const std::optional<billing_api::Url> url = billing_api::Url::create(redirect.value->location()).value;
   if (!url)
   {
-    spdlog::error("[billing] UnityFinance's Location for {} is not a URL", std::string(context.transaction_uuid().value()));
+    spdlog::error("[billing] UnityFinance's Location for {} is not a URL", std::string(context.transactionUuid().value()));
   }
 
   return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
-                                                                .transaction_uuid = context.transaction_uuid(),
-                                                                .url              = url,
-                                                                .transaction_id   = std::nullopt,
+                                                                .transactionUuid = context.transactionUuid(),
+                                                                .url             = url,
+                                                                .transactionId   = std::nullopt,
                                                               }),
                                                               "DepositStarted"));
 }
 
 std::optional<boxpp::ServiceError> UnityFinanceIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing_.getSettings().psps().unity_finance();
-  if (!configured)
+  const std::optional<UnityFinanceSettings>& unityFinance = billing_.getSettings().psps().unityFinance();
+  if (!unityFinance)
   {
     return internal("UnityFinance is not configured");
   }
@@ -377,7 +376,7 @@ std::optional<boxpp::ServiceError> UnityFinanceIntegration::checkDepositSignatur
   // TODO(billing): review — changed from today: in test builds (__ALLOW_BOTS__) a webhook with is_test=true was
   // checked with the key "DummySecretKey" and the checkout "DummyCheckoutId" (UnityFinancePp.cpp:217-224, 280),
   // so anyone could approve a deposit there; here the configured ones always (HANDOVER S5).
-  if (!unityFinanceWebhookSigned(fields, configured->signature_key()))
+  if (!unityFinanceWebhookSigned(fields, unityFinance->signatureKey()))
   {
     return badRequest("failed signature check");
   }
@@ -387,8 +386,8 @@ std::optional<boxpp::ServiceError> UnityFinanceIntegration::checkDepositSignatur
 
 std::optional<boxpp::ServiceError> UnityFinanceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing_.getSettings().psps().unity_finance();
-  if (!configured)
+  const std::optional<UnityFinanceSettings>& unityFinance = billing_.getSettings().psps().unityFinance();
+  if (!unityFinance)
   {
     return internal("UnityFinance is not configured");
   }
@@ -400,13 +399,13 @@ std::optional<boxpp::ServiceError> UnityFinanceIntegration::depositWebhook(const
     return notification.error;
   }
 
-  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(notification.value->ik_pm_no()).value;
+  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(notification.value->ikPmNo()).value;
   if (!uuid)
   {
-    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.value->ik_pm_no());
+    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.value->ikPmNo());
   }
 
-  return recordDepositCallback(billing_, *configured, *notification.value, fields, *uuid);
+  return recordDepositCallback(billing_, *unityFinance, *notification.value, fields, *uuid);
 }
 
 } // namespace billing::psps::unityfinance

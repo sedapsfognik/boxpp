@@ -40,10 +40,10 @@ billing_api::LanguageCode getPageLanguage(const std::vector<billing_api::Languag
 std::string getPageUrl(const billing_api::Url& baseUrl, const KvitumPaymentPageQuery& query) noexcept
 {
   return baseUrl.value() + "/" + query.lang().value() + "/pay?amount=" + std::to_string(query.amount()) +
-         "&currency=" + std::to_string(billing_api::toInt(query.currency())) + "&shop_id=" + std::to_string(query.shop_id()) + "&sign=" + query.sign() +
-         "&shop_order_id=" + query.shop_order_id().value() + "&failed_url=" + query.failed_url().value() + "&success_url=" + query.success_url().value() +
-         "&customer_id=" + std::to_string(query.customer_id().value()) + "&callback_url=" + query.callback_url().value() +
-         "&callback_rejected_url=" + query.callback_rejected_url().value();
+         "&currency=" + std::to_string(billing_api::toInt(query.currency())) + "&shop_id=" + std::to_string(query.shopId()) + "&sign=" + query.sign() +
+         "&shop_order_id=" + query.shopOrderId().value() + "&failed_url=" + query.failedUrl().value() + "&success_url=" + query.successUrl().value() +
+         "&customer_id=" + std::to_string(query.customerId().value()) + "&callback_url=" + query.callbackUrl().value() +
+         "&callback_rejected_url=" + query.callbackRejectedUrl().value();
 }
 
 } // namespace billing::psps::kvitum

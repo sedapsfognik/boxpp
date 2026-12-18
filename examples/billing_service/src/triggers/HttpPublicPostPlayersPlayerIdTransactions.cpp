@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, PlayerPath query, TransactionSearch body)
 {
-  return Result::of(service.getTransactions(query->player_id(), *body));
+  return Result::of(service.getTransactions(query->playerId(), *body));
 }

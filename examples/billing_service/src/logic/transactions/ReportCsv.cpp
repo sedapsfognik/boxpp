@@ -61,7 +61,7 @@ std::string getTransactionsCsv(const std::vector<TransactionView>& views) noexce
   {
     for (const TransactionView* const view : group)
     {
-      csv += view->uuid().value() + "," + getReportTypeName(view->type_id()) + "," + view->psp() + "," + billing_api::toStringStd(view->currency_id()) + "," +
+      csv += view->uuid().value() + "," + getReportTypeName(view->typeId()) + "," + view->psp() + "," + billing_api::toStringStd(view->currencyId()) + "," +
              money::getDecimalText(view->amount().value()) + "," + getUtcTimestampText(view->date()) + "\n";
     }
 

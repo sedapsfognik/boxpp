@@ -47,9 +47,9 @@ std::optional<std::int64_t> getWholeMajorCents(double major) noexcept
 
 std::optional<std::int64_t> getPaidCents(const PayplaceInvoiceAttributes& attributes) noexcept
 {
-  if (attributes.processed_amount())
+  if (attributes.processedAmount())
   {
-    return getWholeMajorCents(*attributes.processed_amount());
+    return getWholeMajorCents(*attributes.processedAmount());
   }
 
   return getInvoiceCents(attributes);

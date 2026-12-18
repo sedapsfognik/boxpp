@@ -16,7 +16,7 @@
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customerIp()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
   }
@@ -24,15 +24,15 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
   // TODO(billing): today a body without withdrawal_request_uuid answered 400 WithdrawalPreparationFailed
   // "has not identifier for transaction" and an empty one 400 NoRequestedTransactionsToApproveWithdrawalByPrm;
   // here boxpp refuses the body (400, no code). Today: WithdrawalAPI.cpp:1703-1712.
-  const boxpp::Uuid& uuid    = request.withdrawal_request_uuid();
-  const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
+  const std::string response               = request.comment() ? std::string(request.comment()->value()) : std::string();
 
   const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
-    [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+    [this, &request, &withdrawalRequestUuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
       // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
       // payment's row lock, taken before the latest row is read (today read first, then locked).
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(withdrawalRequestUuid);
       if (!latestRowLocked.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
@@ -50,8 +50,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawal(const Withdraw
                            getIntegrations(),
                            **latestRowLocked.value,
                            response,
-                           request.fail_funds_conversion(),
-                           request.fail_withdrawal_preparation());
+                           request.failFundsConversion(),
+                           request.failWithdrawalPreparation());
     });
 
   return answered(paid, as400Or502Or503);

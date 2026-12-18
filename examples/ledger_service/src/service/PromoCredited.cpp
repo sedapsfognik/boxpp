@@ -18,20 +18,20 @@ Receipt LedgerService::promoCredited(const PromoCredited& request) noexcept
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planPromoCredited(const PromoCredited& request) noexcept
 {
   const MoneyConfig moneyConfig                       = ledger::operations::getMoneyConfig(request.funds());
-  const std::optional<ledger::ExternalRefId>& tableId = request.table_id();
+  const std::optional<ledger::ExternalRefId>& tableId = request.tableId();
 
-  const Account toAccount = tableId ? ledger::operations::getPlayerInPlayAccount(request.player_id(), moneyConfig, *tableId)
-                                    : ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const Account toAccount = tableId ? ledger::operations::getPlayerInPlayAccount(request.playerId(), moneyConfig, *tableId)
+                                    : ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
 
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::PromoCredited,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = request.reason_id(),
-    .idempotency_key   = request.idempotency_key(),
-    .links             = tableId
-                           ? std::vector<JournalEntryLink>{ledger::operations::getCampaignLink(request.campaign_id()), ledger::operations::getGameSessionLink(*tableId)}
-                           : std::vector<JournalEntryLink>{ledger::operations::getCampaignLink(request.campaign_id())},
-    .transfers         = {ledger::operations::transfer(
-      ledger::operations::getHouseBonusExpenseAccount(moneyConfig, request.campaign_id()), toAccount, request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::PromoCredited,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = request.reasonId(),
+    .idempotencyKey   = request.idempotencyKey(),
+    .links            = tableId
+                          ? std::vector<JournalEntryLink>{ledger::operations::getCampaignLink(request.campaignId()), ledger::operations::getGameSessionLink(*tableId)}
+                          : std::vector<JournalEntryLink>{ledger::operations::getCampaignLink(request.campaignId())},
+    .transfers        = {ledger::operations::transfer(
+      ledger::operations::getHouseBonusExpenseAccount(moneyConfig, request.campaignId()), toAccount, request.funds().amount())},
   });
 }

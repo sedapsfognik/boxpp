@@ -16,8 +16,8 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPayrollPaid(const Pa
   const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.funds());
 
   const ledger::Result<TransferLine> payment =
-    ledger::operations::other::getSignedTransfer(ledger::operations::getHousePayrollExpenseAccount(moneyConfig, request.player_id()),
-                                                 ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig),
+    ledger::operations::other::getSignedTransfer(ledger::operations::getHousePayrollExpenseAccount(moneyConfig, request.playerId()),
+                                                 ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig),
                                                  request.funds());
 
   if (!payment.value)
@@ -26,10 +26,10 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPayrollPaid(const Pa
   }
 
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::PayrollPaid,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = request.reason_id(),
-    .idempotency_key   = request.idempotency_key(),
-    .transfers         = {*payment.value},
+    .operationId      = ledger::LedgerOperation::PayrollPaid,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = request.reasonId(),
+    .idempotencyKey   = request.idempotencyKey(),
+    .transfers        = {*payment.value},
   });
 }

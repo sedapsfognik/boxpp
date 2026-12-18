@@ -28,7 +28,7 @@ boxpp::ServiceResult<boxpp::Uuid> getTransactionUuid(const boxpp::HttpRequest& r
     return boxpp::ServiceResult<boxpp::Uuid>::ofError(badRequest("Query validation error: " + path.error.value_or("not valid")));
   }
 
-  return boxpp::ServiceResult<boxpp::Uuid>::of(path.model->transaction_uuid());
+  return boxpp::ServiceResult<boxpp::Uuid>::of(path.model->transactionUuid());
 }
 
 } // namespace

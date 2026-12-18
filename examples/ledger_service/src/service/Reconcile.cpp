@@ -52,24 +52,24 @@ boxpp::ServiceResult<void> LedgerService::reconcile() noexcept
   // Journal entries reconcile_overlap behind the last one a clean run checked are checked again: an
   // entry gets its id when its posting starts, so one with a lower id can commit after a higher one.
   // Only this job touches verifiedThrough_, and a chron job never overlaps itself.
-  const LedgerSettings& settings = getSettings();
-  const std::uint64_t overlap    = settings.reconcile_overlap();
-  const std::uint64_t verified   = verifiedThrough_.load();
+  const LedgerSettings& settings       = getSettings();
+  const std::uint64_t reconcileOverlap = settings.reconcileOverlap();
+  const std::uint64_t verified         = verifiedThrough_.load();
   const ReconcileOptions::Fields options{
-    .save_checkpoints      = true,
-    .journal_entries_after = verified > overlap ? verified - overlap : 0,
-    .batch                 = settings.reconcile_batch(),
+    .saveCheckpoints     = true,
+    .journalEntriesAfter = verified > reconcileOverlap ? verified - reconcileOverlap : 0,
+    .batch               = settings.reconcileBatch(),
   };
 
   ledger::Reconciler reconciler(*catalog_, *replica_, *storage_);
   const ReconcileReport report = reconciler.run(ledger::expectValid(ReconcileOptionsValidator::create(options), "the run's reconciliation options"));
   if (ledger::isClean(report))
   {
-    verifiedThrough_.store(std::max(verified, report.last_journal_entry_id()));
+    verifiedThrough_.store(std::max(verified, report.lastJournalEntryId()));
     spdlog::info("[ledger] reconciled: {} accounts, {} postings, {} journal entries — clean",
-                 report.accounts_checked(),
-                 report.postings_checked(),
-                 report.journal_entries_checked());
+                 report.accountsChecked(),
+                 report.postingsChecked(),
+                 report.journalEntriesChecked());
     return boxpp::ServiceResult<void>::of();
   }
 

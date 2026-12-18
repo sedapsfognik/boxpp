@@ -14,10 +14,10 @@ namespace ledger::operations
 TransferLine transfer(const Account& fromAccount, const Account& toAccount, const PositiveCents& amount, const std::optional<GroupRef>& group) noexcept
 {
   return expectValid(TransferLineValidator::create({
-                       .from      = fromAccount,
-                       .to        = toAccount,
-                       .amount    = amount,
-                       .group_ref = group,
+                       .from     = fromAccount,
+                       .to       = toAccount,
+                       .amount   = amount,
+                       .groupRef = group,
                      }),
                      "a transfer");
 }

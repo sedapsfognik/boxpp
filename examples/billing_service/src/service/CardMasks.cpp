@@ -41,16 +41,16 @@ CardMasks BillingService::getCardMasksOf(const std::vector<KycCardData>& cards, 
   std::vector<billing_api::CardMask> masks;
   for (const KycCardData& card : cards)
   {
-    if (card.card_mask())
+    if (card.cardMask())
     {
-      masks.push_back(*card.card_mask());
+      masks.push_back(*card.cardMask());
     }
   }
 
   const PaymentTransactionData* const latest = boxpp::firstOf(approvedNewestFirst);
 
   const std::optional<std::string> response =
-    latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
+    latest && latest->pspResponse() ? std::optional<std::string>(std::string(latest->pspResponse()->value())) : std::nullopt;
 
   return billing::expectValid(CardMasksValidator::create({.masks = billing::accounts::getOrderedCardMasks(masks, response)}), "CardMasks");
 }

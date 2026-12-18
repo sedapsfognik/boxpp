@@ -14,6 +14,10 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 
 ## Decided — the owner's decisions; don't propose otherwise
 
+- **C++ spells a field in camelCase** (decided 2026-12-18): a model's getters, its `Fields` members and
+  its `create(...)` parameters are the spec's field names in camelCase (`psp_id` → `pspId()`,
+  `.pspId = …`; a header model's `x-request-id` → `xRequestId()`), with no `get` prefix. The wire keeps the
+  spec's name: JSON keys, form fields, query parameters and error texts (`[psp_id] is required`).
 - **Strong types never convert.** A `NoteId` is not an `id`, a `TableId` or a
   `uint64_t`: no implicit or explicit conversion in either direction.
   Behaviour goes in free functions, never in a hand-written class (`cpp.class`
@@ -127,11 +131,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   travel as `Ptr`/`CPtr` (`std::shared_ptr`), the way validators hand them out.
 - `create(...)` and the constructor take every field in the flattened spec's order (a derived
   model: its parents' fields first, then its own).
-- Every model has `struct M::Fields`: its fields in the same order, named as in the spec, with the
+- Every model has `struct M::Fields`: its fields in the same order, named as its getters (camelCase), with the
   model's member types. A required field has no default (a required strong type or model left out
   doesn't compile); an optional one is `std::nullopt`, an array empty. `create(M::Fields)`
   validates like `create(...)`, so business code names what it means
-  (`create({.reason_id = …, .close_after = {hold}})`, C++20; member order in C++17), and
+  (`create({.reasonId = …, .closeAfter = {hold}})`, C++20; member order in C++17), and
   `fields()` returns a copy of a model's values, to derive a changed one. A braced list always
   means `Fields`: a one-field model's `create(value)` is a template for that reason. So no field
   may be named `fields` (`spec/models.py` refuses it).

@@ -40,8 +40,8 @@ std::vector<PaymentTransactionData> getLatestOfPayments(const std::vector<Paymen
   std::vector<PaymentTransactionData> latest;
   for (const auto& [uuid, ends] : payments)
   {
-    const std::chrono::system_clock::time_point started = ends.first->created_at();
-    if ((from && started < *from) || (to && started > *to) || !isOneOf(ends.second->type_id(), statuses))
+    const std::chrono::system_clock::time_point createdAt = ends.first->createdAt();
+    if ((from && createdAt < *from) || (to && createdAt > *to) || !isOneOf(ends.second->typeId(), statuses))
     {
       continue;
     }

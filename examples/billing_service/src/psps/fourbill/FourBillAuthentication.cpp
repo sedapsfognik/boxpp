@@ -31,7 +31,7 @@ std::uint64_t getSessionKey() noexcept
 
 std::optional<FourBillAuth> getAuthOf(const FourBillMethodSettings& method, std::uint64_t key) noexcept
 {
-  const std::optional<billing_api::Md5Hash> authHash = getAuthHash(method.point_id(), method.secret_key(), key);
+  const std::optional<billing_api::Md5Hash> authHash = getAuthHash(method.pointId(), method.secretKey(), key);
   if (!authHash)
   {
     return std::nullopt;
@@ -39,7 +39,7 @@ std::optional<FourBillAuth> getAuthOf(const FourBillMethodSettings& method, std:
 
   return expectValid(FourBillAuthValidator::create({
                        .key   = key,
-                       .point = method.point_id(),
+                       .point = method.pointId(),
                        .hash  = *authHash,
                      }),
                      "FourBillAuth");

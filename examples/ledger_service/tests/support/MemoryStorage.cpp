@@ -29,7 +29,7 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map
   std::map<MoneyConfig, Cents> sums;
   for (const auto& [id, account] : accounts)
   {
-    if (onlyType && account.type_id() != *onlyType)
+    if (onlyType && account.typeId() != *onlyType)
     {
       continue;
     }
@@ -50,9 +50,9 @@ boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map
   for (const auto& [moneyConfig, total] : sums)
   {
     moneyConfigSums.push_back(expectValid(MoneyConfigSumDataValidator::create({
-                                            .money_type_id = moneyConfig.money_type_id(),
-                                            .currency_id   = moneyConfig.currency_id(),
-                                            .sum           = total,
+                                            .moneyTypeId = moneyConfig.moneyTypeId(),
+                                            .currencyId  = moneyConfig.currencyId(),
+                                            .sum         = total,
                                           }),
                                           "a sum of balances"));
   }
@@ -93,7 +93,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryStorage::getAccountsOfOwner
   std::vector<AccountData> owned;
   for (const auto& [id, storedAccount] : tables_->accounts)
   {
-    if (storedAccount.owner_id() == owner && wanted.contains(storedAccount.type_id()))
+    if (storedAccount.ownerId() == owner && wanted.contains(storedAccount.typeId()))
     {
       owned.push_back(storedAccount);
     }
@@ -129,11 +129,11 @@ boxpp::StorageResult<std::optional<JournalEntryId>> MemoryStorage::getLatestJour
 
     for (const PostingData& posting : *postings)
     {
-      const JournalEntryId& id                   = posting.journal_entry_id();
-      const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
-      if (journalEntry && journalEntry->operation_id() == ledgerOperation && (!latest || *latest < id))
+      const JournalEntryId& journalEntryId       = posting.journalEntryId();
+      const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, journalEntryId);
+      if (journalEntry && journalEntry->operationId() == ledgerOperation && (!latest || *latest < journalEntryId))
       {
-        latest = id;
+        latest = journalEntryId;
       }
     }
   }
@@ -152,7 +152,7 @@ boxpp::StorageResult<std::vector<TransferData>> MemoryStorage::getTransfers(cons
       break;
     }
 
-    if (transfer.from_account_id() == account || transfer.to_account_id() == account)
+    if (transfer.fromAccountId() == account || transfer.toAccountId() == account)
     {
       accountTransfers.push_back(transfer);
     }
@@ -208,7 +208,7 @@ boxpp::StorageResult<std::vector<PostingData>> MemoryStorage::getPostingsSinceCh
   for (const AccountId& account : accounts)
   {
     const CheckpointData* const checkpoint = boxpp::valueAt(tables_->checkpoints, account);
-    const std::uint64_t verifiedSeq        = checkpoint ? checkpoint->verified_seq().value() : 0;
+    const std::uint64_t verifiedSeq        = checkpoint ? checkpoint->verifiedSeq().value() : 0;
     if (const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
     {
       for (const PostingData& posting : *postings)
@@ -229,7 +229,7 @@ boxpp::StorageResult<void> MemoryStorage::saveCheckpoints(const std::vector<Chec
   const std::lock_guard lock(mutex_);
   for (const CheckpointData& checkpoint : checkpoints)
   {
-    tables_->checkpoints.insert_or_assign(checkpoint.account_id(), checkpoint);
+    tables_->checkpoints.insert_or_assign(checkpoint.accountId(), checkpoint);
   }
 
   return boxpp::StorageResult<void>::of();

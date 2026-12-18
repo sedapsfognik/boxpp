@@ -52,8 +52,8 @@ std::optional<billing_api::Currency> getCurrency(const std::string& text) noexce
 
 std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
-  const bool approved = row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-  const bool declined = row.type_id() == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
+  const bool approved = row.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  const bool declined = row.typeId() == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
   // The queued, disputed, awaiting and expired rows notify nobody (DepositAPI.cpp:1504-1539).
   if (!approved && !declined)
   {
@@ -63,19 +63,19 @@ std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& 
   const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(row.amount().value());
 
   const boxpp::CreateResult<FundsOrZero> delta = approved && credited ? FundsOrZeroValidator::create({
-                                                                          .money_type_id = row.money_type_id(),
-                                                                          .currency_id   = row.currency_id(),
-                                                                          .amount        = *credited,
+                                                                          .moneyTypeId = row.moneyTypeId(),
+                                                                          .currencyId  = row.currencyId(),
+                                                                          .amount      = *credited,
                                                                         })
                                                                       : boxpp::CreateResult<FundsOrZero>{};
 
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
-    .player_id        = row.player_id(),
-    .reason           = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
-    .transaction_uuid = row.uuid(),
-    .psp_id           = row.psp_id(),
-    .delta            = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
-    .bonuses_updated  = approved,
+    .playerId        = row.playerId(),
+    .reason          = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
+    .transactionUuid = row.uuid(),
+    .pspId           = row.pspId(),
+    .delta           = delta.model ? std::optional<FundsOrZero>(*delta.model) : std::nullopt,
+    .bonusesUpdated  = approved,
   });
 
   if (!event.model)
@@ -104,21 +104,21 @@ Settled conversionFailed(BillingTx& tx,
   }
 
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid                     = latest.uuid(),
-    .player_id                = latest.player_id(),
-    .type_id                  = billing_api::TransactionType::DepositCurrencyConversionFailed,
-    .money_type_id            = billing_api::MoneyType::RealMoney,
-    .currency_id              = currency,
-    .amount                   = *amount,
-    .fee                      = *zero,
-    .country_tax              = *zero,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = billing_api::PspId::UnityFinance,
-    .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::getPspTxId(pspId.value_or("")),
-    .request_to_psp           = std::nullopt,
-    .psp_response             = payments::getPayload(errorText),
-    .commentary               = std::nullopt,
+    .uuid                  = latest.uuid(),
+    .playerId              = latest.playerId(),
+    .typeId                = billing_api::TransactionType::DepositCurrencyConversionFailed,
+    .moneyTypeId           = billing_api::MoneyType::RealMoney,
+    .currencyId            = currency,
+    .amount                = *amount,
+    .fee                   = *zero,
+    .countryTax            = *zero,
+    .resolutionId          = std::nullopt,
+    .pspId                 = billing_api::PspId::UnityFinance,
+    .playerPaymentMethodId = std::nullopt,
+    .pspTransactionId      = payments::getPspTxId(pspId.value_or("")),
+    .requestToPsp          = std::nullopt,
+    .pspResponse           = payments::getPayload(errorText),
+    .commentary            = std::nullopt,
   });
 
   if (!row.ok())
@@ -152,14 +152,14 @@ Settled settle(BillingTx& tx,
 
   if (!*latestRowLocked.value)
   {
-    return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.ik_pm_no()));
+    return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.ikPmNo()));
   }
 
   const PaymentTransactionData& latest = **latestRowLocked.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after canceled or
   // expired credits, and a repeated success answers 400, which UnityFinance may retry (bugs 4, nuance 14);
   // kept (the lock above is the one change: two concurrent successes no longer both credit).
-  if (latest.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+  if (latest.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished"));
   }
@@ -175,18 +175,18 @@ Settled settle(BillingTx& tx,
   }
 
   const std::optional<PaymentTransactionData>& link = *linkRead.value;
-  if (!link && latest.type_id() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
+  if (!link && latest.typeId() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
   {
     return Settled::ofError(internal(billing_api::DepositErrorCode::DepositInsufficientData, "No initial amount found"));
   }
 
   // TODO(billing): the checkout id is checked after the payment is read (bug 10); kept.
-  if (notification.ik_co_id() != settings.checkout_id())
+  if (notification.ikCoId() != settings.checkoutId())
   {
-    return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositDataMismatch, "checkoutId is different: " + notification.ik_co_id()));
+    return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositDataMismatch, "checkoutId is different: " + notification.ikCoId()));
   }
 
-  const boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf = getDepositRowTypeOf(notification.ik_inv_st());
+  const boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf = getDepositRowTypeOf(notification.ikInvSt());
   if (!depositRowTypeOf.ok())
   {
     return Settled::ofError(*depositRowTypeOf.error);
@@ -194,27 +194,27 @@ Settled settle(BillingTx& tx,
 
   // TODO(billing): truncates ("10.29" → 1028, bug 3); kept. Today a text that isn't a number threw
   // boost::bad_lexical_cast, a 500; Internal here.
-  const std::optional<std::int64_t> paid = money::getCentsTruncated(notification.ik_am());
+  const std::optional<std::int64_t> paid = money::getCentsTruncated(notification.ikAm());
   if (!paid)
   {
-    return Settled::ofError(internal("bad lexical cast: ik_am " + notification.ik_am()));
+    return Settled::ofError(internal("bad lexical cast: ik_am " + notification.ikAm()));
   }
 
   // TODO(billing): ik_cur and ik_am are not compared with the invoice (nuance 13); kept.
-  const std::optional<billing_api::Currency> currency = getCurrency(notification.ik_cur());
+  const std::optional<billing_api::Currency> currency = getCurrency(notification.ikCur());
   if (!currency)
   {
     // TODO(billing): today an unknown currency read as Invalid and its conversion failed with this row; the
     // row can't hold an invalid currency, so it is recorded in the payment's currency.
     return conversionFailed(
-      tx, billing, latest, latest.currency_id(), *paid, notification.ik_trn_id(), "to base currency funds: unknown currency " + notification.ik_cur());
+      tx, billing, latest, latest.currencyId(), *paid, notification.ikTrnId(), "to base currency funds: unknown currency " + notification.ikCur());
   }
 
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked.
   const boxpp::ServiceResult<std::int64_t> paidBase = billing.getExchange().toBase(*paid, *currency);
   if (!paidBase.ok())
   {
-    return conversionFailed(tx, billing, latest, *currency, *paid, notification.ik_trn_id(), "to base currency funds: " + paidBase.error->message());
+    return conversionFailed(tx, billing, latest, *currency, *paid, notification.ikTrnId(), "to base currency funds: " + paidBase.error->message());
   }
 
   const std::int64_t requestedCents = link ? link->amount().value() : 0;
@@ -234,21 +234,21 @@ Settled settle(BillingTx& tx,
   }
 
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid                     = latest.uuid(),
-    .player_id                = latest.player_id(),
-    .type_id                  = *depositRowTypeOf.value,
-    .money_type_id            = approved ? latest.money_type_id() : billing_api::MoneyType::RealMoney,
-    .currency_id              = approved ? latest.currency_id() : billing.getExchange().getBaseCurrency(),
-    .amount                   = *amount,
-    .fee                      = *fee,
-    .country_tax              = *zero,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = billing_api::PspId::UnityFinance,
-    .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::getPspTxId(notification.ik_trn_id().value_or("")),
-    .request_to_psp           = std::nullopt,
-    .psp_response             = payments::getPayload(getWebhookJson(fields)),
-    .commentary               = std::nullopt,
+    .uuid                  = latest.uuid(),
+    .playerId              = latest.playerId(),
+    .typeId                = *depositRowTypeOf.value,
+    .moneyTypeId           = approved ? latest.moneyTypeId() : billing_api::MoneyType::RealMoney,
+    .currencyId            = approved ? latest.currencyId() : billing.getExchange().getBaseCurrency(),
+    .amount                = *amount,
+    .fee                   = *fee,
+    .countryTax            = *zero,
+    .resolutionId          = std::nullopt,
+    .pspId                 = billing_api::PspId::UnityFinance,
+    .playerPaymentMethodId = std::nullopt,
+    .pspTransactionId      = payments::getPspTxId(notification.ikTrnId().value_or("")),
+    .requestToPsp          = std::nullopt,
+    .pspResponse           = payments::getPayload(getWebhookJson(fields)),
+    .commentary            = std::nullopt,
   });
 
   if (!row.ok())

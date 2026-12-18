@@ -112,7 +112,7 @@ std::int64_t netOf(const HandAllocation& allocation, const std::uint64_t player)
 {
   for (const PlayerNet& net : allocation.nets())
   {
-    if (net.player_id().value() == player)
+    if (net.playerId().value() == player)
     {
       return net.net().value();
     }
@@ -125,16 +125,16 @@ std::int64_t netOf(const HandAllocation& allocation, const std::uint64_t player)
 PotContribution contribution(const std::uint64_t player, const std::int64_t amount) noexcept
 {
   return test::make<PotContributionValidator>({
-    .player_id = test::strong<ledger_api::PlayerId>(player),
-    .amount    = test::strong<PositiveCents>(amount),
+    .playerId = test::strong<ledger_api::PlayerId>(player),
+    .amount   = test::strong<PositiveCents>(amount),
   });
 }
 
 PotWinner winner(const std::uint64_t player, const std::uint32_t share) noexcept
 {
   return test::make<PotWinnerValidator>({
-    .player_id = test::strong<ledger_api::PlayerId>(player),
-    .share     = test::strong<ledger_api::PotShare>(share),
+    .playerId = test::strong<ledger_api::PlayerId>(player),
+    .share    = test::strong<ledger_api::PotShare>(share),
   });
 }
 
@@ -150,7 +150,7 @@ TEST(HandAllocation, DocExampleIsPairwiseAndExact)
   std::map<Edge, std::int64_t> edges;
   for (const HandEdge& edge : allocation.edges())
   {
-    edges.try_emplace(Edge{edge.from_player_id().value(), test::plainValue(edge.to_player_id())}, 0).first->second += edge.amount().value();
+    edges.try_emplace(Edge{edge.fromPlayerId().value(), test::plainValue(edge.toPlayerId())}, 0).first->second += edge.amount().value();
   }
 
   EXPECT_EQ(test::countOf(edges, Edge{alice, std::nullopt}), 2);
@@ -177,13 +177,13 @@ TEST(HandAllocation, SidePotsAreAllocatedSeparately)
   EXPECT_EQ(netOf(*allocation.value, carol), -50);
   for (const HandEdge& edge : allocation.value->edges())
   {
-    const std::optional<std::uint64_t> to = test::plainValue(edge.to_player_id());
+    const std::optional<std::uint64_t> to = test::plainValue(edge.toPlayerId());
     if (to == bob)
     {
       EXPECT_EQ(edge.pot(), 1u) << "bob only wins from the side pot";
     }
 
-    EXPECT_NE(to, std::optional<std::uint64_t>(edge.from_player_id().value())) << "no self transfers";
+    EXPECT_NE(to, std::optional<std::uint64_t>(edge.fromPlayerId().value())) << "no self transfers";
   }
 }
 
@@ -273,13 +273,13 @@ TEST(HandAllocation, RandomHandsConserveChips)
     }
 
     const Result<HandAllocation> allocation = allocateHand(test::make<HandSettlementValidator>({
-      .table_id      = test::strong<ExternalRefId>("t1"),
-      .hand_id       = test::strong<ExternalRefId>("h" + std::to_string(handNumber)),
-      .money_config  = kEur,
-      .pots          = pots,
-      .reported_nets = {},
-      .reported_rake = test::strong<ledger_api::CentsOrZero>(0),
-      .reason_id     = UpdateBalanceReason::WinLoss,
+      .tableId      = test::strong<ExternalRefId>("t1"),
+      .handId       = test::strong<ExternalRefId>("h" + std::to_string(handNumber)),
+      .moneyConfig  = kEur,
+      .pots         = pots,
+      .reportedNets = {},
+      .reportedRake = test::strong<ledger_api::CentsOrZero>(0),
+      .reasonId     = UpdateBalanceReason::WinLoss,
     }));
 
     ASSERT_TRUE(allocation.ok()) << allocation.error;
@@ -294,7 +294,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
     for (const HandEdge& edge : allocation.value->edges())
     {
       EXPECT_GT(edge.amount().value(), 0);
-      if (!edge.to_player_id())
+      if (!edge.toPlayerId())
       {
         rakeEdges += edge.amount().value();
       }
@@ -330,14 +330,14 @@ TEST(Poker, CashGameRoundTrip)
   {
     const TransferData* const transfer = test::modelAt(journalEntry->transfers(), i);
     ASSERT_TRUE(transfer);
-    EXPECT_EQ(test::plainValue(transfer->group_ref()), "0");
+    EXPECT_EQ(test::plainValue(transfer->groupRef()), "0");
   }
 
   for (std::uint64_t i = 4; i < 6; ++i)
   {
     const TransferData* const transfer = test::modelAt(journalEntry->transfers(), i);
     ASSERT_TRUE(transfer);
-    EXPECT_EQ(test::plainValue(transfer->group_ref()), std::nullopt);
+    EXPECT_EQ(test::plainValue(transfer->groupRef()), std::nullopt);
   }
 
   const std::optional<MoneyConfig> rakePointsMoneyConfig = getRakePointsMoneyConfig(kEur);

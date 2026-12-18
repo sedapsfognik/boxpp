@@ -20,15 +20,14 @@ boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRate(const E
   }
 
   const boxpp::ServiceResult<ExchangeRateAnswer> exchangeRateAnswer =
-    getExchangeRateAnswer(query, getExchange().getRate(query.from_currency(), query.to_currency()));
+    getExchangeRateAnswer(query, getExchange().getRate(query.fromCurrency(), query.toCurrency()));
 
   return exchangeRateAnswer.ok() ? exchangeRateAnswer : boxpp::ServiceResult<ExchangeRateAnswer>::ofError(as400(*exchangeRateAnswer.error));
 }
 
 std::optional<boxpp::ServiceError> BillingService::getExchangeRefusal(const ExchangeRateQuery& query) noexcept
 {
-  return query.from_currency() == query.to_currency() ? std::optional<boxpp::ServiceError>(billing::badRequest("Similar currency types provided"))
-                                                      : std::nullopt;
+  return query.fromCurrency() == query.toCurrency() ? std::optional<boxpp::ServiceError>(billing::badRequest("Similar currency types provided")) : std::nullopt;
 }
 
 boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRateAnswer(const ExchangeRateQuery& query,
@@ -41,8 +40,8 @@ boxpp::ServiceResult<ExchangeRateAnswer> BillingService::getExchangeRateAnswer(c
   {
     const std::string error = rate.ok() ? "the rate " + std::to_string(*rate.value) + " is not a rate" : rate.error->message();
     return boxpp::ServiceResult<ExchangeRateAnswer>::ofError(billing::badRequest(
-      "No exchange rate found for 'from_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.from_currency()))) +
-      " and 'to_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.to_currency()))) + ". Error: " + error));
+      "No exchange rate found for 'from_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.fromCurrency()))) +
+      " and 'to_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.toCurrency()))) + ". Error: " + error));
   }
 
   const boxpp::CreateResult<ExchangeRateAnswer> answer = ExchangeRateAnswerValidator::create({.rate = *typed});

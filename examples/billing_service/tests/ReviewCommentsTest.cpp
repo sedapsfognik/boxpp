@@ -27,9 +27,9 @@ ReviewComment parsedOrFail(const std::string& json)
   EXPECT_TRUE(parsed.value && parsed.value->has_value());
   return parsed.value && *parsed.value ? **parsed.value
                                        : billing::expectValid(ReviewCommentValidator::create({
-                                                                .tg_manager_id = std::nullopt,
-                                                                .text          = "parse failed",
-                                                                .canonical     = "{}",
+                                                                .tgManagerId = std::nullopt,
+                                                                .text        = "parse failed",
+                                                                .canonical   = "{}",
                                                               }),
                                                               "ReviewComment");
 }
@@ -64,7 +64,7 @@ TEST(ReviewCommentsTest, PlainText)
 {
   const ReviewComment comment = parsedOrFail(R"("player is a fraudster")");
   EXPECT_EQ(comment.text(), "player is a fraudster");
-  EXPECT_EQ(comment.tg_manager_id(), std::nullopt);
+  EXPECT_EQ(comment.tgManagerId(), std::nullopt);
   EXPECT_EQ(getJson(comment.canonical()), getJson(R"({"entries":[{"op":"WithdrawalRejectedByRiskManager","text":"player is a fraudster"}]})"));
   EXPECT_EQ(getJson(parsedOrFail(R"("")").canonical()), getJson(R"({"entries":[]})"));
 }
@@ -73,7 +73,7 @@ TEST(ReviewCommentsTest, EntriesTheLastObjectIsTheLatest)
 {
   const ReviewComment comment = parsedOrFail(R"({"entries":[{"text":"first","tg_manager_id":"5"},{"text":"second","tg_manager_id":"9","op":"x"},3]})");
   EXPECT_EQ(comment.text(), "second");
-  EXPECT_EQ(comment.tg_manager_id(), std::optional<std::uint64_t>(9));
+  EXPECT_EQ(comment.tgManagerId(), std::optional<std::uint64_t>(9));
   EXPECT_EQ(getJson(comment.canonical()),
             getJson(R"({"entries":[{"text":"first","tg_manager_id":"5"},{"text":"second","tg_manager_id":9,"op":"WithdrawalRejectedByRiskManager"},3]})"));
 }
@@ -90,7 +90,7 @@ TEST(ReviewCommentsTest, EntriesWithoutAnObjectAreNoComment)
 TEST(ReviewCommentsTest, ObjectWithoutEntries)
 {
   const ReviewComment comment = parsedOrFail(R"({"text":"duplicate account","tg_manager_id":77})");
-  EXPECT_EQ(comment.tg_manager_id(), std::optional<std::uint64_t>(77));
+  EXPECT_EQ(comment.tgManagerId(), std::optional<std::uint64_t>(77));
   EXPECT_EQ(getJson(comment.canonical()), getJson(R"({"entries":[{"op":"WithdrawalRejectedByRiskManager","text":"duplicate account","tg_manager_id":77}]})"));
   EXPECT_EQ(getJson(parsedOrFail(R"({"note":"x"})").canonical()), getJson(R"({"entries":[]})"));
 }

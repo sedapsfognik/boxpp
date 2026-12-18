@@ -51,9 +51,9 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
   }
 
   const boxpp::CreateResult<Funds> funds = FundsValidator::create({
-    .money_type_id = original.money_type_id(),
-    .currency_id   = original.currency_id(),
-    .amount        = *amount,
+    .moneyTypeId = original.moneyTypeId(),
+    .currencyId  = original.currencyId(),
+    .amount      = *amount,
   });
 
   if (!funds.model)
@@ -62,18 +62,18 @@ boxpp::ServiceResult<WithdrawalRequest> requestOfTodaysForm(const PaymentTransac
   }
 
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
-    .funds             = *funds.model,
-    .psp_id            = original.psp_id(),
-    .payment_method_id = original.player_payment_method_id(),
-    .card_number       = getTextAt(request, "card_number"),
-    .iban              = getStrongAt<billing_api::PaymentAccount>(request, "iban"),
-    .card_holder_name  = getTextAt(request, "card_holder_name"),
-    .phone_number      = getTextAt(request, "phone_number"),
-    .crypto_wallet     = getTextAt(request, "crypto_wallet"),
-    .pix               = getTextAt(request, "pix"),
-    .document_id       = getTextAt(request, "document_id"),
-    .cbu_cvu           = getTextAt(request, "cbu_cvu"),
-    .customer_ip       = getStrongAt<billing_api::IpAddress>(request, "X-Real-Ip"),
+    .funds           = *funds.model,
+    .pspId           = original.pspId(),
+    .paymentMethodId = original.playerPaymentMethodId(),
+    .cardNumber      = getTextAt(request, "card_number"),
+    .iban            = getStrongAt<billing_api::PaymentAccount>(request, "iban"),
+    .cardHolderName  = getTextAt(request, "card_holder_name"),
+    .phoneNumber     = getTextAt(request, "phone_number"),
+    .cryptoWallet    = getTextAt(request, "crypto_wallet"),
+    .pix             = getTextAt(request, "pix"),
+    .documentId      = getTextAt(request, "document_id"),
+    .cbuCvu          = getTextAt(request, "cbu_cvu"),
+    .customerIp      = getStrongAt<billing_api::IpAddress>(request, "X-Real-Ip"),
   });
 
   if (!made.model)
@@ -94,13 +94,13 @@ std::string getStoredRequestJson(const WithdrawalRequest& request) noexcept
 
 boxpp::ServiceResult<WithdrawalRequest> requestOfRow(const PaymentTransactionData& original) noexcept
 {
-  if (!original.request_to_psp() || original.request_to_psp()->value().empty())
+  if (!original.requestToPsp() || original.requestToPsp()->value().empty())
   {
     return boxpp::ServiceResult<WithdrawalRequest>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_psp' data"));
   }
 
-  const std::string& stored                                = original.request_to_psp()->value();
+  const std::string& stored                                = original.requestToPsp()->value();
   const boxpp::CreateResult<WithdrawalRequest> modelOfJson = getModelOfJson<WithdrawalRequest, WithdrawalRequestValidator>(stored);
   if (modelOfJson.model)
   {

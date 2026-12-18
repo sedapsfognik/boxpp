@@ -15,7 +15,7 @@ and live-testing it.
   constructor and `onInit`/`onShutdown`. It holds the storage as a member,
   `storage_`; nothing is global. `main.cpp` is boxpp's generic main, `boxpp::runService<DemoService>`.
 - `src/triggers/<EndpointHeaderName>.cpp`: one handler per endpoint, taking `DemoService& service` first and
-  answering one call: `return Result::of(service.getNote(query->public_id()));`. A Telegram
+  answering one call: `return Result::of(service.getNote(query->publicId()));`. A Telegram
   handler replies through its bot's accessor (`service.getMainTgBot()`, `service.getSupportTgBot()`).
   Never put storage calls, SQL or logic in a handler: add a method to `DemoService`.
 

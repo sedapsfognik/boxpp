@@ -14,13 +14,13 @@ Receipt LedgerService::managedToppedUp(const ManagedToppedUp& request) noexcept
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planManagedToppedUp(const ManagedToppedUp& request) noexcept
 {
   const MoneyConfig moneyConfig  = ledger::operations::getMoneyConfig(request.funds());
-  const Account floatAccount     = ledger::operations::getHouseManagedFloatAccount(moneyConfig, request.player_id());
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const Account floatAccount     = ledger::operations::getHouseManagedFloatAccount(moneyConfig, request.playerId());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::ManagedToppedUp,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = ledger::UpdateBalanceReason::ManagedPlayerTopUp,
-    .idempotency_key   = request.idempotency_key(),
-    .transfers         = {ledger::operations::transfer(floatAccount, availableAccount, request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::ManagedToppedUp,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = ledger::UpdateBalanceReason::ManagedPlayerTopUp,
+    .idempotencyKey   = request.idempotencyKey(),
+    .transfers        = {ledger::operations::transfer(floatAccount, availableAccount, request.funds().amount())},
   });
 }

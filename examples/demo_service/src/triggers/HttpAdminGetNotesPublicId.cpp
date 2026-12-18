@@ -7,10 +7,10 @@
 // generated route validates x-request-id (models/http_headers/x-request-id.yaml,
 // type uuid) and the path's public_id (models/requests/NoteRef.yaml, type uuid)
 // before this body runs — anything that is not a UUID is answered with 400.
-// Here query->public_id() is already a boxpp::Uuid. A NotFound failure is the
+// Here query->publicId() is already a boxpp::Uuid. A NotFound failure is the
 // 404 the spec declares (Result::of; its message and code in the Error).
 
 BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)
 {
-  return Result::of(service.getNote(query->public_id()));
+  return Result::of(service.getNote(query->publicId()));
 }

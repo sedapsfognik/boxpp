@@ -27,9 +27,9 @@ std::optional<Funds> getFunds(const PaymentTransactionData& row, std::int64_t ce
   }
 
   return expectValid(FundsValidator::create({
-                       .money_type_id = row.money_type_id(),
-                       .currency_id   = row.currency_id(),
-                       .amount        = *amount,
+                       .moneyTypeId = row.moneyTypeId(),
+                       .currencyId  = row.currencyId(),
+                       .amount      = *amount,
                      }),
                      "Funds");
 }
@@ -41,7 +41,7 @@ std::optional<billing_api::ExternalRefId> getRef(const std::string& text) noexce
 
 std::optional<billing_api::ExternalRefId> getPspTx(const PaymentTransactionData& row) noexcept
 {
-  return row.psp_transaction_id() ? getRef(std::string(row.psp_transaction_id()->value())) : std::nullopt;
+  return row.pspTransactionId() ? getRef(std::string(row.pspTransactionId()->value())) : std::nullopt;
 }
 
 std::optional<billing_api::ExternalRefId> getStateRow(const PaymentTransactionData& row) noexcept
@@ -60,13 +60,13 @@ LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t ce
   }
 
   const DepositApproved request = expectValid(DepositApprovedValidator::create({
-                                                .player_id          = row.player_id(),
-                                                .funds              = *funds,
-                                                .provider           = row.psp_id(),
-                                                .transaction_id     = row.uuid(),
-                                                .provider_tx_id     = getPspTx(row),
-                                                .state_row_id       = getStateRow(row),
-                                                .house_absorbed_fee = std::nullopt,
+                                                .playerId         = row.playerId(),
+                                                .funds            = *funds,
+                                                .provider         = row.pspId(),
+                                                .transactionId    = row.uuid(),
+                                                .providerTxId     = getPspTx(row),
+                                                .stateRowId       = getStateRow(row),
+                                                .houseAbsorbedFee = std::nullopt,
                                               }),
                                               "DepositApproved");
 
@@ -85,13 +85,13 @@ LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_
   }
 
   const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create({
-                                                    .player_id        = row.player_id(),
-                                                    .funds            = *funds,
-                                                    .provider         = row.psp_id(),
-                                                    .transaction_id   = row.uuid(),
-                                                    .provider_tx_id   = getPspTx(row),
-                                                    .state_row_id     = getStateRow(row),
-                                                    .bonus_forfeiture = std::nullopt,
+                                                    .playerId        = row.playerId(),
+                                                    .funds           = *funds,
+                                                    .provider        = row.pspId(),
+                                                    .transactionId   = row.uuid(),
+                                                    .providerTxId    = getPspTx(row),
+                                                    .stateRowId      = getStateRow(row),
+                                                    .bonusForfeiture = std::nullopt,
                                                   }),
                                                   "WithdrawalRequested");
 
@@ -114,15 +114,15 @@ LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t tot
   static_cast<void>(taxCents);
 
   const WithdrawalPaid request = expectValid(WithdrawalPaidValidator::create({
-                                               .player_id      = row.player_id(),
-                                               .funds          = *funds,
-                                               .provider       = row.psp_id(),
-                                               .transaction_id = row.uuid(),
-                                               .provider_tx_id = getPspTx(row),
-                                               .state_row_id   = getStateRow(row),
-                                               .fee_to_house   = getFunds(row, feeCents),
-                                               .tax            = std::nullopt,
-                                               .tax_country    = std::nullopt,
+                                               .playerId      = row.playerId(),
+                                               .funds         = *funds,
+                                               .provider      = row.pspId(),
+                                               .transactionId = row.uuid(),
+                                               .providerTxId  = getPspTx(row),
+                                               .stateRowId    = getStateRow(row),
+                                               .feeToHouse    = getFunds(row, feeCents),
+                                               .tax           = std::nullopt,
+                                               .taxCountry    = std::nullopt,
                                              }),
                                              "WithdrawalPaid");
 
@@ -141,13 +141,13 @@ LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t
   }
 
   const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create({
-                                                   .player_id      = row.player_id(),
-                                                   .funds          = *funds,
-                                                   .provider       = row.psp_id(),
-                                                   .transaction_id = row.uuid(),
-                                                   .provider_tx_id = getPspTx(row),
-                                                   .state_row_id   = getStateRow(row),
-                                                   .reason_id      = reason,
+                                                   .playerId      = row.playerId(),
+                                                   .funds         = *funds,
+                                                   .provider      = row.pspId(),
+                                                   .transactionId = row.uuid(),
+                                                   .providerTxId  = getPspTx(row),
+                                                   .stateRowId    = getStateRow(row),
+                                                   .reasonId      = reason,
                                                  }),
                                                  "WithdrawalReturned");
 
@@ -166,13 +166,13 @@ LedgerPosting getWithdrawalWithheld(const PaymentTransactionData& row, std::int6
   }
 
   const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create({
-                                                   .player_id      = row.player_id(),
-                                                   .funds          = *funds,
-                                                   .provider       = row.psp_id(),
-                                                   .transaction_id = row.uuid(),
-                                                   .provider_tx_id = getPspTx(row),
-                                                   .state_row_id   = getStateRow(row),
-                                                   .reason_id      = reason,
+                                                   .playerId      = row.playerId(),
+                                                   .funds         = *funds,
+                                                   .provider      = row.pspId(),
+                                                   .transactionId = row.uuid(),
+                                                   .providerTxId  = getPspTx(row),
+                                                   .stateRowId    = getStateRow(row),
+                                                   .reasonId      = reason,
                                                  }),
                                                  "WithdrawalWithheld");
 

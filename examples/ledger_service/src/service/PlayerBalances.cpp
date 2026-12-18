@@ -38,8 +38,8 @@ boxpp::ServiceResult<PlayerBalances> LedgerService::getPlayerBalances(const ledg
   }
 
   return boxpp::ServiceResult<PlayerBalances>::of(ledger::expectValid(PlayerBalancesValidator::create({
-                                                                        .player_id = player,
-                                                                        .accounts  = balances,
+                                                                        .playerId = player,
+                                                                        .accounts = balances,
                                                                       }),
                                                                       "a player's balances"));
 }

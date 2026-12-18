@@ -33,7 +33,7 @@ static_assert(std::is_same_v<decltype(Shipment::Fields::id), uint64_t>);
 static_assert(std::is_same_v<decltype(Shipment::Fields::destination), Address>);
 static_assert(std::is_same_v<decltype(Shipment::Fields::origin), std::optional<Address>>);
 static_assert(std::is_same_v<decltype(Shipment::Fields::weights), std::optional<std::vector<double>>>);
-static_assert(std::is_same_v<decltype(Clearance::Fields::user_id), boxpp::UserId>);
+static_assert(std::is_same_v<decltype(Clearance::Fields::userId), boxpp::UserId>);
 static_assert(std::is_same_v<decltype(Clearance::Fields::roles), std::vector<boxpp::UserRole>>);
 
 // A required model or strong type has no default: Fields without it doesn't compile.
@@ -57,7 +57,7 @@ TEST(FieldsTest, OptionalFieldsStartAbsentAndArraysEmpty)
   ASSERT_TRUE(to);
   const Shipment::Fields shipment{7, *to};
   EXPECT_FALSE(shipment.origin.has_value());
-  EXPECT_FALSE(shipment.return_to.has_value());
+  EXPECT_FALSE(shipment.returnTo.has_value());
   EXPECT_FALSE(shipment.weights.has_value());
   EXPECT_FALSE(shipment.label.has_value());
 }
@@ -119,7 +119,7 @@ TEST(FieldsTest, AStrongTypeIsGivenAsItself)
   ASSERT_TRUE(user.value.has_value());
   const auto [clearance, error] = ClearanceValidator::create({*user.value, {boxpp::UserRole::Admin}});
   ASSERT_TRUE(clearance) << error.value_or("");
-  EXPECT_TRUE(clearance->user_id() == *user.value);
+  EXPECT_TRUE(clearance->userId() == *user.value);
   EXPECT_TRUE(clearance->roles() == std::vector<boxpp::UserRole>{boxpp::UserRole::Admin});
   EXPECT_FALSE(clearance->statuses().has_value());
 }

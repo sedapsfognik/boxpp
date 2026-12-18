@@ -64,31 +64,31 @@ CashierPsp getCashierPsp(const PspData& psp,
                          const FundsOrZero& depositFee,
                          std::uint32_t maxHints) noexcept
 {
-  const std::int64_t cashierMinDeposit                            = getCashierMinDeposit(hints.min_deposit().value(), trafficMinimum);
-  const std::vector<billing_api::CentsOrZero> adaptedDepositHints = getAdaptedDepositHints(cashierMinDeposit, hints.deposit_hints(), maxHints);
-  const std::int64_t maxDeposit                                   = std::min(depositLimitRemaining, hints.max_deposit().value());
+  const std::int64_t cashierMinDeposit                            = getCashierMinDeposit(hints.minDeposit().value(), trafficMinimum);
+  const std::vector<billing_api::CentsOrZero> adaptedDepositHints = getAdaptedDepositHints(cashierMinDeposit, hints.depositHints(), maxHints);
+  const std::int64_t maxDeposit                                   = std::min(depositLimitRemaining, hints.maxDeposit().value());
   const bool depositClosed                                        = maxDeposit < cashierMinDeposit;
-  const std::int64_t minWithdrawal                                = getMinWithdrawal(hints.withdrawal_steps(), finishedWithdrawals);
-  const std::int64_t maxWithdrawal                                = hints.max_withdrawal().value();
+  const std::int64_t minWithdrawal                                = getMinWithdrawal(hints.withdrawalSteps(), finishedWithdrawals);
+  const std::int64_t maxWithdrawal                                = hints.maxWithdrawal().value();
   const bool withdrawalClosed                                     = maxWithdrawal < minWithdrawal;
   return expectValid(CashierPspValidator::create({
-                       .psp_id               = hints.psp_id(),
-                       .psp                  = billing_api::toStringStd(hints.psp_id()),
-                       .currency_id          = hints.currency_id(),
-                       .min_deposit          = deposits::getNonNegativeCents(depositClosed ? 0 : cashierMinDeposit),
-                       .max_deposit          = deposits::getNonNegativeCents(depositClosed ? 0 : maxDeposit),
-                       .deposit_fee_ratio    = psp.deposit_fee_ratio() ? psp.deposit_fee_ratio()->value() : 0.0,
-                       .deposit_fee_funds    = depositFee,
-                       .withdrawal_fee_ratio = psp.withdrawal_fee_ratio() ? psp.withdrawal_fee_ratio()->value() : 0.0,
-                       .withdrawal_fee_cents = psp.withdrawal_fee_cents(),
-                       .default_deposit      = deposits::getNonNegativeCents(depositClosed ? 0 : getDefaultDeposit(adaptedDepositHints, cashierMinDeposit)),
-                       .deposit_hints        = adaptedDepositHints,
-                       .min_withdrawal       = deposits::getNonNegativeCents(withdrawalClosed ? 0 : minWithdrawal),
-                       .max_withdrawal       = deposits::getNonNegativeCents(withdrawalClosed ? 0 : maxWithdrawal),
-                       .default_withdrawal   = deposits::getNonNegativeCents(withdrawalClosed ? 0 : hints.default_withdrawal().value()),
-                       .withdrawal_hints     = hints.withdrawal_hints(),
-                       .logo_url             = psp.logo_url(),
-                       .deposit_promo        = std::nullopt,
+                       .pspId              = hints.pspId(),
+                       .psp                = billing_api::toStringStd(hints.pspId()),
+                       .currencyId         = hints.currencyId(),
+                       .minDeposit         = deposits::getNonNegativeCents(depositClosed ? 0 : cashierMinDeposit),
+                       .maxDeposit         = deposits::getNonNegativeCents(depositClosed ? 0 : maxDeposit),
+                       .depositFeeRatio    = psp.depositFeeRatio() ? psp.depositFeeRatio()->value() : 0.0,
+                       .depositFeeFunds    = depositFee,
+                       .withdrawalFeeRatio = psp.withdrawalFeeRatio() ? psp.withdrawalFeeRatio()->value() : 0.0,
+                       .withdrawalFeeCents = psp.withdrawalFeeCents(),
+                       .defaultDeposit     = deposits::getNonNegativeCents(depositClosed ? 0 : getDefaultDeposit(adaptedDepositHints, cashierMinDeposit)),
+                       .depositHints       = adaptedDepositHints,
+                       .minWithdrawal      = deposits::getNonNegativeCents(withdrawalClosed ? 0 : minWithdrawal),
+                       .maxWithdrawal      = deposits::getNonNegativeCents(withdrawalClosed ? 0 : maxWithdrawal),
+                       .defaultWithdrawal  = deposits::getNonNegativeCents(withdrawalClosed ? 0 : hints.defaultWithdrawal().value()),
+                       .withdrawalHints    = hints.withdrawalHints(),
+                       .logoUrl            = psp.logoUrl(),
+                       .depositPromo       = std::nullopt,
                      }),
                      "CashierPsp");
 }

@@ -54,7 +54,7 @@ TYPED_TEST_P(SqlppIntegrationTest, RowReaderReadsInsertedRow)
   ASSERT_TRUE(item->notes().has_value());
   EXPECT_EQ(*item->notes(), "fragile");
   // timestamp: written and read back as milliseconds since the epoch
-  EXPECT_EQ(item->created_at(), itemsCreatedAt);
+  EXPECT_EQ(item->createdAt(), itemsCreatedAt);
 }
 
 TYPED_TEST_P(SqlppIntegrationTest, FalseFlagRoundTrips)
@@ -161,7 +161,7 @@ TYPED_TEST_P(SqlppIntegrationTest, UpdateRewritesRow)
   EXPECT_DOUBLE_EQ(item->price(), 5.5);
   EXPECT_TRUE(item->active());
   EXPECT_EQ(item->notes().value_or(""), "new");
-  EXPECT_EQ(item->created_at(), later);
+  EXPECT_EQ(item->createdAt(), later);
 
   const auto untouched = readItem<TypeParam>(*other);
   ASSERT_NE(untouched, nullptr);

@@ -18,7 +18,7 @@
 //   #include "MyService.hpp"
 //   BOXPP_HTTP(MyService, MyService& service, NoteHeaders headers, NoteRef query)
 //   {
-//     return Result::of(service.findNote(query->public_id()));   // Result: the endpoint's statuses
+//     return Result::of(service.findNote(query->publicId()));   // Result: the endpoint's statuses
 //   }
 //
 // Each request runs authorization → validation (400 on failure) → the timed handler → the

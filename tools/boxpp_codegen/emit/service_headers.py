@@ -136,9 +136,9 @@ def _collect_header_models(spec: Dict, spec_path: Path) -> Dict[str, List[Dict]]
 
 
 def _cpp_field_name(header_name: str) -> str:
-    """Convert HTTP header name to C++ field name."""
-    # x-request-id -> x_request_id
-    return header_name.lower().replace("-", "_")
+    """The C++ name of a header's getter: x-request-id → xRequestId (camelCase, like every model field)."""
+    parts = header_name.lower().split("-")
+    return parts[0] + "".join(part.capitalize() for part in parts[1:])
 
 
 def _cpp_type(boxpp_type: str) -> str:

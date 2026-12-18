@@ -35,10 +35,10 @@ WithdrawalLimitVerdict getLimitVerdict(billing_api::LimitCheckResult result,
                                        const std::optional<billing_api::WithdrawalErrorCode>& code) noexcept
 {
   return expectValid(WithdrawalLimitVerdictValidator::create({
-                       .result        = result,
-                       .crossed_limit = getCentsOf(crossedLimit),
-                       .corrected     = getCentsOf(corrected),
-                       .error_code    = code,
+                       .result       = result,
+                       .crossedLimit = getCentsOf(crossedLimit),
+                       .corrected    = getCentsOf(corrected),
+                       .errorCode    = code,
                      }),
                      "WithdrawalLimitVerdict");
 }

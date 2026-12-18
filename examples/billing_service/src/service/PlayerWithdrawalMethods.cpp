@@ -39,12 +39,12 @@ BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::P
   std::map<std::int64_t, std::string> dataByMethod;
   for (const PaymentTransactionData& row : rows)
   {
-    if (!row.player_payment_method_id() || dataByMethod.count(row.player_payment_method_id()->value()) != 0)
+    if (!row.playerPaymentMethodId() || dataByMethod.count(row.playerPaymentMethodId()->value()) != 0)
     {
       continue;
     }
 
-    const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = tx.getPaymentMethod(*row.player_payment_method_id());
+    const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = tx.getPaymentMethod(*row.playerPaymentMethodId());
     if (!paymentMethod.ok())
     {
       return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(paymentMethod));
@@ -52,7 +52,7 @@ BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::P
 
     if (*paymentMethod.value)
     {
-      dataByMethod.emplace(row.player_payment_method_id()->value(), (*paymentMethod.value)->data().value());
+      dataByMethod.emplace(row.playerPaymentMethodId()->value(), (*paymentMethod.value)->data().value());
     }
   }
 
@@ -83,9 +83,9 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
   }
 
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
-    .money_type_id = moneyConfig.money_type_id(),
-    .currency_id   = moneyConfig.currency_id(),
-    .amount        = *amount,
+    .moneyTypeId = moneyConfig.moneyTypeId(),
+    .currencyId  = moneyConfig.currencyId(),
+    .amount      = *amount,
   });
 
   if (!funds.model)
@@ -100,7 +100,7 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
   std::reverse(oldestFirst.begin(), oldestFirst.end());
   for (const PaymentTransactionData& deposit : oldestFirst)
   {
-    if (!deposit.player_payment_method_id())
+    if (!deposit.playerPaymentMethodId())
     {
       continue;
     }
@@ -109,7 +109,7 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
                                                                                      paymentMethods.value->end(),
                                                                                      [&deposit](const PlayerPaymentMethodData& candidate)
                                                                                      {
-                                                                                       return candidate.id() == *deposit.player_payment_method_id();
+                                                                                       return candidate.id() == *deposit.playerPaymentMethodId();
                                                                                      });
 
     if (method == paymentMethods.value->end())
@@ -118,11 +118,11 @@ BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::Pla
     }
 
     const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
-      .deposit_id               = deposit.id(),
-      .player_payment_method_id = method->id(),
-      .psp_id                   = deposit.psp_id(),
-      .account                  = method->data().value(),
-      .funds                    = *funds.model,
+      .depositId             = deposit.id(),
+      .playerPaymentMethodId = method->id(),
+      .pspId                 = deposit.pspId(),
+      .account               = method->data().value(),
+      .funds                 = *funds.model,
     });
 
     if (!made.model)

@@ -14,13 +14,13 @@ Receipt LedgerService::compensationPaid(const CompensationPaid& request) noexcep
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCompensationPaid(const CompensationPaid& request) noexcept
 {
   const MoneyConfig moneyConfig  = ledger::operations::getMoneyConfig(request.funds());
-  const Account expenseAccount   = ledger::operations::getHouseCompensationExpenseAccount(moneyConfig, request.player_id());
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const Account expenseAccount   = ledger::operations::getHouseCompensationExpenseAccount(moneyConfig, request.playerId());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::CompensationPaid,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = request.reason_id(),
-    .idempotency_key   = request.idempotency_key(),
-    .transfers         = {ledger::operations::transfer(expenseAccount, availableAccount, request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::CompensationPaid,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = request.reasonId(),
+    .idempotencyKey   = request.idempotencyKey(),
+    .transfers        = {ledger::operations::transfer(expenseAccount, availableAccount, request.funds().amount())},
   });
 }

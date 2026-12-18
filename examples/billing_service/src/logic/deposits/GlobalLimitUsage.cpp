@@ -17,7 +17,7 @@ namespace
 
 bool inMoneyConfig(const PaymentTransactionData& row, const MoneyConfig& moneyConfig) noexcept
 {
-  return row.money_type_id() == moneyConfig.money_type_id() && row.currency_id() == moneyConfig.currency_id();
+  return row.moneyTypeId() == moneyConfig.moneyTypeId() && row.currencyId() == moneyConfig.currencyId();
 }
 
 } // namespace
@@ -50,12 +50,12 @@ GlobalLimitUsageData getGlobalLimitUsage(const std::vector<PaymentTransactionDat
   std::map<std::string, const PaymentTransactionData*> latest;
   for (const PaymentTransactionData& row : depositRows)
   {
-    if (!inMoneyConfig(row, moneyConfig) || !transactions::isOneOf(row.type_id(), deposits))
+    if (!inMoneyConfig(row, moneyConfig) || !transactions::isOneOf(row.typeId(), deposits))
     {
       continue;
     }
 
-    if (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider && row.created_at() > since)
+    if (row.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider && row.createdAt() > since)
     {
       approved += row.amount().value();
     }
@@ -70,7 +70,7 @@ GlobalLimitUsageData getGlobalLimitUsage(const std::vector<PaymentTransactionDat
   std::int64_t pendingTotal = 0;
   for (const auto& [uuid, row] : latest)
   {
-    if (transactions::isOneOf(row->type_id(), pending))
+    if (transactions::isOneOf(row->typeId(), pending))
     {
       pendingTotal += row->amount().value();
     }

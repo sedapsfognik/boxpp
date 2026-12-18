@@ -19,7 +19,7 @@ namespace billing::psps::payplace
 /// std::nullopt, which the webhook answers 400. Today: DepositAPI.cpp:1717-1721, WithdrawalAPI.cpp:2103-2107.
 std::optional<std::string> getRelationshipId(const nlohmann::json& document, std::string_view relationship) noexcept;
 
-/// data.attributes.fields.card_number when it is a string (a payout's card, masked by Payplace).
+/// data.attributes.fields.cardNumber when it is a string (a payout's card, masked by Payplace).
 std::optional<std::string> getPayoutCardNumber(const nlohmann::json& document) noexcept;
 
 /// data.attributes.<name> of a stored document when it is there and not null, std::nullopt otherwise (PRM

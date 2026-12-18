@@ -29,7 +29,7 @@ std::string refusalWords(const PostingOutcome& outcome) noexcept
 
 std::optional<AccountStatus> getStatusOf(const std::optional<AccountData>& account) noexcept
 {
-  return account ? std::optional<AccountStatus>(account->status_id()) : std::nullopt;
+  return account ? std::optional<AccountStatus>(account->statusId()) : std::nullopt;
 }
 
 std::string firstError(const Catalog& catalog) noexcept

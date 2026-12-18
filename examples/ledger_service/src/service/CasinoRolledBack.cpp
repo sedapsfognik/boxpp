@@ -36,7 +36,7 @@ const JournalEntryData* getCallbackJournalEntry(const std::vector<JournalEntryDa
   const std::string key = "casino:" + callbackId;
   for (const JournalEntryData& journalEntry : linked)
   {
-    if (journalEntry.idempotency_key() && journalEntry.idempotency_key()->value() == key)
+    if (journalEntry.idempotencyKey() && journalEntry.idempotencyKey()->value() == key)
     {
       return &journalEntry;
     }
@@ -51,7 +51,7 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
   // The legs of the callbacks it names, and their journal entries: the rollback acts on each once.
   std::vector<RolledBack> legs;
   std::vector<ledger::JournalEntryId> journalEntries;
-  for (const ledger::ExternalRefId& callbackId : request.target_tx_ids())
+  for (const ledger::ExternalRefId& callbackId : request.targetTxIds())
   {
     const boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesByLink =
       getEngine().getJournalEntriesByLink(ledger::operations::getAggregatorTxLink(callbackId));
@@ -146,14 +146,14 @@ std::optional<std::map<AccountType, Cents>> getLegSums(const std::vector<RolledB
   std::map<AccountType, Cents> sums;
   for (const RolledBack& leg : legs)
   {
-    const Cents toPlayer = asCents(leg.to_player());
+    const Cents toPlayer = asCents(leg.toPlayer());
     if ((toPlayer < 0) != stakes)
     {
       continue;
     }
 
     const std::optional<Cents> size = stakes ? checked::neg(toPlayer) : std::optional<Cents>(toPlayer);
-    Cents& sum                      = sums.try_emplace(leg.type_id(), asCents(0)).first->second;
+    Cents& sum                      = sums.try_emplace(leg.typeId(), asCents(0)).first->second;
     const std::optional<Cents> next = size ? checked::add(sum, *size) : std::nullopt;
     if (!next)
     {
@@ -172,7 +172,7 @@ std::string getLegsPlannerInput(const std::vector<RolledBack>& legs) noexcept
   std::string plannerInput;
   for (const RolledBack& leg : legs)
   {
-    plannerInput += std::to_string(ledger_api::toInt(leg.type_id())) + ":" + leg.to_player().toString() + ";";
+    plannerInput += std::to_string(ledger_api::toInt(leg.typeId())) + ":" + leg.toPlayer().toString() + ";";
   }
 
   return plannerInput;
@@ -182,9 +182,9 @@ std::string getLegsPlannerInput(const std::vector<RolledBack>& legs) noexcept
 std::vector<JournalEntryLink> rollbackLinks(const CasinoRound& round, const CasinoRolledBack& request) noexcept
 {
   std::vector<JournalEntryLink> roundLinks = getRoundLinks(round);
-  for (const ExternalRefId& target : request.target_tx_ids())
+  for (const ExternalRefId& target : request.targetTxIds())
   {
-    if (target == round.aggregator_tx_id())
+    if (target == round.aggregatorTxId())
     {
       continue;
     }
@@ -251,7 +251,7 @@ Plan rollBack(const BalanceView& balances,
   return moves({
     wallet && active ? transferIfAny(clearingAccount, wallet->restricted(), depositStakes) : none,
     wallet && active ? transferIfAny(clearingAccount, wallet->winnings(), heldStakes) : none,
-    wallet ? transferIfAny(wallet->allowance(), wallet->allowance_source(), paid) : none,
+    wallet ? transferIfAny(wallet->allowance(), wallet->allowanceSource(), paid) : none,
     transferIfAny(clearingAccount, forfeitAccount, active ? asCents(0) : asCents(heldStakes - paid)),
     wallet ? transferIfAny(active ? wallet->winnings() : forfeitAccount, clearingAccount, heldWins) : none,
     transferIfAny(forfeitAccount, clearingAccount, sumOf(wins, AccountType::HouseBonusForfeit)),
@@ -297,27 +297,27 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoRolledBack(con
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
-  const MoneyConfig& moneyConfig = request.money_config();
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(round.player_id(), moneyConfig);
-  const Account debtAccount      = ledger::operations::getPlayerDebtAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = ledger::operations::getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const Account forfeitAccount   = ledger::operations::getHouseBonusForfeitAccount(moneyConfig, round.player_id());
+  const MoneyConfig& moneyConfig = request.moneyConfig();
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(round.playerId(), moneyConfig);
+  const Account debtAccount      = ledger::operations::getPlayerDebtAccount(round.playerId(), moneyConfig);
+  const Account clearingAccount  = ledger::operations::getCasinoAggregatorClearingAccount(round.aggregatorId(), moneyConfig, round.roundId());
+  const Account forfeitAccount   = ledger::operations::getHouseBonusForfeitAccount(moneyConfig, round.playerId());
 
   // The wallet of the bonus the round names, if it names one.
   const std::optional<CasinoWallet> wallet =
-    round.bonus_id() ? std::optional<CasinoWallet>(ledger::operations::casino::getWallet(round.player_id(), moneyConfig, *round.bonus_id())) : std::nullopt;
+    round.bonusId() ? std::optional<CasinoWallet>(ledger::operations::casino::getWallet(round.playerId(), moneyConfig, *round.bonusId())) : std::nullopt;
 
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::CasinoRolledBack,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = round.reason_id(),
-      .idempotency_key   = *key.value,
-      .links             = ledger::operations::casino::rollbackLinks(round, request),
-      .reads             = wallet ? ledger::operations::casino::getWalletReads(*wallet, {availableAccount, debtAccount, clearingAccount, forfeitAccount})
-                                  : std::vector<Account>{availableAccount, debtAccount, clearingAccount, forfeitAccount},
-      .planner_input     = ledger::operations::casino::getLegsPlannerInput(legs),
-      .acts_on           = targetEntries,
+      .operationId      = ledger::LedgerOperation::CasinoRolledBack,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = round.reasonId(),
+      .idempotencyKey   = *key.value,
+      .links            = ledger::operations::casino::rollbackLinks(round, request),
+      .reads            = wallet ? ledger::operations::casino::getWalletReads(*wallet, {availableAccount, debtAccount, clearingAccount, forfeitAccount})
+                                 : std::vector<Account>{availableAccount, debtAccount, clearingAccount, forfeitAccount},
+      .plannerInput     = ledger::operations::casino::getLegsPlannerInput(legs),
+      .actsOn           = targetEntries,
     },
     ledger::operations::casino::rollBackOnLockedBalances(ledger::operations::casino::getLegSums(legs, true),
                                                          ledger::operations::casino::getLegSums(legs, false),

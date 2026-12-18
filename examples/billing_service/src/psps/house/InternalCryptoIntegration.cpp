@@ -22,9 +22,9 @@ boxpp::ServiceResult<DepositStarted> InternalCryptoIntegration::requestDeposit(c
   // TODO(billing): nothing is written and nothing ever approves it: the deposit stays Requested for good
   // (bug B40); kept. Today: InternalCryptoPp.cpp:105-112.
   return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
-                                                                .transaction_uuid = context.transaction_uuid(),
-                                                                .url              = std::nullopt,
-                                                                .transaction_id   = context.requested_row_id(),
+                                                                .transactionUuid = context.transactionUuid(),
+                                                                .url             = std::nullopt,
+                                                                .transactionId   = context.requestedRowId(),
                                                               }),
                                                               "DepositStarted"));
 }
@@ -33,7 +33,7 @@ boxpp::ServiceResult<PspAnswer> InternalCryptoIntegration::approveWithdrawalByPr
 {
   // Today's card number without spaces is computed and never used (InternalCryptoPp.cpp:28-29): not ported.
   if (const std::optional<boxpp::ServiceError> refused = checkPspCurrency(
-        tx, billing_api::PspId::InternalCrypto, billing_.getSettings().base_currency(), "no payment provider currency match for player's withdrawal currency"))
+        tx, billing_api::PspId::InternalCrypto, billing_.getSettings().baseCurrency(), "no payment provider currency match for player's withdrawal currency"))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }

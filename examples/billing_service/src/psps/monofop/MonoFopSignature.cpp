@@ -42,11 +42,11 @@ boxpp::ServiceResult<std::string> getPublicKey(const BillingService& billing, co
   // TODO(billing): today a Content-Type: application/json header on a GET without a body (bug #19); kept.
   const auto transport = std::make_shared<HeaderTransport>(billing.clientTransport(),
                                                            std::map<std::string, std::string>{
-                                                             {"x-token", settings.secret_key()},
+                                                             {"x-token", settings.secretKey()},
                                                              {"content-type", "application/json"},
                                                            });
 
-  const billing_api::MonobankApiApiClient monobank(transport, getPspClientSettings(settings.merchant_api_base_url(), settings.timeout()));
+  const billing_api::MonobankApiApiClient monobank(transport, getPspClientSettings(settings.merchantApiBaseUrl(), settings.timeout()));
   const boxpp::ClientResult<MonoFopPublicKey> publicKey = monobank.getPublicKey();
   if (!publicKey.ok() || !publicKey.data)
   {

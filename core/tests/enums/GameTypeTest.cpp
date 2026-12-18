@@ -145,15 +145,15 @@ TEST(GameTypeTest, IsTournamentGameType_NonTournamentTypes)
 
 TEST(GameTypeTest, GetTournamentGameTypesSet)
 {
-  const auto& s = getTournamentGameType();
+  const auto& tournamentGameType = getTournamentGameType();
   // Must contain NlhMtt (5)
-  EXPECT_TRUE(s.count(5));
+  EXPECT_TRUE(tournamentGameType.count(5));
   // Must not contain cash types
-  EXPECT_FALSE(s.count(1)); // NlhCash
-  EXPECT_FALSE(s.count(2)); // PloCash
-  EXPECT_FALSE(s.count(0)); // Invalid
+  EXPECT_FALSE(tournamentGameType.count(1)); // NlhCash
+  EXPECT_FALSE(tournamentGameType.count(2)); // PloCash
+  EXPECT_FALSE(tournamentGameType.count(0)); // Invalid
   // Full expected set: 3,4,5,6,7,8,9,10,11,12
-  EXPECT_EQ(s.size(), 10u);
+  EXPECT_EQ(tournamentGameType.size(), 10u);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

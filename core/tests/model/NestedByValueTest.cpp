@@ -30,7 +30,7 @@ TEST(NestedByValueTest, GettersHandOutValuesNotPointers)
 {
   static_assert(std::is_same_v<decltype(std::declval<const Shipment&>().destination()), const Address&>);
   static_assert(std::is_same_v<decltype(std::declval<const Shipment&>().origin()), const std::optional<Address>&>);
-  static_assert(std::is_same_v<decltype(std::declval<const Shipment&>().return_to()), const std::optional<Address>&>);
+  static_assert(std::is_same_v<decltype(std::declval<const Shipment&>().returnTo()), const std::optional<Address>&>);
   static_assert(std::is_same_v<decltype(std::declval<const Shipment&>().weights()), const std::optional<std::vector<double>>&>);
 }
 
@@ -47,7 +47,7 @@ TEST(NestedByValueTest, CreateTakesTheFieldsInTheSpecsOrder)
   EXPECT_EQ(shipment->destination().city(), "Springfield");
   ASSERT_TRUE(shipment->origin().has_value());
   EXPECT_EQ(shipment->origin()->city(), "Shelbyville");
-  EXPECT_FALSE(shipment->return_to().has_value());
+  EXPECT_FALSE(shipment->returnTo().has_value());
   EXPECT_EQ(shipment->label(), std::optional<std::string>("fragile"));
 }
 

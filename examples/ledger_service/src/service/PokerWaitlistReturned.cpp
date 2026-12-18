@@ -10,11 +10,11 @@ Receipt LedgerService::pokerWaitlistReturned(const PokerWaitlistReturned& reques
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerWaitlistReturned(const PokerWaitlistReturned& request) noexcept
 {
-  const Account waitlistAccount  = ledger::operations::getPlayerInWaitlistAccount(request.player_id(), request.money_config(), request.waitlist_entry_id());
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), request.money_config());
+  const Account waitlistAccount  = ledger::operations::getPlayerInWaitlistAccount(request.playerId(), request.moneyConfig(), request.waitlistEntryId());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.playerId(), request.moneyConfig());
   return ledger::operations::poker::drainAndClose(ledger::LedgerOperation::PokerWaitlistReturned,
                                                   ledger::UpdateBalanceReason::WaitlistReturn,
-                                                  request.idempotency_key(),
+                                                  request.idempotencyKey(),
                                                   {},
                                                   waitlistAccount,
                                                   availableAccount,

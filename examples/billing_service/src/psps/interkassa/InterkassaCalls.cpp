@@ -52,8 +52,8 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
 
   // Today's callApi was told multipart/form-data but, with no file, sent the fields form-urlencoded
   // (interkassa.md §2, ApiClient.cpp:117-160).
-  const boxpp::HttpClientResponse response = transport->post(
-    std::string(settings.deposit_api_address().value()), billing::encodeForm(fields), std::string(formType), withAccept({}), settings.timeout());
+  const boxpp::HttpClientResponse response =
+    transport->post(std::string(settings.depositApiAddress().value()), billing::encodeForm(fields), std::string(formType), withAccept({}), settings.timeout());
 
   if (response.statusCode != httpOk)
   {
@@ -90,8 +90,8 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
       preparationFailed("Failed to generate payment redirect URL. Code: " + std::to_string(code) + ". Message: " + message));
   }
 
-  const std::optional<InterkassaPaymentResult>& result = modelOfJson.model->resultData();
-  const std::optional<std::string> action              = result && result->paymentForm() ? result->paymentForm()->action() : std::nullopt;
+  const std::optional<InterkassaPaymentResult>& resultData = modelOfJson.model->resultData();
+  const std::optional<std::string> action                  = resultData && resultData->paymentForm() ? resultData->paymentForm()->action() : std::nullopt;
   if (!action)
   {
     // TODO(billing): today nlohmann threw converting the missing action (a 500 DepositPreparationFailed
@@ -118,7 +118,7 @@ boxpp::ServiceResult<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_
 
   // TODO(billing): the base already ends in /v1/withdraw in today's template, so the path doubles (bug B4);
   // kept: check the production value before going live.
-  const boxpp::HttpClientResponse response = transport->post(std::string(settings.withdrawal_api_address().value()) + "/v1/withdraw",
+  const boxpp::HttpClientResponse response = transport->post(std::string(settings.withdrawalApiAddress().value()) + "/v1/withdraw",
                                                              billing::encodeForm(form),
                                                              std::string(formType),
                                                              withAccept(headers),

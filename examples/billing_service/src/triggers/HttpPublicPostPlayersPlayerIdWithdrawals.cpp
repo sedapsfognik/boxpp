@@ -7,5 +7,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, PlayerPath query, WithdrawalRequest body)
 {
-  return Result::of(service.requestWithdrawal(query->player_id(), *body));
+  return Result::of(service.requestWithdrawal(query->playerId(), *body));
 }

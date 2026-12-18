@@ -97,28 +97,28 @@ const rapidjson::Value& RapidJsonReader::getDoc() const noexcept
 
 const rapidjson::Value* RapidJsonReader::findField(const std::string_view fieldName) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
-  if (!parseOk_ || !document.IsObject())
+  const rapidjson::Value& doc = getDoc();
+  if (!parseOk_ || !doc.IsObject())
   {
     return nullptr;
   }
 
   // The name by pointer and length: a std::string_view need not end with '\0'.
   const rapidjson::Value name(rapidjson::StringRef(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size())));
-  const auto it = document.FindMember(name);
-  return it == document.MemberEnd() ? nullptr : &it->value;
+  const auto it = doc.FindMember(name);
+  return it == doc.MemberEnd() ? nullptr : &it->value;
 }
 
 std::optional<std::string> RapidJsonReader::hasField(const std::string_view fieldName) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
 
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -206,13 +206,13 @@ std::optional<std::string> RapidJsonReader::getInt32Field(const std::string_view
 
 std::optional<std::string> RapidJsonReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -318,13 +318,13 @@ std::optional<std::string> RapidJsonReader::getUInt32Field(const std::string_vie
 
 std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -407,13 +407,13 @@ std::optional<std::string> RapidJsonReader::isStringField(const std::string_view
 
 std::optional<std::string> RapidJsonReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -465,13 +465,13 @@ std::optional<std::string> RapidJsonReader::isBoolField(const std::string_view f
 
 std::optional<std::string> RapidJsonReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -501,13 +501,13 @@ std::optional<std::string> RapidJsonReader::getBoolField(const std::string_view 
 
 std::optional<std::string> RapidJsonReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -537,13 +537,13 @@ std::optional<std::string> RapidJsonReader::getF32Field(const std::string_view f
 
 std::optional<std::string> RapidJsonReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
+  const rapidjson::Value& doc = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!document.IsObject())
+  if (!doc.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -717,13 +717,13 @@ std::optional<std::string> RapidJsonReader::getRawJsonField(const std::string_vi
 
 std::optional<std::string> RapidJsonReader::unknownField(const std::vector<std::string_view>& known) const noexcept
 {
-  const rapidjson::Value& document = getDoc();
-  if (!parseOk_ || !document.IsObject())
+  const rapidjson::Value& doc = getDoc();
+  if (!parseOk_ || !doc.IsObject())
   {
     return std::nullopt;
   }
 
-  for (auto member = document.MemberBegin(); member != document.MemberEnd(); ++member)
+  for (auto member = doc.MemberBegin(); member != doc.MemberEnd(); ++member)
   {
     const std::string_view key(member->name.GetString(), member->name.GetStringLength());
     if (std::find(known.begin(), known.end(), key) == known.end())

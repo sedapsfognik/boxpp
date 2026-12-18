@@ -23,9 +23,9 @@ namespace
 DepositLimitVerdict getVerdict(billing_api::LimitCheckResult result, std::optional<std::int64_t> crossed, std::int64_t allowed) noexcept
 {
   return expectValid(DepositLimitVerdictValidator::create({
-                       .result        = result,
-                       .crossed_limit = crossed ? std::optional<billing_api::CentsOrZero>(getNonNegativeCents(*crossed)) : std::nullopt,
-                       .allowed       = getNonNegativeCents(allowed),
+                       .result       = result,
+                       .crossedLimit = crossed ? std::optional<billing_api::CentsOrZero>(getNonNegativeCents(*crossed)) : std::nullopt,
+                       .allowed      = getNonNegativeCents(allowed),
                      }),
                      "DepositLimitVerdict");
 }
@@ -100,7 +100,7 @@ bool isCriticalFailure(billing_api::LimitCheckResult result) noexcept
 
 std::optional<DepositLimitVerdict> getTrafficMinimumLimit(const std::optional<Funds>& minimum, const Funds& requested) noexcept
 {
-  if (!minimum || minimum->money_type_id() != requested.money_type_id() || minimum->currency_id() != requested.currency_id() ||
+  if (!minimum || minimum->moneyTypeId() != requested.moneyTypeId() || minimum->currencyId() != requested.currencyId() ||
       requested.amount().value() >= minimum->amount().value())
   {
     return std::nullopt;
@@ -116,14 +116,14 @@ DepositLimitVerdict getPspLimit(const std::optional<PspHintsData>& hints, std::i
     return getVerdict(billing_api::LimitCheckResult::FailedInternally, std::nullopt, 0);
   }
 
-  if (requested < hints->min_deposit().value())
+  if (requested < hints->minDeposit().value())
   {
-    return getVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, hints->min_deposit().value(), 0);
+    return getVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, hints->minDeposit().value(), 0);
   }
 
-  if (requested > hints->max_deposit().value())
+  if (requested > hints->maxDeposit().value())
   {
-    return getVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, hints->max_deposit().value(), hints->max_deposit().value());
+    return getVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, hints->maxDeposit().value(), hints->maxDeposit().value());
   }
 
   return getVerdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested);
@@ -245,13 +245,13 @@ boxpp::ServiceResult<std::optional<std::string>> getRefusalText(const DepositLim
     return boxpp::ServiceResult<std::optional<std::string>>::of(std::nullopt);
   }
 
-  if (!decided.crossed_limit())
+  if (!decided.crossedLimit())
   {
     return boxpp::ServiceResult<std::optional<std::string>>::ofError(internal("Funds::toString -> incorrect funds currency: Invalid"));
   }
 
   const std::string text = "request failed due to deposit limit[" + billing_api::toStringStd(decided.result()) + " -> " +
-                           getFundsText(requested.currency_id(), decided.crossed_limit()->value()) +
+                           getFundsText(requested.currencyId(), decided.crossedLimit()->value()) +
                            "], requested: " + std::to_string(requested.amount().value()) + ", allowed: " + std::to_string(decided.allowed().value());
 
   return boxpp::ServiceResult<std::optional<std::string>>::of(std::optional<std::string>(text));

@@ -314,6 +314,6 @@ callbacks:
     status:          { type: P2PayStatus }
   signature:
     algorithm: ecdsa-sha256 (DER, base64)
-    key: payments.p2_pay.public_key (PEM SPKI, EC P-192 in the default config)
+    key: payments.p2_pay.publicKey (PEM SPKI, EC P-192 in the default config)
     input: the raw `data` string bytes
 ```

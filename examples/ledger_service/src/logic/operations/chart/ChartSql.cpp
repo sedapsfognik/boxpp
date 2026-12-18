@@ -58,7 +58,7 @@ std::string getCatalogRowsSql(const Catalog& catalog) noexcept
   for (const auto& [id, definition] : catalog.getOwnerTypes())
   {
     sql << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", "
-        << getSqlString(definition.code().value()) << ", " << (definition.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
+        << getSqlString(definition.code().value()) << ", " << (definition.hasOwnerId() ? "TRUE" : "FALSE") << ");\n";
   }
 
   sql << "\n";
@@ -79,9 +79,9 @@ std::string getCatalogRowsSql(const Catalog& catalog) noexcept
   for (const auto& [id, definition] : catalog.getAccountTypes())
   {
     sql << "INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
-        << ", " << getSqlString(definition.code().value()) << ", " << std::to_string(ledger_api::toInt(definition.owner_type_id())) << ", "
-        << (definition.ref_type_id() ? std::to_string(ledger_api::toInt(*definition.ref_type_id())) : std::string("NULL")) << ", "
-        << (definition.allow_negative() ? "TRUE" : "FALSE") << ", " << getSqlString(definition.notes().value()) << ");\n";
+        << ", " << getSqlString(definition.code().value()) << ", " << std::to_string(ledger_api::toInt(definition.ownerTypeId())) << ", "
+        << (definition.refTypeId() ? std::to_string(ledger_api::toInt(*definition.refTypeId())) : std::string("NULL")) << ", "
+        << (definition.allowNegative() ? "TRUE" : "FALSE") << ", " << getSqlString(definition.notes().value()) << ");\n";
   }
 
   return sql.str();

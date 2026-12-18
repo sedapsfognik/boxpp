@@ -78,14 +78,14 @@ TEST(BuyInConfigValidatorTest, ValidFieldsSucceed)
   ASSERT_FALSE(error.has_value());
 
   EXPECT_EQ(model->id(), 1u);
-  EXPECT_EQ(model->ancestor_id(), 1u);
-  EXPECT_EQ(model->money_type_id(), boxpp::MoneyType::RealMoney);
-  EXPECT_EQ(model->currency_id(), boxpp::Currency::USD);
-  EXPECT_EQ(model->buy_in(), 1000);
+  EXPECT_EQ(model->ancestorId(), 1u);
+  EXPECT_EQ(model->moneyTypeId(), boxpp::MoneyType::RealMoney);
+  EXPECT_EQ(model->currencyId(), boxpp::Currency::USD);
+  EXPECT_EQ(model->buyIn(), 1000);
   ASSERT_TRUE(model->rake().has_value());
   EXPECT_DOUBLE_EQ(*model->rake(), 5.5);
-  ASSERT_TRUE(model->re_entry().has_value());
-  EXPECT_EQ(*model->re_entry(), 1);
-  ASSERT_TRUE(model->chips_amount().has_value());
-  EXPECT_EQ(*model->chips_amount(), 5000);
+  ASSERT_TRUE(model->reEntry().has_value());
+  EXPECT_EQ(*model->reEntry(), 1);
+  ASSERT_TRUE(model->chipsAmount().has_value());
+  EXPECT_EQ(*model->chipsAmount(), 5000);
 }

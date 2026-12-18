@@ -25,12 +25,12 @@ namespace
 // Leaves the table: all chips back to available; closes player_in_play(table).
 Result<JournalEntrySpec> cashedOutAll(const PokerCashedOut& request) noexcept
 {
-  const Account playerInPlayAccount    = getPlayerInPlayAccount(request.player_id(), request.money_config(), request.table_id());
-  const Account playerAvailableAccount = getPlayerAvailableAccount(request.player_id(), request.money_config());
+  const Account playerInPlayAccount    = getPlayerInPlayAccount(request.playerId(), request.moneyConfig(), request.tableId());
+  const Account playerAvailableAccount = getPlayerAvailableAccount(request.playerId(), request.moneyConfig());
   return drainAndClose(LedgerOperation::PokerCashedOut,
-                       request.reason_id(),
-                       request.idempotency_key(),
-                       {getGameSessionLink(request.table_id())},
+                       request.reasonId(),
+                       request.idempotencyKey(),
+                       {getGameSessionLink(request.tableId())},
                        playerInPlayAccount,
                        playerAvailableAccount,
                        "table");
@@ -40,24 +40,24 @@ Result<JournalEntrySpec> cashedOutAll(const PokerCashedOut& request) noexcept
 Result<JournalEntrySpec> cashedOutPart(const PokerCashedOut& request, const Funds& funds) noexcept
 {
   const MoneyConfig moneyConfig        = getMoneyConfig(funds);
-  const PositiveCents chips            = funds.amount();
-  const Account playerInPlayAccount    = getPlayerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
-  const Account playerAvailableAccount = getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const PositiveCents amount           = funds.amount();
+  const Account playerInPlayAccount    = getPlayerInPlayAccount(request.playerId(), moneyConfig, request.tableId());
+  const Account playerAvailableAccount = getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return getJournalEntrySpec(
     {
-      .operation_id      = LedgerOperation::PokerCashedOut,
-      .operation_version = chart::version1(),
-      .reason_id         = request.reason_id(),
-      .idempotency_key   = request.idempotency_key(),
-      .links             = {getGameSessionLink(request.table_id())},
-      .transfers         = {transfer(playerInPlayAccount, playerAvailableAccount, chips)},
-      .reads             = {playerInPlayAccount},
-      .planner_input     = "close-if-empty",
+      .operationId      = LedgerOperation::PokerCashedOut,
+      .operationVersion = chart::version1(),
+      .reasonId         = request.reasonId(),
+      .idempotencyKey   = request.idempotencyKey(),
+      .links            = {getGameSessionLink(request.tableId())},
+      .transfers        = {transfer(playerInPlayAccount, playerAvailableAccount, amount)},
+      .reads            = {playerInPlayAccount},
+      .plannerInput     = "close-if-empty",
     },
     // The planner sees the balance before this journal entry: taking all of it closes the table.
-    [playerInPlayAccount, chips](const BalanceView& balances) noexcept
+    [playerInPlayAccount, amount](const BalanceView& balances) noexcept
     {
-      return balances.getBalance(playerInPlayAccount) == chips ? planned({}, {playerInPlayAccount}) : planned({});
+      return balances.getBalance(playerInPlayAccount) == amount ? planned({}, {playerInPlayAccount}) : planned({});
     });
 }
 
@@ -73,10 +73,10 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerCashedOut(const
     return ledger::operations::poker::cashedOutAll(request);
   }
 
-  if (ledger::operations::getMoneyConfig(*funds) != request.money_config())
+  if (ledger::operations::getMoneyConfig(*funds) != request.moneyConfig())
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail("every amount of the request must be in the same money type and currency (" +
-                                                          request.money_config().toJson() + ")");
+                                                          request.moneyConfig().toJson() + ")");
   }
 
   return ledger::operations::poker::cashedOutPart(request, *funds);

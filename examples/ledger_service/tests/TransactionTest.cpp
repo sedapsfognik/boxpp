@@ -73,7 +73,7 @@ Snapshot snapshot(StorageReader& storage) noexcept
     for (const AccountData& account : *rows)
     {
       accounts.insert_or_assign(AccountDataValidator::toAccount(account),
-                                std::make_tuple(account.balance().value(), account.seq().value(), account.status_id()));
+                                std::make_tuple(account.balance().value(), account.seq().value(), account.statusId()));
     }
   }
 
@@ -128,8 +128,8 @@ rollbackOf(const MemoryLedger& memoryLedger, const std::string& roundId, const s
                                                                                       R"(,"money_config":)" + kEurConfig + R"(,"target_tx_ids":[")" + target +
                                                                                       R"("]})"),
                                              {test::make<RolledBackValidator>({
-                                               .type_id   = AccountType::PlayerAvailable,
-                                               .to_player = test::strong<NonZeroCents>(-300),
+                                               .typeId   = AccountType::PlayerAvailable,
+                                               .toPlayer = test::strong<NonZeroCents>(-300),
                                              })},
                                              entry ? std::vector<JournalEntryId>{entry->id()} : std::vector<JournalEntryId>{});
 }
@@ -302,10 +302,9 @@ PostingOutcome rollBack(MemoryLedger& memoryLedger, const std::string& callbackI
 // Reverses the journal entry a posting wrote, as staff "test".
 PostingOutcome reverseEntry(MemoryLedger& memoryLedger, const PostingOutcome& outcome) noexcept
 {
-  EXPECT_TRUE(outcome.journal_entry_id().has_value()) << "nothing to reverse";
-  return outcome.journal_entry_id()
-           ? memoryLedger.ledger.reverse(*outcome.journal_entry_id(), UpdateBalanceReason::ManualBalanceEdit, test::strong<Actor>("test"))
-           : outcome;
+  EXPECT_TRUE(outcome.journalEntryId().has_value()) << "nothing to reverse";
+  return outcome.journalEntryId() ? memoryLedger.ledger.reverse(*outcome.journalEntryId(), UpdateBalanceReason::ManualBalanceEdit, test::strong<Actor>("test"))
+                                  : outcome;
 }
 } // namespace
 

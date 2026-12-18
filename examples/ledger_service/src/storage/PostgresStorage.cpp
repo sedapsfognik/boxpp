@@ -47,7 +47,7 @@ std::map<std::int64_t, std::string> getOwnerTypeRows(const Catalog& catalog) noe
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.getOwnerTypes())
   {
-    rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value() + "|" + (definition.has_owner_id() ? "1" : "0"));
+    rows.insert_or_assign(boxpp::enumColumn(id), definition.code().value() + "|" + (definition.hasOwnerId() ? "1" : "0"));
   }
 
   return rows;
@@ -116,11 +116,11 @@ std::map<std::int64_t, std::string> getAccountTypeRows(const Catalog& catalog) n
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.getAccountTypes())
   {
-    const std::optional<AccountRefType>& accountRefType = definition.ref_type_id();
+    const std::optional<AccountRefType>& refTypeId = definition.refTypeId();
     rows.insert_or_assign(boxpp::enumColumn(id),
-                          definition.code().value() + "|" + std::to_string(boxpp::enumColumn(definition.owner_type_id())) + "|" +
-                            (accountRefType ? std::to_string(boxpp::enumColumn(*accountRefType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") +
-                            "|" + definition.notes().value());
+                          definition.code().value() + "|" + std::to_string(boxpp::enumColumn(definition.ownerTypeId())) + "|" +
+                            (refTypeId ? std::to_string(boxpp::enumColumn(*refTypeId)) : "NULL") + "|" + (definition.allowNegative() ? "1" : "0") + "|" +
+                            definition.notes().value());
   }
 
   return rows;
@@ -265,7 +265,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> PostgresStorage::getJournalEnt
       const db::ledger::LedgerJournalEntryLink links{};
       return journalEntryIdsFrom(connection(sqlpp::select(links.journalEntryId)
                                               .from(links)
-                                              .where(links.typeId == boxpp::enumColumn(link.type_id()) && links.ref == link.ref().value())
+                                              .where(links.typeId == boxpp::enumColumn(link.typeId()) && links.ref == link.ref().value())
                                               .order_by(links.journalEntryId.asc())));
     });
 }
@@ -452,8 +452,8 @@ boxpp::StorageResult<void> PostgresStorage::saveCheckpoints(const std::vector<Ch
   std::string rows;
   for (const CheckpointData& checkpoint : checkpoints)
   {
-    rows += (rows.empty() ? "(" : ", (") + std::to_string(boxpp::bigintOf(checkpoint.account_id())) + ", " +
-            std::to_string(boxpp::bigintOf(checkpoint.verified_seq())) + ", " + std::to_string(checkpoint.verified_balance().value()) + ")";
+    rows += (rows.empty() ? "(" : ", (") + std::to_string(boxpp::bigintOf(checkpoint.accountId())) + ", " +
+            std::to_string(boxpp::bigintOf(checkpoint.verifiedSeq())) + ", " + std::to_string(checkpoint.verifiedBalance().value()) + ")";
   }
 
   const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +

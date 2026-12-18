@@ -47,9 +47,9 @@ GlobalWindowUsage usage(billing_api::GlobalLimitWindow window, std::int64_t limi
 void expectVerdict(const WithdrawalLimitVerdict& verdict, LimitCheckResult result, std::int64_t crossed, std::int64_t corrected, WithdrawalErrorCode code)
 {
   EXPECT_EQ(verdict.result(), result);
-  EXPECT_EQ(verdict.crossed_limit().value(), crossed);
+  EXPECT_EQ(verdict.crossedLimit().value(), crossed);
   EXPECT_EQ(verdict.corrected().value(), corrected);
-  EXPECT_EQ(verdict.error_code(), code);
+  EXPECT_EQ(verdict.errorCode(), code);
 }
 
 } // namespace

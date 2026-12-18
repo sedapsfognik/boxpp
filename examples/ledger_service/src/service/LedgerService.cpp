@@ -56,8 +56,8 @@ LedgerOptions getLedgerOptions(const std::uint32_t maxRetries) noexcept
   }
 
   return ledger::expectValid(LedgerOptionsValidator::create({
-                               .service     = *service,
-                               .max_retries = maxRetries,
+                               .service    = *service,
+                               .maxRetries = maxRetries,
                              }),
                              "the ledger's options");
 }
@@ -89,14 +89,14 @@ LedgerService::LedgerService(const LedgerSettings& settings) noexcept
       {
         return getLedgerPostgres().acquireConnection();
       },
-      settings.db_lock_timeout()))
+      settings.dbLockTimeout()))
   , replica_(std::make_shared<ledger::pg::PostgresStorage>(
       [this]() noexcept
       {
         return getLedgerReplicaPostgres().acquireConnection();
       },
-      settings.db_lock_timeout()))
-  , ledger_(catalog_, storage_, getLedgerOptions(settings.max_retries()))
+      settings.dbLockTimeout()))
+  , ledger_(catalog_, storage_, getLedgerOptions(settings.maxRetries()))
 {
 }
 
@@ -195,9 +195,9 @@ boxpp::ServiceResult<EntryPosted> LedgerService::getEntryPosted(const PostingOut
       }
 
       return boxpp::ServiceResult<EntryPosted>::of(EntryPostedValidator::create({
-        .journal_entry_id = outcome.journal_entry_id(),
-        .result           = outcome.result(),
-        .idempotency_key  = *key,
+        .journalEntryId = outcome.journalEntryId(),
+        .result         = outcome.result(),
+        .idempotencyKey = *key,
       }));
     }
     case ledger_api::PostingResult::Unavailable:

@@ -24,7 +24,7 @@ boxpp::ServiceResult<std::optional<PaymentTransactionData>> getLatestRowOf(const
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept
 {
   return getJson<TransactionPath, TransactionPathValidator>(expectValid(TransactionPathValidator::create({
-                                                                          .transaction_uuid = transactionUuid,
+                                                                          .transactionUuid = transactionUuid,
                                                                         }),
                                                                         "TransactionPath"));
 }
@@ -48,9 +48,9 @@ std::optional<FundsOrZero> getBaseDelta(const BillingService& billing, std::int6
   }
 
   return expectValid(FundsOrZeroValidator::create({
-                       .money_type_id = billing_api::MoneyType::RealMoney,
-                       .currency_id   = billing.getSettings().base_currency(),
-                       .amount        = *amount,
+                       .moneyTypeId = billing_api::MoneyType::RealMoney,
+                       .currencyId  = billing.getSettings().baseCurrency(),
+                       .amount      = *amount,
                      }),
                      "FundsOrZero");
 }
@@ -63,17 +63,17 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx,
                                                 bool bonusesUpdated) noexcept
 {
   const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create({
-                                                    .player_id         = row.player_id(),
-                                                    .reason            = reason,
-                                                    .transaction_uuid  = row.uuid(),
-                                                    .psp_id            = row.psp_id(),
-                                                    .delta             = delta,
-                                                    .card_holder_name  = std::nullopt,
-                                                    .phone_number      = std::nullopt,
-                                                    .crypto_wallet     = std::nullopt,
-                                                    .failure_reason_id = std::nullopt,
-                                                    .resolution_id     = std::nullopt,
-                                                    .bonuses_updated   = bonusesUpdated,
+                                                    .playerId        = row.playerId(),
+                                                    .reason          = reason,
+                                                    .transactionUuid = row.uuid(),
+                                                    .pspId           = row.pspId(),
+                                                    .delta           = delta,
+                                                    .cardHolderName  = std::nullopt,
+                                                    .phoneNumber     = std::nullopt,
+                                                    .cryptoWallet    = std::nullopt,
+                                                    .failureReasonId = std::nullopt,
+                                                    .resolutionId    = std::nullopt,
+                                                    .bonusesUpdated  = bonusesUpdated,
                                                   }),
                                                   "BalanceUpdated");
 

@@ -22,7 +22,7 @@ TEST(NestedByValueJsonTest, ReadsNestedModelsIntoValues)
   ASSERT_TRUE(shipment) << error.value_or("");
   EXPECT_EQ(shipment->destination().city(), "Springfield");
   EXPECT_FALSE(shipment->origin().has_value());
-  EXPECT_FALSE(shipment->return_to().has_value());
+  EXPECT_FALSE(shipment->returnTo().has_value());
 }
 
 TEST(NestedByValueJsonTest, ARequiredNestedModelMustBeThere)

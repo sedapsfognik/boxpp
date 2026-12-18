@@ -30,10 +30,10 @@ std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, co
   for (const TransferData& transfer : journalEntry.transfers())
   {
     lines.push_back(ledger::expectValid(TransferLineValidator::create({
-                                          .from      = accounts.at(transfer.from_account_id()),
-                                          .to        = accounts.at(transfer.to_account_id()),
-                                          .amount    = transfer.amount(),
-                                          .group_ref = transfer.group_ref(),
+                                          .from     = accounts.at(transfer.fromAccountId()),
+                                          .to       = accounts.at(transfer.toAccountId()),
+                                          .amount   = transfer.amount(),
+                                          .groupRef = transfer.groupRef(),
                                         }),
                                         "a stored transfer's line"));
   }
@@ -51,17 +51,17 @@ std::optional<std::string> addPostingLines(const JournalEntryData& stored,
 {
   for (const PostingData& posting : stored.postings())
   {
-    const auto account = accounts.find(posting.account_id());
+    const auto account = accounts.find(posting.accountId());
     if (account == accounts.end())
     {
-      return named + " posts to account " + posting.account_id().toString() + " outside its transfers";
+      return named + " posts to account " + posting.accountId().toString() + " outside its transfers";
     }
 
     postings.push_back(ledger::expectValid(PostingLineValidator::create({
-                                             .account       = account->second,
-                                             .seq           = posting.seq(),
-                                             .amount        = posting.amount(),
-                                             .balance_after = posting.balance_after(),
+                                             .account      = account->second,
+                                             .seq          = posting.seq(),
+                                             .amount       = posting.amount(),
+                                             .balanceAfter = posting.balanceAfter(),
                                            }),
                                            "a stored posting's line"));
   }
@@ -75,17 +75,17 @@ JournalEntry
 getJournalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::AccountId, Account>& accounts, const std::vector<PostingLine>& postings) noexcept
 {
   return ledger::expectValid(JournalEntryValidator::create({
-                               .operation_id              = stored.operation_id(),
-                               .operation_version         = stored.operation_version(),
-                               .reason_id                 = stored.reason_id(),
-                               .service                   = stored.service(),
-                               .idempotency_key           = stored.idempotency_key(),
-                               .reverses_journal_entry_id = stored.reverses_journal_entry_id(),
-                               .actor                     = stored.actor(),
-                               .comment                   = stored.comment(),
-                               .id                        = stored.id(),
-                               .transfers                 = transferLines(stored, accounts),
-                               .postings                  = postings,
+                               .operationId            = stored.operationId(),
+                               .operationVersion       = stored.operationVersion(),
+                               .reasonId               = stored.reasonId(),
+                               .service                = stored.service(),
+                               .idempotencyKey         = stored.idempotencyKey(),
+                               .reversesJournalEntryId = stored.reversesJournalEntryId(),
+                               .actor                  = stored.actor(),
+                               .comment                = stored.comment(),
+                               .id                     = stored.id(),
+                               .transfers              = transferLines(stored, accounts),
+                               .postings               = postings,
                              }),
                              "a stored journal entry");
 }
@@ -128,7 +128,7 @@ LedgerService::getReadTransferAccounts(const JournalEntryData& stored, const std
 {
   for (const TransferData& transfer : stored.transfers())
   {
-    for (const ledger::AccountId& accountId : {transfer.from_account_id(), transfer.to_account_id()})
+    for (const ledger::AccountId& accountId : {transfer.fromAccountId(), transfer.toAccountId()})
     {
       if (accounts.find(accountId) != accounts.end())
       {

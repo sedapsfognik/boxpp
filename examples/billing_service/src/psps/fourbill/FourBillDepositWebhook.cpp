@@ -38,12 +38,12 @@ std::optional<boxpp::ServiceError> getRefusedLatestRow(const std::optional<Payme
 
   // TODO(billing): only an approved deposit is final: a declined, failed or expired one is moved again by the
   // next nudge (kept, as today; Pix.cpp:413-416). Concurrent nudges are serialised by the lock (bug 6).
-  if (latest->type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+  if (latest->typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished");
   }
 
-  if (latest->type_id() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider && !link)
+  if (latest->typeId() == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider && !link)
   {
     return internal(billing_api::DepositErrorCode::DepositInsufficientData, "No initial amount found");
   }
@@ -64,17 +64,17 @@ std::optional<boxpp::ServiceError> getMissingPayerData(const FourBillFoundTransa
   {
     // TODO(billing): a deposit's missing data answers WithdrawalErrorCode::WithdrawalDataExtractionFailed
     // (bug 15); kept. Today: MP.cpp:514-526.
-    if (!payer.first_name())
+    if (!payer.firstName())
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'first_name' value acquired in find response");
     }
 
-    if (!payer.last_name())
+    if (!payer.lastName())
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'last_name' value acquired in find response");
     }
 
-    if (!payer.tax_id())
+    if (!payer.taxId())
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'tax_id' value acquired in find response");
     }
@@ -82,7 +82,7 @@ std::optional<boxpp::ServiceError> getMissingPayerData(const FourBillFoundTransa
     return std::nullopt;
   }
 
-  if (!payer.tax_id())
+  if (!payer.taxId())
   {
     return badRequest(billing_api::DepositErrorCode::DepositDocumentIdExtractionFailed, "No 'tax_id' value acquired in find response");
   }
@@ -152,7 +152,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
 {
   const std::string pspTransactionId                  = std::to_string(found.id().value_or(0));
   const std::int64_t paidCents                        = found.amount().value_or(0);
-  const std::optional<billing_api::Currency> currency = getCurrency(found.amount_currency());
+  const std::optional<billing_api::Currency> currency = getCurrency(found.amountCurrency());
   if (!currency)
   {
     // TODO(billing): today an unknown currency is Currency::Invalid, whose conversion fails: a
@@ -160,7 +160,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
     // hold an invalid currency, so here only the 500.
     return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::of(
       internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed,
-               "to base currency funds: unknown currency '" + found.amount_currency().value_or("") + "'"));
+               "to base currency funds: unknown currency '" + found.amountCurrency().value_or("") + "'"));
   }
 
   const boxpp::ServiceResult<std::int64_t> paidBase = billing.getExchange().toBase(paidCents, *currency);
@@ -174,11 +174,11 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
   // after a Pending nudge the latest row is in the base currency, so a BRL fee is taken as USD (bug 7); kept.
   // Without a link row the fee is 0 (today's NULL sub-select). Today: Pix.cpp:559-568, MP.cpp:590-599.
   const std::int64_t linkFee                       = link ? link->fee().value() : 0;
-  const boxpp::ServiceResult<std::int64_t> feeBase = billing.getExchange().toBase(linkFee, latest.currency_id());
+  const boxpp::ServiceResult<std::int64_t> feeBase = billing.getExchange().toBase(linkFee, latest.currencyId());
   if (!feeBase.ok())
   {
     return conversionFailed(
-      tx, billing, latest, latest.money_type_id(), latest.currency_id(), linkFee, pspTransactionId, "to base currency funds: " + feeBase.error->message());
+      tx, billing, latest, latest.moneyTypeId(), latest.currencyId(), linkFee, pspTransactionId, "to base currency funds: " + feeBase.error->message());
   }
 
   const std::optional<std::int64_t> depositCredit = getDepositCredit(*paidBase.value, *feeBase.value);
@@ -190,7 +190,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordStatus(BillingTx&
   const boxpp::ServiceResult<NewPaymentTransactionData> nextRow = getNextRow(latest,
                                                                              type,
                                                                              billing_api::MoneyType::RealMoney,
-                                                                             billing.getSettings().base_currency(),
+                                                                             billing.getSettings().baseCurrency(),
                                                                              *depositCredit,
                                                                              *feeBase.value,
                                                                              std::nullopt,
@@ -247,7 +247,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
     return badRequest("no transaction with uuid found: " + transactionUuid.value());
   }
 
-  const boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> gatewayForPayment = getGatewayForPayment(billing, (*latestRowOf.value)->psp_id());
+  const boxpp::ServiceResult<std::shared_ptr<FourBillGateway>> gatewayForPayment = getGatewayForPayment(billing, (*latestRowOf.value)->pspId());
   if (!gatewayForPayment.ok())
   {
     return gatewayForPayment.error;
@@ -276,14 +276,14 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
     return badRequest(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, "No 'response' field is provided in find response");
   }
 
-  const FourBillFoundTransaction& found                                   = *transaction->response();
-  const boxpp::ServiceResult<billing_api::TransactionType> depositRowType = getDepositRowType(found.status().value_or(0));
+  const FourBillFoundTransaction& response                                = *transaction->response();
+  const boxpp::ServiceResult<billing_api::TransactionType> depositRowType = getDepositRowType(response.status().value_or(0));
   if (!depositRowType.ok())
   {
     return depositRowType.error;
   }
 
-  if (const std::optional<boxpp::ServiceError> missingPayerData = getMissingPayerData(found, mercadoPago))
+  if (const std::optional<boxpp::ServiceError> missingPayerData = getMissingPayerData(response, mercadoPago))
   {
     return missingPayerData;
   }
@@ -312,7 +312,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
         return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*refusedLatestRow);
       }
 
-      return recordStatus(tx, billing, **latestRowLocked.value, *lockedLink.value, *depositRowType.value, found, findText);
+      return recordStatus(tx, billing, **latestRowLocked.value, *lockedLink.value, *depositRowType.value, response, findText);
     });
 
   if (!written.ok())

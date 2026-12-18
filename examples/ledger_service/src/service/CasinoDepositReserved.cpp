@@ -16,7 +16,7 @@ Receipt LedgerService::casinoDepositReserved(const CasinoDepositReserved& reques
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoDepositReserved(const CasinoDepositReserved& request) noexcept
 {
   const ledger::Result<ledger::IdempotencyKey> key =
-    ledger::asResult(ledger::IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":reserve"));
+    ledger::asResult(ledger::IdempotencyKey::create("casino-deposit:" + request.depositId().value() + ":reserve"));
 
   if (!key.value)
   {
@@ -24,14 +24,14 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoDepositReserve
   }
 
   const MoneyConfig moneyConfig    = ledger::operations::getMoneyConfig(request.funds());
-  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
-  const Account reservationAccount = ledger::operations::getPlayerBonusDepositAccount(request.player_id(), moneyConfig, request.deposit_id());
+  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
+  const Account reservationAccount = ledger::operations::getPlayerBonusDepositAccount(request.playerId(), moneyConfig, request.depositId());
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::CasinoDepositReserved,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = ledger::UpdateBalanceReason::CasinoDepositReserved,
-    .idempotency_key   = *key.value,
-    .links             = {ledger::operations::getPaymentTransactionLink(request.deposit_id())},
-    .transfers         = {ledger::operations::transfer(availableAccount, reservationAccount, request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::CasinoDepositReserved,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = ledger::UpdateBalanceReason::CasinoDepositReserved,
+    .idempotencyKey   = *key.value,
+    .links            = {ledger::operations::getPaymentTransactionLink(request.depositId())},
+    .transfers        = {ledger::operations::transfer(availableAccount, reservationAccount, request.funds().amount())},
   });
 }

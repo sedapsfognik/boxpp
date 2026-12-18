@@ -46,9 +46,9 @@ Funds usd(std::int64_t amount)
   }
 
   return billing::expectValid(FundsValidator::create({
-                                .money_type_id = billing_api::MoneyType::RealMoney,
-                                .currency_id   = billing_api::Currency::USD,
-                                .amount        = *positive,
+                                .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                .currencyId  = billing_api::Currency::USD,
+                                .amount      = *positive,
                               }),
                               "Funds");
 }
@@ -56,16 +56,16 @@ Funds usd(std::int64_t amount)
 PspHintsData bounds(std::int64_t minimum, std::int64_t maximum)
 {
   return billing::expectValid(PspHintsDataValidator::create({
-                                .psp_id             = billing_api::PspId::Payplay,
-                                .currency_id        = billing_api::Currency::USD,
-                                .min_deposit        = billing::deposits::getNonNegativeCents(minimum),
-                                .max_deposit        = billing::deposits::getNonNegativeCents(maximum),
-                                .default_deposit    = billing::deposits::getNonNegativeCents(0),
-                                .deposit_hints      = {},
-                                .withdrawal_steps   = {},
-                                .max_withdrawal     = billing::deposits::getNonNegativeCents(0),
-                                .default_withdrawal = billing::deposits::getNonNegativeCents(0),
-                                .withdrawal_hints   = {},
+                                .pspId             = billing_api::PspId::Payplay,
+                                .currencyId        = billing_api::Currency::USD,
+                                .minDeposit        = billing::deposits::getNonNegativeCents(minimum),
+                                .maxDeposit        = billing::deposits::getNonNegativeCents(maximum),
+                                .defaultDeposit    = billing::deposits::getNonNegativeCents(0),
+                                .depositHints      = {},
+                                .withdrawalSteps   = {},
+                                .maxWithdrawal     = billing::deposits::getNonNegativeCents(0),
+                                .defaultWithdrawal = billing::deposits::getNonNegativeCents(0),
+                                .withdrawalHints   = {},
                               }),
                               "PspHintsData");
 }
@@ -124,24 +124,24 @@ PaymentTransactionData row(std::int64_t id,
   }
 
   return billing::expectValid(PaymentTransactionDataValidator::create({
-                                .id                       = *rowId,
-                                .uuid                     = uuidOf(uuid),
-                                .player_id                = *player,
-                                .type_id                  = type,
-                                .money_type_id            = billing_api::MoneyType::RealMoney,
-                                .currency_id              = currency,
-                                .amount                   = billing::deposits::getAnyCents(amount),
-                                .fee                      = billing::deposits::getNonNegativeCents(0),
-                                .country_tax              = billing::deposits::getNonNegativeCents(0),
-                                .resolution_id            = std::nullopt,
-                                .psp_id                   = billing_api::PspId::Payplay,
-                                .player_payment_method_id = std::nullopt,
-                                .psp_transaction_id       = std::nullopt,
-                                .request_to_psp           = std::nullopt,
-                                .psp_response             = std::nullopt,
-                                .commentary               = std::nullopt,
-                                .fiscal_receipt_id        = std::nullopt,
-                                .created_at               = createdAt,
+                                .id                    = *rowId,
+                                .uuid                  = uuidOf(uuid),
+                                .playerId              = *player,
+                                .typeId                = type,
+                                .moneyTypeId           = billing_api::MoneyType::RealMoney,
+                                .currencyId            = currency,
+                                .amount                = billing::deposits::getAnyCents(amount),
+                                .fee                   = billing::deposits::getNonNegativeCents(0),
+                                .countryTax            = billing::deposits::getNonNegativeCents(0),
+                                .resolutionId          = std::nullopt,
+                                .pspId                 = billing_api::PspId::Payplay,
+                                .playerPaymentMethodId = std::nullopt,
+                                .pspTransactionId      = std::nullopt,
+                                .requestToPsp          = std::nullopt,
+                                .pspResponse           = std::nullopt,
+                                .commentary            = std::nullopt,
+                                .fiscalReceiptId       = std::nullopt,
+                                .createdAt             = createdAt,
                               }),
                               "PaymentTransactionData");
 }
@@ -165,7 +165,7 @@ TEST(DepositLimits, PspBounds)
 {
   const DepositLimitVerdict pspLimit = getPspLimit(bounds(1000, 5000), 999);
   EXPECT_EQ(pspLimit.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
-  EXPECT_EQ(pspLimit.crossed_limit()->value(), 1000);
+  EXPECT_EQ(pspLimit.crossedLimit()->value(), 1000);
   EXPECT_EQ(pspLimit.allowed().value(), 0);
   const DepositLimitVerdict above = getPspLimit(bounds(1000, 5000), 6000);
   EXPECT_EQ(above.result(), LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit);
@@ -175,7 +175,7 @@ TEST(DepositLimits, PspBounds)
   EXPECT_EQ(inside.allowed().value(), 5000);
   const DepositLimitVerdict none = getPspLimit(std::nullopt, 5000);
   EXPECT_EQ(none.result(), LimitCheckResult::FailedInternally);
-  EXPECT_FALSE(none.crossed_limit().has_value());
+  EXPECT_FALSE(none.crossedLimit().has_value());
 }
 
 TEST(DepositLimits, TrafficMinimumOnlyInTheSameMoneyConfig)
@@ -193,7 +193,7 @@ TEST(DepositLimits, GlobalWindowExhausted)
 
   ASSERT_TRUE(globalDepositLimit.has_value());
   EXPECT_EQ(globalDepositLimit->result(), LimitCheckResult::FailedDueToGlobalDepositLimit);
-  EXPECT_EQ(globalDepositLimit->crossed_limit()->value(), 10000);
+  EXPECT_EQ(globalDepositLimit->crossedLimit()->value(), 10000);
   EXPECT_EQ(globalDepositLimit->allowed().value(), 0);
 }
 
@@ -205,7 +205,7 @@ TEST(DepositLimits, GlobalSmallestRemainderDecides)
 
   ASSERT_TRUE(globalDepositLimit.has_value());
   EXPECT_EQ(globalDepositLimit->result(), LimitCheckResult::Updated);
-  EXPECT_EQ(globalDepositLimit->crossed_limit()->value(), 20000);
+  EXPECT_EQ(globalDepositLimit->crossedLimit()->value(), 20000);
   EXPECT_EQ(globalDepositLimit->allowed().value(), 1500);
 
   const std::optional<DepositLimitVerdict> partial =
@@ -249,7 +249,7 @@ TEST(DepositLimits, TrafficMinimumBeforePsp)
                                                           std::nullopt);
 
   EXPECT_EQ(decided.result(), LimitCheckResult::FailedDueToPaymentProviderLimit);
-  EXPECT_EQ(decided.crossed_limit()->value(), 5000);
+  EXPECT_EQ(decided.crossedLimit()->value(), 5000);
 }
 
 TEST(DepositLimits, PspFailureBeforePlayerLimits)
@@ -307,8 +307,8 @@ TEST(GlobalLimitUsage, ApprovedInTheWindowAndPendingForever)
   const std::chrono::system_clock::time_point old = now - std::chrono::hours(24 * 40);
 
   const MoneyConfig usdConfig = billing::expectValid(MoneyConfigValidator::create({
-                                                       .money_type_id = billing_api::MoneyType::RealMoney,
-                                                       .currency_id   = billing_api::Currency::USD,
+                                                       .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                                       .currencyId  = billing_api::Currency::USD,
                                                      }),
                                                      "MoneyConfig");
 

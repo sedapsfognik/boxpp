@@ -44,10 +44,10 @@ std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId
   }
 
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
-    .player_id       = player,
-    .psp_id          = psp,
-    .data            = payments::getPayload(""),
-    .payment_account = paymentAccount,
+    .playerId       = player,
+    .pspId          = psp,
+    .data           = payments::getPayload(""),
+    .paymentAccount = paymentAccount,
   });
 
   if (!method.model)
@@ -63,7 +63,7 @@ std::optional<boxpp::ServiceError> saveAccount(BillingTx& tx, billing_api::PspId
 std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   const std::optional<std::string> rawMask =
-    attributes.payload() && attributes.payload()->payment_card() ? attributes.payload()->payment_card()->mask() : std::nullopt;
+    attributes.payload() && attributes.payload()->paymentCard() ? attributes.payload()->paymentCard()->mask() : std::nullopt;
 
   if (!rawMask)
   {
@@ -92,14 +92,14 @@ std::optional<boxpp::ServiceError> saveCard(BillingTx& tx, const billing_api::Pl
 
   for (const KycCardData& card : *kycCards.value)
   {
-    if (card.card_mask() && cardMaskMatches(card.card_mask()->value(), getMaskPrefix(cardAccount), getMaskSuffix(cardAccount)))
+    if (card.cardMask() && cardMaskMatches(card.cardMask()->value(), getMaskPrefix(cardAccount), getMaskSuffix(cardAccount)))
     {
-      if (!card.iban_mask())
+      if (!card.ibanMask())
       {
         break;
       }
 
-      return saveAccount(tx, billing_api::PspId::PayplaceIban, player, std::string(card.iban_mask()->value()));
+      return saveAccount(tx, billing_api::PspId::PayplaceIban, player, std::string(card.ibanMask()->value()));
     }
   }
 
@@ -118,13 +118,13 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
   // The IBAN in the purpose text first: some banks put a technical account in sender_iban (PayplacePp.cpp:876-890).
   const std::string purpose     = attributes.payload()->platpurpose().value_or("");
   const std::string fromPurpose = purpose.empty() ? std::string() : getIbanInPurpose(purpose);
-  if (fromPurpose.empty() && !attributes.payload()->sender_iban())
+  if (fromPurpose.empty() && !attributes.payload()->senderIban())
   {
     spdlog::error("[payplace] no sender_iban found in PayplaceIban deposit webhook for player: {}", player.value());
     return std::nullopt;
   }
 
-  const std::string iban = fromPurpose.empty() ? attributes.payload()->sender_iban().value_or("") : fromPurpose;
+  const std::string iban = fromPurpose.empty() ? attributes.payload()->senderIban().value_or("") : fromPurpose;
   if (!isUkrainianIban(iban))
   {
     spdlog::error("[payplace] invalid IBAN format for player: {}, iban length: {}", player.value(), iban.size());
@@ -147,10 +147,10 @@ std::optional<boxpp::ServiceError> saveIban(BillingTx& tx, const billing_api::Pl
 
   for (const KycCardData& card : *kycCards.value)
   {
-    if (card.iban_mask() && card.iban_mask()->value() == maskedIban)
+    if (card.ibanMask() && card.ibanMask()->value() == maskedIban)
     {
       // A KYC row without a card is normal: nothing to link.
-      return card.card_mask() ? saveAccount(tx, billing_api::PspId::PayplaceCard, player, std::string(card.card_mask()->value())) : std::nullopt;
+      return card.cardMask() ? saveAccount(tx, billing_api::PspId::PayplaceCard, player, std::string(card.cardMask()->value())) : std::nullopt;
     }
   }
 

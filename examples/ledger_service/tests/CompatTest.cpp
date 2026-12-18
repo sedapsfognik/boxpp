@@ -135,7 +135,7 @@ void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int
 bool isOpen(const MemoryLedger& memoryLedger, const Account& account) noexcept
 {
   const std::optional<AccountData> stored = memoryLedger.getAccount(account);
-  return !stored || stored->status_id() == AccountStatus::Open;
+  return !stored || stored->statusId() == AccountStatus::Open;
 }
 
 // One player's part in a hand (HandPlayer).
@@ -319,11 +319,11 @@ TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
   seat(memoryLedger, alice, 100);
 
   const JournalEntrySpec raw = test::must(operations::getJournalEntrySpec({
-    .operation_id      = LedgerOperation::PokerHandNetsSettled,
-    .operation_version = chart::version1(),
-    .reason_id         = UpdateBalanceReason::ShowdownWinLoss,
-    .idempotency_key   = test::strong<IdempotencyKey>("hand:t1:raw"),
-    .transfers         = {operations::transfer(inPlayAccount(alice), getHouseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))},
+    .operationId      = LedgerOperation::PokerHandNetsSettled,
+    .operationVersion = chart::version1(),
+    .reasonId         = UpdateBalanceReason::ShowdownWinLoss,
+    .idempotencyKey   = test::strong<IdempotencyKey>("hand:t1:raw"),
+    .transfers        = {operations::transfer(inPlayAccount(alice), getHouseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))},
   }));
 
   expectPosted(memoryLedger.ledger.post(raw));
@@ -698,7 +698,7 @@ Account heldAccount() noexcept
 
 Account allowanceAccount() noexcept
 {
-  return getBonusAllowanceAccount(strong<PlayerId>(alice), casino::getAllowanceMoneyConfig(kEur.currency_id()), strong<ExternalRefId>(kBonus));
+  return getBonusAllowanceAccount(strong<PlayerId>(alice), casino::getAllowanceMoneyConfig(kEur.currencyId()), strong<ExternalRefId>(kBonus));
 }
 
 Account forfeitAccount() noexcept
@@ -926,11 +926,11 @@ TEST(WithdrawalRevision, IsTheLatestWithdrawalRequestEntry)
   const PostingOutcome firstRequest = withdrawalRequest(memoryLedger, alice, 100, test::uuid(21));
   expectPosted(firstRequest);
   EXPECT_EQ(memoryLedger.getLatestJournalEntry(alice, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested),
-            firstRequest.journal_entry_id());
+            firstRequest.journalEntryId());
   const PostingOutcome secondRequest = withdrawalRequest(memoryLedger, alice, 50, test::uuid(22));
   expectPosted(secondRequest);
   EXPECT_EQ(memoryLedger.getLatestJournalEntry(alice, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested),
-            secondRequest.journal_entry_id());
+            secondRequest.journalEntryId());
   EXPECT_EQ(memoryLedger.getLatestJournalEntry(bob, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested), std::nullopt);
 }
 

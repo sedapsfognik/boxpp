@@ -52,27 +52,27 @@ HandSettlement handSettlement(const std::string& table,
                               const std::vector<PlayerNet>& reported) noexcept
 {
   return make<HandSettlementValidator>({
-    .table_id      = strong<ledger_api::ExternalRefId>(table),
-    .hand_id       = strong<ledger_api::ExternalRefId>(handId),
-    .money_config  = kEur,
-    .pots          = {make<PotValidator>({
-               .rake          = strong<ledger_api::CentsOrZero>(rake),
-               .contributions = {make<PotContributionValidator>({
-                                   .player_id = strong<PlayerId>(playerA),
-                                   .amount    = strong<PositiveCents>(stakeA),
+    .tableId      = strong<ledger_api::ExternalRefId>(table),
+    .handId       = strong<ledger_api::ExternalRefId>(handId),
+    .moneyConfig  = kEur,
+    .pots         = {make<PotValidator>({
+              .rake          = strong<ledger_api::CentsOrZero>(rake),
+              .contributions = {make<PotContributionValidator>({
+                                  .playerId = strong<PlayerId>(playerA),
+                                  .amount   = strong<PositiveCents>(stakeA),
                         }),
-                                 make<PotContributionValidator>({
-                                   .player_id = strong<PlayerId>(playerB),
-                                   .amount    = strong<PositiveCents>(stakeB),
+                                make<PotContributionValidator>({
+                                  .playerId = strong<PlayerId>(playerB),
+                                  .amount   = strong<PositiveCents>(stakeB),
                         })},
-               .winners       = {make<PotWinnerValidator>({
-                       .player_id = strong<PlayerId>(playerB),
-                       .share     = strong<ledger_api::PotShare>(1),
+              .winners       = {make<PotWinnerValidator>({
+                      .playerId = strong<PlayerId>(playerB),
+                      .share    = strong<ledger_api::PotShare>(1),
       })},
     })},
-    .reported_nets = reported,
-    .reported_rake = strong<ledger_api::CentsOrZero>(rake),
-    .reason_id     = UpdateBalanceReason::WinLoss,
+    .reportedNets = reported,
+    .reportedRake = strong<ledger_api::CentsOrZero>(rake),
+    .reasonId     = UpdateBalanceReason::WinLoss,
   });
 }
 
@@ -132,9 +132,9 @@ PostingResult Scenario::post(const Result<JournalEntrySpec>& spec) noexcept
   }
 
   const PostingOutcome outcome = ledger_.post(*spec.value);
-  if (outcome.result() == PostingResult::Posted && outcome.journal_entry_id())
+  if (outcome.result() == PostingResult::Posted && outcome.journalEntryId())
   {
-    postedEntries_.push_back(*outcome.journal_entry_id());
+    postedEntries_.push_back(*outcome.journalEntryId());
     if (random_() % 8 == 0)
     {
       postedSpecs_.push_back(*spec.value);
@@ -417,9 +417,9 @@ PostingResult Scenario::placeBet(const std::uint64_t stepNumber) noexcept
     jsonObject(casinoRoundFields(player, stepId("round", stepNumber), stepId("bet", stepNumber), UpdateBalanceReason::CasinoBet) + "," +
                jsonFunds("stake", kEur, stake)))));
 
-  if (outcome.result() == PostingResult::Posted && outcome.journal_entry_id())
+  if (outcome.result() == PostingResult::Posted && outcome.journalEntryId())
   {
-    postedEntries_.push_back(*outcome.journal_entry_id());
+    postedEntries_.push_back(*outcome.journalEntryId());
   }
 
   return outcome.result();

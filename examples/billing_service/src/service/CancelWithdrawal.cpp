@@ -56,7 +56,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::cancelWithdrawal(bi
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
-  const std::int64_t returned = request.amount().value() + request.fee().value() + request.country_tax().value();
+  const std::int64_t returned = request.amount().value() + request.fee().value() + request.countryTax().value();
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded =
     billing::payments::record(tx,
@@ -75,10 +75,10 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::cancelWithdrawal(bi
   if (const std::optional<boxpp::ServiceError> noticed = billing::withdrawals::notifyBalanceUpdated(tx,
                                                                                                     settings,
                                                                                                     BalanceUpdated::Fields{
-                                                                                                      .player_id        = request.player_id(),
-                                                                                                      .reason           = reason,
-                                                                                                      .transaction_uuid = request.uuid(),
-                                                                                                      .bonuses_updated  = false,
+                                                                                                      .playerId        = request.playerId(),
+                                                                                                      .reason          = reason,
+                                                                                                      .transactionUuid = request.uuid(),
+                                                                                                      .bonusesUpdated  = false,
                                                                                                     }))
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*noticed);

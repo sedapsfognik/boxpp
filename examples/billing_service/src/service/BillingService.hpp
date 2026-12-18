@@ -13,7 +13,7 @@
 // synchronizes itself (the exchange-rate cache): every thread of every transport calls it.
 //
 // A handler (src/<Endpoint>.cpp) gets it as its first parameter, `BillingService& service`, calls one
-// method and answers the result (`return Result::of(service.requestDeposit(query->player_id(), *body));`).
+// method and answers the result (`return Result::of(service.requestDeposit(query->playerId(), *body));`).
 // The methods hand the request to billing's code (src/billing/: deposits/, withdrawals/, psps/, …), which
 // takes this service for what it needs, and answer a boxpp::ServiceResult whose failure kind is the status the
 // endpoint answers with today (answered(), below). Each operation is defined in its own file,

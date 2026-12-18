@@ -27,9 +27,9 @@ PostingOutcome getOutcomeOf(const PostingOutcome::Fields& fields) noexcept
 PostingOutcome getOutcome(const PostingResult result, const std::string& why, const std::optional<JournalEntryId>& journalEntryId) noexcept
 {
   return getOutcomeOf({
-    .result           = result,
-    .journal_entry_id = journalEntryId,
-    .error            = why.empty() ? std::nullopt : std::optional<Refusal>(asRefusal(why)),
+    .result         = result,
+    .journalEntryId = journalEntryId,
+    .error          = why.empty() ? std::nullopt : std::optional<Refusal>(asRefusal(why)),
   });
 }
 

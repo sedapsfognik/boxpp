@@ -27,8 +27,8 @@ std::optional<JournalEntryData> CheckedReads::getJournalEntry(const JournalEntry
 
 std::optional<JournalEntryData> CheckedReads::getJournalEntry(const PostingOutcome& outcome) const noexcept
 {
-  EXPECT_TRUE(outcome.journal_entry_id().has_value()) << "no journal entry: " << ledger_api::toStringStd(outcome.result()) << " " << refusalWords(outcome);
-  return outcome.journal_entry_id() ? getJournalEntry(*outcome.journal_entry_id()) : std::nullopt;
+  EXPECT_TRUE(outcome.journalEntryId().has_value()) << "no journal entry: " << ledger_api::toStringStd(outcome.result()) << " " << refusalWords(outcome);
+  return outcome.journalEntryId() ? getJournalEntry(*outcome.journalEntryId()) : std::nullopt;
 }
 
 std::vector<JournalEntryData> CheckedReads::getJournalEntriesByLink(const JournalEntryLink& link) const noexcept

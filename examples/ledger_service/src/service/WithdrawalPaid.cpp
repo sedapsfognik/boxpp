@@ -20,9 +20,9 @@ Receipt LedgerService::withdrawalPaid(const WithdrawalPaid& request) noexcept
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planWithdrawalPaid(const WithdrawalPaid& request) noexcept
 {
   const MoneyConfig moneyConfig                        = ledger::operations::getMoneyConfig(request.funds());
-  const std::optional<Funds>& feeToHouse               = request.fee_to_house();
+  const std::optional<Funds>& feeToHouse               = request.feeToHouse();
   const std::optional<Funds>& tax                      = request.tax();
-  const std::optional<ledger::CountryCode>& taxCountry = request.tax_country();
+  const std::optional<ledger::CountryCode>& taxCountry = request.taxCountry();
   if (!ledger::operations::inMoneyConfig(feeToHouse, moneyConfig) || !ledger::operations::inMoneyConfig(tax, moneyConfig))
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail("fee and tax must be in the withdrawal's money type and currency");
@@ -43,13 +43,11 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planWithdrawalPaid(const
     return ledger::Result<ledger::JournalEntrySpec>::fail("tax needs a country");
   }
 
-  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transaction_id(), "withdrawal_paid");
-  const Account pendingAccount     = ledger::operations::getPlayerPendingWithdrawalAccount(request.player_id(), moneyConfig);
+  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transactionId(), "withdrawal_paid");
+  const Account pendingAccount     = ledger::operations::getPlayerPendingWithdrawalAccount(request.playerId(), moneyConfig);
 
-  const ledger::Result<TransferLine> paidOut =
-    ledger::operations::transfer(pendingAccount,
-                                 ledger::operations::getPspClearingAccount(request.provider(), moneyConfig, request.transaction_id()),
-                                 ledger::asCents(amount - fee - taxed));
+  const ledger::Result<TransferLine> paidOut = ledger::operations::transfer(
+    pendingAccount, ledger::operations::getPspClearingAccount(request.provider(), moneyConfig, request.transactionId()), ledger::asCents(amount - fee - taxed));
 
   if (!paidOut.value)
   {
@@ -61,21 +59,21 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planWithdrawalPaid(const
   if (feeToHouse)
   {
     transfers.push_back(
-      ledger::operations::transfer(pendingAccount, ledger::operations::getHouseFeeIncomeAccount(moneyConfig, request.player_id()), feeToHouse->amount()));
+      ledger::operations::transfer(pendingAccount, ledger::operations::getHouseFeeIncomeAccount(moneyConfig, request.playerId()), feeToHouse->amount()));
   }
 
   if (tax && taxCountry)
   {
     transfers.push_back(
-      ledger::operations::transfer(pendingAccount, ledger::operations::getTaxPayableAccount(*taxCountry, moneyConfig, request.player_id()), tax->amount()));
+      ledger::operations::transfer(pendingAccount, ledger::operations::getTaxPayableAccount(*taxCountry, moneyConfig, request.playerId()), tax->amount()));
   }
 
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::WithdrawalPaid,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = ledger::UpdateBalanceReason::WithdrawalApproveByPp,
-    .idempotency_key   = key,
-    .links             = ledger::operations::payments::getLinks(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
-    .transfers         = transfers,
+    .operationId      = ledger::LedgerOperation::WithdrawalPaid,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = ledger::UpdateBalanceReason::WithdrawalApproveByPp,
+    .idempotencyKey   = key,
+    .links            = ledger::operations::payments::getLinks(request.transactionId(), request.stateRowId(), request.providerTxId()),
+    .transfers        = transfers,
   });
 }

@@ -19,7 +19,7 @@ boxpp::ServiceResult<NetDeposit> BillingService::getNetDeposit(const NetDepositQ
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows =
-    getStorage().getPlayerRows(query.player_id(),
+    getStorage().getPlayerRows(query.playerId(),
                                {
                                  billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
                                  billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
@@ -41,9 +41,9 @@ NetDeposit BillingService::getNetDepositOf(const std::vector<PaymentTransactionD
   std::optional<std::chrono::system_clock::time_point> to;
   for (const PaymentTransactionData& row : rows)
   {
-    const bool counted = (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider ||
-                          row.type_id() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider) &&
-                         row.money_type_id() == query.money_type_id() && row.currency_id() == query.currency_id();
+    const bool counted = (row.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider ||
+                          row.typeId() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider) &&
+                         row.moneyTypeId() == query.moneyTypeId() && row.currencyId() == query.currencyId();
 
     if (!counted)
     {
@@ -51,8 +51,8 @@ NetDeposit BillingService::getNetDepositOf(const std::vector<PaymentTransactionD
     }
 
     sum += row.amount().value();
-    from = !from || row.created_at() < *from ? row.created_at() : *from;
-    to   = !to || row.created_at() > *to ? row.created_at() : *to;
+    from = !from || row.createdAt() < *from ? row.createdAt() : *from;
+    to   = !to || row.createdAt() > *to ? row.createdAt() : *to;
   }
 
   return billing::expectValid(NetDepositValidator::create({
