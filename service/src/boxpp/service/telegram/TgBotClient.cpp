@@ -219,7 +219,7 @@ void TgBotClient::stop() noexcept
 
 void TgBotClient::pollLoop() noexcept
 {
-  const std::int64_t pollSeconds = static_cast<std::int64_t>(settings_->polling_timeout());
+  const std::int64_t pollSeconds = static_cast<std::int64_t>(settings_->pollingTimeout());
   // The curl transfer timeout must exceed the server-side long-poll timeout.
   const std::int64_t curlTimeoutMs = (pollSeconds + 10) * 1000;
 
@@ -251,7 +251,7 @@ void TgBotClient::pollLoop() noexcept
 
     for (const TelegramUpdate& update : *answer->result())
     {
-      offset_ = update.update_id() + 1; // acknowledge by advancing the cursor
+      offset_ = update.updateId() + 1; // acknowledge by advancing the cursor
 
       const std::optional<TelegramMessage>& message = update.message();
       if (!message)
@@ -268,10 +268,10 @@ void TgBotClient::pollLoop() noexcept
 
       const std::optional<TelegramUser>& from = message->from();
       const TgMessage msg{
-        .updateId = update.update_id(),
+        .updateId = update.updateId(),
         .chatId   = message->chat().id(),
         .fromId   = from ? from->id() : std::int64_t{0},
-        .fromUser = from ? from->username().value_or(from->first_name().value_or(std::string{})) : std::string{},
+        .fromUser = from ? from->username().value_or(from->firstName().value_or(std::string{})) : std::string{},
         .text     = text,
         .command  = parsed.command,
         .args     = parsed.args,
@@ -286,7 +286,7 @@ void TgBotClient::pollLoop() noexcept
 
 bool TgBotClient::isAuthorized(const std::int64_t userId) const noexcept
 {
-  const std::optional<std::vector<std::int64_t>>& allowed = settings_->allowed_user_ids();
+  const std::optional<std::vector<std::int64_t>>& allowed = settings_->allowedUserIds();
   // No allowlist configured (absent or empty) => the bot is open to everyone.
   if (!allowed.has_value() || allowed->empty())
   {

@@ -38,11 +38,11 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
 {
   const Funds& funds = context.request().funds();
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(context.transaction_uuid(),
-                                                                             context.profile().player_id(),
+  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(context.transactionUuid(),
+                                                                             context.profile().playerId(),
                                                                              type,
-                                                                             funds.money_type_id(),
-                                                                             funds.currency_id(),
+                                                                             funds.moneyTypeId(),
+                                                                             funds.currencyId(),
                                                                              funds.amount().value(),
                                                                              std::nullopt,
                                                                              std::nullopt,
@@ -68,10 +68,10 @@ std::optional<boxpp::ServiceError>
 recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& response) noexcept
 {
   const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(original.uuid(),
-                                                                             original.player_id(),
+                                                                             original.playerId(),
                                                                              billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
-                                                                             original.money_type_id(),
-                                                                             original.currency_id(),
+                                                                             original.moneyTypeId(),
+                                                                             original.currencyId(),
                                                                              original.amount().value(),
                                                                              std::nullopt,
                                                                              std::nullopt,
@@ -107,9 +107,9 @@ billing_api::PspId TestIntegration::getPsp() const noexcept
 boxpp::ServiceResult<DepositStarted> TestIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   const DepositRequest& request = context.request();
-  if (request.fail_funds_conversion().value_or(false))
+  if (request.failFundsConversion().value_or(false))
   {
-    const std::string text = "failed to convert funds: " + getMoneyText(request.funds().currency_id(), request.funds().amount().value());
+    const std::string text = "failed to convert funds: " + getMoneyText(request.funds().currencyId(), request.funds().amount().value());
     if (const std::optional<boxpp::ServiceError> failed =
           appendDepositRow(billing_, context, billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed, text))
     {
@@ -119,7 +119,7 @@ boxpp::ServiceResult<DepositStarted> TestIntegration::requestDeposit(const Depos
     return boxpp::ServiceResult<DepositStarted>::ofError(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
 
-  if (request.fail_deposit_preparation().value_or(false))
+  if (request.failDepositPreparation().value_or(false))
   {
     // TODO(billing): review — changed from today: today the Test provider writes the
     // DepositLinkGenerationByPaymentProviderFailed row itself (no request text) and answers code 4; here it
@@ -139,24 +139,24 @@ boxpp::ServiceResult<DepositStarted> TestIntegration::requestDeposit(const Depos
   // Today: TestsPspAPI.cpp:141.
   const std::optional<billing_api::Url> url = billing_api::Url::create(std::string("https://pokercasta.com")).value;
   return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
-                                                                .transaction_uuid = context.transaction_uuid(),
-                                                                .url              = url,
-                                                                .transaction_id   = context.requested_row_id(),
+                                                                .transactionUuid = context.transactionUuid(),
+                                                                .url             = url,
+                                                                .transactionId   = context.requestedRowId(),
                                                               }),
                                                               "DepositStarted"));
 }
 
 boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const PaymentTransactionData& original = context.original_row();
+  const PaymentTransactionData& original = context.originalRow();
   // TODO(billing): review — changed from today: the flags came from the approve request's body; here they
   // travel in the WithdrawalContext (docs/requests/test-internal-psps.md). Today: WithdrawalAPI.cpp:1643-1678.
-  if (context.fail_funds_conversion().value_or(false))
+  if (context.failFundsConversion().value_or(false))
   {
     // TODO(billing): the declined row (and its return of the money) is written and then rolled back with
     // the whole approval, as today's commitImmediately = false does: it is never stored. The code is a
     // DepositErrorCode in a withdrawal, as today. Today: TestsPspAPI.cpp:155-176.
-    const std::string text = "failed to convert funds: " + getMoneyText(original.currency_id(), original.amount().value());
+    const std::string text = "failed to convert funds: " + getMoneyText(original.currencyId(), original.amount().value());
     if (const std::optional<boxpp::ServiceError> failed = recordDeclined(tx, billing_.getSettings(), original, text))
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
@@ -165,7 +165,7 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
     return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, text));
   }
 
-  if (context.fail_withdrawal_preparation().value_or(false))
+  if (context.failWithdrawalPreparation().value_or(false))
   {
     // TODO(billing): rolled back with the approval like the one above. Today: TestsPspAPI.cpp:180-202.
     if (const std::optional<boxpp::ServiceError> failed =
@@ -179,10 +179,10 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
   }
 
   const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(original.uuid(),
-                                                                             original.player_id(),
+                                                                             original.playerId(),
                                                                              billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                             original.money_type_id(),
-                                                                             original.currency_id(),
+                                                                             original.moneyTypeId(),
+                                                                             original.currencyId(),
                                                                              original.amount().value(),
                                                                              std::nullopt,
                                                                              std::nullopt,

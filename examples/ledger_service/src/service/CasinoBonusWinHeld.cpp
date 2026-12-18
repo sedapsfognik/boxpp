@@ -18,18 +18,18 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusWinHeld(c
 {
   // The bonus's money config is the win's: the request names no other.
   const MoneyConfig moneyConfig  = ledger::operations::getMoneyConfig(request.funds());
-  const CasinoWallet wallet      = ledger::operations::casino::getWallet(request.player_id(), moneyConfig, request.bonus_id());
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const CasinoWallet wallet      = ledger::operations::casino::getWallet(request.playerId(), moneyConfig, request.bonusId());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::CasinoBonusWinHeld,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = request.reason_id(),
-      .idempotency_key   = request.idempotency_key(),
-      .links             = {ledger::operations::getBonusLink(request.bonus_id())},
-      .transfers         = {ledger::operations::transfer(availableAccount, wallet.winnings(), request.funds().amount())},
-      .reads             = ledger::operations::casino::getWalletReads(wallet),
-      .planner_input     = "hold",
+      .operationId      = ledger::LedgerOperation::CasinoBonusWinHeld,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = request.reasonId(),
+      .idempotencyKey   = request.idempotencyKey(),
+      .links            = {ledger::operations::getBonusLink(request.bonusId())},
+      .transfers        = {ledger::operations::transfer(availableAccount, wallet.winnings(), request.funds().amount())},
+      .reads            = ledger::operations::casino::getWalletReads(wallet),
+      .plannerInput     = "hold",
     },
     [wallet](const ledger::BalanceView& balances) noexcept
     {

@@ -27,12 +27,12 @@
 
 boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(getSettings(), request.customerIp()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
   }
 
-  const boxpp::Uuid& uuid    = request.withdrawal_request_uuid();
+  const boxpp::Uuid& uuid    = request.withdrawalRequestUuid();
   const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
 
   const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
@@ -102,17 +102,17 @@ boxpp::ServiceResult<WithdrawalRequest> BillingService::getLegacyRequestOfRow(co
   }
 
   const Funds funds = billing::expectValid(FundsValidator::create({
-                                             .money_type_id = original.money_type_id(),
-                                             .currency_id   = original.currency_id(),
-                                             .amount        = *amount,
+                                             .moneyTypeId = original.moneyTypeId(),
+                                             .currencyId  = original.currencyId(),
+                                             .amount      = *amount,
                                            }),
                                            "Funds");
 
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
-    .funds             = funds,
-    .psp_id            = original.psp_id(),
-    .payment_method_id = original.player_payment_method_id(),
-    .customer_ip       = approverIp,
+    .funds           = funds,
+    .pspId           = original.pspId(),
+    .paymentMethodId = original.playerPaymentMethodId(),
+    .customerIp      = approverIp,
   });
 
   if (!made.model)
@@ -136,7 +136,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
                                                              const PaymentTransactionData& original,
                                                              const WithdrawalApprove& request) noexcept
 {
-  const billing_api::PspId psp = original.psp_id();
+  const billing_api::PspId psp = original.pspId();
   if (psp == billing_api::PspId::InternalCrypto)
   {
     // TODO(billing): the legacy approval of InternalCrypto records the approval and stops: no payout rows,
@@ -156,7 +156,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
 
   // TODO(billing): the legacy InterKassa payout gets the approver's IP, not the player's (V2 sends the
   // player's); kept. Today: WithdrawalAPI.cpp:1146.
-  const boxpp::ServiceResult<WithdrawalRequest> legacyRequestOfRow = getLegacyRequestOfRow(original, request.customer_ip());
+  const boxpp::ServiceResult<WithdrawalRequest> legacyRequestOfRow = getLegacyRequestOfRow(original, request.customerIp());
   if (!legacyRequestOfRow.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*legacyRequestOfRow.error);
@@ -164,20 +164,20 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
 
   // TODO(billing): review — changed from today: the context carries account_service's profile, so the
   // legacy approval waits for account_service too (today it read nothing about the player).
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.playerId());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
-    .request                     = *legacyRequestOfRow.value,
-    .original_row                = original,
-    .approval_row                = approval,
-    .profile                     = *profile.value,
-    .customer_ip                 = request.customer_ip(),
-    .fail_funds_conversion       = request.fail_funds_conversion(),
-    .fail_withdrawal_preparation = request.fail_withdrawal_preparation(),
+    .request                   = *legacyRequestOfRow.value,
+    .originalRow               = original,
+    .approvalRow               = approval,
+    .profile                   = *profile.value,
+    .customerIp                = request.customerIp(),
+    .failFundsConversion       = request.failFundsConversion(),
+    .failWithdrawalPreparation = request.failWithdrawalPreparation(),
   });
 
   if (!context.model)

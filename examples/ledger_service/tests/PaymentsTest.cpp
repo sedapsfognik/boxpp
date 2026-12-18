@@ -178,7 +178,7 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   ASSERT_EQ(journalEntriesByLink.size(), 1u);
   const JournalEntryData* const first = test::modelAt(journalEntriesByLink, 0);
   ASSERT_TRUE(first);
-  EXPECT_EQ(test::plainValue(first->idempotency_key()), kDeposit1 + ":deposit_approved");
+  EXPECT_EQ(test::plainValue(first->idempotencyKey()), kDeposit1 + ":deposit_approved");
   EXPECT_EQ(memoryLedger.getJournalEntriesByLink(getPaymentTransactionStateLink(test::strong<ledger_api::ExternalRefId>("777"))).size(), 1u);
 
   // A repeated webhook can never post twice.

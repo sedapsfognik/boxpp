@@ -18,14 +18,14 @@ Result<JournalEntrySpec> drainAndClose(const LedgerOperation ledgerOperation,
 {
   return getJournalEntrySpec(
     {
-      .operation_id      = ledgerOperation,
-      .operation_version = chart::version1(),
-      .reason_id         = reason,
-      .idempotency_key   = idempotencyKey,
-      .links             = links,
-      .reads             = {fromAccount, toAccount},
-      .planner_input     = fromAccount.toJson() + "->" + toAccount.toJson(),
-      .close_after       = {fromAccount},
+      .operationId      = ledgerOperation,
+      .operationVersion = chart::version1(),
+      .reasonId         = reason,
+      .idempotencyKey   = idempotencyKey,
+      .links            = links,
+      .reads            = {fromAccount, toAccount},
+      .plannerInput     = fromAccount.toJson() + "->" + toAccount.toJson(),
+      .closeAfter       = {fromAccount},
     },
     [fromAccount, toAccount, what](const BalanceView& balances) noexcept
     {

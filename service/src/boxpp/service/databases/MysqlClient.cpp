@@ -11,8 +11,8 @@ MysqlClient::MysqlClient(const DbSettings::CPtr settings) noexcept
   , password_(settings->password())
   , database_(settings->database())
   , port_(settings->port())
-  , debugOn_(settings->debug_on())
-  , poolSize_(settings->pool_size())
+  , debugOn_(settings->debugOn())
+  , poolSize_(settings->poolSize())
 {
 }
 

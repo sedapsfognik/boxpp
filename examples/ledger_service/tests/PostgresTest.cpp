@@ -120,7 +120,7 @@ std::map<Account, std::pair<std::int64_t, AccountStatus>> snapshot(StorageReader
 
     for (const AccountData& account : *rows)
     {
-      accounts.insert_or_assign(AccountDataValidator::toAccount(account), std::make_pair(account.balance().value(), account.status_id()));
+      accounts.insert_or_assign(AccountDataValidator::toAccount(account), std::make_pair(account.balance().value(), account.statusId()));
       after = account.id();
     }
   }
@@ -193,22 +193,22 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
 
   const PostingOutcome posted = ledger_->post(spec);
   ASSERT_EQ(posted.result(), PostingResult::Posted) << test::refusalWords(posted);
-  ASSERT_TRUE(posted.journal_entry_id());
+  ASSERT_TRUE(posted.journalEntryId());
   EXPECT_EQ(reads().getBalance(availableAccount(1)), 70);
   EXPECT_EQ(reads().getBalance(availableAccount(2)), 30);
 
   const std::optional<JournalEntryData> journalEntry = reads().getJournalEntry(posted);
   ASSERT_TRUE(journalEntry);
-  EXPECT_EQ(test::plainValue(journalEntry->idempotency_key()), "k1");
+  EXPECT_EQ(test::plainValue(journalEntry->idempotencyKey()), "k1");
   EXPECT_EQ(journalEntry->links().size(), 2u);
   ASSERT_EQ(journalEntry->transfers().size(), 1u);
   const TransferData* const transfer = test::modelAt(journalEntry->transfers(), 0);
   ASSERT_TRUE(transfer);
-  EXPECT_EQ(test::plainValue(transfer->group_ref()), "0");
+  EXPECT_EQ(test::plainValue(transfer->groupRef()), "0");
   ASSERT_EQ(journalEntry->postings().size(), 2u);
   const PostingData* const posting = test::modelAt(journalEntry->postings(), 0);
   ASSERT_TRUE(posting);
-  EXPECT_EQ(posting->balance_after().value(), 70);
+  EXPECT_EQ(posting->balanceAfter().value(), 70);
   EXPECT_EQ(reads().getJournalEntriesByLink(round).size(), 1u);
 
   EXPECT_EQ(ledger_->post(spec).result(), PostingResult::AlreadyPosted);
@@ -216,10 +216,10 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
   EXPECT_EQ(ledger_->post(p2pSpec(1, 2, 71)).result(), PostingResult::InsufficientFunds);
   EXPECT_FALSE(reads().getAccount(availableAccount(3)));
 
-  const PostingOutcome reversed = ledger_->reverse(*posted.journal_entry_id(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test"));
+  const PostingOutcome reversed = ledger_->reverse(*posted.journalEntryId(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test"));
   ASSERT_EQ(reversed.result(), PostingResult::Posted) << test::refusalWords(reversed);
   EXPECT_EQ(reads().getBalance(availableAccount(1)), 100);
-  EXPECT_EQ(ledger_->reverse(*posted.journal_entry_id(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test")).result(),
+  EXPECT_EQ(ledger_->reverse(*posted.journalEntryId(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test")).result(),
             PostingResult::AlreadyPosted);
   const ReconcileReport report = reconcile();
   EXPECT_TRUE(isClean(report)) << test::findingsText(report);
@@ -367,10 +367,10 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
 
           const PostingResult result = ledger_
                                          ->post(must(operations::getJournalEntrySpec({
-                                           .operation_id      = LedgerOperation::P2pTransferred,
-                                           .operation_version = version1(),
-                                           .reason_id         = UpdateBalanceReason::TransferMoneyP2P,
-                                           .transfers         = transfers,
+                                           .operationId      = LedgerOperation::P2pTransferred,
+                                           .operationVersion = version1(),
+                                           .reasonId         = UpdateBalanceReason::TransferMoneyP2P,
+                                           .transfers        = transfers,
                                          })))
                                          .result();
 
@@ -449,12 +449,12 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
     test::request<CasinoBetPlacedValidator>(roundJson("agg", "r1", "b1", UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + fundsJson(kEur, 300) + "}")));
 
   ASSERT_EQ(bet.result(), PostingResult::Posted) << test::refusalWords(bet);
-  ASSERT_TRUE(bet.journal_entry_id());
-  const JournalEntryId betEntry = *bet.journal_entry_id();
+  ASSERT_TRUE(bet.journalEntryId());
+  const JournalEntryId betEntry = *bet.journalEntryId();
 
   const RolledBack stake = test::make<RolledBackValidator>({
-    .type_id   = AccountType::PlayerAvailable,
-    .to_player = strong<NonZeroCents>(-300),
+    .typeId   = AccountType::PlayerAvailable,
+    .toPlayer = strong<NonZeroCents>(-300),
   });
 
   std::atomic<std::uint32_t> posted{0};

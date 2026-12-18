@@ -50,10 +50,10 @@ std::string getTransactionUuid(const std::string& bodyText) noexcept
 boxpp::ServiceResult<PlayerPaymentMethodData> getInternalPaymentMethod(BillingTx& tx, const billing_api::PlayerId& player) noexcept
 {
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
-    .player_id       = player,
-    .psp_id          = billing_api::PspId::Internal,
-    .data            = payments::getPayload(""),
-    .payment_account = std::nullopt,
+    .playerId       = player,
+    .pspId          = billing_api::PspId::Internal,
+    .data           = payments::getPayload(""),
+    .paymentAccount = std::nullopt,
   });
 
   if (!method.model)
@@ -75,9 +75,9 @@ std::optional<FundsOrZero> getDelta(const PaymentTransactionData& approved) noex
   }
 
   return expectValid(FundsOrZeroValidator::create({
-                       .money_type_id = approved.money_type_id(),
-                       .currency_id   = approved.currency_id(),
-                       .amount        = *amount,
+                       .moneyTypeId = approved.moneyTypeId(),
+                       .currencyId  = approved.currencyId(),
+                       .amount      = *amount,
                      }),
                      "FundsOrZero");
 }
@@ -91,17 +91,17 @@ std::optional<boxpp::ServiceError> notifyApproved(BillingTx& tx, const BillingSe
   // the amount alone and BalanceUpdated has no deposit_bonus_delta. Today: InternalPp.cpp:298, 324-331;
   // DepositAPI.cpp:1075-1086.
   const BalanceUpdated notice = expectValid(BalanceUpdatedValidator::create({
-                                              .player_id         = approved.player_id(),
-                                              .reason            = billing_api::UpdateBalanceReason::DepositApproveByPp,
-                                              .transaction_uuid  = approved.uuid(),
-                                              .psp_id            = billing_api::PspId::Internal,
-                                              .delta             = getDelta(approved),
-                                              .card_holder_name  = std::nullopt,
-                                              .phone_number      = std::nullopt,
-                                              .crypto_wallet     = std::nullopt,
-                                              .failure_reason_id = std::nullopt,
-                                              .resolution_id     = std::nullopt,
-                                              .bonuses_updated   = true,
+                                              .playerId        = approved.playerId(),
+                                              .reason          = billing_api::UpdateBalanceReason::DepositApproveByPp,
+                                              .transactionUuid = approved.uuid(),
+                                              .pspId           = billing_api::PspId::Internal,
+                                              .delta           = getDelta(approved),
+                                              .cardHolderName  = std::nullopt,
+                                              .phoneNumber     = std::nullopt,
+                                              .cryptoWallet    = std::nullopt,
+                                              .failureReasonId = std::nullopt,
+                                              .resolutionId    = std::nullopt,
+                                              .bonusesUpdated  = true,
                                             }),
                                             "BalanceUpdated");
 
@@ -138,9 +138,9 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
 
       const PaymentTransactionData& previous  = **latestRowLocked.value;
       const billing_api::TransactionType next = billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-      if (!depositOrderAllowed(previous.type_id(), next))
+      if (!depositOrderAllowed(previous.typeId(), next))
       {
-        return badRequest(getDepositOrderRefusal(previous.type_id(), next, *uuid.value));
+        return badRequest(getDepositOrderRefusal(previous.typeId(), next, *uuid.value));
       }
 
       // TODO(billing): the payment's provider isn't checked: any deposit at LinkGenerated, of any provider, is
@@ -148,7 +148,7 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
       // reaches it. Today: InternalPp.cpp:248-263.
       // TODO(billing): review — changed from today: today the method's find-or-insert swallows its errors (the
       // row is then written without a method); here an error fails the approval. Today: InternalPp.cpp:265-302.
-      const boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod = getInternalPaymentMethod(tx, previous.player_id());
+      const boxpp::ServiceResult<PlayerPaymentMethodData> internalPaymentMethod = getInternalPaymentMethod(tx, previous.playerId());
       if (!internalPaymentMethod.ok())
       {
         return internalPaymentMethod.error;
@@ -158,10 +158,10 @@ std::optional<boxpp::ServiceError> recordDepositApproval(BillingService& billing
       // row's; kept. The provider's transaction id is today's "" (no id here). Today: InternalPp.cpp:261-262, 311.
       const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(billing_api::PspId::Internal,
                                                                                          *uuid.value,
-                                                                                         previous.player_id(),
+                                                                                         previous.playerId(),
                                                                                          next,
                                                                                          billing_api::MoneyType::RealMoney,
-                                                                                         previous.currency_id(),
+                                                                                         previous.currencyId(),
                                                                                          previous.amount().value(),
                                                                                          internalPaymentMethod.value->id(),
                                                                                          std::nullopt,

@@ -29,10 +29,10 @@
 
 BillingService::BillingService(const BillingSettings& settings) noexcept
   : BillingServiceBase(settings)
-  , ledgerAdmin_(clientTransport(), settings.ledger_admin())
-  , ledgerPublic_(clientTransport(), settings.ledger_public())
-  , accountService_(clientTransport(), settings.account_service())
-  , exchangeRates_(clientTransport(), settings.exchange_rates())
+  , ledgerAdmin_(clientTransport(), settings.ledgerAdmin())
+  , ledgerPublic_(clientTransport(), settings.ledgerPublic())
+  , accountService_(clientTransport(), settings.accountService())
+  , exchangeRates_(clientTransport(), settings.exchangeRates())
   , ledgerVerdicts_()
   , ledgerAdminSender_(ledgerAdmin_, ledgerVerdicts_)
   , outbox_(*this,
@@ -56,7 +56,7 @@ BillingService::BillingService(const BillingSettings& settings) noexcept
       })
   , ledger_(ledgerPublic_)
   , players_(accountService_)
-  , exchange_(settings, exchangeRates_, settings.exchange_rates())
+  , exchange_(settings, exchangeRates_, settings.exchangeRates())
   , integrations_()
 {
   integrations_ = billing::psps::getAllIntegrations(*this);
@@ -91,7 +91,7 @@ billing::PspIntegration* BillingService::getIntegration(const billing_api::PspId
 
 bool BillingService::onInit() noexcept
 {
-  spdlog::info("[billing] started: ledger at {}, account_service at {}", getSettings().ledger_admin().base_url(), getSettings().account_service().base_url());
+  spdlog::info("[billing] started: ledger at {}, account_service at {}", getSettings().ledgerAdmin().baseUrl(), getSettings().accountService().baseUrl());
   return true;
 }
 

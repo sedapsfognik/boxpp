@@ -27,14 +27,14 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
 
   // The row being built: the previous row's fields with what this step changes.
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
-  fields.money_type_id                     = moneyType;
-  fields.currency_id                       = currency;
+  fields.moneyTypeId                       = moneyType;
+  fields.currencyId                        = currency;
   fields.amount                            = *amount;
   fields.fee                               = *noFee;
-  fields.player_payment_method_id          = std::nullopt;
-  fields.psp_transaction_id                = pspOrderId ? payments::getPspTxId(*pspOrderId) : std::nullopt;
-  fields.request_to_psp                    = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt;
-  fields.psp_response                      = payments::getPayload(response);
+  fields.playerPaymentMethodId             = std::nullopt;
+  fields.pspTransactionId                  = pspOrderId ? payments::getPspTxId(*pspOrderId) : std::nullopt;
+  fields.requestToPsp                      = request ? std::optional<billing_api::PspPayload>(payments::getPayload(*request)) : std::nullopt;
+  fields.pspResponse                       = payments::getPayload(response);
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {

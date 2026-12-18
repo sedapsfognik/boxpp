@@ -31,8 +31,8 @@ boxpp::ServiceResult<WithdrawalRevision> LedgerService::getPlayerWithdrawalRevis
   }
 
   return boxpp::ServiceResult<WithdrawalRevision>::of(ledger::expectValid(WithdrawalRevisionValidator::create({
-                                                                            .player_id = player,
-                                                                            .revision  = *revision,
+                                                                            .playerId = player,
+                                                                            .revision = *revision,
                                                                           }),
                                                                           "a withdrawal revision"));
 }

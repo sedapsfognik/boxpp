@@ -19,7 +19,7 @@ namespace
 // Why the ledger refused a closed request's hold: the closing row's response (withdrawals/RefusedHold).
 std::string getRefusal(const PaymentTransactionData& closed) noexcept
 {
-  return closed.psp_response() ? std::string(closed.psp_response()->value()) : std::string("refused by the ledger");
+  return closed.pspResponse() ? std::string(closed.pspResponse()->value()) : std::string("refused by the ledger");
 }
 
 boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
@@ -41,21 +41,21 @@ boxpp::ServiceResult<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uu
 
   // Request rows carry no fee or tax (today's TransactionParams leave them unset): the amount is gross.
   return payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid                     = uuid,
-    .player_id                = player,
-    .type_id                  = type,
-    .money_type_id            = moneyConfig.money_type_id(),
-    .currency_id              = moneyConfig.currency_id(),
-    .amount                   = *cents,
-    .fee                      = *zero,
-    .country_tax              = *zero,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = psp,
-    .player_payment_method_id = method,
-    .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = payments::getPayload(storedRequest),
-    .psp_response             = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt,
-    .commentary               = std::nullopt,
+    .uuid                  = uuid,
+    .playerId              = player,
+    .typeId                = type,
+    .moneyTypeId           = moneyConfig.moneyTypeId(),
+    .currencyId            = moneyConfig.currencyId(),
+    .amount                = *cents,
+    .fee                   = *zero,
+    .countryTax            = *zero,
+    .resolutionId          = std::nullopt,
+    .pspId                 = psp,
+    .playerPaymentMethodId = method,
+    .pspTransactionId      = std::nullopt,
+    .requestToPsp          = payments::getPayload(storedRequest),
+    .pspResponse           = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt,
+    .commentary            = std::nullopt,
   });
 }
 
@@ -124,7 +124,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordWithdrawalReq
         *row.value,
         [](const PaymentTransactionData& stored)
         {
-          return billing::ledger::withdrawalRequested(stored, stored.amount().value() + stored.fee().value() + stored.country_tax().value());
+          return billing::ledger::withdrawalRequested(stored, stored.amount().value() + stored.fee().value() + stored.countryTax().value());
         });
 
       if (!requested.ok() || !notice)
@@ -150,7 +150,7 @@ BillingService::settleWithdrawalRequest(const billing::BillingStorage& storage, 
   // the row by recordRequest); a hold the ledger refused then has closed the request already, in the
   // refusal's transaction (BillingService::onRefused: withdrawals/RefusedHold).
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRow = storage.getLatestRow(requested.uuid());
-  const bool refused = latestRow.ok() && *latestRow.value && (*latestRow.value)->type_id() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
+  const bool refused = latestRow.ok() && *latestRow.value && (*latestRow.value)->typeId() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
   if (!refused)
   {
     // TODO(billing): review — changed from today: the balance check and the hold were synchronous; when
@@ -163,9 +163,9 @@ BillingService::settleWithdrawalRequest(const billing::BillingStorage& storage, 
   // before any row was written; here the ledger refuses the hold atomically, after the request row was
   // committed, and the request is closed with WithdrawalRequestedByPlayerFailed on its own uuid.
   // Today: BalanceController.cpp:1114-1122.
-  const std::string description = "not enough money of type " + billing_api::toStringStd(requested.money_type_id()) + ": " + std::to_string(available) +
+  const std::string description = "not enough money of type " + billing_api::toStringStd(requested.moneyTypeId()) + ": " + std::to_string(available) +
                                   " to prepare withdraw: " + std::to_string(requested.amount().value()) +
-                                  " for player: " + std::to_string(requested.player_id().value()) + " (" + billing::withdrawals::getRefusal(**latestRow.value) +
+                                  " for player: " + std::to_string(requested.playerId().value()) + " (" + billing::withdrawals::getRefusal(**latestRow.value) +
                                   ")";
 
   return billing::internal("BalanceController::withdrawalRequestByPlayer -> " + description);

@@ -52,7 +52,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::requestDeposit(const billin
 
 boxpp::ServiceResult<DepositStarted> BillingService::requestDepositByStaff(const billing_api::PlayerId& player, const DepositRequest& request) noexcept
 {
-  return answered(startDeposit(player, request, request.is_bot().value_or(false)), as400Or503);
+  return answered(startDeposit(player, request, request.isBot().value_or(false)), as400Or503);
 }
 
 boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_api::PlayerId& player, const DepositRequest& request, const bool isBot) noexcept
@@ -87,13 +87,13 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
     return boxpp::ServiceResult<DepositStarted>::ofError(*first.error);
   }
 
-  if (first.value->type_id() == billing_api::TransactionType::DepositRequestedByPlayerFailed)
+  if (first.value->typeId() == billing_api::TransactionType::DepositRequestedByPlayerFailed)
   {
-    const std::string refusal = first.value->psp_response() ? std::string(first.value->psp_response()->value()) : std::string();
+    const std::string refusal = first.value->pspResponse() ? std::string(first.value->pspResponse()->value()) : std::string();
     return boxpp::ServiceResult<DepositStarted>::ofError(billing::badRequest(billing_api::DepositErrorCode::DepositLimitError, refusal));
   }
 
-  const billing_api::PspId psp = request.psp_id();
+  const billing_api::PspId psp = request.pspId();
   if (needsKyc(psp) && !profile.value->kyc())
   {
     // TODO(billing): today this BadRequestException is caught with every provider exception (bug B8): the row
@@ -121,10 +121,10 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
   }
 
   const DepositContext context = billing::expectValid(DepositContextValidator::create({
-                                                        .request          = request,
-                                                        .profile          = *profile.value,
-                                                        .transaction_uuid = uuid,
-                                                        .requested_row_id = first.value->id(),
+                                                        .request         = request,
+                                                        .profile         = *profile.value,
+                                                        .transactionUuid = uuid,
+                                                        .requestedRowId  = first.value->id(),
                                                       }),
                                                       "DepositContext");
 
@@ -159,7 +159,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
 std::string BillingService::getKeptRequest(const DepositRequest& request) noexcept
 {
   const std::string text = billing::getJson<DepositRequest, DepositRequestValidator>(request);
-  if (!request.card_number())
+  if (!request.cardNumber())
   {
     return text;
   }
@@ -170,7 +170,7 @@ std::string BillingService::getKeptRequest(const DepositRequest& request) noexce
     return text;
   }
 
-  const std::string card = request.card_number()->value();
+  const std::string card = request.cardNumber()->value();
   const std::string mask = std::string(boxpp::slice(card, 0, 6)) + "+" + std::string(boxpp::slice(card, card.size() >= 4 ? card.size() - 4 : 0));
   parsed["card_number"]  = mask; // safe: parsed is an object
   return parsed.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -186,21 +186,21 @@ boxpp::ServiceResult<NewPaymentTransactionData> BillingService::getDepositRowOf(
                                                                                 const std::optional<std::string>& response) noexcept
 {
   return billing::payments::getNewRow({
-    .uuid                     = uuid,
-    .player_id                = player,
-    .type_id                  = type,
-    .money_type_id            = request.funds().money_type_id(),
-    .currency_id              = request.funds().currency_id(),
-    .amount                   = billing::deposits::getAnyCents(request.funds().amount().value()),
-    .fee                      = billing::deposits::getNonNegativeCents(0),
-    .country_tax              = billing::deposits::getNonNegativeCents(0),
-    .resolution_id            = std::nullopt,
-    .psp_id                   = request.psp_id(),
-    .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = billing::payments::getPayload(kept),
-    .psp_response             = response ? std::optional<billing_api::PspPayload>(billing::payments::getPayload(*response)) : std::nullopt,
-    .commentary               = std::nullopt,
+    .uuid                  = uuid,
+    .playerId              = player,
+    .typeId                = type,
+    .moneyTypeId           = request.funds().moneyTypeId(),
+    .currencyId            = request.funds().currencyId(),
+    .amount                = billing::deposits::getAnyCents(request.funds().amount().value()),
+    .fee                   = billing::deposits::getNonNegativeCents(0),
+    .countryTax            = billing::deposits::getNonNegativeCents(0),
+    .resolutionId          = std::nullopt,
+    .pspId                 = request.pspId(),
+    .playerPaymentMethodId = std::nullopt,
+    .pspTransactionId      = std::nullopt,
+    .requestToPsp          = billing::payments::getPayload(kept),
+    .pspResponse           = response ? std::optional<billing_api::PspPayload>(billing::payments::getPayload(*response)) : std::nullopt,
+    .commentary            = std::nullopt,
   });
 }
 
@@ -228,8 +228,8 @@ DepositLimitVerdict BillingService::getDepositLimitVerdict(const BillingSettings
   const Funds& requested = request.funds();
 
   const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
-                                                         .money_type_id = requested.money_type_id(),
-                                                         .currency_id   = requested.currency_id(),
+                                                         .moneyTypeId = requested.moneyTypeId(),
+                                                         .currencyId  = requested.currencyId(),
                                                        }),
                                                        "MoneyConfig");
 
@@ -245,9 +245,9 @@ DepositLimitVerdict BillingService::getDepositLimitVerdict(const BillingSettings
   const std::int64_t amount = requested.amount().value();
   return billing::deposits::decideDepositLimits(amount,
                                                 billing::deposits::getAccountLimit(account),
-                                                billing::deposits::getTrafficMinimumLimit(profile.min_deposit(), requested),
+                                                billing::deposits::getTrafficMinimumLimit(profile.minDeposit(), requested),
                                                 billing::deposits::getPspLimit(hints, amount),
-                                                billing::deposits::getGlobalDepositLimit(settings.global_deposit_limits(), daily, weekly, monthly, amount));
+                                                billing::deposits::getGlobalDepositLimit(settings.globalDepositLimits(), daily, weekly, monthly, amount));
 }
 
 bool BillingService::hasDepositErrorCode(const boxpp::ServiceError& failure, const billing_api::DepositErrorCode code) noexcept
@@ -290,7 +290,7 @@ boxpp::ServiceResult<DepositLimitVerdict> BillingService::getDepositLimitVerdict
                                                                                    const std::chrono::system_clock::time_point now) noexcept
 {
   const Funds& requested                                        = request.funds();
-  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(request.psp_id(), requested.currency_id());
+  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(request.pspId(), requested.currencyId());
   if (!hints.ok())
   {
     return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));
@@ -370,9 +370,9 @@ boxpp::ServiceResult<std::optional<LimitCheckAnswer>> BillingService::getAccount
   }
 
   const boxpp::ServiceResult<LimitCheckAnswer> answered = players.checkLimits({
-    .player_id     = player,
-    .funds         = request.funds(),
-    .is_withdrawal = false,
+    .playerId     = player,
+    .funds        = request.funds(),
+    .isWithdrawal = false,
   });
 
   if (!answered.ok())
@@ -390,11 +390,11 @@ void BillingService::notifyDepositStarted(const billing::BillingStorage& storage
                                           const boxpp::Uuid& uuid) noexcept
 {
   const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
-                                                      .player_id        = player,
-                                                      .reason           = billing_api::UpdateBalanceReason::DepositLinkGenerationByPp,
-                                                      .transaction_uuid = uuid,
-                                                      .psp_id           = request.psp_id(),
-                                                      .bonuses_updated  = false,
+                                                      .playerId        = player,
+                                                      .reason          = billing_api::UpdateBalanceReason::DepositLinkGenerationByPp,
+                                                      .transactionUuid = uuid,
+                                                      .pspId           = request.pspId(),
+                                                      .bonusesUpdated  = false,
                                                     }),
                                                     "BalanceUpdated");
 

@@ -38,9 +38,9 @@ as if 1 were merged; 2-4 are contracts the core flows must keep; 5 is configurat
   `BalanceUpdated(WithdrawalRequestApproveByPp)` (with card holder, phone, wallet) in the approval's `tx`
   (today the dispatch notifies after its commit, WithdrawalAPI.cpp:1318-1328 and 1361-1371). The core must
   not send a second one for providers 13 and 17.
-- It reads `context.customer_ip()` as today's `requestToPp["X-Real-Ip"]` (the player's IP when they asked,
+- It reads `context.customerIp()` as today's `requestToPp["X-Real-Ip"]` (the player's IP when they asked,
   not the approver's), `context.profile().email()` as today's `getWithdrawalParametersV2` e-mail, and the
-  amount from `context.original_row()`; it appends after `context.approval_row()`.
+  amount from `context.originalRow()`; it appends after `context.approvalRow()`.
 - A refused payout is `pspFailed(text)` (502) and rolls the approval back, for both methods (Mercado
   Pago's is a "review — changed from today", see FourBillPayouts.cpp).
 - The webhook's approval amounts are the latest `WithdrawalApprovedByPrm` **or**

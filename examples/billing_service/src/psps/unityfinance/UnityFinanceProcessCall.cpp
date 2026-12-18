@@ -54,12 +54,12 @@ boxpp::ServiceResult<UnityFinanceRedirect> requestRedirectUrl(const std::shared_
     return boxpp::ServiceResult<UnityFinanceRedirect>::ofError(preparationFailed("no HTTP transport"));
   }
 
-  const std::string& boundary = settings.request_boundary();
+  const std::string& boundary = settings.requestBoundary();
 
   // TODO(billing): today certificates are not verified and redirects not followed (UnityFinancePp.cpp:462-465,
   // bug 5); boxpp's CurlTransport verifies and doesn't follow redirects either.
   const boxpp::HttpClientResponse response = transport->post(
-    std::string(settings.base_url().value()), processBody(fields, boundary), "multipart/form-data; boundary=" + boundary, {}, settings.timeout());
+    std::string(settings.baseUrl().value()), processBody(fields, boundary), "multipart/form-data; boundary=" + boundary, {}, settings.timeout());
 
   // TODO(boxpp): HttpClientResponse has no headers today; `headers` (lower-cased names) is requested in
   // docs/requests/unityfinance-interkassa.md. TODO(billing): review — changed from today: today's lookup of

@@ -13,7 +13,7 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPrm(const Withdrawa
   // TODO(billing): today an empty or missing withdrawal_request_uuid answered 400
   // NoRequestedTransactionsToApproveWithdrawalByPrm "transaction not found"; here boxpp refuses the body
   // (400, no code). Today: WithdrawalAPI.cpp:2406-2410.
-  const boxpp::Uuid& uuid   = request.withdrawal_request_uuid();
+  const boxpp::Uuid& uuid   = request.withdrawalRequestUuid();
   const std::string comment = request.comment() ? std::string(request.comment()->value()) : std::string();
 
   const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(

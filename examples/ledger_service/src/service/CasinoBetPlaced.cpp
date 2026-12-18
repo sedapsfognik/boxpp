@@ -80,18 +80,18 @@ Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, 
   }
 
   const MoneyConfig moneyConfig                 = getMoneyConfig(stake);
-  const CasinoWallet wallet                     = getWallet(round.player_id(), moneyConfig, bonusId);
-  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.player_id(), moneyConfig);
-  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
+  const CasinoWallet wallet                     = getWallet(round.playerId(), moneyConfig, bonusId);
+  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.playerId(), moneyConfig);
+  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregatorId(), moneyConfig, round.roundId());
   return getJournalEntrySpec(
     {
-      .operation_id      = LedgerOperation::CasinoBetPlaced,
-      .operation_version = chart::version1(),
-      .reason_id         = round.reason_id(),
-      .idempotency_key   = *roundKey.value,
-      .links             = getRoundLinks(round),
-      .reads             = getWalletReads(wallet, {playerAvailableAccount, casinoAggregatorClearingAccount}),
-      .planner_input     = stake.amount().toString() + (partial ? ";partial" : ""),
+      .operationId      = LedgerOperation::CasinoBetPlaced,
+      .operationVersion = chart::version1(),
+      .reasonId         = round.reasonId(),
+      .idempotencyKey   = *roundKey.value,
+      .links            = getRoundLinks(round),
+      .reads            = getWalletReads(wallet, {playerAvailableAccount, casinoAggregatorClearingAccount}),
+      .plannerInput     = stake.amount().toString() + (partial ? ";partial" : ""),
     },
     stakeFromBonusWallet(asCents(stake.amount()), partial, wallet, playerAvailableAccount, casinoAggregatorClearingAccount));
 }
@@ -106,31 +106,31 @@ Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, 
   }
 
   const MoneyConfig moneyConfig                 = getMoneyConfig(stake);
-  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.player_id(), moneyConfig);
-  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const std::string plannerInput                = round.player_id().toString() + ";" + round.aggregator_id().value() + ";" + stake.amount().toString();
+  const Account playerAvailableAccount          = getPlayerAvailableAccount(round.playerId(), moneyConfig);
+  const Account casinoAggregatorClearingAccount = getCasinoAggregatorClearingAccount(round.aggregatorId(), moneyConfig, round.roundId());
+  const std::string plannerInput                = round.playerId().toString() + ";" + round.aggregatorId().value() + ";" + stake.amount().toString();
   if (!partial)
   {
     return getJournalEntrySpec({
-      .operation_id      = LedgerOperation::CasinoBetPlaced,
-      .operation_version = chart::version1(),
-      .reason_id         = round.reason_id(),
-      .idempotency_key   = *roundKey.value,
-      .links             = getRoundLinks(round),
-      .transfers         = {transfer(playerAvailableAccount, casinoAggregatorClearingAccount, stake.amount())},
-      .planner_input     = plannerInput,
+      .operationId      = LedgerOperation::CasinoBetPlaced,
+      .operationVersion = chart::version1(),
+      .reasonId         = round.reasonId(),
+      .idempotencyKey   = *roundKey.value,
+      .links            = getRoundLinks(round),
+      .transfers        = {transfer(playerAvailableAccount, casinoAggregatorClearingAccount, stake.amount())},
+      .plannerInput     = plannerInput,
     });
   }
 
   return getJournalEntrySpec(
     {
-      .operation_id      = LedgerOperation::CasinoBetPlaced,
-      .operation_version = chart::version1(),
-      .reason_id         = round.reason_id(),
-      .idempotency_key   = *roundKey.value,
-      .links             = getRoundLinks(round),
-      .reads             = {playerAvailableAccount, casinoAggregatorClearingAccount},
-      .planner_input     = plannerInput + ";partial",
+      .operationId      = LedgerOperation::CasinoBetPlaced,
+      .operationVersion = chart::version1(),
+      .reasonId         = round.reasonId(),
+      .idempotencyKey   = *roundKey.value,
+      .links            = getRoundLinks(round),
+      .reads            = {playerAvailableAccount, casinoAggregatorClearingAccount},
+      .plannerInput     = plannerInput + ";partial",
     },
     partialStakeFromAvailable(asCents(stake.amount()), playerAvailableAccount, casinoAggregatorClearingAccount));
 }
@@ -143,7 +143,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBetPlaced(cons
 {
   const CasinoRound round = CasinoBetPlacedValidator::toCasinoRound(request);
   const bool partial      = request.partial().value_or(false);
-  if (const std::optional<ledger::ExternalRefId>& bonusId = round.bonus_id())
+  if (const std::optional<ledger::ExternalRefId>& bonusId = round.bonusId())
   {
     return ledger::operations::casino::bonusBet(round, request.stake(), partial, *bonusId);
   }

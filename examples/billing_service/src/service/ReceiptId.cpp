@@ -37,10 +37,10 @@ boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptRef(const std::vector
     return boxpp::ServiceResult<ReceiptRef>::ofError(billing::notFound("Resource not found"));
   }
 
-  if (!first->fiscal_receipt_id())
+  if (!first->fiscalReceiptId())
   {
     return boxpp::ServiceResult<ReceiptRef>::ofError(billing::notFound("Receipt not found"));
   }
 
-  return boxpp::ServiceResult<ReceiptRef>::of(billing::expectValid(ReceiptRefValidator::create({.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
+  return boxpp::ServiceResult<ReceiptRef>::of(billing::expectValid(ReceiptRefValidator::create({.uuid = *first->fiscalReceiptId()}), "ReceiptRef"));
 }

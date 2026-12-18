@@ -57,9 +57,9 @@ int main()
   // A client is built from its settings (where the server is, its key, the timeout), as a service builds the
   // clients of the services it calls from the ClientSettings fields of its settings model.
   const boxpp::CreateResult<ClientSettings> adminSettings = ClientSettingsValidator::create({
-    .base_url = "http://localhost:9081",
-    .api_key  = "the-key",
-    .timeout  = std::chrono::milliseconds{5000},
+    .baseUrl = "http://localhost:9081",
+    .apiKey  = "the-key",
+    .timeout = std::chrono::milliseconds{5000},
   });
 
   expect(adminSettings.ok() && adminSettings.model, "ClientSettings");
@@ -110,9 +110,9 @@ int main()
   transport->last = {};
 
   const boxpp::ClientResult<Note> refused = admin.httpDemoCreateNote({
-    .text      = draft.model->text(),
-    .pinned    = false,
-    .remind_in = std::chrono::milliseconds{1000},
+    .text     = draft.model->text(),
+    .pinned   = false,
+    .remindIn = std::chrono::milliseconds{1000},
   });
 
   expect(!refused.ok() && refused.statusCode == 0 && refused.error.value_or("").rfind("request: ", 0) == 0,
@@ -127,9 +127,9 @@ int main()
   // The public server's endpoints show the other places of `auth:`. Its client takes a JWT provider too:
   // the server has a `jwt(bearer)` endpoint.
   const boxpp::CreateResult<ClientSettings> publicSettings = ClientSettingsValidator::create({
-    .base_url = "http://localhost:9080",
-    .api_key  = "the-public-key",
-    .timeout  = std::chrono::milliseconds{5000},
+    .baseUrl = "http://localhost:9080",
+    .apiKey  = "the-public-key",
+    .timeout = std::chrono::milliseconds{5000},
   });
 
   expect(publicSettings.ok() && publicSettings.model, "public ClientSettings");
@@ -192,8 +192,7 @@ int main()
     return 1;
   }
 
-  expect(echoCall->client() == "DemoService/admin" && echoCall->endpoint() == "httpDemoEcho" &&
-           echoCall->ordering_key() == std::optional<std::string>("note-7"),
+  expect(echoCall->client() == "DemoService/admin" && echoCall->endpoint() == "httpDemoEcho" && echoCall->orderingKey() == std::optional<std::string>("note-7"),
          "at least once: the call names its client, endpoint and ordering key");
   expect(echoCall->request().find("\"again\"") != std::string::npos && echoCall->request().find("x-request-id") != std::string::npos,
          "at least once: the body and the header are stored (" + echoCall->request() + ")");
@@ -205,13 +204,13 @@ int main()
   const demo::DemoServiceAdminSender sender(admin);
 
   const boxpp::CreateResult<boxpp::OutboxCallData> storedCall = boxpp::OutboxCallDataValidator::create({
-    .id           = 1,
-    .client       = echoCall->client(),
-    .endpoint     = echoCall->endpoint(),
-    .request      = echoCall->request(),
-    .ordering_key = echoCall->ordering_key(),
-    .attempts     = 0,
-    .last_error   = std::nullopt,
+    .id          = 1,
+    .client      = echoCall->client(),
+    .endpoint    = echoCall->endpoint(),
+    .request     = echoCall->request(),
+    .orderingKey = echoCall->orderingKey(),
+    .attempts    = 0,
+    .lastError   = std::nullopt,
   });
 
   expect(storedCall.ok() && storedCall.model && sender.client() == "DemoService/admin", "at least once: a stored call");

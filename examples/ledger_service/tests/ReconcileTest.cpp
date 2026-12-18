@@ -40,12 +40,12 @@ TEST(Reconcile, CleanLedgerAndIncrementalCheckpoints)
   memoryLedger.fund(2, 50);
   const ReconcileReport first = memoryLedger.reconcile();
   EXPECT_TRUE(isClean(first)) << test::findingsText(first);
-  EXPECT_EQ(first.postings_checked(), 4u);
+  EXPECT_EQ(first.postingsChecked(), 4u);
 
   memoryLedger.fund(1, 1);
   const ReconcileReport second = memoryLedger.reconcile();
   EXPECT_TRUE(isClean(second));
-  EXPECT_EQ(second.postings_checked(), 2u) << "only postings after the checkpoint";
+  EXPECT_EQ(second.postingsChecked(), 2u) << "only postings after the checkpoint";
 }
 
 TEST(Reconcile, DetectsABalanceEditedBehindTheEnginesBack)

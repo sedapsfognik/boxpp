@@ -15,13 +15,13 @@ std::optional<boxpp::ServiceError> rowRecorded(BillingTx& tx, const BillingSetti
 {
   const PaymentTransactionRecorded event = expectValid(PaymentTransactionRecordedValidator::create({.row = row}), "PaymentTransactionRecorded");
   return tx.getEventsAtLeastOnce().publish(
-    settings.events_exchange(), settings.transaction_events_routing_key(), getJson<PaymentTransactionRecorded, PaymentTransactionRecordedValidator>(event));
+    settings.eventsExchange(), settings.transactionEventsRoutingKey(), getJson<PaymentTransactionRecorded, PaymentTransactionRecordedValidator>(event));
 }
 
 std::optional<boxpp::ServiceError> balanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated& event) noexcept
 {
   return tx.getEventsAtLeastOnce().publish(
-    settings.events_exchange(), settings.balance_events_routing_key(), getJson<BalanceUpdated, BalanceUpdatedValidator>(event));
+    settings.eventsExchange(), settings.balanceEventsRoutingKey(), getJson<BalanceUpdated, BalanceUpdatedValidator>(event));
 }
 
 std::optional<boxpp::ServiceError> fiscalReceiptRequested(BillingTx& tx, const BillingSettings& settings, const std::string& requestJson) noexcept
@@ -33,7 +33,7 @@ std::optional<boxpp::ServiceError> fiscalReceiptRequested(BillingTx& tx, const B
   }
 
   return tx.getEventsAtLeastOnce().publish(
-    settings.events_exchange(), settings.fiscal_receipts_routing_key(), getJson<FiscalReceiptRequested, FiscalReceiptRequestedValidator>(*event.model));
+    settings.eventsExchange(), settings.fiscalReceiptsRoutingKey(), getJson<FiscalReceiptRequested, FiscalReceiptRequestedValidator>(*event.model));
 }
 
 } // namespace billing::events

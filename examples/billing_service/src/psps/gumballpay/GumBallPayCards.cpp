@@ -18,7 +18,7 @@ std::optional<KycCardData> getCardWithMask(const std::vector<KycCardData>& cards
 {
   for (const KycCardData& card : cards)
   {
-    if (card.card_mask() && card.card_mask()->value() == mask)
+    if (card.cardMask() && card.cardMask()->value() == mask)
     {
       return card;
     }
@@ -48,8 +48,7 @@ boxpp::ServiceResult<std::optional<std::string>> getCardRefId(BillingTx& tx, con
   }
 
   const std::optional<KycCardData> cardWithMask = getCardWithMask(*kycCards.value, mask);
-  return boxpp::ServiceResult<std::optional<std::string>>::of(cardWithMask ? std::optional<std::string>(cardWithMask->verification_id().value())
-                                                                           : std::nullopt);
+  return boxpp::ServiceResult<std::optional<std::string>>::of(cardWithMask ? std::optional<std::string>(cardWithMask->verificationId().value()) : std::nullopt);
 }
 
 boxpp::ServiceResult<bool> hasKycCard(BillingTx& tx, const billing_api::PlayerId& player, const std::string& mask) noexcept

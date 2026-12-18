@@ -26,7 +26,7 @@ TEST(Property, InvariantsHoldForRandomOperationStreams)
     // Reconciling again from the checkpoints finds nothing new and nothing wrong.
     const ReconcileReport again = memoryLedger.reconcile();
     EXPECT_TRUE(isClean(again));
-    EXPECT_EQ(again.postings_checked(), 0u);
+    EXPECT_EQ(again.postingsChecked(), 0u);
   }
 }
 

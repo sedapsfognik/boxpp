@@ -267,17 +267,17 @@ TEST(KvitumTest, thePageLanguageFallsBackToUkrainian)
 TEST(KvitumTest, thePageUrlKeepsTodaysOrderUnencoded)
 {
   const boxpp::CreateResult<KvitumPaymentPageQuery> query = KvitumPaymentPageQueryValidator::create({
-    .lang                  = language("uk"),
-    .amount                = 457,
-    .currency              = KvitumCurrencyCode::UAH,
-    .shop_id               = 476,
-    .sign                  = "0771a0c2c28ce0446826d9483a4dabeedbe91d9c297ce40397dc42f5917de40f",
-    .shop_order_id         = uuidOf(uuid),
-    .failed_url            = url("https://example.com/depositfail"),
-    .success_url           = url("https://example.com/depositsuccess"),
-    .customer_id           = player(42),
-    .callback_url          = url(webhookUrl),
-    .callback_rejected_url = url(webhookUrl),
+    .lang                = language("uk"),
+    .amount              = 457,
+    .currency            = KvitumCurrencyCode::UAH,
+    .shopId              = 476,
+    .sign                = "0771a0c2c28ce0446826d9483a4dabeedbe91d9c297ce40397dc42f5917de40f",
+    .shopOrderId         = uuidOf(uuid),
+    .failedUrl           = url("https://example.com/depositfail"),
+    .successUrl          = url("https://example.com/depositsuccess"),
+    .customerId          = player(42),
+    .callbackUrl         = url(webhookUrl),
+    .callbackRejectedUrl = url(webhookUrl),
   });
 
   ASSERT_NE(query.model, nullptr) << query.error.value_or("");

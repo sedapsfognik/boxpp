@@ -20,22 +20,22 @@ Receipt LedgerService::depositReleased(const DepositReleased& request) noexcept
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planDepositReleased(const DepositReleased& request) noexcept
 {
-  const MoneyConfig& moneyConfig   = request.money_config();
-  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transaction_id(), "deposit_released");
-  const std::string transaction    = request.transaction_id().value();
-  const Account holdAccount        = ledger::operations::getPlayerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  const Account debtAccount        = ledger::operations::getPlayerDebtAccount(request.player_id(), moneyConfig);
-  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const MoneyConfig& moneyConfig   = request.moneyConfig();
+  const ledger::IdempotencyKey key = ledger::operations::payments::getIdempotencyKey(request.transactionId(), "deposit_released");
+  const std::string transaction    = request.transactionId().value();
+  const Account holdAccount        = ledger::operations::getPlayerDepositHoldAccount(request.playerId(), moneyConfig, request.transactionId());
+  const Account debtAccount        = ledger::operations::getPlayerDebtAccount(request.playerId(), moneyConfig);
+  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::DepositReleased,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = ledger::UpdateBalanceReason::DepositReleased,
-      .idempotency_key   = key,
-      .links             = ledger::operations::payments::getLinks(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
-      .reads             = {holdAccount, debtAccount, availableAccount},
-      .planner_input     = ledger::operations::payments::getPlannerInput({request.player_id().toString(), transaction}),
-      .close_after       = {holdAccount},
+      .operationId      = ledger::LedgerOperation::DepositReleased,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = ledger::UpdateBalanceReason::DepositReleased,
+      .idempotencyKey   = key,
+      .links            = ledger::operations::payments::getLinks(request.transactionId(), request.stateRowId(), request.providerTxId()),
+      .reads            = {holdAccount, debtAccount, availableAccount},
+      .plannerInput     = ledger::operations::payments::getPlannerInput({request.playerId().toString(), transaction}),
+      .closeAfter       = {holdAccount},
     },
     [holdAccount, debtAccount, availableAccount, transaction](const ledger::BalanceView& balances) noexcept
     {

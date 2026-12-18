@@ -1652,7 +1652,7 @@ private:
 ```cpp
 BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)
 {
-  return Result::of(service.getNote(query->public_id()));
+  return Result::of(service.getNote(query->publicId()));
 }
 ```
 
@@ -1873,7 +1873,7 @@ server, method and path come from the generated endpoint header:
 
 BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
 {
-  return Result::of(service.getNote(query->public_id()));   // 200, or the declared 404 for NotFound
+  return Result::of(service.getNote(query->publicId()));   // 200, or the declared 404 for NotFound
 }
 ```
 
@@ -1946,7 +1946,7 @@ that is not a server's is refused at the handshake. The handler (`Result` is
 
 BOXPP_WS(DemoService, DemoService& service, GetNote body)      // body: the validated GetNote
 {
-  return Result::of(service.getNote(body->public_id()));     // the Note, or error 404
+  return Result::of(service.getNote(body->publicId()));     // the Note, or error 404
 }
 ```
 
@@ -2151,7 +2151,7 @@ http/admin/get/orders:        # every transport names its resource in the key
 ```
 
 Each declared resource is a key of the settings JSON, `<name>_<kind>` (`public_http`, `orders_postgres`,
-`bus_rmq`, `live_ws`, `support_tg_bot`: its accessor in snake case), a field of the model boxpp generates
+`bus_rmq`, `live_ws`, `support_tg_bot`; read in C++ as `getSettings().busRmq()`), a field of the model boxpp generates
 from `resources:` (`OrdersServiceSettingsBase`, `boxpp service-settings`).
 
 - **Typed accessors.** The generated base (`<Name>Base`) gets one accessor per name: `getOrdersPostgres()`,
@@ -2179,7 +2179,7 @@ from `resources:` (`OrdersServiceSettingsBase`, `boxpp service-settings`).
   // src/OrdersService.hpp: a const member, built in the constructor
   const orders_api::LedgerServiceAdminClient ledgerAdmin_;
   // src/OrdersService.cpp
-  , ledgerAdmin_(clientTransport(), settings.ledger_admin())
+  , ledgerAdmin_(clientTransport(), settings.ledgerAdmin())
   ```
 
   A missing entry fails the settings' validation, so the service never starts without it. The client

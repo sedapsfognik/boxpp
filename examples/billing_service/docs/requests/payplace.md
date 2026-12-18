@@ -74,7 +74,7 @@ refusal.
 `config/billing.example.json` (and the infra's environment) when the config is assembled;
 `check_deposit_frequency_ms` is the spec's chron period now (15 s).
 
-## 6. account_service (TODO(account_service))
+## 6. accountService (TODO(account_service))
 
 - `BillingPlayerProfile.kyc.full_name` must be normalised as `KycAidClient` stores it (normalizeFullName):
   today Payplace normalises the name again before sending it (Payplace refuses malformed names); that

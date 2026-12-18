@@ -23,7 +23,7 @@ bool logsMessagesOf(const BaseService& service, const TgRoute& route) noexcept
     return false;
   }
 
-  return route.command.empty() ? settings->log_messages().value_or(false) : settings->log_commands().value_or(false);
+  return route.command.empty() ? settings->logMessages().value_or(false) : settings->logCommands().value_or(false);
 }
 
 } // namespace

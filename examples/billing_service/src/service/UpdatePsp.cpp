@@ -56,7 +56,7 @@ std::optional<boxpp::ServiceError> BillingService::updatePspRefusal(const std::o
   }
 
   // Today's generic 500.
-  if (existing->archived_at())
+  if (existing->archivedAt())
   {
     return billing::internal("Unable to update archived payment provider");
   }

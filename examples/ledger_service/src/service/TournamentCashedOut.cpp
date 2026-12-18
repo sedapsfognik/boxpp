@@ -13,17 +13,17 @@ Receipt LedgerService::tournamentCashedOut(const TournamentCashedOut& request) n
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentCashedOut(const TournamentCashedOut& request) noexcept
 {
-  const Account heldAccount       = ledger::operations::getPlayerInPlayAccount(request.player_id(), request.money_config(), request.session_id());
-  const Account chipIssuerAccount = ledger::operations::getTournamentChipIssuerAccount(request.tournament_id(), request.money_config());
+  const Account heldAccount       = ledger::operations::getPlayerInPlayAccount(request.playerId(), request.moneyConfig(), request.sessionId());
+  const Account chipIssuerAccount = ledger::operations::getTournamentChipIssuerAccount(request.tournamentId(), request.moneyConfig());
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::TournamentCashedOut,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = ledger::UpdateBalanceReason::TournamentCashout,
-      .idempotency_key   = request.idempotency_key(),
-      .links             = {ledger::operations::getCompetitionLink(request.tournament_id())},
-      .reads             = {heldAccount, chipIssuerAccount},
-      .planner_input     = "burn:" + heldAccount.toJson(),
+      .operationId      = ledger::LedgerOperation::TournamentCashedOut,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = ledger::UpdateBalanceReason::TournamentCashout,
+      .idempotencyKey   = request.idempotencyKey(),
+      .links            = {ledger::operations::getCompetitionLink(request.tournamentId())},
+      .reads            = {heldAccount, chipIssuerAccount},
+      .plannerInput     = "burn:" + heldAccount.toJson(),
     },
     ledger::operations::other::burnAll(heldAccount, chipIssuerAccount));
 }

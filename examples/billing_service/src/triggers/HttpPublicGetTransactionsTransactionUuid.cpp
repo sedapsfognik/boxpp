@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, TransactionPath query)
 {
-  return Result::of(service.getTransaction(query->transaction_uuid()));
+  return Result::of(service.getTransaction(query->transactionUuid()));
 }

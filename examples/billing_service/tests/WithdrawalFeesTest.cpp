@@ -35,18 +35,18 @@ PspData pspOf(billing_api::PspId id, std::optional<double> withdrawalRatio, std:
 
   const std::optional<billing_api::PspFeeRatio> ratio = withdrawalRatio ? billing_api::PspFeeRatio::create(*withdrawalRatio).value : std::nullopt;
   return billing::expectValid(PspDataValidator::create({
-                                .id                    = id,
-                                .name                  = *name,
-                                .currency_id           = billing_api::Currency::USD,
-                                .deposit_fee_ratio     = std::nullopt,
-                                .deposit_fee_cents     = getCentsOrZero(0),
-                                .withdrawal_fee_ratio  = ratio,
-                                .withdrawal_fee_cents  = getCentsOrZero(withdrawalFixed),
-                                .logo_url              = std::nullopt,
-                                .exposure_rule_applies = true,
-                                .active                = true,
-                                .created_at            = std::chrono::system_clock::now(),
-                                .updated_at            = std::chrono::system_clock::now(),
+                                .id                  = id,
+                                .name                = *name,
+                                .currencyId          = billing_api::Currency::USD,
+                                .depositFeeRatio     = std::nullopt,
+                                .depositFeeCents     = getCentsOrZero(0),
+                                .withdrawalFeeRatio  = ratio,
+                                .withdrawalFeeCents  = getCentsOrZero(withdrawalFixed),
+                                .logoUrl             = std::nullopt,
+                                .exposureRuleApplies = true,
+                                .active              = true,
+                                .createdAt           = std::chrono::system_clock::now(),
+                                .updatedAt           = std::chrono::system_clock::now(),
                               }),
                               "PspData");
 }
@@ -61,10 +61,10 @@ CountryTaxData taxOf(billing_api::TaxType type, double ratio)
   }
 
   return billing::expectValid(CountryTaxDataValidator::create({
-                                .country_id  = *country,
-                                .currency_id = billing_api::Currency::UAH,
-                                .tax_type_id = type,
-                                .ratio       = *taxRatio,
+                                .countryId  = *country,
+                                .currencyId = billing_api::Currency::UAH,
+                                .taxTypeId  = type,
+                                .ratio      = *taxRatio,
                               }),
                               "CountryTaxData");
 }

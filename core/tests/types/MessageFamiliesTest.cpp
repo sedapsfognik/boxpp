@@ -22,7 +22,7 @@ static_assert(JoinTable::kTypeId == 1);
 static_assert(LeaveTable::kTypeId == 2);
 static_assert(std::is_same_v<decltype(JoinTable::kTypeId), const std::uint32_t>);
 // The family base leaves it open: an ordinary field there.
-static_assert(std::is_same_v<decltype(std::declval<TableMessage>().type_id()), std::uint32_t>);
+static_assert(std::is_same_v<decltype(std::declval<TableMessage>().typeId()), std::uint32_t>);
 // A string family (BotCommand.yaml, the Telegram kind): the const is a string_view.
 static_assert(Greet::kCommand == "greet");
 static_assert(std::is_same_v<decltype(Greet::command()), std::string_view>);
@@ -42,7 +42,7 @@ TEST(MessageFamiliesTest, TheConstMayBeLeftOut)
 {
   const auto [join, error] = fromJson<JoinTableValidator>({{"seat", 3}});
   ASSERT_TRUE(join) << error.value_or("");
-  EXPECT_EQ(join->type_id(), 1u);
+  EXPECT_EQ(join->typeId(), 1u);
   EXPECT_EQ(join->seat(), 3u);
 }
 
@@ -80,7 +80,7 @@ TEST(MessageFamiliesTest, UpcastToTheFamilyCarriesTheConst)
   const auto [join, error] = fromJson<JoinTableValidator>({{"seat", 3}});
   ASSERT_TRUE(join) << error.value_or("");
   const TableMessage base = JoinTableValidator::toTableMessage(*join);
-  EXPECT_EQ(base.type_id(), 1u);
+  EXPECT_EQ(base.typeId(), 1u);
 }
 
 TEST(MessageFamiliesTest, AStringConst)

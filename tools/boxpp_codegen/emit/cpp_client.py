@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_codegen.common.output import banner, write_file
-from boxpp_codegen.common.naming import pascal
+from boxpp_codegen.common.naming import camel, pascal
 from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec, model_info
 from boxpp_codegen.spec.models import load_spec
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
@@ -146,7 +146,7 @@ def _url_expr(path: str,
             field_map[f["name"]] = f["type"]
 
     def _to_str(var_name: str) -> str:
-        return _field_to_url_text(f"{param_name}.{var_name}()", field_map.get(var_name, "string"))
+        return _field_to_url_text(f"{param_name}.{camel(var_name)}()", field_map.get(var_name, "string"))
 
     if not path_vars:
         # No path substitution needed
@@ -1039,8 +1039,8 @@ namespace {namespace} {{
 
 {class_name}::{class_name}(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings{jwt_arg}) noexcept
     : transport_(std::move(transport))
-    , baseUrl_(settings.base_url())
-    , apiKey_(settings.api_key().value_or(""))
+    , baseUrl_(settings.baseUrl())
+    , apiKey_(settings.apiKey().value_or(""))
     , timeoutMs_(settings.timeout()){jwt_init}
 {{
 }}

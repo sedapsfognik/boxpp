@@ -24,9 +24,9 @@ std::optional<FundsOrZero> getFundsOrZero(billing_api::MoneyType moneyType, bill
   }
 
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
-    .money_type_id = moneyType,
-    .currency_id   = currency,
-    .amount        = *cents,
+    .moneyTypeId = moneyType,
+    .currencyId  = currency,
+    .amount      = *cents,
   });
 
   return funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt;
@@ -45,7 +45,7 @@ boxpp::ServiceError noAccount(const WithdrawalMethod& method) noexcept
   // TODO(billing): a payment method whose data isn't JSON with an `account` (Internal's '' rows, every
   // method since M/V1.351) makes the legacy request and the hints fail for its player (bug B17); kept,
   // as a failure instead of today's 500. Today: WithdrawalAPI.cpp:505-506, 2711-2712, 2737-2738.
-  return internal("player_payment_method " + std::to_string(method.player_payment_method_id().value()) + " has no account in its data");
+  return internal("player_payment_method " + std::to_string(method.playerPaymentMethodId().value()) + " has no account in its data");
 }
 
 } // namespace
@@ -57,21 +57,21 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> getMandatoryMethods(const st
   std::vector<WithdrawalMethod> methods;
   for (const PaymentTransactionData& row : rows)
   {
-    if (row.money_type_id() != moneyConfig.money_type_id() || row.currency_id() != moneyConfig.currency_id() || !row.player_payment_method_id())
+    if (row.moneyTypeId() != moneyConfig.moneyTypeId() || row.currencyId() != moneyConfig.currencyId() || !row.playerPaymentMethodId())
     {
       continue;
     }
 
-    const std::int64_t methodId = row.player_payment_method_id()->value();
+    const std::int64_t methodId = row.playerPaymentMethodId()->value();
     const std::string* data     = boxpp::valueAt(dataByMethod, methodId);
     if (!data)
     {
       continue; // today's inner join
     }
 
-    if (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+    if (row.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
     {
-      const std::optional<FundsOrZero> fundsOrZero = getFundsOrZero(row.money_type_id(), row.currency_id(), row.amount().value());
+      const std::optional<FundsOrZero> fundsOrZero = getFundsOrZero(row.moneyTypeId(), row.currencyId(), row.amount().value());
       if (!fundsOrZero)
       {
         return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(
@@ -79,11 +79,11 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> getMandatoryMethods(const st
       }
 
       const boxpp::CreateResult<WithdrawalMethod> method = WithdrawalMethodValidator::create({
-        .deposit_id               = row.id(),
-        .player_payment_method_id = *row.player_payment_method_id(),
-        .psp_id                   = row.psp_id(),
-        .account                  = *data,
-        .funds                    = *fundsOrZero,
+        .depositId             = row.id(),
+        .playerPaymentMethodId = *row.playerPaymentMethodId(),
+        .pspId                 = row.pspId(),
+        .account               = *data,
+        .funds                 = *fundsOrZero,
       });
 
       if (!method.model)
@@ -93,13 +93,13 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> getMandatoryMethods(const st
 
       methods.push_back(*method.model);
     }
-    else if (row.type_id() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider)
+    else if (row.typeId() == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider)
     {
       std::int64_t paidOut = row.amount().value();
       while (paidOut != 0)
       {
         const WithdrawalMethod* front = boxpp::firstOf(methods);
-        if (!front || front->player_payment_method_id().value() != methodId)
+        if (!front || front->playerPaymentMethodId().value() != methodId)
         {
           break;
         }
@@ -172,7 +172,7 @@ std::vector<WithdrawalMethod> coverAmount(const std::vector<WithdrawalMethod>& m
 
 std::optional<WithdrawalMethod> withFunds(const WithdrawalMethod& method, std::int64_t amount) noexcept
 {
-  const std::optional<FundsOrZero> fundsOrZero = getFundsOrZero(method.funds().money_type_id(), method.funds().currency_id(), amount);
+  const std::optional<FundsOrZero> fundsOrZero = getFundsOrZero(method.funds().moneyTypeId(), method.funds().currencyId(), amount);
   if (!fundsOrZero)
   {
     return std::nullopt;

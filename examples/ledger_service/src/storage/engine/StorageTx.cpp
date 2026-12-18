@@ -16,8 +16,8 @@ namespace
 PostedEntryData getPostedEntry(const JournalEntryHeaderData& header) noexcept
 {
   return expectValid(PostedEntryDataValidator::create({
-                       .id           = header.id(),
-                       .request_hash = header.request_hash(),
+                       .id          = header.id(),
+                       .requestHash = header.requestHash(),
                      }),
                      "a stored journal entry's id and request hash");
 }
@@ -42,8 +42,8 @@ boxpp::StorageResult<LockedAccountsData> StorageTx::lockAccountsAndFindPosted(co
 
   const std::optional<PostedEntryData> postedBefore = *header ? std::optional<PostedEntryData>(getPostedEntry(**header)) : std::nullopt;
   return boxpp::StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
-                                                                    .accounts      = *lockedRows,
-                                                                    .posted_before = postedBefore,
+                                                                    .accounts     = *lockedRows,
+                                                                    .postedBefore = postedBefore,
                                                                   }),
                                                                   "locked accounts and the entry posted before"));
 }

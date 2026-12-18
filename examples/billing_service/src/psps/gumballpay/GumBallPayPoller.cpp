@@ -77,7 +77,7 @@ std::optional<boxpp::ServiceError> expireLink(BillingService& billing, const Pay
       // The row being built: the link's fields, its provider id kept.
       NewPaymentTransactionData::Fields fields                  = payments::getNextRowFields(link, billing_api::TransactionType::DepositLinkExpired);
       fields.fee                                                = *noFee;
-      fields.psp_transaction_id                                 = link.psp_transaction_id();
+      fields.pspTransactionId                                   = link.pspTransactionId();
       const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
       if (!row.ok())
       {
@@ -103,10 +103,10 @@ getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool a
   // fails the order.
   const boxpp::StorageResult<PlayerPaymentMethodData> saved =
     tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
-                                             .player_id       = previous.player_id(),
-                                             .psp_id          = billing_api::PspId::GumBallPay,
-                                             .data            = payments::getPayload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
-                                             .payment_account = std::nullopt,
+                                             .playerId       = previous.playerId(),
+                                             .pspId          = billing_api::PspId::GumBallPay,
+                                             .data           = payments::getPayload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
+                                             .paymentAccount = std::nullopt,
                                            }),
                                            "NewPlayerPaymentMethodData"));
 
@@ -122,16 +122,16 @@ getPaymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool a
 // and the bonuses, a decline without.
 std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
-  if (row.type_id() != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+  if (row.typeId() != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return events::balanceUpdated(tx,
                                   settings,
                                   expectValid(BalanceUpdatedValidator::create({
-                                                .player_id        = row.player_id(),
-                                                .reason           = billing_api::UpdateBalanceReason::DepositDeclineByPp,
-                                                .transaction_uuid = row.uuid(),
-                                                .psp_id           = billing_api::PspId::GumBallPay,
-                                                .bonuses_updated  = false,
+                                                .playerId        = row.playerId(),
+                                                .reason          = billing_api::UpdateBalanceReason::DepositDeclineByPp,
+                                                .transactionUuid = row.uuid(),
+                                                .pspId           = billing_api::PspId::GumBallPay,
+                                                .bonusesUpdated  = false,
                                               }),
                                               "BalanceUpdated"));
   }
@@ -143,21 +143,21 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx, const BillingSett
   }
 
   const FundsOrZero delta = expectValid(FundsOrZeroValidator::create({
-                                          .money_type_id = row.money_type_id(),
-                                          .currency_id   = row.currency_id(),
-                                          .amount        = *credited,
+                                          .moneyTypeId = row.moneyTypeId(),
+                                          .currencyId  = row.currencyId(),
+                                          .amount      = *credited,
                                         }),
                                         "FundsOrZero");
 
   return events::balanceUpdated(tx,
                                 settings,
                                 expectValid(BalanceUpdatedValidator::create({
-                                              .player_id        = row.player_id(),
-                                              .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
-                                              .transaction_uuid = row.uuid(),
-                                              .psp_id           = billing_api::PspId::GumBallPay,
-                                              .delta            = delta,
-                                              .bonuses_updated  = true,
+                                              .playerId        = row.playerId(),
+                                              .reason          = billing_api::UpdateBalanceReason::DepositApproveByPp,
+                                              .transactionUuid = row.uuid(),
+                                              .pspId           = billing_api::PspId::GumBallPay,
+                                              .delta           = delta,
+                                              .bonusesUpdated  = true,
                                             }),
                                             "BalanceUpdated"));
 }
@@ -165,11 +165,11 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx, const BillingSett
 // Today only logs an approved card KYC doesn't know (GumBallPayPp.cpp:694-707). The mask is no PAN.
 void logUnknownCard(BillingTx& tx, const PaymentTransactionData& row, const GumBallPayStatusAnswer& status) noexcept
 {
-  const std::string mask                 = status.bin().value_or("") + "+" + status.last_four_digits().value_or("");
-  const boxpp::ServiceResult<bool> known = hasKycCard(tx, row.player_id(), mask);
+  const std::string mask                 = status.bin().value_or("") + "+" + status.lastFourDigits().value_or("");
+  const boxpp::ServiceResult<bool> known = hasKycCard(tx, row.playerId(), mask);
   if (known.ok() && !*known.value)
   {
-    spdlog::error("[billing] GumBallPay: no KYC card {} for player {}", mask, row.player_id().value());
+    spdlog::error("[billing] GumBallPay: no KYC card {} for player {}", mask, row.playerId().value());
   }
 }
 
@@ -198,12 +198,12 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
   const PaymentTransactionData& previous = **latestRowLocked.value;
   // TODO(billing): review — changed from today: the payment is locked and must still be at its link, so a row
   // written since the round started wins (today no lock, bug #17).
-  if (previous.type_id() != billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
+  if (previous.typeId() != billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider)
   {
     return std::nullopt;
   }
 
-  const std::string paynetOrderId = status.paynet_order_id().value_or("");
+  const std::string paynetOrderId = status.paynetOrderId().value_or("");
   if (!converted.ok())
   {
     // Today the conversion failure is written whatever the order's status, and the round goes on.
@@ -245,13 +245,13 @@ std::optional<boxpp::ServiceError> appendStatus(BillingService& billing,
   // The row being built: the link's fields with the order's. The credit is Paynet's amount and currency,
   // converted to the base currency (unlike MonoFop).
   NewPaymentTransactionData::Fields fields                   = payments::getNextRowFields(previous, *transactionType);
-  fields.money_type_id                                       = billing_api::MoneyType::RealMoney;
-  fields.currency_id                                         = billing.getExchange().getBaseCurrency();
+  fields.moneyTypeId                                         = billing_api::MoneyType::RealMoney;
+  fields.currencyId                                          = billing.getExchange().getBaseCurrency();
   fields.amount                                              = *amount;
   fields.fee                                                 = *noFee;
-  fields.player_payment_method_id                            = *paymentMethodOf.value;
-  fields.psp_transaction_id                                  = payments::getPspTxId(paynetOrderId);
-  fields.psp_response                                        = payments::getPayload(response);
+  fields.playerPaymentMethodId                               = *paymentMethodOf.value;
+  fields.pspTransactionId                                    = payments::getPspTxId(paynetOrderId);
+  fields.pspResponse                                         = payments::getPayload(response);
   const boxpp::ServiceResult<NewPaymentTransactionData> next = payments::getNewRow(fields);
   if (!next.ok())
   {
@@ -306,7 +306,7 @@ std::optional<boxpp::ServiceError> applyStatus(BillingService& billing, const st
     return internal("GumBallPay: the amount is not a number: " + formModel.model->amount().value_or(""));
   }
 
-  const std::string merchantOrderId           = formModel.model->merchant_order_id().value_or("");
+  const std::string merchantOrderId           = formModel.model->merchantOrderId().value_or("");
   const std::optional<boxpp::Uuid> parsedUuid = boxpp::Uuid::create(merchantOrderId).value;
   if (!parsedUuid)
   {
@@ -355,20 +355,20 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   }
 
   const std::chrono::system_clock::time_point expiredBefore =
-    std::chrono::system_clock::now() - std::chrono::milliseconds(settings->time_allowed_to_use_deposit_link_ms());
+    std::chrono::system_clock::now() - std::chrono::milliseconds(settings->timeAllowedToUseDepositLinkMs());
 
   // The links still in their window, asked about after every expired one is written (as today).
   std::vector<PaymentTransactionData> polled;
   for (const PaymentTransactionData& link : *pending.value)
   {
-    if (link.psp_id() != billing_api::PspId::GumBallPay)
+    if (link.pspId() != billing_api::PspId::GumBallPay)
     {
       continue;
     }
 
-    if (link.created_at() < expiredBefore)
+    if (link.createdAt() < expiredBefore)
     {
-      spdlog::info("[billing] GumBallPay: expiring the deposit link of player {}, uuid {}", link.player_id().value(), link.uuid().value());
+      spdlog::info("[billing] GumBallPay: expiring the deposit link of player {}, uuid {}", link.playerId().value(), link.uuid().value());
       if (const std::optional<boxpp::ServiceError> failed = expireLink(billing, link))
       {
         return failed;
@@ -382,7 +382,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
 
   for (const PaymentTransactionData& link : polled)
   {
-    const std::string orderId = link.psp_transaction_id() ? std::string(link.psp_transaction_id()->value()) : std::string();
+    const std::string orderId = link.pspTransactionId() ? std::string(link.pspTransactionId()->value()) : std::string();
     const boxpp::ServiceResult<std::map<std::string, std::string>> orderStatus = getOrderStatus(billing, *settings, link.uuid(), orderId);
     if (!orderStatus.ok())
     {

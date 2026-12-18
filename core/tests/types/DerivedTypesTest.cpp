@@ -357,15 +357,15 @@ TEST(TypedRecordTest, ReadsStrongTypesFromJson)
   const auto [rec, error] = fromJson(validRecordJson());
   ASSERT_TRUE(rec) << error.value_or("");
 
-  static_assert(std::is_same_v<std::decay_t<decltype(rec->user_id())>, boxpp::UserId>);
-  static_assert(std::is_same_v<std::decay_t<decltype(rec->request_id())>, boxpp::Uuid>);
-  static_assert(std::is_same_v<std::decay_t<decltype(rec->created_at())>, std::chrono::system_clock::time_point>);
+  static_assert(std::is_same_v<std::decay_t<decltype(rec->userId())>, boxpp::UserId>);
+  static_assert(std::is_same_v<std::decay_t<decltype(rec->requestId())>, boxpp::Uuid>);
+  static_assert(std::is_same_v<std::decay_t<decltype(rec->createdAt())>, std::chrono::system_clock::time_point>);
 
-  EXPECT_EQ(rec->user_id().value(), 7u);
-  ASSERT_TRUE(rec->order_id().has_value());
-  EXPECT_EQ(rec->order_id()->value(), 99u);
+  EXPECT_EQ(rec->userId().value(), 7u);
+  ASSERT_TRUE(rec->orderId().has_value());
+  EXPECT_EQ(rec->orderId()->value(), 99u);
   EXPECT_EQ(rec->session().value(), "550e8400-e29b-41d4-a716-446655440000");
-  EXPECT_EQ(rec->request_id().value(), "123e4567-e89b-42d3-a456-426614174000");
+  EXPECT_EQ(rec->requestId().value(), "123e4567-e89b-42d3-a456-426614174000");
   ASSERT_TRUE(rec->avatar().has_value());
   const auto bytes = boxpp::decodeBase64(*rec->avatar());
   EXPECT_EQ(std::string(bytes.begin(), bytes.end()), "foobar");
@@ -373,7 +373,7 @@ TEST(TypedRecordTest, ReadsStrongTypesFromJson)
   EXPECT_DOUBLE_EQ(rec->share().value(), 25.5);
   EXPECT_TRUE(rec->enabled().value());
   EXPECT_EQ(rec->deadline().value().time_since_epoch(), std::chrono::milliseconds(1700000000000));
-  EXPECT_EQ(rec->created_at().time_since_epoch(), std::chrono::milliseconds(1600000000123));
+  EXPECT_EQ(rec->createdAt().time_since_epoch(), std::chrono::milliseconds(1600000000123));
   EXPECT_EQ(rec->timeout().value(), 2000ms);
   ASSERT_TRUE(rec->delay().has_value());
   EXPECT_EQ(*rec->delay(), 0ms);
@@ -403,8 +403,8 @@ TEST(TypedRecordTest, WritesWireValues)
   // and it reads back into an equal model
   const auto [again, againErr] = fromJson(j);
   ASSERT_TRUE(again) << againErr.value_or("");
-  EXPECT_EQ(again->user_id(), rec->user_id());
-  EXPECT_EQ(again->created_at(), rec->created_at());
+  EXPECT_EQ(again->userId(), rec->userId());
+  EXPECT_EQ(again->createdAt(), rec->createdAt());
 }
 
 TEST(TypedRecordTest, RejectsValuesOutsideTheirTypes)

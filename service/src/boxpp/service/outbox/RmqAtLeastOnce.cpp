@@ -25,10 +25,10 @@ std::optional<ServiceError> RmqAtLeastOnce::publish(const std::string& exchange,
   };
 
   const CreateResult<NewOutboxCallData> call = NewOutboxCallDataValidator::create({
-    .client       = clientOf(connection_),
-    .endpoint     = "publish",
-    .request      = request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
-    .ordering_key = orderingKey_,
+    .client      = clientOf(connection_),
+    .endpoint    = "publish",
+    .request     = request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
+    .orderingKey = orderingKey_,
   });
 
   if (!call.model)

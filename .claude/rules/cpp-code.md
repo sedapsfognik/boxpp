@@ -112,7 +112,8 @@ Code is read far more than it is written; a construct the reader has to decode i
   `_literal` / `is_null`), and the macros that paste a kind (`BOXPP_PASS_body`). A
   forward declaration of a library's name (`namespace Pistache::Rest`, `class logger`) gets
   `// NOLINT(readability-identifier-naming): <whose name>`.
-- Generated code is not checked: its names follow the spec's fields (`update_id()`).
+- Generated code is not checked; a model's getters and `Fields` members are its spec fields in camelCase
+  (`update_id` → `updateId()`, `spec-dialect.md`, "Decided").
 - **A function that returns something without changing anything is `getX`** (decided 2026-12-18), `X`
   naming what it returns: a storage read (`getAccount`, `getLatestRowLocked`; never `find…`, `search…`,
   `read…`, `load…`, `fetch…`, `list…`), a service's read operation (`getTransactions`), an accessor
@@ -123,7 +124,7 @@ Code is read far more than it is written; a construct the reader has to decode i
   `allowsFlow`: a `bool`), operations and request builders named after their event (`casinoBetPlaced`,
   `depositApproved`) and the plans built for them (`plainBet`, `stakeFromBonusWallet`), error builders
   (`badRequest`), codecs named after their algorithm (`sha256Hex`, `base64Encode`), generated model
-  fields (`row.psp_id()`) and boxpp's runtime API.
+  fields (`row.pspId()`) and boxpp's runtime API.
 - **A variable takes its getter's name** (decided 2026-12-18): `const BillingPlayerProfile profile =
   getPlayers().getProfile(player);`, `… latestRowLocked = tx.getLatestRowLocked(uuid);`. When the name is
   taken in that function (a parameter, a second call of the same getter), the variable says which one
@@ -158,8 +159,8 @@ Code is read far more than it is written; a construct the reader has to decode i
   clang-format puts each member on its own line:
   ```cpp
   const MoneyConfig::Fields moneyConfig{
-    .money_type_id = MoneyType::RealMoney,
-    .currency_id   = Currency::EUR,
+    .moneyTypeId = MoneyType::RealMoney,
+    .currencyId   = Currency::EUR,
   };
   ```
 - Every `if`, `else`, `for` and `while` body is a braced block, one line or not (`InsertBraces`

@@ -35,8 +35,8 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
   const std::int64_t amount = request.funds().amount().value();
 
   const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
-                                                         .money_type_id = request.funds().money_type_id(),
-                                                         .currency_id   = request.funds().currency_id(),
+                                                         .moneyTypeId = request.funds().moneyTypeId(),
+                                                         .currencyId  = request.funds().currencyId(),
                                                        }),
                                                        "MoneyConfig");
 
@@ -66,7 +66,7 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
   for (const WithdrawalMethod& method : *withdrawalMethodsFor.value)
   {
     const std::int64_t methodAmount = method.funds().amount().value();
-    const billing_api::PspId psp    = method.psp_id();
+    const billing_api::PspId psp    = method.pspId();
 
     const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict = getStorage().read<WithdrawalLimitVerdict>(
       [this, &profile, availableCents, &moneyConfig, methodAmount, psp](billing::BillingTx& tx)
@@ -89,8 +89,8 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
 
     // TODO(billing): the failure row's amount is the whole request's, not the refused method's; kept.
     // Today: WithdrawalAPI.cpp:539-555.
-    const boxpp::ServiceResult<PaymentTransactionData> failed = recordWithdrawalLimitFailure(
-      getStorage(), getSettings(), player, moneyConfig, amount, psp, method.player_payment_method_id(), storedRequest, description);
+    const boxpp::ServiceResult<PaymentTransactionData> failed =
+      recordWithdrawalLimitFailure(getStorage(), getSettings(), player, moneyConfig, amount, psp, method.playerPaymentMethodId(), storedRequest, description);
 
     if (!failed.ok())
     {
@@ -99,7 +99,7 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
 
     // TODO(boxpp): today's 400 also carries "withdrawals_info": [{id, uuid}] of the failure row; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:562-567.
-    const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->error_code();
+    const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->errorCode();
     return boxpp::ServiceResult<WithdrawalsStarted>::ofError(as400Or503(code ? billing::badRequest(*code, description) : billing::badRequest(description)));
   }
 
@@ -113,10 +113,10 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
     // and is sent only when the request made one withdrawal (with more, the second commit throws first);
     // kept. Today: WithdrawalAPI.cpp:519, 608-609.
     const std::optional<BalanceUpdated::Fields> notice = single ? std::optional<BalanceUpdated::Fields>(BalanceUpdated::Fields{
-                                                                    .player_id        = player,
-                                                                    .reason           = billing_api::UpdateBalanceReason::WithdrawalRequestByPlayer,
-                                                                    .transaction_uuid = std::nullopt,
-                                                                    .bonuses_updated  = false,
+                                                                    .playerId        = player,
+                                                                    .reason          = billing_api::UpdateBalanceReason::WithdrawalRequestByPlayer,
+                                                                    .transactionUuid = std::nullopt,
+                                                                    .bonusesUpdated  = false,
                                                                   })
                                                                 : std::nullopt;
 
@@ -126,8 +126,8 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
                                                                                            player,
                                                                                            moneyConfig,
                                                                                            method.funds().amount().value(),
-                                                                                           method.psp_id(),
-                                                                                           method.player_payment_method_id(),
+                                                                                           method.pspId(),
+                                                                                           method.playerPaymentMethodId(),
                                                                                            storedRequest,
                                                                                            notice);
 
@@ -157,7 +157,7 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
   }
 
   return boxpp::ServiceResult<WithdrawalsStarted>::of(
-    billing::expectValid(WithdrawalsStartedValidator::create({.withdrawals_info = started}), "WithdrawalsStarted"));
+    billing::expectValid(WithdrawalsStartedValidator::create({.withdrawalsInfo = started}), "WithdrawalsStarted"));
 }
 
 boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod(const billing::BillingStorage& storage,
@@ -168,20 +168,20 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
 {
   // TODO(billing): today's codes here are GlobalWithdrawalLimitError (6) for a missing or foreign method;
   // kept. Today: WithdrawalAPI.cpp:456-468.
-  if (!request.withdrawal_method_id())
+  if (!request.withdrawalMethodId())
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "missed field \"withdrawal_method_id\""));
   }
 
-  const billing_api::PlayerPaymentMethodId& id                                     = *request.withdrawal_method_id();
+  const billing_api::PlayerPaymentMethodId& id                                     = *request.withdrawalMethodId();
   const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = storage.getPaymentMethod(id);
   if (!paymentMethod.ok())
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(boxpp::asServiceError(boxpp::errorOf(paymentMethod)));
   }
 
-  if (!*paymentMethod.value || (*paymentMethod.value)->player_id() != player)
+  if (!*paymentMethod.value || (*paymentMethod.value)->playerId() != player)
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "requested payment method and offered by the system differ"));
@@ -194,18 +194,18 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
   }
 
   const FundsOrZero funds = billing::expectValid(FundsOrZeroValidator::create({
-                                                   .money_type_id = moneyConfig.money_type_id(),
-                                                   .currency_id   = moneyConfig.currency_id(),
-                                                   .amount        = *amount,
+                                                   .moneyTypeId = moneyConfig.moneyTypeId(),
+                                                   .currencyId  = moneyConfig.currencyId(),
+                                                   .amount      = *amount,
                                                  }),
                                                  "FundsOrZero");
 
   const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
-    .deposit_id               = std::nullopt,
-    .player_payment_method_id = (*paymentMethod.value)->id(),
-    .psp_id                   = (*paymentMethod.value)->psp_id(),
-    .account                  = (*paymentMethod.value)->data().value(),
-    .funds                    = funds,
+    .depositId             = std::nullopt,
+    .playerPaymentMethodId = (*paymentMethod.value)->id(),
+    .pspId                 = (*paymentMethod.value)->pspId(),
+    .account               = (*paymentMethod.value)->data().value(),
+    .funds                 = funds,
   });
 
   if (!made.model)

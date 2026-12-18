@@ -35,9 +35,9 @@ void addEntries(NamedResources<Resource, ResourceSettings>& resources, const std
 // failed half-way and stop() never ran.
 BaseService::BaseService(ServiceResources resources) noexcept
   : base_(std::move(resources.base))
-  , logger_(base_->logs_folder(), base_->service_name())
-  , lifecycle_(base_->crash_dumps_folder())
-  , serviceName_(base_->service_name())
+  , logger_(base_->logsFolder(), base_->serviceName())
+  , lifecycle_(base_->crashDumpsFolder())
+  , serviceName_(base_->serviceName())
   , http_("http")
   , mysql_("mysql")
   , postgres_("postgres")
@@ -65,18 +65,15 @@ void BaseService::logSettings() const noexcept
 {
   const BaseSettings& base = *base_;
   spdlog::info("Settings loaded successfully:");
-  spdlog::info("  Service Name: {}", base.service_name());
-  spdlog::info("  Crash Dumps:  {}", base.crash_dumps_folder());
-  spdlog::info("  Logs Folder:  {}", base.logs_folder());
-  spdlog::info("  Chron Jobs:   {}", base.chron_enabled().value_or(true) ? "run here" : "disabled here");
+  spdlog::info("  Service Name: {}", base.serviceName());
+  spdlog::info("  Crash Dumps:  {}", base.crashDumpsFolder());
+  spdlog::info("  Logs Folder:  {}", base.logsFolder());
+  spdlog::info("  Chron Jobs:   {}", base.chronEnabled().value_or(true) ? "run here" : "disabled here");
 
   for (const auto& entry : http_)
   {
-    spdlog::info("  http      '{}': port={} threads={} jwt_ttl={}s",
-                 entry.name,
-                 entry.settings->service_port(),
-                 entry.settings->threads_count(),
-                 entry.settings->jwt_ttl());
+    spdlog::info(
+      "  http      '{}': port={} threads={} jwt_ttl={}s", entry.name, entry.settings->servicePort(), entry.settings->threadsCount(), entry.settings->jwtTtl());
   }
 
   for (const auto& entry : mysql_)
@@ -87,7 +84,7 @@ void BaseService::logSettings() const noexcept
                  entry.settings->port(),
                  entry.settings->database(),
                  entry.settings->user(),
-                 entry.settings->pool_size());
+                 entry.settings->poolSize());
   }
 
   for (const auto& entry : postgres_)
@@ -98,13 +95,13 @@ void BaseService::logSettings() const noexcept
                  entry.settings->port(),
                  entry.settings->database(),
                  entry.settings->user(),
-                 entry.settings->pool_size());
+                 entry.settings->poolSize());
   }
 
   for (const auto& entry : redis_)
   {
     spdlog::info(
-      "  redis     '{}': {}:{} db={} pool={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->db(), entry.settings->pool_size());
+      "  redis     '{}': {}:{} db={} pool={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->db(), entry.settings->poolSize());
   }
 
   for (const auto& entry : rabbitmq_)
@@ -114,12 +111,12 @@ void BaseService::logSettings() const noexcept
 
   for (const auto& entry : websocket_)
   {
-    spdlog::info("  websocket '{}': {}:{} threads={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->threads_count());
+    spdlog::info("  websocket '{}': {}:{} threads={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->threadsCount());
   }
 
   for (const auto& entry : tgbot_)
   {
-    spdlog::info("  tgbot     '{}': polling_timeout={}s", entry.name, entry.settings->polling_timeout());
+    spdlog::info("  tgbot     '{}': polling_timeout={}s", entry.name, entry.settings->pollingTimeout());
   }
 }
 
@@ -162,7 +159,7 @@ bool BaseService::start() noexcept
     return false;
   }
 
-  if (base_->chron_enabled().value_or(true))
+  if (base_->chronEnabled().value_or(true))
   {
     chronScheduler_.start();
   }
@@ -295,14 +292,14 @@ bool BaseService::serve() noexcept
     setupHttpRoutes();
     for (auto& entry : http_)
     {
-      if (!entry.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(entry.settings->service_port())), entry.settings->threads_count()) ||
+      if (!entry.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(entry.settings->servicePort())), entry.settings->threadsCount()) ||
           !entry.resource->start())
       {
-        spdlog::error("[http] '{}' could not serve on port {}", entry.name, entry.settings->service_port());
+        spdlog::error("[http] '{}' could not serve on port {}", entry.name, entry.settings->servicePort());
         return false;
       }
 
-      spdlog::info("[http] '{}' listening on port {}", entry.name, entry.settings->service_port());
+      spdlog::info("[http] '{}' listening on port {}", entry.name, entry.settings->servicePort());
     }
   }
 

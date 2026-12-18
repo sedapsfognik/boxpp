@@ -22,8 +22,8 @@ namespace
 using billing_api::TransactionType;
 
 const MoneyConfig usd = billing::expectValid(MoneyConfigValidator::create({
-                                               .money_type_id = billing_api::MoneyType::RealMoney,
-                                               .currency_id   = billing_api::Currency::USD,
+                                               .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                               .currencyId  = billing_api::Currency::USD,
                                              }),
                                              "MoneyConfig");
 
@@ -47,14 +47,14 @@ WithdrawalMethod getMethod(std::int64_t id, const std::string& data, std::int64_
   }
 
   return billing::expectValid(WithdrawalMethodValidator::create({
-                                .deposit_id               = std::nullopt,
-                                .player_payment_method_id = methodId(id),
-                                .psp_id                   = billing_api::PspId::Payplay,
-                                .account                  = data,
-                                .funds                    = billing::expectValid(FundsOrZeroValidator::create({
-                                                                                   .money_type_id = billing_api::MoneyType::RealMoney,
-                                                                                   .currency_id   = billing_api::Currency::USD,
-                                                                                   .amount        = *cents,
+                                .depositId             = std::nullopt,
+                                .playerPaymentMethodId = methodId(id),
+                                .pspId                 = billing_api::PspId::Payplay,
+                                .account               = data,
+                                .funds                 = billing::expectValid(FundsOrZeroValidator::create({
+                                                                                .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                                                                .currencyId  = billing_api::Currency::USD,
+                                                                                .amount      = *cents,
                                                               }),
                                                               "FundsOrZero"),
                               }),
@@ -73,18 +73,18 @@ PaymentTransactionData row(std::int64_t id, TransactionType type, std::int64_t m
   }
 
   return billing::expectValid(PaymentTransactionDataValidator::create({
-                                .id                       = *rowId,
-                                .uuid                     = boxpp::generateUuid(),
-                                .player_id                = *player,
-                                .type_id                  = type,
-                                .money_type_id            = billing_api::MoneyType::RealMoney,
-                                .currency_id              = currency,
-                                .amount                   = *cents,
-                                .fee                      = *zero,
-                                .country_tax              = *zero,
-                                .psp_id                   = billing_api::PspId::Payplay,
-                                .player_payment_method_id = methodId(method),
-                                .created_at               = std::chrono::system_clock::now(),
+                                .id                    = *rowId,
+                                .uuid                  = boxpp::generateUuid(),
+                                .playerId              = *player,
+                                .typeId                = type,
+                                .moneyTypeId           = billing_api::MoneyType::RealMoney,
+                                .currencyId            = currency,
+                                .amount                = *cents,
+                                .fee                   = *zero,
+                                .countryTax            = *zero,
+                                .pspId                 = billing_api::PspId::Payplay,
+                                .playerPaymentMethodId = methodId(method),
+                                .createdAt             = std::chrono::system_clock::now(),
                               }),
                               "PaymentTransactionData");
 }
@@ -117,7 +117,7 @@ TEST(MandatoryMethodsTest, DepositsLessPayoutsFromTheFront)
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> methods = billing::withdrawals::getMandatoryMethods(rows, data, usd);
   ASSERT_TRUE(methods.ok());
   EXPECT_EQ(amountsOf(*methods.value), (std::vector<std::int64_t>{1800, 2000}));
-  EXPECT_EQ(methods.value->at(0).deposit_id()->value(), 10);
+  EXPECT_EQ(methods.value->at(0).depositId()->value(), 10);
   EXPECT_EQ(methods.value->at(0).account(), R"({"account":"card-a"})");
 }
 
@@ -167,7 +167,7 @@ TEST(MandatoryMethodsTest, NeighboursWithOneAccountMerge)
   const boxpp::ServiceResult<std::vector<WithdrawalMethod>> compressed = billing::withdrawals::compressByAccount(methods);
   ASSERT_TRUE(compressed.ok());
   EXPECT_EQ(amountsOf(*compressed.value), (std::vector<std::int64_t>{1500, 700, 300}));
-  EXPECT_EQ(compressed.value->at(0).player_payment_method_id().value(), 1);
+  EXPECT_EQ(compressed.value->at(0).playerPaymentMethodId().value(), 1);
   EXPECT_EQ(compressed.value->at(0).account(), "a");
 }
 

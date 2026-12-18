@@ -25,7 +25,7 @@ boxpp::ModelOf<Validator> request(const std::string& json) noexcept;
 template<class Validator>
 bool refused(const std::string& json) noexcept;
 
-// Any model from its fields: make<MoneyConfigValidator>({.money_type_id = MoneyType::RealMoney, .currency_id = Currency::EUR}).
+// Any model from its fields: make<MoneyConfigValidator>({.moneyTypeId = MoneyType::RealMoney, .currencyId = Currency::EUR}).
 template<class Validator>
 boxpp::ModelOf<Validator> make(const typename boxpp::ModelOf<Validator>::Fields& fields) noexcept;
 

@@ -29,7 +29,7 @@ bool RedisClient::connect() noexcept
   }
 
   sw::redis::ConnectionPoolOptions pool;
-  pool.size         = settings_->pool_size() > 0 ? settings_->pool_size() : 1;
+  pool.size         = settings_->poolSize() > 0 ? settings_->poolSize() : 1;
   pool.wait_timeout = std::chrono::seconds(5); // a command waits at most this long for a free connection
 
   try // nothrow: redis++

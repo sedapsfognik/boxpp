@@ -65,54 +65,54 @@ Planner waitlistEntryPaysFirst(const Cents& buyIn,
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentBoughtIn(const TournamentBoughtIn& request) noexcept
 {
-  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.buy_in());
+  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.buyIn());
   if (ledger::operations::getMoneyConfig(request.fee()) != moneyConfig)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(ledger::operations::notOneMoneyConfig());
   }
 
   const MoneyConfig chipsMoneyConfig = ledger::operations::getMoneyConfig(request.chips());
-  const Account availableAccount     = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
-  const Account poolAccount          = ledger::operations::getTournamentPoolAccount(request.tournament_id(), moneyConfig);
-  const Account feeIncomeAccount     = ledger::operations::getHouseFeeIncomeAccount(moneyConfig, request.player_id());
+  const Account availableAccount     = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
+  const Account poolAccount          = ledger::operations::getTournamentPoolAccount(request.tournamentId(), moneyConfig);
+  const Account feeIncomeAccount     = ledger::operations::getHouseFeeIncomeAccount(moneyConfig, request.playerId());
 
   const std::optional<TransferLine> chips =
-    ledger::operations::other::transferIfAny(ledger::operations::getTournamentChipIssuerAccount(request.tournament_id(), chipsMoneyConfig),
-                                             ledger::operations::getPlayerInPlayAccount(request.player_id(), chipsMoneyConfig, request.session_id()),
+    ledger::operations::other::transferIfAny(ledger::operations::getTournamentChipIssuerAccount(request.tournamentId(), chipsMoneyConfig),
+                                             ledger::operations::getPlayerInPlayAccount(request.playerId(), chipsMoneyConfig, request.sessionId()),
                                              request.chips().amount());
 
-  const std::optional<ledger::ExternalRefId>& waitlistEntryId = request.waitlist_entry_id();
+  const std::optional<ledger::ExternalRefId>& waitlistEntryId = request.waitlistEntryId();
   if (!waitlistEntryId)
   {
     // Moving nothing at all is Invalid (the engine says so).
     return ledger::operations::getJournalEntrySpec({
-      .operation_id      = ledger::LedgerOperation::TournamentBoughtIn,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = request.reason_id(),
-      .idempotency_key   = request.idempotency_key(),
-      .links             = {ledger::operations::getCompetitionLink(request.tournament_id())},
+      .operationId      = ledger::LedgerOperation::TournamentBoughtIn,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = request.reasonId(),
+      .idempotencyKey   = request.idempotencyKey(),
+      .links            = {ledger::operations::getCompetitionLink(request.tournamentId())},
       .transfers =
         ledger::operations::other::transfersThatMove({chips,
-                                                      ledger::operations::other::transferIfAny(availableAccount, poolAccount, request.buy_in().amount()),
+                                                      ledger::operations::other::transferIfAny(availableAccount, poolAccount, request.buyIn().amount()),
                                                       ledger::operations::other::transferIfAny(availableAccount, feeIncomeAccount, request.fee().amount())}),
     });
   }
 
   // From the waitlist entry, which closes.
-  const ledger::Cents buyIn     = ledger::asCents(request.buy_in().amount());
+  const ledger::Cents buyIn     = ledger::asCents(request.buyIn().amount());
   const ledger::Cents fee       = ledger::asCents(request.fee().amount());
-  const Account waitlistAccount = ledger::operations::getPlayerInWaitlistAccount(request.player_id(), moneyConfig, *waitlistEntryId);
+  const Account waitlistAccount = ledger::operations::getPlayerInWaitlistAccount(request.playerId(), moneyConfig, *waitlistEntryId);
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::TournamentBoughtIn,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = request.reason_id(),
-      .idempotency_key   = request.idempotency_key(),
-      .links             = {ledger::operations::getCompetitionLink(request.tournament_id())},
-      .transfers         = ledger::operations::other::transfersThatMove({chips}),
-      .reads             = {waitlistAccount, availableAccount, poolAccount, feeIncomeAccount},
-      .planner_input     = buyIn.toString() + ";" + fee.toString(),
-      .close_after       = {waitlistAccount},
+      .operationId      = ledger::LedgerOperation::TournamentBoughtIn,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = request.reasonId(),
+      .idempotencyKey   = request.idempotencyKey(),
+      .links            = {ledger::operations::getCompetitionLink(request.tournamentId())},
+      .transfers        = ledger::operations::other::transfersThatMove({chips}),
+      .reads            = {waitlistAccount, availableAccount, poolAccount, feeIncomeAccount},
+      .plannerInput     = buyIn.toString() + ";" + fee.toString(),
+      .closeAfter       = {waitlistAccount},
     },
     ledger::operations::tournament::waitlistEntryPaysFirst(buyIn, fee, waitlistAccount, availableAccount, poolAccount, feeIncomeAccount));
 }

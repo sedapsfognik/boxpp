@@ -59,13 +59,13 @@ std::optional<std::string> BillingService::getCardMask(const std::string& cardNu
 
 std::optional<boxpp::ServiceError> BillingService::getCardValidationRefusal(const CardValidation& validation) noexcept
 {
-  if (validation.psp_id() != billing_api::PspId::GumBallPay)
+  if (validation.pspId() != billing_api::PspId::GumBallPay)
   {
     return billing::badRequest(billing_api::DepositErrorCode::InvalidPaymentProviderId,
-                               "invalid psp_id: " + std::to_string(static_cast<std::uint32_t>(validation.psp_id())));
+                               "invalid psp_id: " + std::to_string(static_cast<std::uint32_t>(validation.pspId())));
   }
 
-  const std::string& cardNumber = validation.card_number();
+  const std::string& cardNumber = validation.cardNumber();
   if (cardNumber.size() != 16)
   {
     // TODO(billing): today's text quotes the card number in full (DA:913-916); kept in the answer, never logged.
@@ -86,17 +86,17 @@ CardValidated BillingService::getCardValidated(const CardValidation& validation,
                                                const std::chrono::system_clock::time_point now) noexcept
 {
   // The first card with this mask (DA:925-933), else now. The validation was checked: the card has a mask.
-  const std::string mask = getCardMask(validation.card_number()).value_or("");
+  const std::string mask = getCardMask(validation.cardNumber()).value_or("");
 
   const auto first = std::find_if(cardsOldestFirst.begin(),
                                   cardsOldestFirst.end(),
                                   [&mask](const KycCardData& card)
                                   {
-                                    return card.card_mask() && card.card_mask()->value() == mask;
+                                    return card.cardMask() && card.cardMask()->value() == mask;
                                   });
 
-  const std::chrono::system_clock::time_point at = first != cardsOldestFirst.end() ? first->created_at() : now;
-  return billing::expectValid(CardValidatedValidator::create({.requested_at = getMicrosecondsSinceEpoch(at)}), "CardValidated");
+  const std::chrono::system_clock::time_point at = first != cardsOldestFirst.end() ? first->createdAt() : now;
+  return billing::expectValid(CardValidatedValidator::create({.requestedAt = getMicrosecondsSinceEpoch(at)}), "CardValidated");
 }
 
 bool BillingService::allDigits(const std::string_view text) noexcept

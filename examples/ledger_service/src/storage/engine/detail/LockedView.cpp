@@ -20,7 +20,7 @@ Cents LockedView::getBalance(const Account& account) const noexcept
 AccountStatus LockedView::getStatus(const Account& account) const noexcept
 {
   const AccountData* const state = getState(account);
-  return state ? state->status_id() : AccountStatus::Closed;
+  return state ? state->statusId() : AccountStatus::Closed;
 }
 
 const std::optional<std::string>& LockedView::getMisuse() const noexcept

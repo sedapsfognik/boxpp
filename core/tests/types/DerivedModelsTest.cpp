@@ -64,8 +64,8 @@ TEST(DerivedModelsTest, DogHasInheritedAndOwnFields)
   EXPECT_EQ(dog->name(), "Rex");
   EXPECT_EQ(dog->legs(), 4);
   EXPECT_EQ(dog->nickname().value_or(""), "rexy");
-  ASSERT_TRUE(dog->born_at().has_value());
-  EXPECT_EQ(dog->born_at()->time_since_epoch(), std::chrono::milliseconds(1600000000123));
+  ASSERT_TRUE(dog->bornAt().has_value());
+  EXPECT_EQ(dog->bornAt()->time_since_epoch(), std::chrono::milliseconds(1600000000123));
   EXPECT_EQ(dog->breed().value(), "border-collie");
   ASSERT_EQ(dog->friends().size(), 2u);
 }
@@ -115,7 +115,7 @@ TEST(DerivedModelsTest, ToAnimalIsTheExplicitUpcast)
   EXPECT_EQ(animal.name(), "Rex");
   EXPECT_EQ(animal.legs(), std::optional<uint8_t>(4)); // u8 → optional<u8>
   EXPECT_EQ(animal.nickname(), dog->nickname());
-  EXPECT_EQ(animal.born_at(), dog->born_at());
+  EXPECT_EQ(animal.bornAt(), dog->bornAt());
 }
 
 TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
@@ -146,7 +146,7 @@ TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)
   boxpp::test::setMember(j, "age_weeks", 10);
   const auto [puppy, error] = fromJson<PuppyValidator>(j);
   ASSERT_TRUE(puppy) << error.value_or("");
-  EXPECT_EQ(puppy->age_weeks(), 10);
+  EXPECT_EQ(puppy->ageWeeks(), 10);
 
   const Dog dog = PuppyValidator::toDog(*puppy);
   EXPECT_EQ(dog.breed(), puppy->breed());
@@ -205,7 +205,7 @@ TEST(DerivedModelsTest, PuppyConvertsToEveryAncestor)
   EXPECT_EQ(animal.name(), "Rex");
   EXPECT_EQ(animal.legs(), std::optional<uint8_t>(4)); // u8 → optional<u8>
   EXPECT_EQ(animal.nickname(), puppy->nickname());
-  EXPECT_EQ(animal.born_at(), puppy->born_at());
+  EXPECT_EQ(animal.bornAt(), puppy->bornAt());
   EXPECT_EQ(animal.home(), puppy->home());
   EXPECT_EQ(animal, DogValidator::toAnimal(PuppyValidator::toDog(*puppy))) << "the same Animal either way";
 }

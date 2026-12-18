@@ -60,47 +60,47 @@ Planner reservationIntoBonus(const CasinoWallet& wallet, const std::optional<Acc
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusActivated(const CasinoBonusActivated& request) noexcept
 {
-  const MoneyConfig& moneyConfig              = request.money_config();
-  const std::optional<Funds>& cap             = request.cashout_cap(); // fixed mode: the cap; freespin mode: none, frozen ledger::at settlement
-  const std::optional<boxpp::Uuid>& depositId = request.deposit_id();  // its reservation becomes the bonus's principal
+  const MoneyConfig& moneyConfig              = request.moneyConfig();
+  const std::optional<Funds>& cap             = request.cashoutCap(); // fixed mode: the cap; freespin mode: none, frozen ledger::at settlement
+  const std::optional<boxpp::Uuid>& depositId = request.depositId();  // its reservation becomes the bonus's principal
   if (!ledger::operations::inMoneyConfig(cap, moneyConfig))
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(ledger::operations::notInBonusMoneyConfig());
   }
 
-  const ledger::Result<ledger::IdempotencyKey> key = ledger::asResult(ledger::IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":activate"));
+  const ledger::Result<ledger::IdempotencyKey> key = ledger::asResult(ledger::IdempotencyKey::create("wallet:" + request.bonusId().value() + ":activate"));
   if (!key.value)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
-  const CasinoWallet wallet = ledger::operations::casino::getWallet(request.player_id(), moneyConfig, request.bonus_id());
+  const CasinoWallet wallet = ledger::operations::casino::getWallet(request.playerId(), moneyConfig, request.bonusId());
 
   const std::optional<Account> depositAccount =
-    depositId ? std::optional<Account>(ledger::operations::getPlayerBonusDepositAccount(request.player_id(), moneyConfig, *depositId)) : std::nullopt;
+    depositId ? std::optional<Account>(ledger::operations::getPlayerBonusDepositAccount(request.playerId(), moneyConfig, *depositId)) : std::nullopt;
 
   const std::vector<JournalEntryLink> links =
-    depositId ? std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonus_id()), ledger::operations::getPaymentTransactionLink(*depositId)}
-              : std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonus_id())};
+    depositId ? std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonusId()), ledger::operations::getPaymentTransactionLink(*depositId)}
+              : std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonusId())};
 
   const std::vector<TransferLine> transfers =
-    cap ? std::vector<TransferLine>{ledger::operations::transfer(wallet.slot_source(), wallet.slot(), ledger::operations::one()),
-                                    ledger::operations::transfer(wallet.slot_source(), wallet.live(), ledger::operations::one()),
-                                    ledger::operations::transfer(wallet.allowance_source(), wallet.allowance(), cap->amount())}
-        : std::vector<TransferLine>{ledger::operations::transfer(wallet.slot_source(), wallet.slot(), ledger::operations::one()),
-                                    ledger::operations::transfer(wallet.slot_source(), wallet.live(), ledger::operations::one())};
+    cap ? std::vector<TransferLine>{ledger::operations::transfer(wallet.slotSource(), wallet.slot(), ledger::operations::one()),
+                                    ledger::operations::transfer(wallet.slotSource(), wallet.live(), ledger::operations::one()),
+                                    ledger::operations::transfer(wallet.allowanceSource(), wallet.allowance(), cap->amount())}
+        : std::vector<TransferLine>{ledger::operations::transfer(wallet.slotSource(), wallet.slot(), ledger::operations::one()),
+                                    ledger::operations::transfer(wallet.slotSource(), wallet.live(), ledger::operations::one())};
 
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::CasinoBonusActivated,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = ledger::UpdateBalanceReason::CasinoBonusActivated,
-      .idempotency_key   = *key.value,
-      .links             = links,
-      .transfers         = transfers,
+      .operationId      = ledger::LedgerOperation::CasinoBonusActivated,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = ledger::UpdateBalanceReason::CasinoBonusActivated,
+      .idempotencyKey   = *key.value,
+      .links            = links,
+      .transfers        = transfers,
       .reads = depositAccount ? ledger::operations::casino::getWalletReads(wallet, {*depositAccount}) : ledger::operations::casino::getWalletReads(wallet),
-      .planner_input = depositId ? depositId->value() : std::string(),
-      .close_after   = depositAccount ? std::vector<Account>{*depositAccount} : std::vector<Account>{},
+      .plannerInput = depositId ? depositId->value() : std::string(),
+      .closeAfter   = depositAccount ? std::vector<Account>{*depositAccount} : std::vector<Account>{},
     },
     ledger::operations::casino::reservationIntoBonus(wallet, depositAccount));
 }

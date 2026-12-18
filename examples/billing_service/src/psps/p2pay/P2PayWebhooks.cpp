@@ -34,12 +34,12 @@ std::optional<boxpp::ServiceError> balanceUpdated(BillingTx& tx,
                                                   const std::optional<FundsOrZero>& delta) noexcept
 {
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
-    .player_id        = row.player_id(),
-    .reason           = reason,
-    .transaction_uuid = row.uuid(),
-    .psp_id           = billing_api::PspId::P2Pay,
-    .delta            = delta,
-    .bonuses_updated  = reason == billing_api::UpdateBalanceReason::DepositApproveByPp,
+    .playerId        = row.playerId(),
+    .reason          = reason,
+    .transactionUuid = row.uuid(),
+    .pspId           = billing_api::PspId::P2Pay,
+    .delta           = delta,
+    .bonusesUpdated  = reason == billing_api::UpdateBalanceReason::DepositApproveByPp,
   });
 
   if (!event.model)
@@ -62,11 +62,11 @@ boxpp::ServiceResult<PaymentTransactionData> recordWebhook(BillingTx& tx,
 {
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, type);
   // TODO(billing): the money type is RealMoney whatever the payment's was (bug 7); kept. Today: P2PayPp.cpp:328.
-  fields.money_type_id                                      = billing_api::MoneyType::RealMoney;
-  fields.psp_id                                             = billing_api::PspId::P2Pay;
-  fields.player_payment_method_id                           = method;
-  fields.psp_transaction_id                                 = searchRequestId;
-  fields.psp_response                                       = payments::getPayload(body);
+  fields.moneyTypeId                                        = billing_api::MoneyType::RealMoney;
+  fields.pspId                                              = billing_api::PspId::P2Pay;
+  fields.playerPaymentMethodId                              = method;
+  fields.pspTransactionId                                   = searchRequestId;
+  fields.pspResponse                                        = payments::getPayload(body);
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {
@@ -122,7 +122,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   // TODO(billing): the only duplicate guard is "the latest row isn't approved"; a repeated DONE answers
   // 400, which P2Pay may retry (bugs 5, 12); kept (the lock above is the one change: two concurrent DONEs no
   // longer both credit). Today: P2PayPp.cpp:321-324.
-  if (previous.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
+  if (previous.typeId() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
     return boxpp::ServiceResult<boxpp::Uuid>::ofError(badRequest("transaction is already finished"));
   }
@@ -150,10 +150,10 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   }
 
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
-    .player_id       = previous.player_id(),
-    .psp_id          = billing_api::PspId::P2Pay,
-    .data            = payments::getPayload(""),
-    .payment_account = std::nullopt,
+    .playerId       = previous.playerId(),
+    .pspId          = billing_api::PspId::P2Pay,
+    .data           = payments::getPayload(""),
+    .paymentAccount = std::nullopt,
   });
 
   if (!method.model)
@@ -180,9 +180,9 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   }
 
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
-    .money_type_id = approved.value->money_type_id(),
-    .currency_id   = approved.value->currency_id(),
-    .amount        = *credited,
+    .moneyTypeId = approved.value->moneyTypeId(),
+    .currencyId  = approved.value->currencyId(),
+    .amount      = *credited,
   });
 
   if (!funds.model)

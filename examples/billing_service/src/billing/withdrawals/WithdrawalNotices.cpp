@@ -28,9 +28,9 @@ std::optional<FundsOrZero> getDelta(const PaymentTransactionData& row) noexcept
   }
 
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
-    .money_type_id = row.money_type_id(),
-    .currency_id   = row.currency_id(),
-    .amount        = *amount,
+    .moneyTypeId = row.moneyTypeId(),
+    .currencyId  = row.currencyId(),
+    .amount      = *amount,
   });
 
   return funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt;

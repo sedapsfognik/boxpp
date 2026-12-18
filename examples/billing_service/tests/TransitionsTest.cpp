@@ -40,17 +40,17 @@ PaymentTransactionData rowOf(TransactionType type)
   }
 
   return billing::expectValid(PaymentTransactionDataValidator::create({
-                                .id            = *id,
-                                .uuid          = boxpp::generateUuid(),
-                                .player_id     = *player,
-                                .type_id       = type,
-                                .money_type_id = billing_api::MoneyType::RealMoney,
-                                .currency_id   = billing_api::Currency::USD,
-                                .amount        = *amount,
-                                .fee           = *zero,
-                                .country_tax   = *zero,
-                                .psp_id        = billing_api::PspId::Internal,
-                                .created_at    = std::chrono::system_clock::now(),
+                                .id          = *id,
+                                .uuid        = boxpp::generateUuid(),
+                                .playerId    = *player,
+                                .typeId      = type,
+                                .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                .currencyId  = billing_api::Currency::USD,
+                                .amount      = *amount,
+                                .fee         = *zero,
+                                .countryTax  = *zero,
+                                .pspId       = billing_api::PspId::Internal,
+                                .createdAt   = std::chrono::system_clock::now(),
                               }),
                               "PaymentTransactionData");
 }

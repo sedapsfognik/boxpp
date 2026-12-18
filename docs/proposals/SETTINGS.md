@@ -77,7 +77,7 @@ A typo (`"name": "biling"`) is a well-formed generic model; only step 2 catches 
    proof. Settings models refuse unknown keys, so a leftover entry is an error too.
 
 5. **`BaseService` builds each resource from its typed field** instead of looking names up in arrays;
-   `getSettings()` returns the whole typed model (`getSettings().billing()`, `getSettings().ledger_admin()`), the
+   `getSettings()` returns the whole typed model (`getSettings().billing()`, `getSettings().ledgerAdmin()`), the
    resource accessors (`getBillingPostgres()`, …) stay.
 
 6. **What goes**: `validate()`, `ValidSettings`, `settingsProblems`, the name matching

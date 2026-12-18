@@ -31,13 +31,13 @@ boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskR
   const billing_api::RiskManagerReviewAction action = request.action();
   const std::string operation                       = billing::withdrawals::getReviewOperation(action);
 
-  const std::optional<std::uint64_t> actorOfText = request.actor_tg_id() ? billing::withdrawals::getActorTgIdOfText(*request.actor_tg_id()) : std::nullopt;
+  const std::optional<std::uint64_t> actorOfText = request.actorTgId() ? billing::withdrawals::getActorTgIdOfText(*request.actorTgId()) : std::nullopt;
 
-  const std::optional<std::uint64_t> actorOfBody = actorOfText             ? actorOfText
-                                                   : request.reviewed_by() ? billing::withdrawals::getTgManagerIdOfJson(*request.reviewed_by())
-                                                                           : std::nullopt;
+  const std::optional<std::uint64_t> actorOfBody = actorOfText            ? actorOfText
+                                                   : request.reviewedBy() ? billing::withdrawals::getTgManagerIdOfJson(*request.reviewedBy())
+                                                                          : std::nullopt;
 
-  const std::optional<std::string>& commentJson = request.comment_object() ? request.comment_object() : request.comment();
+  const std::optional<std::string>& commentJson = request.commentObject() ? request.commentObject() : request.comment();
 
   const boxpp::ServiceResult<std::optional<ReviewComment>> parsed =
     commentJson ? billing::withdrawals::parseManagerComment(*commentJson, operation) : boxpp::ServiceResult<std::optional<ReviewComment>>::of(std::nullopt);
@@ -48,7 +48,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskR
   }
 
   // The comment's manager stands in for an actor the body doesn't name.
-  const std::optional<std::uint64_t> actorTgId = actorOfBody ? actorOfBody : *parsed.value ? (*parsed.value)->tg_manager_id() : std::nullopt;
+  const std::optional<std::uint64_t> actorTgId = actorOfBody ? actorOfBody : *parsed.value ? (*parsed.value)->tgManagerId() : std::nullopt;
   const ReviewComment comment                  = *parsed.value ? **parsed.value : noReviewComment();
   if (billing::withdrawals::reviewNeedsComment(action) && comment.text().empty())
   {
@@ -65,9 +65,9 @@ boxpp::ServiceResult<PspAnswer> BillingService::riskReview(const WithdrawalRiskR
     case billing_api::RiskManagerReviewAction::Approved:
       return answered(approveReviewed(getStorage(), getPlayers(), getSettings(), getIntegrations(), request, envelope), as400Or502Or503);
     case billing_api::RiskManagerReviewAction::Rejected:
-      return answered(rejectReviewed(getStorage(), getSettings(), request.withdrawal_request_uuid(), envelope), as400Or502Or503);
+      return answered(rejectReviewed(getStorage(), getSettings(), request.withdrawalRequestUuid(), envelope), as400Or502Or503);
     case billing_api::RiskManagerReviewAction::Cancelled:
-      return answered(cancelReviewed(getStorage(), getSettings(), request.withdrawal_request_uuid(), envelope), as400Or502Or503);
+      return answered(cancelReviewed(getStorage(), getSettings(), request.withdrawalRequestUuid(), envelope), as400Or502Or503);
   }
 
   return boxpp::ServiceResult<PspAnswer>::ofError(
@@ -84,9 +84,9 @@ PspAnswer BillingService::getTerminalReviewAnswer() noexcept
 ReviewComment BillingService::noReviewComment() noexcept
 {
   return billing::expectValid(ReviewCommentValidator::create({
-                                .tg_manager_id = std::nullopt,
-                                .text          = std::string(),
-                                .canonical     = std::string(R"({"entries":[]})"),
+                                .tgManagerId = std::nullopt,
+                                .text        = std::string(),
+                                .canonical   = std::string(R"({"entries":[]})"),
                               }),
                               "ReviewComment");
 }
@@ -115,12 +115,12 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::B
                                                                 const WithdrawalRiskReview& request,
                                                                 const std::string& envelope) noexcept
 {
-  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings, request.customer_ip()))
+  if (const std::optional<boxpp::ServiceError> noIp = billing::withdrawals::checkRealIp(settings, request.customerIp()))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
   }
 
-  const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
+  const boxpp::Uuid& uuid = request.withdrawalRequestUuid();
 
   // TODO(billing): review — changed from today: the original request and its stored data were checked
   // before the payment was locked and the transition checked; here after (only which 400 comes first
@@ -135,7 +135,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::B
       }
 
       return approveLocked(
-        tx, players, settings, integrations, *lockedLatestRow.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
+        tx, players, settings, integrations, *lockedLatestRow.value, envelope, request.failFundsConversion(), request.failWithdrawalPreparation());
     });
 
   return paid;

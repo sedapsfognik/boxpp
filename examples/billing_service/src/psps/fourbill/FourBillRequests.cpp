@@ -54,8 +54,8 @@ std::optional<FourBillPayeeName> getPayeeName(std::string_view cardHolderName) n
   }
 
   return expectValid(FourBillPayeeNameValidator::create({
-                       .first_name = std::string(boxpp::slice(cardHolderName, 0, space)),
-                       .last_name  = std::string(boxpp::slice(cardHolderName, space + 1)),
+                       .firstName = std::string(boxpp::slice(cardHolderName, 0, space)),
+                       .lastName  = std::string(boxpp::slice(cardHolderName, space + 1)),
                      }),
                      "FourBillPayeeName");
 }
@@ -77,14 +77,14 @@ boxpp::ServiceResult<FourBillPayoutFields> getPayoutFields(const std::string& pi
 
   // Today's "TODO: make better": the e-mail only for a payout without a pix key.
   return boxpp::ServiceResult<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create({
-                                                                      .pix_key        = isPix ? getGivenOrNone(pix) : std::nullopt,
-                                                                      .tax_id         = isPix ? pix : documentId,
-                                                                      .tax_id_country = isPix ? std::optional<std::string>("BRA") : std::nullopt,
-                                                                      .email          = isPix ? std::nullopt : getGivenOrNone(email),
-                                                                      .phone          = getGivenOrNone(phone),
-                                                                      .cbuCvu         = getGivenOrNone(cbuCvu),
-                                                                      .first_name     = name ? std::optional<std::string>(name->first_name()) : std::nullopt,
-                                                                      .last_name      = name ? std::optional<std::string>(name->last_name()) : std::nullopt,
+                                                                      .pixKey       = isPix ? getGivenOrNone(pix) : std::nullopt,
+                                                                      .taxId        = isPix ? pix : documentId,
+                                                                      .taxIdCountry = isPix ? std::optional<std::string>("BRA") : std::nullopt,
+                                                                      .email        = isPix ? std::nullopt : getGivenOrNone(email),
+                                                                      .phone        = getGivenOrNone(phone),
+                                                                      .cbuCvu       = getGivenOrNone(cbuCvu),
+                                                                      .firstName    = name ? std::optional<std::string>(name->firstName()) : std::nullopt,
+                                                                      .lastName     = name ? std::optional<std::string>(name->lastName()) : std::nullopt,
                                                                     }),
                                                                     "FourBillPayoutFields"));
 }

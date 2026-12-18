@@ -43,9 +43,9 @@ Result<OwnerTypeDef> getOwnerType(const OwnerType id, const char* code, const bo
   }
 
   return asResult(OwnerTypeDefValidator::create({
-    .id           = id,
-    .code         = *typeCode.value,
-    .has_owner_id = hasOwnerId,
+    .id         = id,
+    .code       = *typeCode.value,
+    .hasOwnerId = hasOwnerId,
   }));
 }
 
@@ -96,12 +96,12 @@ void describeAccountType(Catalog& catalog,
   }
 
   catalog.addAccountType(asResult(AccountTypeDefValidator::create({
-    .id             = id,
-    .code           = *typeCode.value,
-    .owner_type_id  = ownerTypeId,
-    .ref_type_id    = accountRefTypeId,
-    .allow_negative = allowNegative,
-    .notes          = *words.value,
+    .id            = id,
+    .code          = *typeCode.value,
+    .ownerTypeId   = ownerTypeId,
+    .refTypeId     = accountRefTypeId,
+    .allowNegative = allowNegative,
+    .notes         = *words.value,
   })));
 }
 
@@ -125,19 +125,19 @@ void describeOperation(Catalog& catalog,
   for (const auto& [from, to] : flows)
   {
     allowed.push_back(expectValid(AccountFlowValidator::create({
-                                    .from_type_id = from,
-                                    .to_type_id   = to,
+                                    .fromTypeId = from,
+                                    .toTypeId   = to,
                                   }),
                                   "a flow"));
   }
 
   catalog.addOperation(asResult(LedgerOperationDefValidator::create({
-    .operation_id      = id,
-    .operation_version = version1(),
-    .code              = *operationCode.value,
-    .flows             = std::move(allowed),
-    .requires_actor    = requiresActor,
-    .enabled           = true,
+    .operationId      = id,
+    .operationVersion = version1(),
+    .code             = *operationCode.value,
+    .flows            = std::move(allowed),
+    .requiresActor    = requiresActor,
+    .enabled          = true,
   })));
 }
 
@@ -522,10 +522,10 @@ Result<BalanceLinkDef> getRakePointsLink() noexcept
   }
 
   return asResult(BalanceLinkDefValidator::create({
-    .name                   = *code.value,
-    .source_account_type_id = AccountType::HouseRake,
-    .target_account_type_id = AccountType::HouseRakePointsIssuer,
-    .ratio                  = *ratio.value,
+    .name                = *code.value,
+    .sourceAccountTypeId = AccountType::HouseRake,
+    .targetAccountTypeId = AccountType::HouseRakePointsIssuer,
+    .ratio               = *ratio.value,
   }));
 }
 

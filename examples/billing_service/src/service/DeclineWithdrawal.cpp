@@ -17,7 +17,7 @@
 
 boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const WithdrawalDecision& request) noexcept
 {
-  const boxpp::Uuid& uuid   = request.withdrawal_request_uuid();
+  const boxpp::Uuid& uuid   = request.withdrawalRequestUuid();
   const std::string comment = request.comment() ? std::string(request.comment()->value()) : std::string();
 
   const boxpp::ServiceResult<PaymentTransactionData> declined = getStorage().write<PaymentTransactionData>(

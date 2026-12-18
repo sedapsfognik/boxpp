@@ -1079,7 +1079,7 @@ class TestServiceAndClients(unittest.TestCase):
                       "JwtProvider jwtProvider) noexcept;", header)
         self.assertIn("#include <settings/ClientSettings.hpp>", header)
         self.assertIn("    const std::string apiKey_;\n", header)
-        self.assertIn("    , apiKey_(settings.api_key().value_or(\"\"))", client)
+        self.assertIn("    , apiKey_(settings.apiKey().value_or(\"\"))", client)
         self.assertIn("    , timeoutMs_(settings.timeout())", client)
         listed = _run("cpp-client", self.spec, "-o", self.p.out, "--list").split()
         self.assertEqual(listed, [str(self.p.out / name) for name in (

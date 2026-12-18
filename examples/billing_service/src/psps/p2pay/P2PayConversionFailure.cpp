@@ -23,14 +23,14 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
   }
 
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
-  fields.currency_id                       = currency;
+  fields.currencyId                        = currency;
   fields.amount                            = *amount;
   fields.fee                               = *zero;
-  fields.country_tax                       = *zero;
-  fields.psp_id                            = billing_api::PspId::P2Pay;
-  fields.player_payment_method_id          = std::nullopt;
-  fields.request_to_psp                    = payments::getPayload(request);
-  fields.psp_response                      = payments::getPayload(errorText);
+  fields.countryTax                        = *zero;
+  fields.pspId                             = billing_api::PspId::P2Pay;
+  fields.playerPaymentMethodId             = std::nullopt;
+  fields.requestToPsp                      = payments::getPayload(request);
+  fields.pspResponse                       = payments::getPayload(errorText);
   const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {

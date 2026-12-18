@@ -153,7 +153,7 @@ boxpp::StorageResult<Note> DemoStorage::createNote(const CreateNoteRequest& requ
 
   // The audit trail is another database. The note is stored either way; a failed audit write is
   // logged, not returned.
-  const std::string publicId               = note->public_id().value();
+  const std::string publicId               = note->publicId().value();
   const boxpp::StorageResult<void> audited = auditCreated(service_, publicId);
   if (!audited.ok())
   {

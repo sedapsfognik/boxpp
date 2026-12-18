@@ -14,7 +14,7 @@ LedgerPort::LedgerPort(const billing_api::LedgerServicePublicClient& reads) noex
 
 boxpp::ServiceResult<billing_api::Cents> LedgerPort::getAvailableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept
 {
-  const boxpp::ClientResult<PlayerBalances> playerBalances = reads_.getPlayerBalances({.player_id = player});
+  const boxpp::ClientResult<PlayerBalances> playerBalances = reads_.getPlayerBalances({.playerId = player});
   if (!playerBalances.ok() || !playerBalances.data)
   {
     return boxpp::ServiceResult<billing_api::Cents>::ofError(unavailable("the ledger's balances: " + playerBalances.error.value_or("no answer")));
@@ -22,8 +22,8 @@ boxpp::ServiceResult<billing_api::Cents> LedgerPort::getAvailableBalance(const b
 
   for (const AccountBalance& account : playerBalances.data->accounts())
   {
-    if (account.type_id() == billing_api::AccountType::PlayerAvailable && account.money_type_id() == moneyConfig.money_type_id() &&
-        account.currency_id() == moneyConfig.currency_id())
+    if (account.typeId() == billing_api::AccountType::PlayerAvailable && account.moneyTypeId() == moneyConfig.moneyTypeId() &&
+        account.currencyId() == moneyConfig.currencyId())
     {
       return boxpp::ServiceResult<billing_api::Cents>::of(account.balance());
     }

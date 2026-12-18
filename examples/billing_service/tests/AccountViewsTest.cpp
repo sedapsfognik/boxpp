@@ -50,13 +50,13 @@ PlayerPaymentMethodData getMethod(std::int64_t id, billing_api::PspId psp, const
 {
   return billing::expectValid(
     PlayerPaymentMethodDataValidator::create({
-      .id                       = typed<billing_api::PlayerPaymentMethodId>(id),
-      .player_id                = typed<billing_api::PlayerId>(std::uint64_t{7}),
-      .psp_id                   = psp,
-      .data                     = typed<billing_api::PspPayload>(std::string()),
-      .payment_account          = account ? std::optional<billing_api::PaymentAccount>(typed<billing_api::PaymentAccount>(*account)) : std::nullopt,
-      .payment_method_status_id = billing_api::PaymentMethodStatus::Active,
-      .created_at               = std::chrono::system_clock::time_point{},
+      .id                    = typed<billing_api::PlayerPaymentMethodId>(id),
+      .playerId              = typed<billing_api::PlayerId>(std::uint64_t{7}),
+      .pspId                 = psp,
+      .data                  = typed<billing_api::PspPayload>(std::string()),
+      .paymentAccount        = account ? std::optional<billing_api::PaymentAccount>(typed<billing_api::PaymentAccount>(*account)) : std::nullopt,
+      .paymentMethodStatusId = billing_api::PaymentMethodStatus::Active,
+      .createdAt             = std::chrono::system_clock::time_point{},
     }),
     "PlayerPaymentMethodData");
 }
@@ -64,24 +64,24 @@ PlayerPaymentMethodData getMethod(std::int64_t id, billing_api::PspId psp, const
 PaymentTransactionData approvedRow(std::int64_t id, billing_api::TransactionType type, billing_api::Currency currency, std::int64_t amount, std::int64_t second)
 {
   return billing::expectValid(PaymentTransactionDataValidator::create({
-                                .id                       = typed<billing_api::PaymentTransactionRowId>(id),
-                                .uuid                     = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
-                                .player_id                = typed<billing_api::PlayerId>(std::uint64_t{7}),
-                                .type_id                  = type,
-                                .money_type_id            = billing_api::MoneyType::RealMoney,
-                                .currency_id              = currency,
-                                .amount                   = billing::deposits::getAnyCents(amount),
-                                .fee                      = billing::deposits::getNonNegativeCents(0),
-                                .country_tax              = billing::deposits::getNonNegativeCents(0),
-                                .resolution_id            = std::nullopt,
-                                .psp_id                   = billing_api::PspId::Payplay,
-                                .player_payment_method_id = std::nullopt,
-                                .psp_transaction_id       = std::nullopt,
-                                .request_to_psp           = std::nullopt,
-                                .psp_response             = std::nullopt,
-                                .commentary               = std::nullopt,
-                                .fiscal_receipt_id        = std::nullopt,
-                                .created_at               = std::chrono::system_clock::time_point(std::chrono::seconds(second)),
+                                .id                    = typed<billing_api::PaymentTransactionRowId>(id),
+                                .uuid                  = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
+                                .playerId              = typed<billing_api::PlayerId>(std::uint64_t{7}),
+                                .typeId                = type,
+                                .moneyTypeId           = billing_api::MoneyType::RealMoney,
+                                .currencyId            = currency,
+                                .amount                = billing::deposits::getAnyCents(amount),
+                                .fee                   = billing::deposits::getNonNegativeCents(0),
+                                .countryTax            = billing::deposits::getNonNegativeCents(0),
+                                .resolutionId          = std::nullopt,
+                                .pspId                 = billing_api::PspId::Payplay,
+                                .playerPaymentMethodId = std::nullopt,
+                                .pspTransactionId      = std::nullopt,
+                                .requestToPsp          = std::nullopt,
+                                .pspResponse           = std::nullopt,
+                                .commentary            = std::nullopt,
+                                .fiscalReceiptId       = std::nullopt,
+                                .createdAt             = std::chrono::system_clock::time_point(std::chrono::seconds(second)),
                               }),
                               "PaymentTransactionData");
 }
@@ -128,18 +128,18 @@ TEST(CardValidations, Mask)
 TEST(DepositApprovals, Comment)
 {
   const DepositApproveByPrm byTelegram = billing::expectValid(DepositApproveByPrmValidator::create({
-                                                                .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
-                                                                .telegram_user_id = typed<billing_api::TelegramUserId>(std::uint64_t{42}),
-                                                                .comment          = typed<billing_api::ManagerComment>(std::string("ignored")),
+                                                                .transactionUuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
+                                                                .telegramUserId  = typed<billing_api::TelegramUserId>(std::uint64_t{42}),
+                                                                .comment         = typed<billing_api::ManagerComment>(std::string("ignored")),
                                                               }),
                                                               "DepositApproveByPrm");
 
   EXPECT_EQ(BillingService::getApprovalComment(byTelegram), "Deposit approved by Telegram user id: 42");
 
   const DepositApproveByPrm byText = billing::expectValid(DepositApproveByPrmValidator::create({
-                                                            .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
-                                                            .telegram_user_id = std::nullopt,
-                                                            .comment          = typed<billing_api::ManagerComment>(std::string("paid by hand")),
+                                                            .transactionUuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
+                                                            .telegramUserId  = std::nullopt,
+                                                            .comment         = typed<billing_api::ManagerComment>(std::string("paid by hand")),
                                                           }),
                                                           "DepositApproveByPrm");
 
@@ -149,9 +149,9 @@ TEST(DepositApprovals, Comment)
 TEST(NetDeposits, DepositsPlusWithdrawals)
 {
   const NetDepositQuery query = billing::expectValid(NetDepositQueryValidator::create({
-                                                       .player_id     = typed<billing_api::PlayerId>(std::uint64_t{7}),
-                                                       .money_type_id = billing_api::MoneyType::RealMoney,
-                                                       .currency_id   = billing_api::Currency::USD,
+                                                       .playerId    = typed<billing_api::PlayerId>(std::uint64_t{7}),
+                                                       .moneyTypeId = billing_api::MoneyType::RealMoney,
+                                                       .currencyId  = billing_api::Currency::USD,
                                                      }),
                                                      "NetDepositQuery");
 

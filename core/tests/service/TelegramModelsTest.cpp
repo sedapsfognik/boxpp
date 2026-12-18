@@ -50,7 +50,7 @@ TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
   ASSERT_NE(photoPtr, nullptr);
 
   const auto& first = *firstPtr;
-  EXPECT_EQ(first.update_id(), 900000001);
+  EXPECT_EQ(first.updateId(), 900000001);
   ASSERT_TRUE(first.message().has_value());
   EXPECT_EQ(first.message()->chat().id(), -1001234567890);
   ASSERT_TRUE(first.message()->from().has_value());

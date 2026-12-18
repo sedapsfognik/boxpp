@@ -58,7 +58,7 @@ RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
   , wakeEvent_(nullptr)
   , tickEvent_(nullptr)
   , channelGeneration_(0)
-  , reconnectBackoff_(settings_->reconnect_first_backoff())
+  , reconnectBackoff_(settings_->reconnectFirstBackoff())
   , reconnectAttempts_(0)
   , publishedTag_(0)
 {
@@ -195,7 +195,7 @@ bool RmqClient::openChannel() noexcept
         }
 
         reconnectAttempts_ = 0;
-        reconnectBackoff_  = settings_->reconnect_first_backoff();
+        reconnectBackoff_  = settings_->reconnectFirstBackoff();
       });
 
     return true;
@@ -216,7 +216,7 @@ void RmqClient::reconnectIfDue() noexcept
 
   reconnectAttempts_ += 1;
   nextReconnect_    = std::chrono::steady_clock::now() + reconnectBackoff_;
-  reconnectBackoff_ = std::min(reconnectBackoff_ * 2, settings_->reconnect_max_backoff());
+  reconnectBackoff_ = std::min(reconnectBackoff_ * 2, settings_->reconnectMaxBackoff());
   spdlog::warn("[rmq] '{}': reconnecting to {}:{} (attempt {})", name_, settings_->host(), settings_->port(), reconnectAttempts_);
 
   failUnconfirmed();
@@ -529,9 +529,9 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
   }
 
   wake();
-  if (taken.wait_for(settings_->publish_timeout()) != std::future_status::ready)
+  if (taken.wait_for(settings_->publishTimeout()) != std::future_status::ready)
   {
-    spdlog::error("[rmq] '{}': no confirm of a publish to '{}' within {} ms", name_, exchange, settings_->publish_timeout().count());
+    spdlog::error("[rmq] '{}': no confirm of a publish to '{}' within {} ms", name_, exchange, settings_->publishTimeout().count());
     return false;
   }
 
@@ -818,7 +818,7 @@ bool RmqClient::openWake() noexcept
     return false;
   }
 
-  const std::int64_t pauseMs = settings_->loop_pause().count();
+  const std::int64_t pauseMs = settings_->loopPause().count();
   const timeval period{
     .tv_sec  = static_cast<time_t>(pauseMs / 1000),
     .tv_usec = static_cast<suseconds_t>((pauseMs % 1000) * 1000),

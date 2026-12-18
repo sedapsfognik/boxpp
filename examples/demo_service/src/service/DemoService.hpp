@@ -6,7 +6,7 @@
 // declared resources and their accessors, the routes. This class derives from it and holds what
 // the logic needs as members (here the storage); main() constructs it. A handler (src/<Endpoint>.cpp)
 // gets it as its first parameter, `DemoService& service`, calls one method and answers the result
-// (`return Result::of(service.getNote(query->public_id()));`): no storage, no SQL, no logic there.
+// (`return Result::of(service.getNote(query->publicId()));`): no storage, no SQL, no logic there.
 //
 // The methods take and return generated models: a value, or a boxpp::ServiceResult<T> that may carry the
 // boxpp::ServiceError saying why there is none. Each is defined in its own file,

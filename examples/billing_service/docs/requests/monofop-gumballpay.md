@@ -8,7 +8,7 @@ src/triggers/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written a
 - **What**: add to `protocol/spec/models/account/BillingPlayerProfile.yaml`:
   ```yaml
   first_name: optional<string> # player.first_name
-  second_name: optional<string> # player.second_name (GumBallPay's last_name)
+  second_name: optional<string> # player.secondName (GumBallPay's last_name)
   date_of_birth: optional<DateText> # player.dob, YYYY-MM-DD
   address1: optional<string> # player.address1
   city: optional<string> # player.city
@@ -21,7 +21,7 @@ src/triggers/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written a
 - **Why**: today `GumBallPayPp::requestDeposit` reads them from account_service's tables (`player` left-joined with
   the active email and phone, `GumBallPayPp.cpp:134-162`; the country from `ip_track`/`country`,
   `PlayerData.cpp:960-980`) and sends them in the sale form. `GumBallPayIntegration.cpp` (`getSaleForm`) reads
-  `profile.first_name()`, `second_name()`, `date_of_birth()`, `address1()`, `city()`, `zip()`, `phone()`,
+  `profile.firstName()`, `second_name()`, `date_of_birth()`, `address1()`, `city()`, `zip()`, `phone()`,
   `registration_country_code()`; it doesn't compile without them. The e-mail is the profile's existing `email`.
   Names are free to change; tell me (or edit `getSaleForm`) if they do.
 

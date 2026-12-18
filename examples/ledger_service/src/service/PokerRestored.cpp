@@ -13,14 +13,14 @@ Receipt LedgerService::pokerRestored(const PokerRestored& request) noexcept
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerRestored(const PokerRestored& request) noexcept
 {
   const Account hangingAccount = request.kind() == ledger_api::HangingMoney::Table
-                                   ? ledger::operations::getPlayerInPlayAccount(request.player_id(), request.money_config(), request.ref())
-                                   : ledger::operations::getPlayerInWaitlistAccount(request.player_id(), request.money_config(), request.ref());
+                                   ? ledger::operations::getPlayerInPlayAccount(request.playerId(), request.moneyConfig(), request.ref())
+                                   : ledger::operations::getPlayerInWaitlistAccount(request.playerId(), request.moneyConfig(), request.ref());
 
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), request.money_config());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.playerId(), request.moneyConfig());
 
   // Once per restore run and account.
   const ledger::Result<ledger::IdempotencyKey> idempotencyKey =
-    ledger::asResult(ledger::IdempotencyKey::create("restore:" + request.restore_run_id().value() + ":" + hangingAccount.digest()));
+    ledger::asResult(ledger::IdempotencyKey::create("restore:" + request.restoreRunId().value() + ":" + hangingAccount.digest()));
 
   if (!idempotencyKey.value)
   {
@@ -30,7 +30,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerRestored(const 
   return ledger::operations::poker::drainAndClose(ledger::LedgerOperation::PokerRestored,
                                                   ledger::UpdateBalanceReason::MaintenanceRestore,
                                                   *idempotencyKey.value,
-                                                  {ledger::operations::restoreRunLink(request.restore_run_id())},
+                                                  {ledger::operations::restoreRunLink(request.restoreRunId())},
                                                   hangingAccount,
                                                   availableAccount,
                                                   "hanging money");

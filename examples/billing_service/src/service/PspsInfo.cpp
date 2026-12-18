@@ -29,7 +29,7 @@ boxpp::ServiceResult<PspsInfo> BillingService::getPspsInfo() noexcept
                       std::map<billing_api::PspId, std::vector<PspHintsData>> hintsByPsp;
                       for (const PspData& psp : *psps.value)
                       {
-                        if (!psp.exposure_rule_applies())
+                        if (!psp.exposureRuleApplies())
                         {
                           continue;
                         }
@@ -54,7 +54,7 @@ PspsInfo BillingService::getPspsInfoOf(const std::vector<PspData>& catalog, cons
   for (const PspData& psp : catalog)
   {
     const std::vector<PspHintsData>* const hints = boxpp::valueAt(hintsByPsp, psp.id());
-    if (!psp.exposure_rule_applies() || !hints)
+    if (!psp.exposureRuleApplies() || !hints)
     {
       continue;
     }
@@ -62,22 +62,22 @@ PspsInfo BillingService::getPspsInfoOf(const std::vector<PspData>& catalog, cons
     for (const PspHintsData& row : *hints)
     {
       items.push_back(billing::expectValid(PspInfoValidator::create({
-                                             .id                    = psp.id(),
-                                             .name                  = psp.name(),
-                                             .currency_id           = row.currency_id(),
-                                             .min_deposit           = row.min_deposit(),
-                                             .max_deposit           = row.max_deposit(),
-                                             .default_deposit       = row.default_deposit(),
-                                             .withdrawal_steps      = row.withdrawal_steps(),
-                                             .max_withdrawal        = row.max_withdrawal(),
-                                             .default_withdrawal    = row.default_withdrawal(),
-                                             .logo_url              = psp.logo_url(),
-                                             .exposure_rule_applies = psp.exposure_rule_applies(),
-                                             .active                = psp.active(),
+                                             .id                  = psp.id(),
+                                             .name                = psp.name(),
+                                             .currencyId          = row.currencyId(),
+                                             .minDeposit          = row.minDeposit(),
+                                             .maxDeposit          = row.maxDeposit(),
+                                             .defaultDeposit      = row.defaultDeposit(),
+                                             .withdrawalSteps     = row.withdrawalSteps(),
+                                             .maxWithdrawal       = row.maxWithdrawal(),
+                                             .defaultWithdrawal   = row.defaultWithdrawal(),
+                                             .logoUrl             = psp.logoUrl(),
+                                             .exposureRuleApplies = psp.exposureRuleApplies(),
+                                             .active              = psp.active(),
                                            }),
                                            "PspInfo"));
     }
   }
 
-  return billing::expectValid(PspsInfoValidator::create({.psps_info = items}), "PspsInfo");
+  return billing::expectValid(PspsInfoValidator::create({.pspsInfo = items}), "PspsInfo");
 }

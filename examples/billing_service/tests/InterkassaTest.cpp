@@ -58,13 +58,13 @@ billing_api::Url url(const std::string& text)
 InterkassaCheckout checkout(const std::string& id, const std::vector<std::string>& geos, billing_api::Currency currency)
 {
   return billing::expectValid(InterkassaCheckoutValidator::create({
-                                .id        = id,
-                                .geos      = geos,
-                                .purse_ids = {billing::expectValid(InterkassaPurseValidator::create({
-                                                                     .currency = billing_api::toStringStd(currency),
-                                                                     .id       = "purse-" + id,
-                                                                   }),
-                                                                   "InterkassaPurse")},
+                                .id       = id,
+                                .geos     = geos,
+                                .purseIds = {billing::expectValid(InterkassaPurseValidator::create({
+                                                                    .currency = billing_api::toStringStd(currency),
+                                                                    .id       = "purse-" + id,
+                                                                  }),
+                                                                  "InterkassaPurse")},
                               }),
                               "InterkassaCheckout");
 }
@@ -72,15 +72,15 @@ InterkassaCheckout checkout(const std::string& id, const std::vector<std::string
 InterkassaSettings settingsWith(const std::vector<InterkassaCheckout>& checkouts)
 {
   return billing::expectValid(InterkassaSettingsValidator::create({
-                                .api_key                = "Basic test",
-                                .secret_key             = "test",
-                                .deposit_api_address    = url("https://sci.example.test"),
-                                .deposit_description    = "Deposit",
-                                .deposit_webhook_url    = url("https://billing.example.test/interkassa/deposit_webhook"),
-                                .result_url             = url("https://www.example.test/depositresult?order_id="),
-                                .withdrawal_api_address = url("https://api.example.test"),
-                                .timeout                = std::chrono::milliseconds{30000},
-                                .checkouts              = checkouts,
+                                .apiKey               = "Basic test",
+                                .secretKey            = "test",
+                                .depositApiAddress    = url("https://sci.example.test"),
+                                .depositDescription   = "Deposit",
+                                .depositWebhookUrl    = url("https://billing.example.test/interkassa/deposit_webhook"),
+                                .resultUrl            = url("https://www.example.test/depositresult?order_id="),
+                                .withdrawalApiAddress = url("https://api.example.test"),
+                                .timeout              = std::chrono::milliseconds{30000},
+                                .checkouts            = checkouts,
                               }),
                               "InterkassaSettings");
 }

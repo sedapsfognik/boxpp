@@ -30,18 +30,18 @@ PaymentAccounts BillingService::getPaymentAccountsOf(const std::vector<PlayerPay
   std::vector<PaymentAccountView> ibans;
   for (const PlayerPaymentMethodData& method : methods)
   {
-    if (!method.payment_account())
+    if (!method.paymentAccount())
     {
       continue;
     }
 
-    const bool isIban          = method.psp_id() == billing_api::PspId::PayplaceIban;
-    const std::string& account = method.payment_account()->value();
+    const bool isIban          = method.pspId() == billing_api::PspId::PayplaceIban;
+    const std::string& account = method.paymentAccount()->value();
 
     const PaymentAccountView view = billing::expectValid(PaymentAccountViewValidator::create({
-                                                           .id     = method.id(),
-                                                           .mask   = isIban ? billing::psps::payplace::getMaskedIban(account) : account,
-                                                           .psp_id = method.psp_id(),
+                                                           .id    = method.id(),
+                                                           .mask  = isIban ? billing::psps::payplace::getMaskedIban(account) : account,
+                                                           .pspId = method.pspId(),
                                                          }),
                                                          "PaymentAccountView");
 

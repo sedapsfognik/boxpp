@@ -23,7 +23,7 @@
 
 boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
-  const std::uint32_t limitMax = getSettings().transactions_report_limit();
+  const std::uint32_t limitMax = getSettings().transactionsReportLimit();
   if (const std::optional<boxpp::ServiceError> reportLimitRefusal = getReportLimitRefusal(search, limitMax))
   {
     return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*reportLimitRefusal));
@@ -32,7 +32,7 @@ boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
 
   const std::chrono::system_clock::time_point defaultFrom =
-    now - std::chrono::seconds(static_cast<std::int64_t>(getSettings().default_request_transactions_period_in_days()) * 86400);
+    now - std::chrono::seconds(static_cast<std::int64_t>(getSettings().defaultRequestTransactionsPeriodInDays()) * 86400);
 
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> from = billing::transactions::getBound(search.from(), false, defaultFrom);
   const boxpp::ServiceResult<std::optional<std::chrono::system_clock::time_point>> to   = billing::transactions::getBound(search.to(), true, now);

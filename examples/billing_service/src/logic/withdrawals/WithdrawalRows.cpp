@@ -21,8 +21,8 @@ boxpp::ServiceResult<NewPaymentTransactionData> getDecisionRow(const PaymentTran
 
   NewPaymentTransactionData::Fields fields = payments::getNextRowFields(from, type);
   fields.fee                               = *feeCents;
-  fields.country_tax                       = *taxCents;
-  fields.psp_response                      = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt;
+  fields.countryTax                        = *taxCents;
+  fields.pspResponse                       = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt;
   return payments::getNewRow(fields);
 }
 

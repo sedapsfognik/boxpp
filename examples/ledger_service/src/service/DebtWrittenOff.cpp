@@ -16,19 +16,19 @@ Receipt LedgerService::debtWrittenOff(const DebtWrittenOff& request) noexcept
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planDebtWrittenOff(const DebtWrittenOff& request) noexcept
 {
-  const MoneyConfig& moneyConfig = request.money_config();
-  const Account debtAccount      = ledger::operations::getPlayerDebtAccount(request.player_id(), moneyConfig);
-  const Account badDebtAccount   = ledger::operations::getHouseBadDebtExpenseAccount(moneyConfig, request.player_id());
+  const MoneyConfig& moneyConfig = request.moneyConfig();
+  const Account debtAccount      = ledger::operations::getPlayerDebtAccount(request.playerId(), moneyConfig);
+  const Account badDebtAccount   = ledger::operations::getHouseBadDebtExpenseAccount(moneyConfig, request.playerId());
   return ledger::operations::getJournalEntrySpec(
     {
-      .operation_id      = ledger::LedgerOperation::DebtWrittenOff,
-      .operation_version = ledger::chart::version1(),
-      .reason_id         = ledger::UpdateBalanceReason::DebtWrittenOff,
-      .idempotency_key   = request.idempotency_key(),
-      .actor             = request.actor(),
-      .comment           = request.comment(),
-      .reads             = {debtAccount, badDebtAccount},
-      .planner_input     = request.player_id().toString(),
+      .operationId      = ledger::LedgerOperation::DebtWrittenOff,
+      .operationVersion = ledger::chart::version1(),
+      .reasonId         = ledger::UpdateBalanceReason::DebtWrittenOff,
+      .idempotencyKey   = request.idempotencyKey(),
+      .actor            = request.actor(),
+      .comment          = request.comment(),
+      .reads            = {debtAccount, badDebtAccount},
+      .plannerInput     = request.playerId().toString(),
     },
     [debtAccount, badDebtAccount](const ledger::BalanceView& balances) noexcept
     {

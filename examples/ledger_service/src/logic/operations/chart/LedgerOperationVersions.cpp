@@ -14,8 +14,8 @@ LedgerOperationVersion version1() noexcept
 LedgerOperationRef version1Of(const LedgerOperation id) noexcept
 {
   return expectValid(LedgerOperationRefValidator::create({
-                       .operation_id      = id,
-                       .operation_version = version1(),
+                       .operationId      = id,
+                       .operationVersion = version1(),
                      }),
                      "an operation ref");
 }

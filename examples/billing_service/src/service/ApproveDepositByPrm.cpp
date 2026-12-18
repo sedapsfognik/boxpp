@@ -24,7 +24,7 @@
 
 boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositApproveByPrm& approval) noexcept
 {
-  const boxpp::Uuid& uuid           = approval.transaction_uuid();
+  const boxpp::Uuid& uuid           = approval.transactionUuid();
   const std::string approvalComment = getApprovalComment(approval);
 
   // TODO(billing): review — changed from today: today a process-wide mutex serialised approvals of one replica only
@@ -43,7 +43,7 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
         return boxpp::ServiceResult<PspAnswer>::ofError(*prmApprovalRefusal);
       }
 
-      const billing_api::PspId psp               = (*latestRowLocked.value)->psp_id();
+      const billing_api::PspId psp               = (*latestRowLocked.value)->pspId();
       billing::PspIntegration* const integration = getIntegration(psp);
       if (!integration)
       {
@@ -82,9 +82,9 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
 
 std::string BillingService::getApprovalComment(const DepositApproveByPrm& approval) noexcept
 {
-  if (approval.telegram_user_id())
+  if (approval.telegramUserId())
   {
-    return "Deposit approved by Telegram user id: " + std::to_string(approval.telegram_user_id()->value());
+    return "Deposit approved by Telegram user id: " + std::to_string(approval.telegramUserId()->value());
   }
 
   return approval.comment() ? std::string(approval.comment()->value()) : std::string();
@@ -98,7 +98,7 @@ std::optional<boxpp::ServiceError> BillingService::getPrmApprovalRefusal(const b
   }
 
   // Only Payplace card and IBAN deposits wait for PRM (DA:1955-1960); not Apple/Google Pay.
-  const billing_api::PspId psp = latest->psp_id();
+  const billing_api::PspId psp = latest->pspId();
   if (psp != billing_api::PspId::PayplaceCard && psp != billing_api::PspId::PayplaceIban)
   {
     return billing::badRequest("payment provider does not support deposit approval: " + billing_api::toStringStd(psp));
@@ -111,19 +111,19 @@ std::optional<boxpp::ServiceError> BillingService::announceDepositApproval(
   billing::BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept
 {
   const FundsOrZero delta = billing::expectValid(FundsOrZeroValidator::create({
-                                                   .money_type_id = approved.money_type_id(),
-                                                   .currency_id   = approved.currency_id(),
-                                                   .amount        = billing::deposits::getNonNegativeCents(approved.amount().value()),
+                                                   .moneyTypeId = approved.moneyTypeId(),
+                                                   .currencyId  = approved.currencyId(),
+                                                   .amount      = billing::deposits::getNonNegativeCents(approved.amount().value()),
                                                  }),
                                                  "FundsOrZero");
 
   const BalanceUpdated event = billing::expectValid(BalanceUpdatedValidator::create({
-                                                      .player_id        = approved.player_id(),
-                                                      .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
-                                                      .transaction_uuid = approved.uuid(),
-                                                      .psp_id           = psp,
-                                                      .delta            = delta,
-                                                      .bonuses_updated  = true,
+                                                      .playerId        = approved.playerId(),
+                                                      .reason          = billing_api::UpdateBalanceReason::DepositApproveByPp,
+                                                      .transactionUuid = approved.uuid(),
+                                                      .pspId           = psp,
+                                                      .delta           = delta,
+                                                      .bonusesUpdated  = true,
                                                     }),
                                                     "BalanceUpdated");
 

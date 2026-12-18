@@ -23,7 +23,7 @@ namespace
 bool logsResponses(const BaseService& service, std::string_view server) noexcept
 {
   const WsSettings::CPtr settings = service.getWsSettings(server);
-  return settings && settings->log_response().value_or(false);
+  return settings && settings->logResponse().value_or(false);
 }
 
 /// The validator's message without the line breaks it ends with.

@@ -7,5 +7,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, PlayerPath query, DepositRequest body)
 {
-  return Result::of(service.requestDepositByStaff(query->player_id(), *body));
+  return Result::of(service.requestDepositByStaff(query->playerId(), *body));
 }

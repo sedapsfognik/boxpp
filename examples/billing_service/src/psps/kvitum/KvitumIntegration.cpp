@@ -65,7 +65,7 @@ boxpp::ServiceResult<PspData> getKvitumPsp(BillingTx& tx) noexcept
                                     hintsOf.value->end(),
                                     [](const PspHintsData& row)
                                     {
-                                      return row.currency_id() == billing_api::Currency::UAH;
+                                      return row.currencyId() == billing_api::Currency::UAH;
                                     });
 
   if (!takesUah)
@@ -156,7 +156,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
   // TODO(billing): today BadRequestException(DepositEmptyXRealIp) thrown here, which the core records and
   // answers as 500 DepositPreparationFailed like any throw; kept. "Required" is today's ip_data.api_key !=
   // "INVALID_IP_DATA_API_KEY" (require_real_ip). The IP is not sent to Kvitum. Today: KvitumPp.cpp:216-219.
-  if (!context.request().customer_ip() && billing_.getSettings().require_real_ip())
+  if (!context.request().customerIp() && billing_.getSettings().requireRealIp())
   {
     return thrown("X-Real-Ip is empty");
   }
@@ -174,14 +174,14 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
 
   const Funds& requested                      = context.request().funds();
   const std::int64_t requestedCents           = requested.amount().value();
-  const boxpp::Uuid& uuid                     = context.transaction_uuid();
+  const boxpp::Uuid& uuid                     = context.transactionUuid();
   const std::string json                      = getJson<DepositRequest, DepositRequestValidator>(context.request());
   const billing_api::Currency depositCurrency = billing_api::Currency::UAH; // today's hard-coded depositCurrency (KvitumPp.cpp:266-267)
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(requestedCents, requested.currency_id(), depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(requestedCents, requested.currencyId(), depositCurrency);
   if (!fromBaseToPsp.ok())
   {
-    return conversionFailed(billing_, uuid, json, requested.currency_id(), requestedCents, "to payment currency funds: " + fromBaseToPsp.error->message());
+    return conversionFailed(billing_, uuid, json, requested.currencyId(), requestedCents, "to payment currency funds: " + fromBaseToPsp.error->message());
   }
 
   const std::int64_t fee        = money::getPspFee(*catalogRow.value, *fromBaseToPsp.value, true, true);
@@ -193,24 +193,24 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
     return thrown("Kvitum redirectUrl preparation error: No Kvitum code exists for this currency");
   }
 
-  const std::optional<std::string> pageSignature = getPageSignature(pageAmount, *kvitumCode, settings->merchant_id(), uuid.value(), settings->secret_key());
+  const std::optional<std::string> pageSignature = getPageSignature(pageAmount, *kvitumCode, settings->merchantId(), uuid.value(), settings->secretKey());
   if (!pageSignature)
   {
     return thrown("Kvitum redirectUrl preparation error: Failed to create request sign");
   }
 
   const boxpp::CreateResult<KvitumPaymentPageQuery> query = KvitumPaymentPageQueryValidator::create({
-    .lang                  = getPageLanguage(settings->deposit_page_languages(), context.profile().language()),
-    .amount                = pageAmount,
-    .currency              = *kvitumCode,
-    .shop_id               = settings->merchant_id(),
-    .sign                  = *pageSignature,
-    .shop_order_id         = uuid,
-    .failed_url            = settings->fail_url(),
-    .success_url           = settings->success_url(),
-    .customer_id           = context.profile().player_id(),
-    .callback_url          = settings->deposit_webhook_url(),
-    .callback_rejected_url = settings->deposit_webhook_url(),
+    .lang                = getPageLanguage(settings->depositPageLanguages(), context.profile().language()),
+    .amount              = pageAmount,
+    .currency            = *kvitumCode,
+    .shopId              = settings->merchantId(),
+    .sign                = *pageSignature,
+    .shopOrderId         = uuid,
+    .failedUrl           = settings->failUrl(),
+    .successUrl          = settings->successUrl(),
+    .customerId          = context.profile().playerId(),
+    .callbackUrl         = settings->depositWebhookUrl(),
+    .callbackRejectedUrl = settings->depositWebhookUrl(),
   });
 
   if (!query.model)
@@ -218,7 +218,7 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
     return thrown("Kvitum redirectUrl preparation error: " + query.error.value_or(""));
   }
 
-  const std::string pageUrl                      = getPageUrl(settings->deposit_base_url(), *query.model);
+  const std::string pageUrl                      = getPageUrl(settings->depositBaseUrl(), *query.model);
   const boxpp::ValueResult<billing_api::Url> url = billing_api::Url::create(pageUrl);
   if (!url.value)
   {
@@ -229,10 +229,10 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
 
   // TODO(billing): the request is already in the base currency (anything else failed above), so this
   // "conversion" is the identity; kept as today. Today: KvitumPp.cpp:308-313.
-  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(requestedCents, requested.currency_id());
+  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(requestedCents, requested.currencyId());
   if (!baseAmount.ok())
   {
-    return conversionFailed(billing_, uuid, json, requested.currency_id(), requestedCents, "to base currency funds: " + baseAmount.error->message());
+    return conversionFailed(billing_, uuid, json, requested.currencyId(), requestedCents, "to base currency funds: " + baseAmount.error->message());
   }
 
   const boxpp::ServiceResult<std::int64_t> baseFee = billing_.getExchange().toBase(fee, depositCurrency);
@@ -261,11 +261,11 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
       NewPaymentTransactionData::Fields fields =
         payments::getNextRowFields(*depositRow.value, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
 
-      fields.currency_id                                        = billing_.getExchange().getBaseCurrency();
+      fields.currencyId                                         = billing_.getExchange().getBaseCurrency();
       fields.amount                                             = *rowAmount;
       fields.fee                                                = *rowFee;
-      fields.psp_id                                             = billing_api::PspId::Kvitum;
-      fields.request_to_psp                                     = payments::getPayload(pageUrl);
+      fields.pspId                                              = billing_api::PspId::Kvitum;
+      fields.requestToPsp                                       = payments::getPayload(pageUrl);
       const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
       if (!row.ok())
       {
@@ -281,9 +281,9 @@ boxpp::ServiceResult<DepositStarted> KvitumIntegration::requestDeposit(const Dep
   }
 
   const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create({
-    .transaction_uuid = uuid,
-    .url              = *url.value,
-    .transaction_id   = std::nullopt,
+    .transactionUuid = uuid,
+    .url             = *url.value,
+    .transactionId   = std::nullopt,
   });
 
   if (!started.model)
@@ -313,7 +313,7 @@ std::optional<boxpp::ServiceError> KvitumIntegration::checkDepositSignature(cons
   // checked, so an unsigned callback learned whether a uuid exists (bug 8); here the signature comes first
   // (billing's webhook rule), so such a callback answers "Signature check failed" whatever its uuid.
   // Today: KvitumPp.cpp:58-65.
-  if (!callbackSigned(callbackFields, settings->secret_key(), billing_.getSettings().allow_test_mode()))
+  if (!callbackSigned(callbackFields, settings->secretKey(), billing_.getSettings().allowTestMode()))
   {
     return badRequest("Signature check failed");
   }
@@ -330,7 +330,7 @@ std::optional<boxpp::ServiceError> KvitumIntegration::depositWebhook(const boxpp
     return badRequest("failed to read the Kvitum callback: " + formModel.error.value_or(""));
   }
 
-  const std::string orderId             = formModel.model->shop_order_id().value_or("");
+  const std::string orderId             = formModel.model->shopOrderId().value_or("");
   const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(orderId).value;
   if (!uuid)
   {

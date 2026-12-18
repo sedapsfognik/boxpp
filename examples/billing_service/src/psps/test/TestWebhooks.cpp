@@ -33,17 +33,17 @@ namespace
 
 std::optional<billing_api::TransactionType> getType(const std::optional<PaymentTransactionData>& row) noexcept
 {
-  return row ? std::optional<billing_api::TransactionType>(row->type_id()) : std::nullopt;
+  return row ? std::optional<billing_api::TransactionType>(row->typeId()) : std::nullopt;
 }
 
 /// The Test payment method of a player (today's PspMysqlImpl::savePaymentMethod with no account).
 boxpp::ServiceResult<PlayerPaymentMethodData> getTestPaymentMethod(BillingTx& tx, const billing_api::PlayerId& player, const std::string& data) noexcept
 {
   const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
-    .player_id       = player,
-    .psp_id          = billing_api::PspId::Test,
-    .data            = payments::getPayload(data),
-    .payment_account = std::nullopt,
+    .playerId       = player,
+    .pspId          = billing_api::PspId::Test,
+    .data           = payments::getPayload(data),
+    .paymentAccount = std::nullopt,
   });
 
   if (!method.model)
@@ -64,9 +64,9 @@ std::optional<FundsOrZero> getDelta(const Funds& funds) noexcept
   }
 
   return expectValid(FundsOrZeroValidator::create({
-                       .money_type_id = funds.money_type_id(),
-                       .currency_id   = funds.currency_id(),
-                       .amount        = *amount,
+                       .moneyTypeId = funds.moneyTypeId(),
+                       .currencyId  = funds.currencyId(),
+                       .amount      = *amount,
                      }),
                      "FundsOrZero");
 }
@@ -84,17 +84,17 @@ getDepositNotice(billing_api::TestDepositWebhookStatus status, const PaymentTran
   const bool approved                    = status == billing_api::TestDepositWebhookStatus::DepositWebhookApprove;
   const std::optional<FundsOrZero> delta = approved ? getDelta(funds) : std::nullopt;
   return expectValid(BalanceUpdatedValidator::create({
-                       .player_id         = requested.player_id(),
-                       .reason            = getDepositReason(status),
-                       .transaction_uuid  = requested.uuid(),
-                       .psp_id            = requested.psp_id(),
-                       .delta             = delta,
-                       .card_holder_name  = std::nullopt,
-                       .phone_number      = std::nullopt,
-                       .crypto_wallet     = std::nullopt,
-                       .failure_reason_id = std::nullopt,
-                       .resolution_id     = std::nullopt,
-                       .bonuses_updated   = false,
+                       .playerId        = requested.playerId(),
+                       .reason          = getDepositReason(status),
+                       .transactionUuid = requested.uuid(),
+                       .pspId           = requested.pspId(),
+                       .delta           = delta,
+                       .cardHolderName  = std::nullopt,
+                       .phoneNumber     = std::nullopt,
+                       .cryptoWallet    = std::nullopt,
+                       .failureReasonId = std::nullopt,
+                       .resolutionId    = std::nullopt,
+                       .bonusesUpdated  = false,
                      }),
                      "BalanceUpdated");
 }
@@ -150,7 +150,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
     {
       // TODO(billing): the payment is found by any row's id, of any provider, and its next row is written as
       // provider Test whatever the payment's provider is (bug B1); kept. Today: TestsPspAPI.cpp:290-296.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(body.internal_transaction_id());
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> rowById = tx.getRowById(body.internalTransactionId());
       if (!rowById.ok())
       {
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(rowById));
@@ -195,7 +195,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
 
       const bool approved          = *status == billing_api::TestDepositWebhookStatus::DepositWebhookApprove;
       const std::string methodData = approved ? account.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : bodyText;
-      const boxpp::ServiceResult<PlayerPaymentMethodData> testPaymentMethod = getTestPaymentMethod(tx, requested.player_id(), methodData);
+      const boxpp::ServiceResult<PlayerPaymentMethodData> testPaymentMethod = getTestPaymentMethod(tx, requested.playerId(), methodData);
       if (!testPaymentMethod.ok())
       {
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(*testPaymentMethod.error);
@@ -207,13 +207,13 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
       const Funds& funds = body.funds();
 
       const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(requested.uuid(),
-                                                                                 requested.player_id(),
+                                                                                 requested.playerId(),
                                                                                  depositRowType,
-                                                                                 funds.money_type_id(),
-                                                                                 funds.currency_id(),
+                                                                                 funds.moneyTypeId(),
+                                                                                 funds.currencyId(),
                                                                                  funds.amount().value(),
                                                                                  testPaymentMethod.value->id(),
-                                                                                 std::to_string(body.internal_transaction_id().value()),
+                                                                                 std::to_string(body.internalTransactionId().value()),
                                                                                  std::nullopt,
                                                                                  bodyText);
 
@@ -266,7 +266,7 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
     {
       // TODO(billing): review — changed from today: the payment is locked before its status is checked (bug H8:
       // two approvals could both pay out). Today: TestsPspAPI.cpp:468-503.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(body.withdrawal_request_uuid());
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(body.withdrawalRequestUuid());
       if (!latestRowLocked.ok())
       {
         return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
@@ -289,14 +289,14 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
       // kept, now that only the admin API key reaches it. Today: TestsPspAPI.cpp:461-466, 513-541.
       const Funds& funds = body.funds();
 
-      const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(body.withdrawal_request_uuid(),
-                                                                                 body.player_id(),
+      const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(body.withdrawalRequestUuid(),
+                                                                                 body.playerId(),
                                                                                  withdrawalRowType,
-                                                                                 funds.money_type_id(),
-                                                                                 funds.currency_id(),
+                                                                                 funds.moneyTypeId(),
+                                                                                 funds.currencyId(),
                                                                                  funds.amount().value(),
                                                                                  methodOne,
-                                                                                 std::string(body.external_transaction_id().value()),
+                                                                                 std::string(body.externalTransactionId().value()),
                                                                                  std::string(),
                                                                                  bodyText);
 
@@ -320,7 +320,7 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
   const std::optional<boxpp::ServiceError> saved = billing.getStorage().writeStatus(
     [&body, &bodyText](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
-      return getTestPaymentMethod(tx, body.player_id(), bodyText).error;
+      return getTestPaymentMethod(tx, body.playerId(), bodyText).error;
     });
 
   if (saved)

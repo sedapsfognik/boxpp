@@ -39,21 +39,21 @@ boxpp::ServiceResult<NewPaymentTransactionData> getNextRow(const PaymentTransact
 
   const std::optional<billing_api::PspTxId> pspTxId = pspTransactionId ? payments::getPspTxId(*pspTransactionId) : std::nullopt;
   return payments::getNewRow(NewPaymentTransactionData::Fields{
-    .uuid                     = next.uuid,
-    .player_id                = next.player_id,
-    .type_id                  = type,
-    .money_type_id            = moneyType,
-    .currency_id              = currency,
-    .amount                   = *amount,
-    .fee                      = *fee,
-    .country_tax              = *tax,
-    .resolution_id            = std::nullopt,
-    .psp_id                   = next.psp_id,
-    .player_payment_method_id = paymentMethod,
-    .psp_transaction_id       = pspTxId,
-    .request_to_psp           = getPayloadOf(sent),
-    .psp_response             = getPayloadOf(received),
-    .commentary               = std::nullopt,
+    .uuid                  = next.uuid,
+    .playerId              = next.playerId,
+    .typeId                = type,
+    .moneyTypeId           = moneyType,
+    .currencyId            = currency,
+    .amount                = *amount,
+    .fee                   = *fee,
+    .countryTax            = *tax,
+    .resolutionId          = std::nullopt,
+    .pspId                 = next.pspId,
+    .playerPaymentMethodId = paymentMethod,
+    .pspTransactionId      = pspTxId,
+    .requestToPsp          = getPayloadOf(sent),
+    .pspResponse           = getPayloadOf(received),
+    .commentary            = std::nullopt,
   });
 }
 

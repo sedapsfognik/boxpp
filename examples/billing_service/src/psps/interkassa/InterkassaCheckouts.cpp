@@ -24,7 +24,7 @@ std::optional<InterkassaCheckout> getCheckoutFor(const InterkassaSettings& setti
 
 std::optional<std::string> getPurseFor(const InterkassaCheckout& checkout, billing_api::Currency currency) noexcept
 {
-  for (const InterkassaPurse& purse : checkout.purse_ids())
+  for (const InterkassaPurse& purse : checkout.purseIds())
   {
     if (purse.currency() == billing_api::toStringStd(currency))
     {
@@ -38,7 +38,7 @@ std::optional<std::string> getPurseFor(const InterkassaCheckout& checkout, billi
 std::map<std::string, std::string> withdrawApiHeaders(const InterkassaSettings& settings, const InterkassaCheckout& checkout) noexcept
 {
   return std::map<std::string, std::string>{
-    {"authorization", settings.api_key()},
+    {"authorization", settings.apiKey()},
     {"ik-api-account-id", checkout.id()},
   };
 }

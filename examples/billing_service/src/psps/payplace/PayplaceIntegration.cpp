@@ -120,7 +120,7 @@ std::optional<boxpp::ServiceError> PayplaceIntegration::checkDepositSignature(co
     return internal("Payplace is not configured (psps.payplace)");
   }
 
-  return getKeyRefusal(*signature, getAccounts(*settings, *depositPsp).payin().private_api_key(), request);
+  return getKeyRefusal(*signature, getAccounts(*settings, *depositPsp).payin().privateApiKey(), request);
 }
 
 std::optional<boxpp::ServiceError> PayplaceIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
@@ -149,7 +149,7 @@ std::optional<boxpp::ServiceError> PayplaceIntegration::checkWithdrawalSignature
     return internal("Payplace is not configured (psps.payplace)");
   }
 
-  return getKeyRefusal(*signature, getAccounts(*settings, *withdrawalPsp).payout().private_api_key(), request);
+  return getKeyRefusal(*signature, getAccounts(*settings, *withdrawalPsp).payout().privateApiKey(), request);
 }
 
 std::optional<boxpp::ServiceError> PayplaceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept

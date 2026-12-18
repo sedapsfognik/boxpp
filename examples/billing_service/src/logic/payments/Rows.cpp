@@ -12,21 +12,21 @@ namespace billing::payments
 NewPaymentTransactionData::Fields getNextRowFields(const PaymentTransactionData& previous, billing_api::TransactionType type) noexcept
 {
   return NewPaymentTransactionData::Fields{
-    .uuid                     = previous.uuid(),
-    .player_id                = previous.player_id(),
-    .type_id                  = type,
-    .money_type_id            = previous.money_type_id(),
-    .currency_id              = previous.currency_id(),
-    .amount                   = previous.amount(),
-    .fee                      = previous.fee(),
-    .country_tax              = previous.country_tax(),
-    .resolution_id            = std::nullopt,
-    .psp_id                   = previous.psp_id(),
-    .player_payment_method_id = previous.player_payment_method_id(),
-    .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = std::nullopt,
-    .psp_response             = std::nullopt,
-    .commentary               = std::nullopt,
+    .uuid                  = previous.uuid(),
+    .playerId              = previous.playerId(),
+    .typeId                = type,
+    .moneyTypeId           = previous.moneyTypeId(),
+    .currencyId            = previous.currencyId(),
+    .amount                = previous.amount(),
+    .fee                   = previous.fee(),
+    .countryTax            = previous.countryTax(),
+    .resolutionId          = std::nullopt,
+    .pspId                 = previous.pspId(),
+    .playerPaymentMethodId = previous.playerPaymentMethodId(),
+    .pspTransactionId      = std::nullopt,
+    .requestToPsp          = std::nullopt,
+    .pspResponse           = std::nullopt,
+    .commentary            = std::nullopt,
   };
 }
 

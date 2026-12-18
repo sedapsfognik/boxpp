@@ -88,7 +88,7 @@ the calls to other services, and the decision, in one place:
   `api_key`, `timeout`; billing's `ledger_admin: ClientSettings`), so a missing one fails the settings'
   read like any field. The written class holds each generated client (`<Service><Server>Client`, `boxpp
   cpp-client` from the called service's spec) as a `const` member built in its constructor:
-  `ledgerAdmin_(clientTransport(), settings.ledger_admin())`. The client puts the key where
+  `ledgerAdmin_(clientTransport(), settings.ledgerAdmin())`. The client puts the key where
   the called spec's `auth:` says; a client of a server with a `jwt(…)` endpoint also takes a JWT
   provider. A client the spec can't express (a provider's API behind a signing transport) is built the
   same way, over a transport that wraps `clientTransport()`, never over one of its own.
@@ -101,7 +101,7 @@ the calls to other services, and the decision, in one place:
 ## Resources (`ServiceResources.hpp`, `NamedResources.hpp`)
 
 - Spec `resources:` ↔ settings: one required field of the settings model per declared name,
-  `<name>_<kind>` (the accessor in snake case), typed by the kind (`HttpSettings`, `DbSettings`,
+  `<name>_<kind>` (read as `getSettings().<name><Kind>()`: `notes_postgres` → `notesPostgres()`), typed by the kind (`HttpSettings`, `DbSettings`,
   `RedisSettings`, `RmqSettings`, `WsSettings`, `TgBotSettings`; no `name:` inside).
 - The generated accessors are the base's: `getNotesPostgres()`, `getCacheRedis()`, `getAdminHttp()`,
   `getBusRmq()`, `getPublicWs()`, `getMainTgBot()`. The storage and the service class use them; a Telegram

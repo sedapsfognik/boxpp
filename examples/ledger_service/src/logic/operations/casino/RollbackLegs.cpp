@@ -19,15 +19,15 @@ std::vector<RolledBack> getLegs(const JournalEntryData& entry, const std::functi
 
   for (const TransferData& storedTransfer : entry.transfers())
   {
-    const std::optional<Account> fromAccount = accountOf(storedTransfer.from_account_id());
-    const std::optional<Account> toAccount   = accountOf(storedTransfer.to_account_id());
+    const std::optional<Account> fromAccount = accountOf(storedTransfer.fromAccountId());
+    const std::optional<Account> toAccount   = accountOf(storedTransfer.toAccountId());
     if (!fromAccount || !toAccount)
     {
       continue;
     }
 
-    const bool fromAggregator = fromAccount->type_id() == AccountType::CasinoAggregatorClearing;
-    const bool toAggregator   = toAccount->type_id() == AccountType::CasinoAggregatorClearing;
+    const bool fromAggregator = fromAccount->typeId() == AccountType::CasinoAggregatorClearing;
+    const bool toAggregator   = toAccount->typeId() == AccountType::CasinoAggregatorClearing;
     if (fromAggregator == toAggregator)
     {
       continue;
@@ -42,8 +42,8 @@ std::vector<RolledBack> getLegs(const JournalEntryData& entry, const std::functi
     }
 
     legs.push_back(expectValid(RolledBackValidator::create({
-                                 .type_id   = fromAggregator ? toAccount->type_id() : fromAccount->type_id(),
-                                 .to_player = *toPlayer.value,
+                                 .typeId   = fromAggregator ? toAccount->typeId() : fromAccount->typeId(),
+                                 .toPlayer = *toPlayer.value,
                                }),
                                "a casino rollback leg"));
   }

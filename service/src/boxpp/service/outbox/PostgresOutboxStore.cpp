@@ -87,13 +87,13 @@ StorageResult<OutboxCallData> callFrom(const std::vector<std::optional<std::stri
   }
 
   const CreateResult<OutboxCallData> call = OutboxCallDataValidator::create({
-    .id           = *idNumber,
-    .client       = *client,
-    .endpoint     = *endpoint,
-    .request      = *request,
-    .ordering_key = columnAt(row, 4),
-    .attempts     = *attemptsNumber,
-    .last_error   = columnAt(row, 6),
+    .id          = *idNumber,
+    .client      = *client,
+    .endpoint    = *endpoint,
+    .request     = *request,
+    .orderingKey = columnAt(row, 4),
+    .attempts    = *attemptsNumber,
+    .lastError   = columnAt(row, 6),
   });
 
   if (!call.model)
@@ -143,7 +143,7 @@ StorageResult<std::vector<OutboxStore::Written>> PostgresOutboxStore::add(const 
     clients.push_back(call.client());
     endpoints.push_back(call.endpoint());
     requests.push_back(call.request());
-    keys.push_back(call.ordering_key());
+    keys.push_back(call.orderingKey());
   }
 
   // One statement for the transaction's calls, in their order (ids follow it): each held back when a pending call

@@ -35,8 +35,8 @@ namespace
 // The condition that finds an account by what identifies it.
 auto identifiedBy(const db::ledger::LedgerAccount& table, const Account& account)
 {
-  return table.typeId == boxpp::enumColumn(account.type_id()) && table.ownerId == boxpp::bigintOf(account.owner_id()) &&
-         table.moneyTypeId == boxpp::enumColumn(account.money_type_id()) && table.currencyId == boxpp::enumColumn(account.currency_id()) &&
+  return table.typeId == boxpp::enumColumn(account.typeId()) && table.ownerId == boxpp::bigintOf(account.ownerId()) &&
+         table.moneyTypeId == boxpp::enumColumn(account.moneyTypeId()) && table.currencyId == boxpp::enumColumn(account.currencyId()) &&
          table.ref == account.ref().value();
 }
 
@@ -44,20 +44,20 @@ auto identifiedBy(const db::ledger::LedgerAccount& table, const Account& account
 JournalEntryData::Fields getJournalEntryFields(const JournalEntryHeaderData& header) noexcept
 {
   return JournalEntryData::Fields{
-    .operation_id              = header.operation_id(),
-    .operation_version         = header.operation_version(),
-    .reason_id                 = header.reason_id(),
-    .service                   = header.service(),
-    .idempotency_key           = header.idempotency_key(),
-    .reverses_journal_entry_id = header.reverses_journal_entry_id(),
-    .actor                     = header.actor(),
-    .comment                   = header.comment(),
-    .request_hash              = header.request_hash(),
-    .metadata                  = header.metadata(),
-    .id                        = header.id(),
-    .links                     = {},
-    .transfers                 = {},
-    .postings                  = {},
+    .operationId            = header.operationId(),
+    .operationVersion       = header.operationVersion(),
+    .reasonId               = header.reasonId(),
+    .service                = header.service(),
+    .idempotencyKey         = header.idempotencyKey(),
+    .reversesJournalEntryId = header.reversesJournalEntryId(),
+    .actor                  = header.actor(),
+    .comment                = header.comment(),
+    .requestHash            = header.requestHash(),
+    .metadata               = header.metadata(),
+    .id                     = header.id(),
+    .links                  = {},
+    .transfers              = {},
+    .postings               = {},
   };
 }
 
@@ -108,7 +108,7 @@ boxpp::StorageResult<void> addTransfers(sqlpp::postgresql::connection& connectio
                                                  "ledger_transfer",
                                                  [&fieldsById](const auto&, const TransferData& transfer) noexcept -> boxpp::StorageResult<void>
                                                  {
-                                                   if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, transfer.journal_entry_id()))
+                                                   if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, transfer.journalEntryId()))
                                                    {
                                                      fields->transfers.push_back(transfer);
                                                    }
@@ -131,7 +131,7 @@ boxpp::StorageResult<void> addPostings(sqlpp::postgresql::connection& connection
                                                 "ledger_posting",
                                                 [&fieldsById](const auto&, const PostingData& posting) noexcept -> boxpp::StorageResult<void>
                                                 {
-                                                  if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, posting.journal_entry_id()))
+                                                  if (JournalEntryData::Fields* const fields = boxpp::valueAt(fieldsById, posting.journalEntryId()))
                                                   {
                                                     fields->postings.push_back(posting);
                                                   }
@@ -184,10 +184,10 @@ boxpp::StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connectio
   }
 
   auto created = connection(sqlpp::postgresql::insert_into(accounts)
-                              .set(accounts.typeId      = boxpp::enumColumn(account.type_id()),
-                                   accounts.ownerId     = boxpp::bigintOf(account.owner_id()),
-                                   accounts.moneyTypeId = boxpp::enumColumn(account.money_type_id()),
-                                   accounts.currencyId  = boxpp::enumColumn(account.currency_id()),
+                              .set(accounts.typeId      = boxpp::enumColumn(account.typeId()),
+                                   accounts.ownerId     = boxpp::bigintOf(account.ownerId()),
+                                   accounts.moneyTypeId = boxpp::enumColumn(account.moneyTypeId()),
+                                   accounts.currencyId  = boxpp::enumColumn(account.currencyId()),
                                    accounts.ref         = account.ref().value(),
                                    accounts.statusId    = boxpp::enumColumn(AccountStatus::Open))
                               .on_conflict()

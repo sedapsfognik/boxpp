@@ -42,7 +42,7 @@ boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const bill
   }
 
   return boxpp::ServiceResult<TransactionPage>::of(
-    getTransactionPage(*allPlayerRows.value, search, *from.value, *to.value, getSettings().transactions_history_max_count()));
+    getTransactionPage(*allPlayerRows.value, search, *from.value, *to.value, getSettings().transactionsHistoryMaxCount()));
 }
 
 TransactionPage BillingService::getTransactionPage(const std::vector<PaymentTransactionData>& rows,
@@ -56,9 +56,9 @@ TransactionPage BillingService::getTransactionPage(const std::vector<PaymentTran
 
   const std::uint64_t limit = std::min<std::uint64_t>(billing::transactions::getSearchedLimit(search), limitMax);
   return billing::expectValid(TransactionPageValidator::create({
-                                .data      = billing::transactions::getPage(latest, billing::transactions::getSearchedOffset(search), limit),
-                                .total     = static_cast<std::uint64_t>(latest.size()),
-                                .limit_max = limitMax,
+                                .data     = billing::transactions::getPage(latest, billing::transactions::getSearchedOffset(search), limit),
+                                .total    = static_cast<std::uint64_t>(latest.size()),
+                                .limitMax = limitMax,
                               }),
                               "TransactionPage");
 }

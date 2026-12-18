@@ -16,8 +16,8 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planBalanceAdjusted(cons
   const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.funds());
 
   const ledger::Result<TransferLine> adjustment =
-    ledger::operations::other::getSignedTransfer(ledger::operations::getHouseManualAdjustmentAccount(moneyConfig, request.player_id()),
-                                                 ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig),
+    ledger::operations::other::getSignedTransfer(ledger::operations::getHouseManualAdjustmentAccount(moneyConfig, request.playerId()),
+                                                 ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig),
                                                  request.funds());
 
   if (!adjustment.value)
@@ -26,12 +26,12 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planBalanceAdjusted(cons
   }
 
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::BalanceAdjusted,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = request.reason_id(),
-    .idempotency_key   = request.idempotency_key(),
-    .actor             = request.actor(),
-    .comment           = request.comment(),
-    .transfers         = {*adjustment.value},
+    .operationId      = ledger::LedgerOperation::BalanceAdjusted,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = request.reasonId(),
+    .idempotencyKey   = request.idempotencyKey(),
+    .actor            = request.actor(),
+    .comment          = request.comment(),
+    .transfers        = {*adjustment.value},
   });
 }

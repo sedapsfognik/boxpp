@@ -34,8 +34,8 @@ std::vector<GlobalLimit> getLimits(const GlobalLimitSettings& limits) noexcept
 GlobalLimits getGlobalLimits(const BillingSettings& settings) noexcept
 {
   return expectValid(GlobalLimitsValidator::create({
-                       .global_withdrawal_limits = getLimits(settings.global_withdrawal_limits()),
-                       .global_deposit_limits    = getLimits(settings.global_deposit_limits()),
+                       .globalWithdrawalLimits = getLimits(settings.globalWithdrawalLimits()),
+                       .globalDepositLimits    = getLimits(settings.globalDepositLimits()),
                      }),
                      "GlobalLimits");
 }

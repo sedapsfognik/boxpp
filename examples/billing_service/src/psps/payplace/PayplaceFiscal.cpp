@@ -14,10 +14,10 @@ namespace billing::psps::payplace
 PayplaceFiscalFunds getFiscalFunds(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents) noexcept
 {
   return expectValid(PayplaceFiscalFundsValidator::create({
-                       .money_type      = static_cast<std::int32_t>(billing_api::toInt(moneyType)),
-                       .currency        = static_cast<std::int32_t>(billing_api::toInt(currency)),
-                       .currency_symbol = getCurrencySymbol(currency),
-                       .amount          = cents,
+                       .moneyType      = static_cast<std::int32_t>(billing_api::toInt(moneyType)),
+                       .currency       = static_cast<std::int32_t>(billing_api::toInt(currency)),
+                       .currencySymbol = getCurrencySymbol(currency),
+                       .amount         = cents,
                      }),
                      "PayplaceFiscalFunds");
 }

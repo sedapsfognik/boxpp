@@ -84,12 +84,12 @@ JournalEntrySpec draft(const LedgerOperation ledgerOperation,
 {
   return must(operations::getJournalEntrySpec(
     {
-      .operation_id      = ledgerOperation,
-      .operation_version = version1(),
-      .reason_id         = reason,
-      .links             = std::move(links),
-      .transfers         = std::move(transfers),
-      .reads             = std::move(reads),
+      .operationId      = ledgerOperation,
+      .operationVersion = version1(),
+      .reasonId         = reason,
+      .links            = std::move(links),
+      .transfers        = std::move(transfers),
+      .reads            = std::move(reads),
     },
     std::move(planner)));
 }
@@ -104,9 +104,9 @@ JournalEntrySpec plannedEntry(std::vector<Account> reads, Planner planner) noexc
 OwnerTypeDef ownerTypeDef(const OwnerType id, const std::string& code, const bool hasOwnerId) noexcept
 {
   return test::make<OwnerTypeDefValidator>({
-    .id           = id,
-    .code         = strong<ledger_api::CatalogCode>(code),
-    .has_owner_id = hasOwnerId,
+    .id         = id,
+    .code       = strong<ledger_api::CatalogCode>(code),
+    .hasOwnerId = hasOwnerId,
   });
 }
 
@@ -118,12 +118,12 @@ AccountTypeDef accountTypeDef(const AccountType id,
                               const std::string& notes) noexcept
 {
   return test::make<AccountTypeDefValidator>({
-    .id             = id,
-    .code           = strong<ledger_api::CatalogCode>(code),
-    .owner_type_id  = owner,
-    .ref_type_id    = ref,
-    .allow_negative = allowNegative,
-    .notes          = strong<ledger_api::CatalogNotes>(notes),
+    .id            = id,
+    .code          = strong<ledger_api::CatalogCode>(code),
+    .ownerTypeId   = owner,
+    .refTypeId     = ref,
+    .allowNegative = allowNegative,
+    .notes         = strong<ledger_api::CatalogNotes>(notes),
   });
 }
 
@@ -133,18 +133,18 @@ LedgerOperationDef getOperationDef(const LedgerOperation id, const std::string& 
   for (const auto& [from, to] : flows)
   {
     allowed.push_back(test::make<AccountFlowValidator>({
-      .from_type_id = from,
-      .to_type_id   = to,
+      .fromTypeId = from,
+      .toTypeId   = to,
     }));
   }
 
   return test::make<LedgerOperationDefValidator>({
-    .operation_id      = id,
-    .operation_version = version1(),
-    .code              = strong<ledger_api::CatalogCode>(code),
-    .flows             = allowed,
-    .requires_actor    = false,
-    .enabled           = true,
+    .operationId      = id,
+    .operationVersion = version1(),
+    .code             = strong<ledger_api::CatalogCode>(code),
+    .flows            = allowed,
+    .requiresActor    = false,
+    .enabled          = true,
   });
 }
 
@@ -171,7 +171,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   const std::optional<JournalEntryData> journalEntry = memoryLedger.getJournalEntry(posted);
   ASSERT_TRUE(journalEntry);
   EXPECT_EQ(JournalEntryDataValidator::toLedgerOperationRef(*journalEntry), version1Of(LedgerOperation::P2pTransferred));
-  EXPECT_EQ(test::plainValue(journalEntry->idempotency_key()), "t1");
+  EXPECT_EQ(test::plainValue(journalEntry->idempotencyKey()), "t1");
   ASSERT_EQ(journalEntry->links().size(), 1u);
   ASSERT_EQ(journalEntry->transfers().size(), 1u);
   ASSERT_EQ(journalEntry->postings().size(), 2u);
@@ -179,7 +179,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   const PostingData* const credit = test::modelAt(journalEntry->postings(), 1);
   ASSERT_TRUE(debit && credit);
   EXPECT_EQ(debit->amount().value(), -30);
-  EXPECT_EQ(debit->balance_after().value(), 70);
+  EXPECT_EQ(debit->balanceAfter().value(), 70);
   EXPECT_EQ(debit->seq().value(), 2u); // seq 1 was the funding
   EXPECT_EQ(credit->amount().value(), 30);
   EXPECT_EQ(credit->seq().value(), 1u);
@@ -208,12 +208,12 @@ TEST(Engine, IdempotencyReturnsTheOriginalEntry)
   const PostingOutcome first = memoryLedger.ledger.post(p2pSpec(1, 2, 30, "same"));
   const PostingOutcome again = memoryLedger.ledger.post(p2pSpec(1, 2, 30, "same"));
   EXPECT_EQ(again.result(), PostingResult::AlreadyPosted);
-  EXPECT_EQ(again.journal_entry_id(), first.journal_entry_id());
+  EXPECT_EQ(again.journalEntryId(), first.journalEntryId());
   EXPECT_EQ(memoryLedger.available(1), 70) << "posted once";
 
   const PostingOutcome conflict = memoryLedger.ledger.post(p2pSpec(1, 2, 31, "same"));
   EXPECT_EQ(conflict.result(), PostingResult::IdempotencyConflict);
-  EXPECT_EQ(conflict.journal_entry_id(), first.journal_entry_id());
+  EXPECT_EQ(conflict.journalEntryId(), first.journalEntryId());
   EXPECT_EQ(memoryLedger.available(1), 70);
 }
 
@@ -250,7 +250,7 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
   const JournalEntrySpec closing = changed(p2pSpec(1, 2, 4),
                                            [](JournalEntryDraft::Fields& fields) noexcept
                                            {
-                                             fields.close_after = {availableAccount(1)};
+                                             fields.closeAfter = {availableAccount(1)};
                                            });
 
   EXPECT_EQ(memoryLedger.ledger.post(closing).result(), PostingResult::PreconditionFailed);
@@ -323,7 +323,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
                                                                     }));
 
   EXPECT_EQ(none.result(), PostingResult::NothingToPost) << "a planner that moves nothing is not an error";
-  EXPECT_FALSE(none.journal_entry_id());
+  EXPECT_FALSE(none.journalEntryId());
   EXPECT_EQ(memoryLedger.available(1), 40);
 }
 
@@ -332,22 +332,22 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
   const PostingOutcome original = memoryLedger.ledger.post(p2pSpec(1, 2, 30, "x"));
-  ASSERT_TRUE(original.journal_entry_id()) << test::refusalWords(original);
-  const JournalEntryId posted   = *original.journal_entry_id();
+  ASSERT_TRUE(original.journalEntryId()) << test::refusalWords(original);
+  const JournalEntryId posted   = *original.journalEntryId();
   const PostingOutcome reversed = memoryLedger.ledger.reverse(posted, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test"));
   ASSERT_EQ(reversed.result(), PostingResult::Posted) << test::refusalWords(reversed);
-  ASSERT_TRUE(reversed.journal_entry_id());
-  const JournalEntryId reversal = *reversed.journal_entry_id();
+  ASSERT_TRUE(reversed.journalEntryId());
+  const JournalEntryId reversal = *reversed.journalEntryId();
   EXPECT_EQ(memoryLedger.available(1), 100);
   EXPECT_EQ(memoryLedger.available(2), 0);
   const std::optional<JournalEntryData> journalEntry = memoryLedger.getJournalEntry(reversal);
   ASSERT_TRUE(journalEntry);
-  EXPECT_EQ(journalEntry->reverses_journal_entry_id(), posted);
-  EXPECT_EQ(journalEntry->reason_id(), UpdateBalanceReason::ManualBalanceEdit);
+  EXPECT_EQ(journalEntry->reversesJournalEntryId(), posted);
+  EXPECT_EQ(journalEntry->reasonId(), UpdateBalanceReason::ManualBalanceEdit);
 
   const PostingOutcome again = memoryLedger.ledger.reverse(posted, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test"));
   EXPECT_EQ(again.result(), PostingResult::AlreadyPosted);
-  EXPECT_EQ(again.journal_entry_id(), reversal);
+  EXPECT_EQ(again.journalEntryId(), reversal);
   EXPECT_EQ(memoryLedger.ledger.reverse(reversal, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(), PostingResult::Invalid)
     << "no reversal of a reversal";
   EXPECT_EQ(memoryLedger.ledger.reverse(strong<JournalEntryId>(12345), UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(),
@@ -360,9 +360,9 @@ TEST(Engine, ReversalFailsWhenTheMoneyIsGone)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
   const PostingOutcome original = memoryLedger.ledger.post(p2pSpec(1, 2, 30));
-  ASSERT_TRUE(original.journal_entry_id()) << test::refusalWords(original);
+  ASSERT_TRUE(original.journalEntryId()) << test::refusalWords(original);
   ASSERT_EQ(memoryLedger.ledger.post(p2pSpec(2, 3, 30)).result(), PostingResult::Posted);
-  EXPECT_EQ(memoryLedger.ledger.reverse(*original.journal_entry_id(), UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(),
+  EXPECT_EQ(memoryLedger.ledger.reverse(*original.journalEntryId(), UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(),
             PostingResult::InsufficientFunds);
 }
 

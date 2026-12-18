@@ -14,13 +14,13 @@ Receipt LedgerService::pokerWaitlistReserved(const PokerWaitlistReserved& reques
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerWaitlistReserved(const PokerWaitlistReserved& request) noexcept
 {
   const MoneyConfig moneyConfig  = ledger::operations::getMoneyConfig(request.funds());
-  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
-  const Account waitlistAccount  = ledger::operations::getPlayerInWaitlistAccount(request.player_id(), moneyConfig, request.waitlist_entry_id());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.playerId(), moneyConfig);
+  const Account waitlistAccount  = ledger::operations::getPlayerInWaitlistAccount(request.playerId(), moneyConfig, request.waitlistEntryId());
   return ledger::operations::getJournalEntrySpec({
-    .operation_id      = ledger::LedgerOperation::PokerWaitlistReserved,
-    .operation_version = ledger::chart::version1(),
-    .reason_id         = ledger::UpdateBalanceReason::WaitlistReserve,
-    .idempotency_key   = request.idempotency_key(),
-    .transfers         = {ledger::operations::transfer(availableAccount, waitlistAccount, request.funds().amount())},
+    .operationId      = ledger::LedgerOperation::PokerWaitlistReserved,
+    .operationVersion = ledger::chart::version1(),
+    .reasonId         = ledger::UpdateBalanceReason::WaitlistReserve,
+    .idempotencyKey   = request.idempotencyKey(),
+    .transfers        = {ledger::operations::transfer(availableAccount, waitlistAccount, request.funds().amount())},
   });
 }

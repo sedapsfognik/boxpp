@@ -26,8 +26,8 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHints(const b
 {
   // TODO(billing): review — changed from today: the player comes from the path (today the JWT).
   const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
-                                                         .money_type_id = request.money_type_id(),
-                                                         .currency_id   = request.currency_id(),
+                                                         .moneyTypeId = request.moneyTypeId(),
+                                                         .currencyId  = request.currencyId(),
                                                        }),
                                                        "MoneyConfig");
 
@@ -56,10 +56,10 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHints(const b
 InadmissibleMethod BillingService::getInadmissibleMethod(const WithdrawalMethod& method, const WithdrawalLimitVerdict& verdict) noexcept
 {
   return billing::expectValid(InadmissibleMethodValidator::create({
-                                .id      = method.player_payment_method_id(),
+                                .id      = method.playerPaymentMethodId(),
                                 .account = method.account(),
-                                .limit   = verdict.crossed_limit(),
-                                .psp_id  = method.psp_id(),
+                                .limit   = verdict.crossedLimit(),
+                                .pspId   = method.pspId(),
                               }),
                               "InadmissibleMethod");
 }
@@ -77,7 +77,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibl
   std::vector<WithdrawalMethod> allowed;
   for (const WithdrawalMethod& method : methods)
   {
-    if (kept && *kept == method.player_payment_method_id())
+    if (kept && *kept == method.playerPaymentMethodId())
     {
       allowed.push_back(method);
       continue;
@@ -86,7 +86,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> BillingService::getAdmissibl
     const std::int64_t amount = method.funds().amount().value();
 
     const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict =
-      checkWithdrawalLimits(players, settings, tx, profile, available, moneyConfig, amount, method.psp_id(), std::string());
+      checkWithdrawalLimits(players, settings, tx, profile, available, moneyConfig, amount, method.pspId(), std::string());
 
     if (!verdict.ok())
     {
@@ -113,7 +113,7 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
                                                                            const MoneyConfig& moneyConfig,
                                                                            std::int64_t amount) noexcept
 {
-  const billing_api::PlayerId& player                                              = profile.player_id();
+  const billing_api::PlayerId& player                                              = profile.playerId();
   const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, player, moneyConfig);
   if (!globalWithdrawalUsage.ok())
   {
@@ -161,7 +161,7 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
     }
 
     const boxpp::ServiceResult<std::vector<WithdrawalMethod>> admissibleMethods = getAdmissibleMethods(
-      players, settings, tx, profile, available, moneyConfig, *optional.value, lastMandatory->player_payment_method_id(), inadmissibleOptional);
+      players, settings, tx, profile, available, moneyConfig, *optional.value, lastMandatory->playerPaymentMethodId(), inadmissibleOptional);
 
     if (!admissibleMethods.ok())
     {
@@ -171,7 +171,7 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
     for (const WithdrawalMethod& method : *admissibleMethods.value)
     {
       cleared.push_back(billing::expectValid(ClearedMethodValidator::create({
-                                               .id      = method.player_payment_method_id(),
+                                               .id      = method.playerPaymentMethodId(),
                                                .account = method.account(),
                                              }),
                                              "ClearedMethod"));
@@ -197,12 +197,12 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
   // looked for; here it is always there (empty otherwise). Swagger describes it as an object keyed by
   // provider; the code returns a list (bug B18). Today: WithdrawalAPI.cpp:2775-2777.
   return boxpp::ServiceResult<WithdrawalHints>::of(billing::expectValid(WithdrawalHintsValidator::create({
-                                                                          .mandatory_withdrawal_methods   = offered,
-                                                                          .allowed_withdrawal_amount      = allowance.allowed(),
-                                                                          .inadmissible_mandatory_methods = inadmissibleMandatory,
-                                                                          .inadmissible_optional_methods  = inadmissibleOptional,
-                                                                          .limit_name                     = allowance.window(),
-                                                                          .cleared_withdrawal_methods     = cleared,
+                                                                          .mandatoryWithdrawalMethods   = offered,
+                                                                          .allowedWithdrawalAmount      = allowance.allowed(),
+                                                                          .inadmissibleMandatoryMethods = inadmissibleMandatory,
+                                                                          .inadmissibleOptionalMethods  = inadmissibleOptional,
+                                                                          .limitName                    = allowance.window(),
+                                                                          .clearedWithdrawalMethods     = cleared,
                                                                         }),
                                                                         "WithdrawalHints"));
 }

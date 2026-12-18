@@ -20,37 +20,37 @@ HttpSettings::CPtr& threadHttpSettings() noexcept
 bool httpLogRequestEnabled() noexcept
 {
   const HttpSettings::CPtr& settings = threadHttpSettings();
-  return settings && settings->log_request().value_or(false);
+  return settings && settings->logRequest().value_or(false);
 }
 
 bool httpLog200Enabled() noexcept
 {
   const HttpSettings::CPtr& settings = threadHttpSettings();
-  return settings && settings->log_200().value_or(false);
+  return settings && settings->log200().value_or(false);
 }
 
 bool httpLog400Enabled() noexcept
 {
   const HttpSettings::CPtr& settings = threadHttpSettings();
-  return settings && settings->log_400().value_or(false);
+  return settings && settings->log400().value_or(false);
 }
 
 bool httpLog401Enabled() noexcept
 {
   const HttpSettings::CPtr& settings = threadHttpSettings();
-  return settings && settings->log_401().value_or(false);
+  return settings && settings->log401().value_or(false);
 }
 
 bool httpLog404Enabled() noexcept
 {
   const HttpSettings::CPtr& settings = threadHttpSettings();
-  return settings && settings->log_404().value_or(false);
+  return settings && settings->log404().value_or(false);
 }
 
 bool httpLog500Enabled() noexcept
 {
   const HttpSettings::CPtr& settings = threadHttpSettings();
-  return settings && settings->log_500().value_or(false);
+  return settings && settings->log500().value_or(false);
 }
 
 bool httpLogEnabledFor(const std::int32_t httpCode) noexcept

@@ -23,8 +23,8 @@ JournalEntryLink getLinkOf(const LinkType type, const std::string& text) noexcep
 JournalEntryLink getLink(const LinkType type, const LinkRef& ref) noexcept
 {
   return expectValid(JournalEntryLinkValidator::create({
-                       .type_id = type,
-                       .ref     = ref,
+                       .typeId = type,
+                       .ref    = ref,
                      }),
                      "a link");
 }

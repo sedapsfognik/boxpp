@@ -10,7 +10,7 @@ namespace boxpp
 /// The process's crash handler and shutdown signals (SIGTERM, SIGINT, SIGHUP, SIGQUIT). A process
 /// singleton for signal routing: BaseService owns the one instance; never construct a second.
 ///
-///   ServiceLifecycle lifecycle(settings.crash_dumps_folder());
+///   ServiceLifecycle lifecycle(settings.crashDumpsFolder());
 ///   lifecycle.initialize();          // crash handler and signal handlers
 ///   … run until isShutdownRequested() …
 ///   lifecycle.cleanup();

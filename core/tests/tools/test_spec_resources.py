@@ -141,9 +141,9 @@ class TestGeneratedService(unittest.TestCase):
         # Each declared resource's settings is its field of the settings model (`<name>_<kind>`), handed
         # to BaseService by name: no name is matched against the settings.
         impl = gen.generate_impl(self.SPEC)
-        self.assertIn('.name     = "public",\n              .settings = std::shared_ptr<const HttpSettings>(settings, &settings->public_http()),', impl)
-        self.assertIn('.settings = std::shared_ptr<const DbSettings>(settings, &settings->orders_postgres()),', impl)
-        self.assertIn('.settings = std::shared_ptr<const RmqSettings>(settings, &settings->partners_rmq()),', impl)
+        self.assertIn('.name     = "public",\n              .settings = std::shared_ptr<const HttpSettings>(settings, &settings->publicHttp()),', impl)
+        self.assertIn('.settings = std::shared_ptr<const DbSettings>(settings, &settings->ordersPostgres()),', impl)
+        self.assertIn('.settings = std::shared_ptr<const RmqSettings>(settings, &settings->partnersRmq()),', impl)
         self.assertIn("      .mysql = {},", impl)
         self.assertIn("    : BaseService(getResources(settings))", impl)
         self.assertNotIn("declaredResources", impl)

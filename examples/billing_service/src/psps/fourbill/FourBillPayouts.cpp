@@ -67,7 +67,7 @@ std::optional<std::string> getRefusal(const boxpp::ClientResult<FourBillCreatePa
 
 boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const PaymentTransactionData& original = context.original_row();
+  const PaymentTransactionData& original = context.originalRow();
   const WithdrawalRequest& request       = context.request();
   const bool isPix                       = gateway.getMethod() == billing_api::PspId::FourBillPix;
 
@@ -84,10 +84,10 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   }
 
   const PspData& psp                      = **pspRow.value;
-  const billing_api::Currency pspCurrency = psp.currency_id();
+  const billing_api::Currency pspCurrency = psp.currencyId();
 
   const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =
-    billing.getExchange().getFromBaseToPsp(original.amount().value(), original.currency_id(), pspCurrency);
+    billing.getExchange().getFromBaseToPsp(original.amount().value(), original.currencyId(), pspCurrency);
 
   if (!fromBaseToPsp.ok())
   {
@@ -112,8 +112,8 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("the payout's amount less its fee overflows"));
   }
 
-  const std::string customerIp = context.customer_ip() ? std::string(context.customer_ip()->value()) : std::string();
-  if (customerIp.empty() && billing.getSettings().require_real_ip())
+  const std::string customerIp = context.customerIp() ? std::string(context.customerIp()->value()) : std::string();
+  if (customerIp.empty() && billing.getSettings().requireRealIp())
   {
     return unknownFailure("X-Real-Ip is empty");
   }
@@ -121,15 +121,11 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   // TODO(billing): a Pix payout sends the document id as the pix key (and so as tax_id, with tax_id_country
   // BRA): today's dispatch passes m_DocumentId for pix, "TODO: better handling"; kept. Today:
   // WithdrawalAPI.cpp:1306. Mercado Pago sends the request's pix (normally none).
-  const std::string pixKey = isPix ? request.document_id().value_or("") : request.pix().value_or("");
+  const std::string pixKey = isPix ? request.documentId().value_or("") : request.pix().value_or("");
   const std::string email  = context.profile().email() ? std::string(context.profile().email()->value()) : std::string();
 
-  const boxpp::ServiceResult<FourBillPayoutFields> payoutFields = getPayoutFields(pixKey,
-                                                                                  request.document_id().value_or(""),
-                                                                                  email,
-                                                                                  request.phone_number().value_or(""),
-                                                                                  request.cbu_cvu().value_or(""),
-                                                                                  request.card_holder_name().value_or(""));
+  const boxpp::ServiceResult<FourBillPayoutFields> payoutFields = getPayoutFields(
+    pixKey, request.documentId().value_or(""), email, request.phoneNumber().value_or(""), request.cbuCvu().value_or(""), request.cardHolderName().value_or(""));
 
   if (!payoutFields.ok())
   {
@@ -147,8 +143,8 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const std::string uuid                       = original.uuid().value();
 
   const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create({
-    .return_url   = std::nullopt,
-    .callback_url = withUuid(settings.withdrawal_webhook_url().value(), uuid),
+    .returnUrl   = std::nullopt,
+    .callbackUrl = withUuid(settings.withdrawalWebhookUrl().value(), uuid),
   });
 
   if (!point.model)
@@ -157,18 +153,18 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   }
 
   const boxpp::CreateResult<FourBillCreatePayoutRequest> made = FourBillCreatePayoutRequestValidator::create({
-    .auth                    = *auth,
-    .payer                   = *payoutFields.value,
-    .account_id              = settings.account_id(),
-    .wallet_id               = methodSettings.wallet_id(),
-    .service_id              = methodSettings.payout_service_id(),
-    .locale                  = "en", // today's note: the locale doesn't matter, no page is shown for a payout
-    .amount                  = *payoutTotal,
-    .amount_currency         = billing_api::toStringStd(pspCurrency),
-    .point                   = *point.model,
-    .external_customer_id    = original.player_id().value(),
-    .customer_ip_address     = customerIp,
-    .external_transaction_id = original.uuid(),
+    .auth                  = *auth,
+    .payer                 = *payoutFields.value,
+    .accountId             = settings.accountId(),
+    .walletId              = methodSettings.walletId(),
+    .serviceId             = methodSettings.payoutServiceId(),
+    .locale                = "en", // today's note: the locale doesn't matter, no page is shown for a payout
+    .amount                = *payoutTotal,
+    .amountCurrency        = billing_api::toStringStd(pspCurrency),
+    .point                 = *point.model,
+    .externalCustomerId    = original.playerId().value(),
+    .customerIpAddress     = customerIp,
+    .externalTransactionId = original.uuid(),
   });
 
   if (!made.model)
@@ -203,13 +199,13 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   const std::string received         = getJson<FourBillCreatePayoutResponse, FourBillCreatePayoutResponseValidator>(*answer.data);
   const std::string pspTransactionId = std::to_string(created->id().value_or(0));
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> nextRow = getNextRow(context.approval_row(),
+  const boxpp::ServiceResult<NewPaymentTransactionData> nextRow = getNextRow(context.approvalRow(),
                                                                              billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                             original.money_type_id(),
+                                                                             original.moneyTypeId(),
                                                                              pspCurrency,
                                                                              *fromBaseToPsp.value,
                                                                              payoutFee,
-                                                                             original.player_payment_method_id(),
+                                                                             original.playerPaymentMethodId(),
                                                                              pspTransactionId,
                                                                              sent,
                                                                              received);
@@ -230,17 +226,17 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   // TODO(billing): today's notification also carries pix and documentId, which notifyBalanceUpdated drops
   // (BalanceController.cpp:3487-3488); BalanceUpdated has no field for them.
   const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create({
-                                                    .player_id         = original.player_id(),
-                                                    .reason            = billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp,
-                                                    .transaction_uuid  = original.uuid(),
-                                                    .psp_id            = gateway.getMethod(),
-                                                    .delta             = std::nullopt,
-                                                    .card_holder_name  = request.card_holder_name(),
-                                                    .phone_number      = request.phone_number(),
-                                                    .crypto_wallet     = request.crypto_wallet(),
-                                                    .failure_reason_id = std::nullopt,
-                                                    .resolution_id     = std::nullopt,
-                                                    .bonuses_updated   = false,
+                                                    .playerId        = original.playerId(),
+                                                    .reason          = billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp,
+                                                    .transactionUuid = original.uuid(),
+                                                    .pspId           = gateway.getMethod(),
+                                                    .delta           = std::nullopt,
+                                                    .cardHolderName  = request.cardHolderName(),
+                                                    .phoneNumber     = request.phoneNumber(),
+                                                    .cryptoWallet    = request.cryptoWallet(),
+                                                    .failureReasonId = std::nullopt,
+                                                    .resolutionId    = std::nullopt,
+                                                    .bonusesUpdated  = false,
                                                   }),
                                                   "BalanceUpdated");
 

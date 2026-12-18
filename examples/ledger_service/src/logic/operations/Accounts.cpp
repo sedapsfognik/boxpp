@@ -58,11 +58,11 @@ Account ownedByNoPlayer(const AccountType type, const MoneyConfig& moneyConfig, 
 Account getAccount(const AccountType type, const OwnerId& ownerId, const MoneyConfig& moneyConfig, const AccountRef& ref) noexcept
 {
   return expectValid(AccountValidator::create({
-                       .money_type_id = moneyConfig.money_type_id(),
-                       .currency_id   = moneyConfig.currency_id(),
-                       .type_id       = type,
-                       .owner_id      = ownerId,
-                       .ref           = ref,
+                       .moneyTypeId = moneyConfig.moneyTypeId(),
+                       .currencyId  = moneyConfig.currencyId(),
+                       .typeId      = type,
+                       .ownerId     = ownerId,
+                       .ref         = ref,
                      }),
                      "an account");
 }

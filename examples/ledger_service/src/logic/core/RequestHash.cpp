@@ -12,10 +12,10 @@ namespace
 
 void addAccount(boxpp::Fnv1a& hash, const Account& account) noexcept
 {
-  hash.addNumber(ledger_api::toInt(account.type_id()));
-  hash.addNumber(account.owner_id().value());
-  hash.addNumber(ledger_api::toInt(account.money_type_id()));
-  hash.addNumber(ledger_api::toInt(account.currency_id()));
+  hash.addNumber(ledger_api::toInt(account.typeId()));
+  hash.addNumber(account.ownerId().value());
+  hash.addNumber(ledger_api::toInt(account.moneyTypeId()));
+  hash.addNumber(ledger_api::toInt(account.currencyId()));
   hash.addText(account.ref().value());
 }
 
@@ -25,14 +25,14 @@ void addAccount(boxpp::Fnv1a& hash, const Account& account) noexcept
 std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service) noexcept
 {
   boxpp::Fnv1a hash;
-  hash.addNumber(ledger_api::toInt(spec.operation_id()));
-  hash.addNumber(spec.operation_version().value());
-  hash.addNumber(ledger_api::toInt(spec.reason_id()));
+  hash.addNumber(ledger_api::toInt(spec.operationId()));
+  hash.addNumber(spec.operationVersion().value());
+  hash.addNumber(ledger_api::toInt(spec.reasonId()));
   hash.addText(service.value());
   hash.addNumber(spec.links().size());
   for (const JournalEntryLink& link : std::set<JournalEntryLink>(spec.links().begin(), spec.links().end()))
   {
-    hash.addNumber(ledger_api::toInt(link.type_id()));
+    hash.addNumber(ledger_api::toInt(link.typeId()));
     hash.addText(link.ref().value());
   }
 
@@ -42,7 +42,7 @@ std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service
     addAccount(hash, transfer.from());
     addAccount(hash, transfer.to());
     hash.addNumber(static_cast<std::uint64_t>(transfer.amount().value()));
-    hash.addOptionalText(transfer.group_ref() ? std::optional<std::string>(transfer.group_ref()->value()) : std::nullopt);
+    hash.addOptionalText(transfer.groupRef() ? std::optional<std::string>(transfer.groupRef()->value()) : std::nullopt);
   }
 
   hash.addNumber(spec.reads().size());
@@ -51,21 +51,21 @@ std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service
     addAccount(hash, account);
   }
 
-  hash.addNumber(spec.acts_on().size());
-  for (const JournalEntryId& actedOn : spec.acts_on())
+  hash.addNumber(spec.actsOn().size());
+  for (const JournalEntryId& actedOn : spec.actsOn())
   {
     hash.addNumber(actedOn.value());
   }
 
-  hash.addNumber(spec.close_after().size());
-  for (const Account& account : spec.close_after())
+  hash.addNumber(spec.closeAfter().size());
+  for (const Account& account : spec.closeAfter())
   {
     addAccount(hash, account);
   }
 
   hash.addNumber(spec.planner ? 1 : 0);
   // An absent planner input hashes as the empty one did.
-  hash.addText(spec.planner_input().value_or(std::string()));
+  hash.addText(spec.plannerInput().value_or(std::string()));
   return hash.hex();
 }
 

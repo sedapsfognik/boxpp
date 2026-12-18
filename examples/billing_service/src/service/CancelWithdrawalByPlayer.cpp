@@ -17,7 +17,7 @@
 
 boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
 {
-  const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
+  const boxpp::Uuid& uuid = request.withdrawalRequestUuid();
 
   // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
   // payment's row lock (cancelWithdrawal locks it), which also serialises replicas.
@@ -55,7 +55,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::getPlayerCancellabl
                                    history.rend(),
                                    [&player](const PaymentTransactionData& row)
                                    {
-                                     return row.player_id() == player && billing::withdrawals::isWithdrawalType(row.type_id());
+                                     return row.playerId() == player && billing::withdrawals::isWithdrawalType(row.typeId());
                                    });
 
   if (latest == history.rend())
@@ -64,11 +64,11 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::getPlayerCancellabl
       billing::badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
 
-  if (latest->type_id() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
+  if (latest->typeId() != billing_api::TransactionType::WithdrawalRequestedByPlayer)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       billing::badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
-                          "inappropriate previous transaction type state id: " + std::to_string(billing_api::toInt(latest->type_id()))));
+                          "inappropriate previous transaction type state id: " + std::to_string(billing_api::toInt(latest->typeId()))));
   }
 
   return boxpp::ServiceResult<PaymentTransactionData>::of(*latest);

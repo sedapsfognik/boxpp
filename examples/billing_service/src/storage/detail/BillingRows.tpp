@@ -40,13 +40,13 @@ boxpp::StorageResult<PlayerPaymentMethodData> getPaymentMethodOf(const Row& row)
   }
 
   const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create({
-    .id                       = *id,
-    .player_id                = *player,
-    .psp_id                   = *psp,
-    .data                     = *data,
-    .payment_account          = account,
-    .payment_method_status_id = *status,
-    .created_at               = row.createdAt.value(),
+    .id                    = *id,
+    .playerId              = *player,
+    .pspId                 = *psp,
+    .data                  = *data,
+    .paymentAccount        = account,
+    .paymentMethodStatusId = *status,
+    .createdAt             = row.createdAt.value(),
   });
 
   if (!made.model)

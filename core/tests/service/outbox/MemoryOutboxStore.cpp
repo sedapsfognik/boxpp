@@ -34,7 +34,7 @@ StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const st
   std::vector<bool> heldBack;
   for (const NewOutboxCallData& call : calls)
   {
-    heldBack.push_back(call.ordering_key() && pendingOf(*call.ordering_key()));
+    heldBack.push_back(call.orderingKey() && pendingOf(*call.orderingKey()));
   }
 
   std::vector<Written> written;
@@ -49,7 +49,7 @@ StorageResult<std::vector<OutboxStore::Written>> MemoryOutboxStore::add(const st
       call.client(),
       call.endpoint(),
       call.request(),
-      call.ordering_key(),
+      call.orderingKey(),
       0,
       std::nullopt,
     });
@@ -163,7 +163,7 @@ std::uint32_t MemoryOutboxStore::attemptsOf(const std::int64_t id) const noexcep
 std::optional<std::string> MemoryOutboxStore::lastErrorOf(const std::int64_t id) const noexcept
 {
   const auto found = calls_.find(id);
-  return found == calls_.end() ? std::nullopt : found->second.last_error();
+  return found == calls_.end() ? std::nullopt : found->second.lastError();
 }
 
 std::chrono::milliseconds MemoryOutboxStore::dueAt(const std::int64_t id) const noexcept
@@ -189,7 +189,7 @@ OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std:
     call.client(),
     call.endpoint(),
     call.request(),
-    call.ordering_key(),
+    call.orderingKey(),
     attempts,
     error,
 
@@ -200,14 +200,14 @@ OutboxCallData MemoryOutboxStore::changed(const OutboxCallData& call, const std:
 
 bool MemoryOutboxStore::firstOfItsKey(const OutboxCallData& call) const noexcept
 {
-  if (!call.ordering_key())
+  if (!call.orderingKey())
   {
     return true;
   }
 
   for (const auto& [id, other] : calls_)
   {
-    if (id < call.id() && other.ordering_key() == call.ordering_key() && statusOf(id) == OutboxStatus::Pending)
+    if (id < call.id() && other.orderingKey() == call.orderingKey() && statusOf(id) == OutboxStatus::Pending)
     {
       return false;
     }
@@ -220,7 +220,7 @@ bool MemoryOutboxStore::pendingOf(const std::string& key) const noexcept
 {
   for (const auto& [id, call] : calls_)
   {
-    if (call.ordering_key() == std::optional<std::string>(key) && statusOf(id) == OutboxStatus::Pending)
+    if (call.orderingKey() == std::optional<std::string>(key) && statusOf(id) == OutboxStatus::Pending)
     {
       return true;
     }

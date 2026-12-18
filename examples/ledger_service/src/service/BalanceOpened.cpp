@@ -15,8 +15,8 @@ Receipt LedgerService::balanceOpened(const BalanceOpened& request) noexcept
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planBalanceOpened(const BalanceOpened& request) noexcept
 {
   return ledger::operations::balance::opened(
-    ledger::operations::getPlayerAvailableAccount(request.player_id(), ledger::operations::getMoneyConfig(request.funds())),
+    ledger::operations::getPlayerAvailableAccount(request.playerId(), ledger::operations::getMoneyConfig(request.funds())),
     request.funds().amount(),
-    request.reason_id(),
-    request.idempotency_key());
+    request.reasonId(),
+    request.idempotencyKey());
 }

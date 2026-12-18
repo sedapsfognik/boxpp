@@ -34,15 +34,15 @@ std::optional<MoneyType> getRakePointsMoneyType(const MoneyType raked) noexcept
 
 std::optional<MoneyConfig> getRakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept
 {
-  const std::optional<MoneyType> rakePointsMoneyType = getRakePointsMoneyType(rakedMoneyConfig.money_type_id());
+  const std::optional<MoneyType> rakePointsMoneyType = getRakePointsMoneyType(rakedMoneyConfig.moneyTypeId());
   if (!rakePointsMoneyType)
   {
     return std::nullopt;
   }
 
   return expectValid(MoneyConfigValidator::create({
-                       .money_type_id = *rakePointsMoneyType,
-                       .currency_id   = rakedMoneyConfig.currency_id(),
+                       .moneyTypeId = *rakePointsMoneyType,
+                       .currencyId  = rakedMoneyConfig.currencyId(),
                      }),
                      "a rake points money config");
 }

@@ -94,20 +94,20 @@ Account accountOf(const AccountType type, const std::uint64_t owner, const std::
 OwnerTypeDef ownerTypeDef(const OwnerType id, const std::string& code, const bool hasOwnerId) noexcept
 {
   return test::make<OwnerTypeDefValidator>({
-    .id           = id,
-    .code         = strong<ledger_api::CatalogCode>(code),
-    .has_owner_id = hasOwnerId,
+    .id         = id,
+    .code       = strong<ledger_api::CatalogCode>(code),
+    .hasOwnerId = hasOwnerId,
   });
 }
 
 AccountTypeDef accountTypeDef(const AccountType id, const std::string& code, const OwnerType owner) noexcept
 {
   return test::make<AccountTypeDefValidator>({
-    .id             = id,
-    .code           = strong<ledger_api::CatalogCode>(code),
-    .owner_type_id  = owner,
-    .allow_negative = false,
-    .notes          = strong<ledger_api::CatalogNotes>(""),
+    .id            = id,
+    .code          = strong<ledger_api::CatalogCode>(code),
+    .ownerTypeId   = owner,
+    .allowNegative = false,
+    .notes         = strong<ledger_api::CatalogNotes>(""),
   });
 }
 
@@ -117,18 +117,18 @@ LedgerOperationDef getOperationDef(const LedgerOperation id, const std::string& 
   for (const auto& [from, to] : flows)
   {
     allowed.push_back(test::make<AccountFlowValidator>({
-      .from_type_id = from,
-      .to_type_id   = to,
+      .fromTypeId = from,
+      .toTypeId   = to,
     }));
   }
 
   return test::make<LedgerOperationDefValidator>({
-    .operation_id      = id,
-    .operation_version = version1(),
-    .code              = strong<ledger_api::CatalogCode>(code),
-    .flows             = allowed,
-    .requires_actor    = false,
-    .enabled           = true,
+    .operationId      = id,
+    .operationVersion = version1(),
+    .code             = strong<ledger_api::CatalogCode>(code),
+    .flows            = allowed,
+    .requiresActor    = false,
+    .enabled          = true,
   });
 }
 
@@ -203,9 +203,9 @@ TEST(Validation, RejectsBadTransfers)
   EXPECT_NE(error->find("does not allow"), std::string::npos) << *error;
 
   const JournalEntrySpec empty = must(operations::getJournalEntrySpec({
-    .operation_id      = LedgerOperation::P2pTransferred,
-    .operation_version = version1(),
-    .reason_id         = UpdateBalanceReason::TransferMoneyP2P,
+    .operationId      = LedgerOperation::P2pTransferred,
+    .operationVersion = version1(),
+    .reasonId         = UpdateBalanceReason::TransferMoneyP2P,
   }));
 
   EXPECT_TRUE(standardCatalog->check(empty, service()));
@@ -218,7 +218,7 @@ TEST(Validation, ChecksOperationPolicy)
   const JournalEntrySpec version2 = changed(p2pSpec(1, 2, 5),
                                             [](JournalEntryDraft::Fields& fields) noexcept
                                             {
-                                              fields.operation_version = strong<LedgerOperationVersion>(2);
+                                              fields.operationVersion = strong<LedgerOperationVersion>(2);
                                             });
 
   EXPECT_TRUE(standardCatalog->check(version2, service())) << "unknown operation version";
@@ -229,7 +229,7 @@ TEST(Validation, ChecksOperationPolicy)
   const JournalEntrySpec allowedReason = changed(p2pSpec(1, 2, 5),
                                                  [](JournalEntryDraft::Fields& fields) noexcept
                                                  {
-                                                   fields.reason_id = UpdateBalanceReason::CasinoRollback;
+                                                   fields.reasonId = UpdateBalanceReason::CasinoRollback;
                                                  });
 
   EXPECT_FALSE(standardCatalog->check(allowedReason, service()));
@@ -288,7 +288,7 @@ TEST(RequestHash, StableAndSensitive)
   const JournalEntrySpec withInput = changed(p2pSpec(1, 2, 5),
                                              [](JournalEntryDraft::Fields& fields) noexcept
                                              {
-                                               fields.planner_input = "x";
+                                               fields.plannerInput = "x";
                                              });
 
   EXPECT_NE(requestHash(first, service()), requestHash(withInput, service()));
@@ -328,7 +328,7 @@ TEST(Chart, ShardCountsFitTheirAccounts)
   for (const auto& [id, definition] : standardCatalog->getAccountTypes())
   {
     EXPECT_GE(getShardCount(id), 1u) << definition.code().value();
-    EXPECT_TRUE(getShardCount(id) == 1 || definition.ref_type_id().has_value()) << definition.code().value() << " is sharded but takes no ref";
+    EXPECT_TRUE(getShardCount(id) == 1 || definition.refTypeId().has_value()) << definition.code().value() << " is sharded but takes no ref";
   }
 
   const std::string longestAggregator(61, 'a');

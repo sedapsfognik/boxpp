@@ -61,19 +61,19 @@ Strong strong(Value value)
 PspData getPsp(billing_api::PspId id, billing_api::Currency currency, double depositRatio, double withdrawalRatio)
 {
   return billing::expectValid(PspDataValidator::create({
-                                .id                    = id,
-                                .name                  = strong<billing_api::PspName>(std::string("FourBill")),
-                                .currency_id           = currency,
-                                .deposit_fee_ratio     = strong<billing_api::PspFeeRatio>(depositRatio),
-                                .deposit_fee_cents     = strong<billing_api::CentsOrZero>(std::int64_t{0}),
-                                .withdrawal_fee_ratio  = strong<billing_api::PspFeeRatio>(withdrawalRatio),
-                                .withdrawal_fee_cents  = strong<billing_api::CentsOrZero>(std::int64_t{0}),
-                                .logo_url              = std::nullopt,
-                                .exposure_rule_applies = false,
-                                .active                = true,
-                                .created_at            = std::chrono::system_clock::time_point{},
-                                .updated_at            = std::chrono::system_clock::time_point{},
-                                .archived_at           = std::nullopt,
+                                .id                  = id,
+                                .name                = strong<billing_api::PspName>(std::string("FourBill")),
+                                .currencyId          = currency,
+                                .depositFeeRatio     = strong<billing_api::PspFeeRatio>(depositRatio),
+                                .depositFeeCents     = strong<billing_api::CentsOrZero>(std::int64_t{0}),
+                                .withdrawalFeeRatio  = strong<billing_api::PspFeeRatio>(withdrawalRatio),
+                                .withdrawalFeeCents  = strong<billing_api::CentsOrZero>(std::int64_t{0}),
+                                .logoUrl             = std::nullopt,
+                                .exposureRuleApplies = false,
+                                .active              = true,
+                                .createdAt           = std::chrono::system_clock::time_point{},
+                                .updatedAt           = std::chrono::system_clock::time_point{},
+                                .archivedAt          = std::nullopt,
                               }),
                               "PspData");
 }
@@ -99,11 +99,11 @@ TEST(FourBillTest, AuthHashIsLowerHexMd5OfPointSecretAndKey)
 TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
 {
   const FourBillMethodSettings method = billing::expectValid(FourBillMethodSettingsValidator::create({
-                                                               .secret_key        = "s3cr3t",
-                                                               .payin_service_id  = 1,
-                                                               .payout_service_id = 2,
-                                                               .point_id          = 12345,
-                                                               .wallet_id         = 3,
+                                                               .secretKey       = "s3cr3t",
+                                                               .payinServiceId  = 1,
+                                                               .payoutServiceId = 2,
+                                                               .pointId         = 12345,
+                                                               .walletId        = 3,
                                                              }),
                                                              "FourBillMethodSettings");
 
@@ -228,8 +228,8 @@ TEST(FourBillTest, CardHolderNameSplitsAtTheFirstSpace)
 {
   const std::optional<FourBillPayeeName> payeeName = getPayeeName("Maria de la Cruz");
   ASSERT_TRUE(payeeName.has_value());
-  EXPECT_EQ(payeeName->first_name(), "Maria");
-  EXPECT_EQ(payeeName->last_name(), "de la Cruz");
+  EXPECT_EQ(payeeName->firstName(), "Maria");
+  EXPECT_EQ(payeeName->lastName(), "de la Cruz");
   EXPECT_FALSE(getPayeeName("Maria").has_value());
 }
 
@@ -237,13 +237,13 @@ TEST(FourBillTest, PixPayoutSendsThePixKeyAsTaxIdWithoutEmail)
 {
   const boxpp::ServiceResult<FourBillPayoutFields> payoutFields = getPayoutFields("12345678900", "12345678900", "player@example.com", "", "", "Joao Silva");
   ASSERT_TRUE(payoutFields.ok());
-  EXPECT_EQ(payoutFields.value->pix_key(), std::optional<std::string>("12345678900"));
-  EXPECT_EQ(payoutFields.value->tax_id(), "12345678900");
-  EXPECT_EQ(payoutFields.value->tax_id_country(), std::optional<std::string>("BRA"));
+  EXPECT_EQ(payoutFields.value->pixKey(), std::optional<std::string>("12345678900"));
+  EXPECT_EQ(payoutFields.value->taxId(), "12345678900");
+  EXPECT_EQ(payoutFields.value->taxIdCountry(), std::optional<std::string>("BRA"));
   EXPECT_FALSE(payoutFields.value->email().has_value());
   EXPECT_FALSE(payoutFields.value->phone().has_value());
-  EXPECT_EQ(payoutFields.value->first_name(), std::optional<std::string>("Joao"));
-  EXPECT_EQ(payoutFields.value->last_name(), std::optional<std::string>("Silva"));
+  EXPECT_EQ(payoutFields.value->firstName(), std::optional<std::string>("Joao"));
+  EXPECT_EQ(payoutFields.value->lastName(), std::optional<std::string>("Silva"));
 }
 
 TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
@@ -252,14 +252,14 @@ TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
     getPayoutFields("", "20123456789", "player@example.com", "+5491100000000", "0000003100000000000001", "Maria de la Cruz");
 
   ASSERT_TRUE(fields.ok());
-  EXPECT_FALSE(fields.value->pix_key().has_value());
-  EXPECT_FALSE(fields.value->tax_id_country().has_value());
-  EXPECT_EQ(fields.value->tax_id(), "20123456789");
+  EXPECT_FALSE(fields.value->pixKey().has_value());
+  EXPECT_FALSE(fields.value->taxIdCountry().has_value());
+  EXPECT_EQ(fields.value->taxId(), "20123456789");
   EXPECT_EQ(fields.value->email(), std::optional<std::string>("player@example.com"));
   EXPECT_EQ(fields.value->phone(), std::optional<std::string>("+5491100000000"));
   EXPECT_EQ(fields.value->cbuCvu(), std::optional<std::string>("0000003100000000000001"));
-  EXPECT_EQ(fields.value->first_name(), std::optional<std::string>("Maria"));
-  EXPECT_EQ(fields.value->last_name(), std::optional<std::string>("de la Cruz"));
+  EXPECT_EQ(fields.value->firstName(), std::optional<std::string>("Maria"));
+  EXPECT_EQ(fields.value->lastName(), std::optional<std::string>("de la Cruz"));
 }
 
 TEST(FourBillTest, PayoutNameWithoutSpaceIsRefused)

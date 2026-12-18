@@ -27,15 +27,14 @@ boxpp::ServiceResult<WithdrawalRequest> getPayoutRequest(const WithdrawalRequest
   {
     if (!profile.kyc())
     {
-      return boxpp::ServiceResult<WithdrawalRequest>::ofError(
-        badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData,
-                   "missing KYC personal data for playerId: " + std::to_string(profile.player_id().value())));
+      return boxpp::ServiceResult<WithdrawalRequest>::ofError(badRequest(
+        billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing KYC personal data for playerId: " + std::to_string(profile.playerId().value())));
     }
 
     // TODO(billing): today a KYC answer without full_name or document_id threw converting null to a
     // string (a 500); here the field goes out empty and the provider decides. Today: WithdrawalAPI.cpp:1484, 1488.
-    fields.card_holder_name = profile.kyc()->full_name();
-    fields.document_id      = profile.kyc()->document_id();
+    fields.cardHolderName = profile.kyc()->fullName();
+    fields.documentId     = profile.kyc()->documentId();
   }
 
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(fields);
@@ -61,15 +60,15 @@ BalanceUpdated::Fields getNotice(const PaymentTransactionData& original, const W
                                                     : billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp;
 
   return BalanceUpdated::Fields{
-    .player_id        = original.player_id(),
-    .reason           = reason,
-    .transaction_uuid = original.uuid(),
-    .psp_id           = psp,
-    .delta            = withDelta ? getDelta(original) : std::nullopt,
-    .card_holder_name = withContacts ? request.card_holder_name() : std::nullopt,
-    .phone_number     = withContacts ? request.phone_number() : std::nullopt,
-    .crypto_wallet    = withContacts ? request.crypto_wallet() : std::nullopt,
-    .bonuses_updated  = false,
+    .playerId        = original.playerId(),
+    .reason          = reason,
+    .transactionUuid = original.uuid(),
+    .pspId           = psp,
+    .delta           = withDelta ? getDelta(original) : std::nullopt,
+    .cardHolderName  = withContacts ? request.cardHolderName() : std::nullopt,
+    .phoneNumber     = withContacts ? request.phoneNumber() : std::nullopt,
+    .cryptoWallet    = withContacts ? request.cryptoWallet() : std::nullopt,
+    .bonusesUpdated  = false,
   };
 }
 
@@ -87,7 +86,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
                                                                            const std::optional<bool>& failFundsConversion,
                                                                            const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
-  const billing_api::PspId psp = original.psp_id();
+  const billing_api::PspId psp = original.pspId();
 
   const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
                           psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || billing::withdrawals::isPayplacePayout(psp) ||
@@ -104,7 +103,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.playerId());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
@@ -119,13 +118,13 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
   // requestToPp["X-Real-Ip"]), not the approver's.
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
-    .request                     = *payout.value,
-    .original_row                = original,
-    .approval_row                = approval,
-    .profile                     = *profile.value,
-    .customer_ip                 = payout.value->customer_ip(),
-    .fail_funds_conversion       = failFundsConversion,
-    .fail_withdrawal_preparation = failWithdrawalPreparation,
+    .request                   = *payout.value,
+    .originalRow               = original,
+    .approvalRow               = approval,
+    .profile                   = *profile.value,
+    .customerIp                = payout.value->customerIp(),
+    .failFundsConversion       = failFundsConversion,
+    .failWithdrawalPreparation = failWithdrawalPreparation,
   });
 
   if (!context.model)

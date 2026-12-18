@@ -29,12 +29,12 @@ namespace
 PostingData postingOf(const PostingLegData& leg, const JournalEntryId& journalEntryId, const TransferId& transferId) noexcept
 {
   const PostingData::Fields fields{
-    .account_id       = leg.account_id(),
-    .seq              = leg.seq(),
-    .amount           = leg.amount(),
-    .balance_after    = leg.balance_after(),
-    .journal_entry_id = journalEntryId,
-    .transfer_id      = transferId,
+    .accountId      = leg.accountId(),
+    .seq            = leg.seq(),
+    .amount         = leg.amount(),
+    .balanceAfter   = leg.balanceAfter(),
+    .journalEntryId = journalEntryId,
+    .transferId     = transferId,
   };
 
   return expectValid(PostingDataValidator::create(fields), "a posting");
@@ -45,20 +45,20 @@ PostingData postingOf(const PostingLegData& leg, const JournalEntryId& journalEn
 JournalEntryData::Fields getJournalEntryFields(const NewJournalEntryData& journalEntry, const JournalEntryId& id) noexcept
 {
   return JournalEntryData::Fields{
-    .operation_id              = journalEntry.operation_id(),
-    .operation_version         = journalEntry.operation_version(),
-    .reason_id                 = journalEntry.reason_id(),
-    .service                   = journalEntry.service(),
-    .idempotency_key           = journalEntry.idempotency_key(),
-    .reverses_journal_entry_id = journalEntry.reverses_journal_entry_id(),
-    .actor                     = journalEntry.actor(),
-    .comment                   = journalEntry.comment(),
-    .request_hash              = journalEntry.request_hash(),
-    .metadata                  = journalEntry.metadata(),
-    .id                        = id,
-    .links                     = {},
-    .transfers                 = {},
-    .postings                  = {},
+    .operationId            = journalEntry.operationId(),
+    .operationVersion       = journalEntry.operationVersion(),
+    .reasonId               = journalEntry.reasonId(),
+    .service                = journalEntry.service(),
+    .idempotencyKey         = journalEntry.idempotencyKey(),
+    .reversesJournalEntryId = journalEntry.reversesJournalEntryId(),
+    .actor                  = journalEntry.actor(),
+    .comment                = journalEntry.comment(),
+    .requestHash            = journalEntry.requestHash(),
+    .metadata               = journalEntry.metadata(),
+    .id                     = id,
+    .links                  = {},
+    .transfers              = {},
+    .postings               = {},
   };
 }
 
@@ -86,15 +86,15 @@ boxpp::StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account)
   const AccountId id = nextIdOf(tables_.accounts);
   tables_.accounts.insert_or_assign(id,
                                     expectValid(AccountDataValidator::create({
-                                                  .money_type_id = account.money_type_id(),
-                                                  .currency_id   = account.currency_id(),
-                                                  .type_id       = account.type_id(),
-                                                  .owner_id      = account.owner_id(),
-                                                  .ref           = account.ref(),
-                                                  .balance       = asCents(0),
-                                                  .status_id     = AccountStatus::Open,
-                                                  .id            = id,
-                                                  .seq           = expectValid(Seq::create(std::uint64_t{0}), "a new account's seq"),
+                                                  .moneyTypeId = account.moneyTypeId(),
+                                                  .currencyId  = account.currencyId(),
+                                                  .typeId      = account.typeId(),
+                                                  .ownerId     = account.ownerId(),
+                                                  .ref         = account.ref(),
+                                                  .balance     = asCents(0),
+                                                  .statusId    = AccountStatus::Open,
+                                                  .id          = id,
+                                                  .seq         = expectValid(Seq::create(std::uint64_t{0}), "a new account's seq"),
                                                 }),
                                                 "a new account"));
 
@@ -208,7 +208,7 @@ boxpp::StorageResult<std::vector<JournalEntryId>> MemoryTx::getJournalEntriesWit
 boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
   // The steps PostgreSQL runs in one statement, one after the other.
-  const boxpp::StorageResult<JournalEntryId> inserted = insertJournalEntry(write.journal_entry());
+  const boxpp::StorageResult<JournalEntryId> inserted = insertJournalEntry(write.journalEntry());
   const JournalEntryId* const journalEntryId          = valueOf(inserted);
   if (!journalEntryId)
   {
@@ -228,11 +228,11 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
   for (const TransferWriteData& transfer : write.transfers())
   {
     const boxpp::StorageResult<TransferId> insertedTransfer = insertTransfer(expectValid(NewTransferDataValidator::create({
-                                                                                           .journal_entry_id = *journalEntryId,
-                                                                                           .from_account_id  = transfer.from_account_id(),
-                                                                                           .to_account_id    = transfer.to_account_id(),
-                                                                                           .amount           = transfer.amount(),
-                                                                                           .group_ref        = transfer.group_ref(),
+                                                                                           .journalEntryId = *journalEntryId,
+                                                                                           .fromAccountId  = transfer.fromAccountId(),
+                                                                                           .toAccountId    = transfer.toAccountId(),
+                                                                                           .amount         = transfer.amount(),
+                                                                                           .groupRef       = transfer.groupRef(),
                                                                                          }),
                                                                                          "a new transfer"));
 
@@ -256,17 +256,17 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
   std::vector<Seq> expectedSeqs;
   for (const AccountWriteData& account : write.accounts())
   {
-    const AccountData* const stored = boxpp::valueAt(tables_.accounts, account.account_id());
+    const AccountData* const stored = boxpp::valueAt(tables_.accounts, account.accountId());
     if (!stored)
     {
-      return boxpp::StorageResult<WrittenJournalEntryData>::ofError(missingRow("account", account.account_id().value()));
+      return boxpp::StorageResult<WrittenJournalEntryData>::ofError(missingRow("account", account.accountId().value()));
     }
 
     AccountData::Fields fields = stored->fields();
     fields.balance             = account.balance();
     fields.seq                 = account.seq();
     updated.push_back(expectValid(AccountDataValidator::create(fields), "an account's write"));
-    expectedSeqs.push_back(account.expected_seq());
+    expectedSeqs.push_back(account.expectedSeq());
   }
 
   const boxpp::StorageResult<bool> wrote = updateAccounts(updated, expectedSeqs);
@@ -286,7 +286,7 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
   {
     if (account.close())
     {
-      if (const boxpp::StorageResult<void> failure = closeAccount(account.account_id()); !failure.ok())
+      if (const boxpp::StorageResult<void> failure = closeAccount(account.accountId()); !failure.ok())
       {
         return boxpp::StorageResult<WrittenJournalEntryData>::ofError(errorOf(failure));
       }
@@ -294,16 +294,16 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
   }
 
   return boxpp::StorageResult<WrittenJournalEntryData>::of(expectValid(WrittenJournalEntryDataValidator::create({
-                                                                         .journal_entry_id = *journalEntryId,
-                                                                         .transfer_ids     = std::move(transferIds),
+                                                                         .journalEntryId = *journalEntryId,
+                                                                         .transferIds    = std::move(transferIds),
                                                                        }),
                                                                        "a written journal entry"));
 }
 
 boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept
 {
-  const std::optional<IdempotencyKey>& key      = journalEntry.idempotency_key();
-  const std::optional<JournalEntryId>& reverses = journalEntry.reverses_journal_entry_id();
+  const std::optional<IdempotencyKey>& key      = journalEntry.idempotencyKey();
+  const std::optional<JournalEntryId>& reverses = journalEntry.reversesJournalEntryId();
   if (key && tables_.journalEntryByIdempotencyKey.contains(*key))
   {
     return boxpp::StorageResult<JournalEntryId>::ofError(boxpp::StorageErrorType::Duplicate, "duplicate idempotency key");
@@ -389,7 +389,7 @@ boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& journalEn
 
 boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData& transfer) noexcept
 {
-  const JournalEntryId& journalEntry   = transfer.journal_entry_id();
+  const JournalEntryId& journalEntry   = transfer.journalEntryId();
   const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
   {
@@ -399,12 +399,12 @@ boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData&
   const TransferId id = nextIdOf(tables_.transfers);
 
   const TransferData row = expectValid(TransferDataValidator::create({
-                                         .journal_entry_id = transfer.journal_entry_id(),
-                                         .from_account_id  = transfer.from_account_id(),
-                                         .to_account_id    = transfer.to_account_id(),
-                                         .amount           = transfer.amount(),
-                                         .group_ref        = transfer.group_ref(),
-                                         .id               = id,
+                                         .journalEntryId = transfer.journalEntryId(),
+                                         .fromAccountId  = transfer.fromAccountId(),
+                                         .toAccountId    = transfer.toAccountId(),
+                                         .amount         = transfer.amount(),
+                                         .groupRef       = transfer.groupRef(),
+                                         .id             = id,
                                        }),
                                        "a new transfer");
 
@@ -425,8 +425,8 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
 {
   for (const PostingData& posting : postings)
   {
-    const AccountId& account             = posting.account_id();
-    const JournalEntryId& journalEntry   = posting.journal_entry_id();
+    const AccountId& account             = posting.accountId();
+    const JournalEntryId& journalEntry   = posting.journalEntryId();
     const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
     if (!stored)
     {
@@ -516,13 +516,13 @@ boxpp::StorageResult<void> MemoryTx::closeAccount(const AccountId& id) noexcept
     return boxpp::StorageResult<void>::ofError(missingRow("account", id.value()));
   }
 
-  if (stored->status_id() != AccountStatus::Open)
+  if (stored->statusId() != AccountStatus::Open)
   {
     return boxpp::StorageResult<void>::of();
   }
 
   AccountData::Fields fields = stored->fields();
-  fields.status_id           = AccountStatus::Closed;
+  fields.statusId            = AccountStatus::Closed;
   replace(tables_.accounts, id, expectValid(AccountDataValidator::create(fields), "a closed account"));
   return boxpp::StorageResult<void>::of();
 }
