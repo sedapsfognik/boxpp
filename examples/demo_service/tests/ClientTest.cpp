@@ -120,9 +120,9 @@ int main()
   expect(transport->last.method.empty(), "a refused request is not sent");
 
   // A non-200 answer is an error result.
-  transport->reply                           = {401, "application/json", R"({"error": "no key"})", {}};
-  const boxpp::ClientResult<NoteList> denied = admin.getNotes();
-  expect(!denied.ok() && denied.statusCode == 401, "401 is an error result");
+  transport->reply                          = {401, "application/json", R"({"error": "no key"})", {}};
+  const boxpp::ClientResult<NoteList> notes = admin.getNotes();
+  expect(!notes.ok() && notes.statusCode == 401, "401 is an error result");
 
   // The public server's endpoints show the other places of `auth:`. Its client takes a JWT provider too:
   // the server has a `jwt(bearer)` endpoint.
@@ -153,12 +153,12 @@ int main()
          "health: no credential (" + transport->last.url + ")");
 
   // auth: key(query access_key) — the key is a query parameter, not a header.
-  transport->reply                         = {200, "application/json", R"({"items": []})", {}};
-  const boxpp::ClientResult<NoteList> feed = publicServer.getNotesFeed();
+  transport->reply                              = {200, "application/json", R"({"items": []})", {}};
+  const boxpp::ClientResult<NoteList> notesFeed = publicServer.getNotesFeed();
   expect(transport->last.url == "http://localhost:9080/notes/feed?access_key=the-public-key",
          "key(query access_key): the key in the URL (" + transport->last.url + ")");
   expect(headerOf(transport->last, "authorization").empty() && headerOf(transport->last, "x-api-key").empty(), "key(query access_key): no credential header");
-  expect(feed.ok(), "key(query access_key): response parsed (" + feed.error.value_or("") + ")");
+  expect(notesFeed.ok(), "key(query access_key): response parsed (" + notesFeed.error.value_or("") + ")");
 
   // auth: key(bearer) — authorization: Bearer <the key>.
   transport->reply = {200, "application/json", R"({"text": "hi"})", {}};
@@ -182,10 +182,10 @@ int main()
   transport->last = {};
   const demo::DemoServiceAdminAtLeastOnce atLeastOnce(outbox, std::string("note-7"));
   const std::optional<boxpp::ServiceError> echoWritten = atLeastOnce.httpDemoEcho({.text = "again"}, std::string("6f1c2b1a-0000-4000-8000-000000000002"));
-  const std::optional<boxpp::ServiceError> noteWritten = atLeastOnce.getNote(ref.model->fields());
+  const std::optional<boxpp::ServiceError> note        = atLeastOnce.getNote(ref.model->fields());
   const boxpp::NewOutboxCallData* const echoCall       = boxpp::elementAt(outbox.calls, 0);
   const boxpp::NewOutboxCallData* const noteCall       = boxpp::elementAt(outbox.calls, 1);
-  expect(!echoWritten && !noteWritten && echoCall && noteCall, "at least once: two calls written");
+  expect(!echoWritten && !note && echoCall && noteCall, "at least once: two calls written");
   expect(transport->last.method.empty(), "at least once: nothing sent");
   if (!echoCall || !noteCall)
   {

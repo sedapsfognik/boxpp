@@ -129,11 +129,11 @@ boxpp::StorageResult<std::optional<JournalEntryId>> MemoryStorage::getLatestJour
 
     for (const PostingData& posting : *postings)
     {
-      const JournalEntryId& id                   = posting.journalEntryId();
-      const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
-      if (journalEntry && journalEntry->operationId() == ledgerOperation && (!latest || *latest < id))
+      const JournalEntryId& journalEntryId       = posting.journalEntryId();
+      const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, journalEntryId);
+      if (journalEntry && journalEntry->operationId() == ledgerOperation && (!latest || *latest < journalEntryId))
       {
-        latest = id;
+        latest = journalEntryId;
       }
     }
   }

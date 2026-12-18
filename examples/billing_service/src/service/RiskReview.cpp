@@ -120,15 +120,15 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveReviewed(const billing::B
     return boxpp::ServiceResult<PspAnswer>::ofError(*noIp);
   }
 
-  const boxpp::Uuid& uuid = request.withdrawalRequestUuid();
+  const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
 
   // TODO(billing): review — changed from today: the original request and its stored data were checked
   // before the payment was locked and the transition checked; here after (only which 400 comes first
   // differs). Today: WithdrawalAPI.cpp:914-934.
   const boxpp::ServiceResult<PspAnswer> paid = storage.write<PspAnswer>(
-    [&players, &settings, &integrations, &request, &uuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+    [&players, &settings, &integrations, &request, &withdrawalRequestUuid, &envelope](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> lockedLatestRow = getLockedLatestRow(tx, uuid);
+      const boxpp::ServiceResult<PaymentTransactionData> lockedLatestRow = getLockedLatestRow(tx, withdrawalRequestUuid);
       if (!lockedLatestRow.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(*lockedLatestRow.error);

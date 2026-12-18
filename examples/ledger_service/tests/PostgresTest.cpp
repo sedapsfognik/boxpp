@@ -450,7 +450,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
 
   ASSERT_EQ(bet.result(), PostingResult::Posted) << test::refusalWords(bet);
   ASSERT_TRUE(bet.journalEntryId());
-  const JournalEntryId betEntry = *bet.journalEntryId();
+  const JournalEntryId journalEntryId = *bet.journalEntryId();
 
   const RolledBack stake = test::make<RolledBackValidator>({
     .typeId   = AccountType::PlayerAvailable,
@@ -463,13 +463,13 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
   for (std::uint32_t t = 0; t < 12; ++t)
   {
     threads.emplace_back(
-      [this, &posted, &refused, &betEntry, &stake, t]() noexcept
+      [this, &posted, &refused, &journalEntryId, &stake, t]() noexcept
       {
         const CasinoRolledBack request =
           test::request<CasinoRolledBackValidator>(roundJson("agg", "r1", "rb" + std::to_string(t), UpdateBalanceReason::CasinoRollback) +
                                                    R"(,"money_config":)" + moneyJson(kEur) + R"(,"target_tx_ids":["b1"]})");
 
-        const PostingResult result = ledger_->post(LedgerService::planCasinoRolledBack(request, {stake}, {betEntry})).result();
+        const PostingResult result = ledger_->post(LedgerService::planCasinoRolledBack(request, {stake}, {journalEntryId})).result();
         if (result == PostingResult::Posted)
         {
           ++posted;

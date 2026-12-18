@@ -203,14 +203,14 @@ std::uint32_t OutboxDelivery::deliveredIn(const std::vector<Attempt>& attempts) 
 
 std::chrono::milliseconds OutboxDelivery::backoffAfter(const std::uint32_t attempts) const noexcept
 {
-  const std::chrono::milliseconds longest = settings_.maxBackoff();
-  std::chrono::milliseconds wait          = settings_.firstBackoff();
-  for (std::uint32_t attempt = 1; attempt < attempts && wait < longest; ++attempt)
+  const std::chrono::milliseconds maxBackoff = settings_.maxBackoff();
+  std::chrono::milliseconds firstBackoff     = settings_.firstBackoff();
+  for (std::uint32_t attempt = 1; attempt < attempts && firstBackoff < maxBackoff; ++attempt)
   {
-    wait *= 2;
+    firstBackoff *= 2;
   }
 
-  return std::min(wait, longest);
+  return std::min(firstBackoff, maxBackoff);
 }
 
 const OutboxSettings& OutboxDelivery::settings() const noexcept

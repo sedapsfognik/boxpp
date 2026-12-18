@@ -276,14 +276,14 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
     return badRequest(billing_api::DepositErrorCode::DepositFailToParseStatusResponse, "No 'response' field is provided in find response");
   }
 
-  const FourBillFoundTransaction& found                                   = *transaction->response();
-  const boxpp::ServiceResult<billing_api::TransactionType> depositRowType = getDepositRowType(found.status().value_or(0));
+  const FourBillFoundTransaction& response                                = *transaction->response();
+  const boxpp::ServiceResult<billing_api::TransactionType> depositRowType = getDepositRowType(response.status().value_or(0));
   if (!depositRowType.ok())
   {
     return depositRowType.error;
   }
 
-  if (const std::optional<boxpp::ServiceError> missingPayerData = getMissingPayerData(found, mercadoPago))
+  if (const std::optional<boxpp::ServiceError> missingPayerData = getMissingPayerData(response, mercadoPago))
   {
     return missingPayerData;
   }
@@ -312,7 +312,7 @@ std::optional<boxpp::ServiceError> recordDepositStatus(BillingService& billing, 
         return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(*refusedLatestRow);
       }
 
-      return recordStatus(tx, billing, **latestRowLocked.value, *lockedLink.value, *depositRowType.value, found, findText);
+      return recordStatus(tx, billing, **latestRowLocked.value, *lockedLink.value, *depositRowType.value, response, findText);
     });
 
   if (!written.ok())

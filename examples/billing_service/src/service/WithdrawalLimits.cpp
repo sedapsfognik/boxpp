@@ -327,8 +327,8 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
                                                                                    billing_api::PspId psp,
                                                                                    const std::string& externalId) noexcept
 {
-  const billing_api::PlayerId& player                                       = profile.playerId();
-  const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> ludoman = billing::withdrawals::getLudomanVerdict(players, player, moneyConfig, delta);
+  const billing_api::PlayerId& playerId                                     = profile.playerId();
+  const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> ludoman = billing::withdrawals::getLudomanVerdict(players, playerId, moneyConfig, delta);
   if (!ludoman.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*ludoman.error);
@@ -362,7 +362,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
   }
 
   const boxpp::ServiceResult<std::optional<WithdrawalLimitVerdict>> requisite =
-    billing::withdrawals::getRequisiteVerdict(tx, player, externalId, psp, moneyConfig);
+    billing::withdrawals::getRequisiteVerdict(tx, playerId, externalId, psp, moneyConfig);
 
   if (!requisite.ok())
   {
@@ -380,7 +380,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(boxpp::errorOf(hints));
   }
 
-  const boxpp::ServiceResult<std::optional<std::int64_t>> minimum = billing::withdrawals::getPspMinimum(tx, player, *hints.value, moneyConfig.currencyId());
+  const boxpp::ServiceResult<std::optional<std::int64_t>> minimum = billing::withdrawals::getPspMinimum(tx, playerId, *hints.value, moneyConfig.currencyId());
   if (!minimum.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*minimum.error);
@@ -397,7 +397,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
 
   if (profile.isBonusPlayer() && available >= delta)
   {
-    const boxpp::ServiceResult<bool> deposited = billing::withdrawals::hasDepositedInBase(settings, tx, player);
+    const boxpp::ServiceResult<bool> deposited = billing::withdrawals::hasDepositedInBase(settings, tx, playerId);
     if (!deposited.ok())
     {
       return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*deposited.error);
@@ -423,7 +423,7 @@ boxpp::ServiceResult<WithdrawalLimitVerdict> BillingService::checkWithdrawalLimi
     verdicts.push_back(*lowBalance);
   }
 
-  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, player, moneyConfig);
+  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, playerId, moneyConfig);
   if (!globalWithdrawalUsage.ok())
   {
     return boxpp::ServiceResult<WithdrawalLimitVerdict>::ofError(*globalWithdrawalUsage.error);
@@ -447,11 +447,11 @@ boxpp::ServiceResult<std::vector<GlobalWindowUsage>> BillingService::getGlobalWi
                                                                                               const billing_api::PlayerId& player,
                                                                                               const MoneyConfig& moneyConfig) noexcept
 {
-  const GlobalLimitSettings& limits = settings.globalWithdrawalLimits();
+  const GlobalLimitSettings& globalWithdrawalLimits = settings.globalWithdrawalLimits();
   const std::vector<std::pair<billing_api::GlobalLimitWindow, std::optional<billing_api::CentsOrZero>>> windows{
-    {billing_api::GlobalLimitWindow::Daily, limits.daily()},
-    {billing_api::GlobalLimitWindow::Weekly, limits.weekly()},
-    {billing_api::GlobalLimitWindow::Monthly, limits.monthly()},
+    {billing_api::GlobalLimitWindow::Daily, globalWithdrawalLimits.daily()},
+    {billing_api::GlobalLimitWindow::Weekly, globalWithdrawalLimits.weekly()},
+    {billing_api::GlobalLimitWindow::Monthly, globalWithdrawalLimits.monthly()},
   };
 
   std::vector<GlobalWindowUsage> usages;

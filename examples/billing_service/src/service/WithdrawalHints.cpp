@@ -113,8 +113,8 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
                                                                            const MoneyConfig& moneyConfig,
                                                                            std::int64_t amount) noexcept
 {
-  const billing_api::PlayerId& player                                              = profile.playerId();
-  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, player, moneyConfig);
+  const billing_api::PlayerId& playerId                                            = profile.playerId();
+  const boxpp::ServiceResult<std::vector<GlobalWindowUsage>> globalWithdrawalUsage = getGlobalWithdrawalUsage(settings, tx, playerId, moneyConfig);
   if (!globalWithdrawalUsage.ok())
   {
     return boxpp::ServiceResult<WithdrawalHints>::ofError(*globalWithdrawalUsage.error);
@@ -127,7 +127,7 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "failed due to global withdrawal limit exceeded"));
   }
 
-  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods = getMandatoryMethods(tx, player, moneyConfig);
+  const boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods = getMandatoryMethods(tx, playerId, moneyConfig);
   if (!mandatoryMethods.ok())
   {
     return boxpp::ServiceResult<WithdrawalHints>::ofError(*mandatoryMethods.error);
@@ -148,7 +148,7 @@ boxpp::ServiceResult<WithdrawalHints> BillingService::getWithdrawalHintsIn(const
   if (lastMandatory && remaining > 0)
   {
     // The rest may go to any method the player deposited with; the last mandatory one always takes it.
-    const boxpp::ServiceResult<std::vector<WithdrawalMethod>> depositMethods = getDepositMethods(tx, player, moneyConfig, remaining);
+    const boxpp::ServiceResult<std::vector<WithdrawalMethod>> depositMethods = getDepositMethods(tx, playerId, moneyConfig, remaining);
     if (!depositMethods.ok())
     {
       return boxpp::ServiceResult<WithdrawalHints>::ofError(*depositMethods.error);

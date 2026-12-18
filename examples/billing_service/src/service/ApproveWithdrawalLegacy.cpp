@@ -32,13 +32,13 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
     return boxpp::ServiceResult<PspAnswer>::ofError(as400Or502Or503(*noIp));
   }
 
-  const boxpp::Uuid& uuid    = request.withdrawalRequestUuid();
-  const std::string response = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
+  const std::string response               = request.comment() ? std::string(request.comment()->value()) : std::string();
 
   const boxpp::ServiceResult<PspAnswer> paid = getStorage().write<PspAnswer>(
-    [this, &request, &uuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
+    [this, &request, &withdrawalRequestUuid, &response](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(withdrawalRequestUuid);
       if (!latestRowLocked.ok())
       {
         return boxpp::ServiceResult<PspAnswer>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));
@@ -57,7 +57,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::approveWithdrawalLegacy(const Wi
       }
 
       const boxpp::StorageResult<std::optional<PaymentTransactionData>> original =
-        tx.getFirstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+        tx.getFirstRowOfType(withdrawalRequestUuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
 
       if (!original.ok())
       {
@@ -136,8 +136,8 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
                                                              const PaymentTransactionData& original,
                                                              const WithdrawalApprove& request) noexcept
 {
-  const billing_api::PspId psp = original.pspId();
-  if (psp == billing_api::PspId::InternalCrypto)
+  const billing_api::PspId pspId = original.pspId();
+  if (pspId == billing_api::PspId::InternalCrypto)
   {
     // TODO(billing): the legacy approval of InternalCrypto records the approval and stops: no payout rows,
     // the money stays pending until someone cancels it (bug B15); kept. Today: WithdrawalAPI.cpp:1190-1195.
@@ -145,12 +145,12 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
   }
 
   billing::PspIntegration* const integration =
-    psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::Test ? billing::PspIntegration::find(integrations, psp) : nullptr;
+    pspId == billing_api::PspId::InterKassa || pspId == billing_api::PspId::Test ? billing::PspIntegration::find(integrations, pspId) : nullptr;
 
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("no such payment provider [" + std::to_string(billing_api::toInt(pspId)) +
                                                                       "] available for transaction id: " + std::to_string(original.id().value())));
   }
 
@@ -186,7 +186,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::payOutLegacy(billing::BillingTx&
   }
 
   const boxpp::ServiceResult<PspAnswer> answer = integration->requestWithdrawal(tx, *context.model);
-  if (answer.ok() && psp == billing_api::PspId::InterKassa && isEmptyPspAnswer(*answer.value))
+  if (answer.ok() && pspId == billing_api::PspId::InterKassa && isEmptyPspAnswer(*answer.value))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(billing::badGateway("empty withdrawal response from payment provider"));
   }

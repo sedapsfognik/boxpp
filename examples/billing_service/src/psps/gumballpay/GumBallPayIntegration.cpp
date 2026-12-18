@@ -103,14 +103,14 @@ boxpp::ServiceError conversionFailed(const BillingService& billing, const Deposi
       }
 
       // The player's request, as the core kept it on the first row (today's body.dump()).
-      const std::optional<billing_api::PspPayload>& request = requestedRow.value->requestToPsp();
+      const std::optional<billing_api::PspPayload>& requestToPsp = requestedRow.value->requestToPsp();
       return recordConversionFailure(tx,
                                      billing.getSettings(),
                                      *requestedRow.value,
                                      funds.moneyTypeId(),
                                      funds.currencyId(),
                                      funds.amount().value(),
-                                     request ? std::optional<std::string>(request->value()) : std::nullopt,
+                                     requestToPsp ? std::optional<std::string>(requestToPsp->value()) : std::nullopt,
                                      errorText,
                                      std::nullopt);
     });
@@ -206,7 +206,7 @@ getSaleForm(const GumBallPaySettings& settings, const DepositContext& context, s
     return boxpp::ServiceResult<GumBallPaySaleForm>::ofError(preparationFailed("GumBallPay: SHA-1 failed"));
   }
 
-  const std::optional<billing_api::IpAddress>& ip = context.request().customerIp();
+  const std::optional<billing_api::IpAddress>& customerIp = context.request().customerIp();
 
   const boxpp::CreateResult<GumBallPaySaleForm> form = GumBallPaySaleFormValidator::create({
     .address1      = profile.address1().value_or(""),
@@ -222,7 +222,7 @@ getSaleForm(const GumBallPaySettings& settings, const DepositContext& context, s
     .currency           = settings.currency(),
     .email              = email,
     .firstName          = profile.firstName().value_or(""),
-    .ipaddress          = ip ? std::string(ip->value()) : std::string(fallbackIp),
+    .ipaddress          = customerIp ? std::string(customerIp->value()) : std::string(fallbackIp),
     .lastName           = profile.secondName().value_or(""),
     .merchantControl    = settings.controlKey(),
     .orderDesc          = std::string(orderDescription),
@@ -295,8 +295,8 @@ billing_api::PspId GumBallPayIntegration::getPsp() const noexcept
 
 boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<GumBallPaySettings>& settings = billing_.getSettings().psps().gumballpay();
-  if (!settings)
+  const std::optional<GumBallPaySettings>& gumballpay = billing_.getSettings().psps().gumballpay();
+  if (!gumballpay)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("GumBallPay is not configured"));
   }
@@ -317,15 +317,14 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(*notOffered);
   }
 
-  const Funds& requested = context.request().funds();
+  const Funds& funds = context.request().funds();
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =
-    billing_.getExchange().getFromBaseToPsp(requested.amount().value(), requested.currencyId(), baseCurrency);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(funds.amount().value(), funds.currencyId(), baseCurrency);
 
   if (!fromBaseToPsp.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
-      conversionFailed(billing_, context, requested, "to payment currency funds: " + fromBaseToPsp.error->message()));
+      conversionFailed(billing_, context, funds, "to payment currency funds: " + fromBaseToPsp.error->message()));
   }
 
   // No fee for GumBallPay (today none is computed).
@@ -335,13 +334,13 @@ boxpp::ServiceResult<DepositStarted> GumBallPayIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed(cardReference.error->message()));
   }
 
-  const boxpp::ServiceResult<GumBallPaySaleForm> saleForm = getSaleForm(*settings, context, *fromBaseToPsp.value, *cardReference.value);
+  const boxpp::ServiceResult<GumBallPaySaleForm> saleForm = getSaleForm(*gumballpay, context, *fromBaseToPsp.value, *cardReference.value);
   if (!saleForm.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*saleForm.error);
   }
 
-  const boxpp::ServiceResult<GumBallPaySaleFormAnswer> answer = postSaleForm(billing_, *settings, *saleForm.value);
+  const boxpp::ServiceResult<GumBallPaySaleFormAnswer> answer = postSaleForm(billing_, *gumballpay, *saleForm.value);
   if (!answer.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*answer.error);

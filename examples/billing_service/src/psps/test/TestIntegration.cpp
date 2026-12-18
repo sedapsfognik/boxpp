@@ -148,7 +148,7 @@ boxpp::ServiceResult<DepositStarted> TestIntegration::requestDeposit(const Depos
 
 boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const PaymentTransactionData& original = context.originalRow();
+  const PaymentTransactionData& originalRow = context.originalRow();
   // TODO(billing): review — changed from today: the flags came from the approve request's body; here they
   // travel in the WithdrawalContext (docs/requests/test-internal-psps.md). Today: WithdrawalAPI.cpp:1643-1678.
   if (context.failFundsConversion().value_or(false))
@@ -156,8 +156,8 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
     // TODO(billing): the declined row (and its return of the money) is written and then rolled back with
     // the whole approval, as today's commitImmediately = false does: it is never stored. The code is a
     // DepositErrorCode in a withdrawal, as today. Today: TestsPspAPI.cpp:155-176.
-    const std::string text = "failed to convert funds: " + getMoneyText(original.currencyId(), original.amount().value());
-    if (const std::optional<boxpp::ServiceError> failed = recordDeclined(tx, billing_.getSettings(), original, text))
+    const std::string text = "failed to convert funds: " + getMoneyText(originalRow.currencyId(), originalRow.amount().value());
+    if (const std::optional<boxpp::ServiceError> failed = recordDeclined(tx, billing_.getSettings(), originalRow, text))
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
     }
@@ -169,7 +169,7 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
   {
     // TODO(billing): rolled back with the approval like the one above. Today: TestsPspAPI.cpp:180-202.
     if (const std::optional<boxpp::ServiceError> failed =
-          recordDeclined(tx, billing_.getSettings(), original, "failed due to fail_withdrawal_preparation flag"))
+          recordDeclined(tx, billing_.getSettings(), originalRow, "failed due to fail_withdrawal_preparation flag"))
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
     }
@@ -178,12 +178,12 @@ boxpp::ServiceResult<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx
                                                                       "test payment provider responded: failed due to fail_withdrawal_preparation flag"));
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(original.uuid(),
-                                                                             original.playerId(),
+  const boxpp::ServiceResult<NewPaymentTransactionData> testRow = getTestRow(originalRow.uuid(),
+                                                                             originalRow.playerId(),
                                                                              billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                             original.moneyTypeId(),
-                                                                             original.currencyId(),
-                                                                             original.amount().value(),
+                                                                             originalRow.moneyTypeId(),
+                                                                             originalRow.currencyId(),
+                                                                             originalRow.amount().value(),
                                                                              std::nullopt,
                                                                              std::nullopt,
                                                                              std::nullopt,

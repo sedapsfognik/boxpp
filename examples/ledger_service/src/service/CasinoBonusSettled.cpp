@@ -123,9 +123,9 @@ Planner settleOnLockedBalances(const bool completed,
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusSettled(const CasinoBonusSettled& request) noexcept
 {
-  const MoneyConfig moneyConfig   = ledger::operations::getMoneyConfig(request.bonusBalance()); // the casino's bonus balance being settled
-  const std::optional<Funds>& cap = request.cashoutCap();                                       // freespin mode: the cap, frozen now
-  if (!ledger::operations::inMoneyConfig(cap, moneyConfig))
+  const MoneyConfig moneyConfig          = ledger::operations::getMoneyConfig(request.bonusBalance()); // the casino's bonus balance being settled
+  const std::optional<Funds>& cashoutCap = request.cashoutCap();                                       // freespin mode: the cap, frozen now
+  if (!ledger::operations::inMoneyConfig(cashoutCap, moneyConfig))
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(ledger::operations::notInBonusMoneyConfig());
   }
@@ -145,7 +145,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusSettled(c
   const Account forfeitAccount     = ledger::operations::getHouseBonusForfeitAccount(moneyConfig, request.playerId());
   // house_bonus_expense(campaign) pays the bonus money that becomes real.
   const Account expenseAccount  = ledger::operations::getHouseBonusExpenseAccount(moneyConfig, request.campaignId());
-  const ledger::Cents frozenCap = cap ? ledger::asCents(cap->amount()) : ledger::asCents(0);
+  const ledger::Cents frozenCap = cashoutCap ? ledger::asCents(cashoutCap->amount()) : ledger::asCents(0);
   return ledger::operations::getJournalEntrySpec(
     {
       .operationId      = ledger::LedgerOperation::CasinoBonusSettled,
@@ -154,7 +154,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusSettled(c
       .idempotencyKey   = *key.value,
       .links            = {ledger::operations::getBonusLink(request.bonusId()), ledger::operations::getCampaignLink(request.campaignId())},
       .reads            = ledger::operations::casino::getWalletReads(wallet, {availableAccount, forfeitAccount, expenseAccount}),
-      .plannerInput     = bonusBalance.toString() + ";" + (completed ? "completed" : "cancelled") + ";" + (cap ? cap->amount().toString() : ""),
+      .plannerInput     = bonusBalance.toString() + ";" + (completed ? "completed" : "cancelled") + ";" + (cashoutCap ? cashoutCap->amount().toString() : ""),
     },
     ledger::operations::casino::settleOnLockedBalances(completed, frozenCap, bonusBalance, wallet, availableAccount, forfeitAccount, expenseAccount));
 }

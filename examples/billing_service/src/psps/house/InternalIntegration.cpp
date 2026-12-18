@@ -88,11 +88,11 @@ billing_api::PspId InternalIntegration::getPsp() const noexcept
 
 boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const boxpp::Uuid& uuid = context.transactionUuid();
+  const boxpp::Uuid& transactionUuid = context.transactionUuid();
   return billing_.getStorage().write<DepositStarted>(
-    [this, &context, &uuid](BillingTx& tx) -> boxpp::ServiceResult<DepositStarted>
+    [this, &context, &transactionUuid](BillingTx& tx) -> boxpp::ServiceResult<DepositStarted>
     {
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(transactionUuid);
       if (!latestRowLocked.ok())
       {
         return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(latestRowLocked));
@@ -105,21 +105,21 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
       if (!latestRowLocked.value->has_value())
       {
         return boxpp::ServiceResult<DepositStarted>::ofError(
-          billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + uuid.value()));
+          billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + transactionUuid.value()));
       }
 
-      const billing_api::TransactionType previous = (*latestRowLocked.value)->typeId();
-      const billing_api::TransactionType next     = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
-      if (!depositOrderAllowed(previous, next))
+      const billing_api::TransactionType typeId = (*latestRowLocked.value)->typeId();
+      const billing_api::TransactionType next   = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
+      if (!depositOrderAllowed(typeId, next))
       {
         return boxpp::ServiceResult<DepositStarted>::ofError(
-          billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, getDepositOrderRefusal(previous, next, uuid)));
+          billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, getDepositOrderRefusal(typeId, next, transactionUuid)));
       }
 
       const Funds& funds = context.request().funds();
 
       const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(billing_api::PspId::Internal,
-                                                                                         uuid,
+                                                                                         transactionUuid,
                                                                                          context.profile().playerId(),
                                                                                          next,
                                                                                          funds.moneyTypeId(),
@@ -141,7 +141,7 @@ boxpp::ServiceResult<DepositStarted> InternalIntegration::requestDeposit(const D
       }
 
       return boxpp::ServiceResult<DepositStarted>::of(expectValid(DepositStartedValidator::create({
-                                                                    .transactionUuid = uuid,
+                                                                    .transactionUuid = transactionUuid,
                                                                     .url             = std::nullopt,
                                                                     .transactionId   = context.requestedRowId(),
                                                                   }),
@@ -159,10 +159,10 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
     return boxpp::ServiceResult<PspAnswer>::ofError(*refused);
   }
 
-  const PaymentTransactionData& original = context.originalRow();
+  const PaymentTransactionData& originalRow = context.originalRow();
 
   const boxpp::ServiceResult<std::int64_t> converted =
-    billing_.getExchange().getFromBaseToPsp(original.amount().value(), original.currencyId(), billing_api::Currency::UAH);
+    billing_.getExchange().getFromBaseToPsp(originalRow.amount().value(), originalRow.currencyId(), billing_api::Currency::UAH);
 
   if (!converted.ok())
   {
@@ -172,7 +172,7 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
     // TODO(billing): the conversion-failure row (and its return of the money) is written and then rolled back
     // with the whole approval: it is never stored, as today (its "own" guard is a nested no-op, bug M11).
     // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
-    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailed(tx, billing_.getSettings(), original, errorText))
+    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailed(tx, billing_.getSettings(), originalRow, errorText))
     {
       return boxpp::ServiceResult<PspAnswer>::ofError(*failed);
     }
@@ -182,7 +182,7 @@ boxpp::ServiceResult<PspAnswer> InternalIntegration::approveWithdrawalByPrm(Bill
 
   // TODO(billing): no card is checked here, as today: the withdrawal request requires one for Internal.
   // Today: InternalPp.cpp:33-34.
-  const std::string payoutRequestText = getPayoutRequestText(*converted.value, context.request().cardNumber().value_or(""), original.uuid().value());
+  const std::string payoutRequestText = getPayoutRequestText(*converted.value, context.request().cardNumber().value_or(""), originalRow.uuid().value());
   return recordManualPayout(tx, billing_.getSettings(), context, billing_api::PspId::Internal, payoutRequestText);
 }
 

@@ -178,12 +178,12 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(boxpp::errorOf(latestRowLocked));
       }
 
-      const billing_api::TransactionType depositRowType          = getDepositRowType(*status);
-      const std::optional<billing_api::TransactionType> previous = getType(*latestRowLocked.value);
-      if (!transitionAllowed(depositRowType, previous))
+      const billing_api::TransactionType depositRowType      = getDepositRowType(*status);
+      const std::optional<billing_api::TransactionType> type = getType(*latestRowLocked.value);
+      if (!transitionAllowed(depositRowType, type))
       {
         return boxpp::ServiceResult<boxpp::Uuid>::ofError(
-          badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId, getRefusedTransitionText(previous)));
+          badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId, getRefusedTransitionText(type)));
       }
 
       // TODO(billing): review — changed from today: the payment method is saved in the row's transaction; today
@@ -272,12 +272,12 @@ std::optional<boxpp::ServiceError> recordWithdrawalCallback(BillingService& bill
         return boxpp::asServiceError(boxpp::errorOf(latestRowLocked));
       }
 
-      const billing_api::TransactionType withdrawalRowType       = getWithdrawalRowType(*status);
-      const std::optional<billing_api::TransactionType> previous = getType(*latestRowLocked.value);
-      if (!transitionAllowed(withdrawalRowType, previous))
+      const billing_api::TransactionType withdrawalRowType   = getWithdrawalRowType(*status);
+      const std::optional<billing_api::TransactionType> type = getType(*latestRowLocked.value);
+      if (!transitionAllowed(withdrawalRowType, type))
       {
         // TODO(billing): a DepositErrorCode in a withdrawal callback, as today. Today: TestsPspAPI.cpp:476.
-        return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId, getRefusedTransitionText(previous));
+        return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId, getRefusedTransitionText(type));
       }
 
       // TODO(billing): player_payment_method_id = 1, hard-coded: another player's method (bug H8), and with

@@ -336,8 +336,8 @@ std::optional<boxpp::ServiceError> applyStatus(BillingService& billing, const st
 
 std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing) noexcept
 {
-  const std::optional<GumBallPaySettings>& settings = billing.getSettings().psps().gumballpay();
-  if (!settings)
+  const std::optional<GumBallPaySettings>& gumballpay = billing.getSettings().psps().gumballpay();
+  if (!gumballpay)
   {
     return internal("GumBallPay is not configured");
   }
@@ -355,7 +355,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   }
 
   const std::chrono::system_clock::time_point expiredBefore =
-    std::chrono::system_clock::now() - std::chrono::milliseconds(settings->timeAllowedToUseDepositLinkMs());
+    std::chrono::system_clock::now() - std::chrono::milliseconds(gumballpay->timeAllowedToUseDepositLinkMs());
 
   // The links still in their window, asked about after every expired one is written (as today).
   std::vector<PaymentTransactionData> polled;
@@ -383,7 +383,7 @@ std::optional<boxpp::ServiceError> checkPendingDeposits(BillingService& billing)
   for (const PaymentTransactionData& link : polled)
   {
     const std::string orderId = link.pspTransactionId() ? std::string(link.pspTransactionId()->value()) : std::string();
-    const boxpp::ServiceResult<std::map<std::string, std::string>> orderStatus = getOrderStatus(billing, *settings, link.uuid(), orderId);
+    const boxpp::ServiceResult<std::map<std::string, std::string>> orderStatus = getOrderStatus(billing, *gumballpay, link.uuid(), orderId);
     if (!orderStatus.ok())
     {
       return orderStatus.error;

@@ -398,21 +398,21 @@ std::optional<boxpp::ServiceError> declinePayout(BillingService& billing,
 
 std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings              = billing.getSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& interkassa            = billing.getSettings().psps().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
-  if (!settings || !api)
+  if (!interkassa || !api)
   {
     return internal("InterKassa is not configured");
   }
 
-  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(*settings, pollerGeo);
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(*interkassa, pollerGeo);
   if (!checkoutFor)
   {
     return internal("no such 'br' geo found in Interkassa settings");
   }
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> pending =
-    getPendingWithdrawals(billing, *settings, {billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider});
+    getPendingWithdrawals(billing, *interkassa, {billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider});
 
   if (!pending.ok())
   {
@@ -429,7 +429,7 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
     }
 
     const boxpp::ClientResult<InterkassaWithdrawalInfo> withdrawal =
-      api->getWithdrawal({.transactionId = *interkassaId}, settings->apiKey(), checkoutFor->id());
+      api->getWithdrawal({.transactionId = *interkassaId}, interkassa->apiKey(), checkoutFor->id());
 
     if (!withdrawal.data)
     {
@@ -451,10 +451,10 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
       continue;
     }
 
-    const std::optional<boxpp::ServiceError> settled = paid ? approvePayout(billing, *api, *settings, *checkoutFor, row)
+    const std::optional<boxpp::ServiceError> settled = paid ? approvePayout(billing, *api, *interkassa, *checkoutFor, row)
                                                             : declinePayout(billing,
                                                                             *api,
-                                                                            *settings,
+                                                                            *interkassa,
                                                                             *checkoutFor,
                                                                             row,
                                                                             billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
@@ -471,20 +471,20 @@ std::optional<boxpp::ServiceError> checkWithdrawalStatuses(BillingService& billi
 
 std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings              = billing.getSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& interkassa            = billing.getSettings().psps().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
-  if (!settings || !api)
+  if (!interkassa || !api)
   {
     return internal("InterKassa is not configured");
   }
 
-  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(*settings, pollerGeo);
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(*interkassa, pollerGeo);
   if (!checkoutFor)
   {
     return internal("no such 'br' geo found in Interkassa settings");
   }
 
-  if (!settings->withdrawalConfirmWindowMs())
+  if (!interkassa->withdrawalConfirmWindowMs())
   {
     return internal("InterKassa's withdrawal_confirm_window_ms is not configured");
   }
@@ -492,13 +492,13 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
 
   const std::chrono::system_clock::time_point from =
-    std::chrono::floor<std::chrono::days>(now - std::chrono::milliseconds(*settings->withdrawalConfirmWindowMs()));
+    std::chrono::floor<std::chrono::days>(now - std::chrono::milliseconds(*interkassa->withdrawalConfirmWindowMs()));
 
   const std::chrono::system_clock::time_point to = std::chrono::floor<std::chrono::days>(now) + std::chrono::days(1);
 
   const boxpp::ServiceResult<std::vector<PaymentTransactionData>> pending =
     getPendingWithdrawals(billing,
-                          *settings,
+                          *interkassa,
                           {
                             billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
                             billing_api::TransactionType::WithdrawalRequestedByPlayer,
@@ -526,7 +526,7 @@ std::optional<boxpp::ServiceError> declineExpiredWithdrawals(BillingService& bil
 
     const std::optional<boxpp::ServiceError> declined = declinePayout(billing,
                                                                       *api,
-                                                                      *settings,
+                                                                      *interkassa,
                                                                       *checkoutFor,
                                                                       row,
                                                                       billing_api::TransactionType::WithdrawalRequestApprovalPeriodExpired,

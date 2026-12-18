@@ -100,12 +100,12 @@ getHandTransfers(const HandSettlement& hand, const HandAllocation& allocated, co
   for (const HandEdge& edge : allocated.edges())
   {
     // The pot's index is the transfer's group: a u32 is at most 10 digits, always a GroupRef.
-    const GroupRef pot                    = expectValid(GroupRef::create(std::to_string(edge.pot())), "a pot's group");
-    const std::optional<PlayerId>& winner = edge.toPlayerId();
-    const Account playerInPlayAccount     = getPlayerInPlayAccount(edge.fromPlayerId(), moneyConfig, hand.tableId());
-    const Account toAccount               = winner ? getPlayerInPlayAccount(*winner, moneyConfig, hand.tableId()) : houseRakeAccount;
+    const GroupRef pot                        = expectValid(GroupRef::create(std::to_string(edge.pot())), "a pot's group");
+    const std::optional<PlayerId>& toPlayerId = edge.toPlayerId();
+    const Account playerInPlayAccount         = getPlayerInPlayAccount(edge.fromPlayerId(), moneyConfig, hand.tableId());
+    const Account toAccount                   = toPlayerId ? getPlayerInPlayAccount(*toPlayerId, moneyConfig, hand.tableId()) : houseRakeAccount;
     transfers.push_back(transfer(playerInPlayAccount, toAccount, edge.amount(), pot));
-    if (!winner)
+    if (!toPlayerId)
     {
       Cents& sum                      = raked.try_emplace(edge.fromPlayerId(), asCents(0)).first->second;
       const std::optional<Cents> paid = checked::add(sum, asCents(edge.amount()));

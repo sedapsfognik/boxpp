@@ -231,17 +231,17 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("invalid payment provider currency retrieived from settings");
   }
 
-  const PspData& psp                      = **pspRow.value;
-  const billing_api::Currency pspCurrency = psp.currencyId();
-  const Funds& requested                  = request.funds();
-  const std::int64_t requestedCents       = requested.amount().value();
+  const PspData& psp                     = **pspRow.value;
+  const billing_api::Currency currencyId = psp.currencyId();
+  const Funds& funds                     = request.funds();
+  const std::int64_t requestedCents      = funds.amount().value();
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing.getExchange().getFromBaseToPsp(requestedCents, requested.currencyId(), pspCurrency);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing.getExchange().getFromBaseToPsp(requestedCents, funds.currencyId(), currencyId);
   if (!fromBaseToPsp.ok())
   {
     const std::string errorText = "to payment currency funds: " + fromBaseToPsp.error->message();
     if (const std::optional<boxpp::ServiceError> failed =
-          recordConversionFailure(billing, context, requested.moneyTypeId(), requested.currencyId(), requestedCents, errorText))
+          recordConversionFailure(billing, context, funds.moneyTypeId(), funds.currencyId(), requestedCents, errorText))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
     }
@@ -256,12 +256,12 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown("the deposit's amount with its fee overflows: " + std::to_string(*fromBaseToPsp.value) + " + " + std::to_string(depositFee));
   }
 
-  const boxpp::ServiceResult<std::int64_t> base = billing.getExchange().toBase(requestedCents, requested.currencyId());
+  const boxpp::ServiceResult<std::int64_t> base = billing.getExchange().toBase(requestedCents, funds.currencyId());
   if (!base.ok())
   {
     const std::string errorText = "to base currency funds: " + base.error->message();
     if (const std::optional<boxpp::ServiceError> failed =
-          recordConversionFailure(billing, context, requested.moneyTypeId(), requested.currencyId(), requestedCents, errorText))
+          recordConversionFailure(billing, context, funds.moneyTypeId(), funds.currencyId(), requestedCents, errorText))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
     }
@@ -271,12 +271,11 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     return thrown(getConversionErrorJson(errorText));
   }
 
-  const boxpp::ServiceResult<std::int64_t> feeBase = billing.getExchange().toBase(depositFee, pspCurrency);
+  const boxpp::ServiceResult<std::int64_t> feeBase = billing.getExchange().toBase(depositFee, currencyId);
   if (!feeBase.ok())
   {
     const std::string errorText = "to base currency fee funds: " + feeBase.error->message();
-    if (const std::optional<boxpp::ServiceError> failed =
-          recordConversionFailure(billing, context, requested.moneyTypeId(), pspCurrency, depositFee, errorText))
+    if (const std::optional<boxpp::ServiceError> failed = recordConversionFailure(billing, context, funds.moneyTypeId(), currencyId, depositFee, errorText))
     {
       return boxpp::ServiceResult<DepositStarted>::ofError(*failed);
     }
@@ -286,7 +285,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
 
   // TODO(billing): today asks for approved deposits in the provider's currency (BRL, ARS), but approvals are
   // recorded in the base currency, so every deposit is "ftd" (bug 8); kept. Today: Pix.cpp:165, MP.cpp:176.
-  const boxpp::ServiceResult<bool> deposited = hasApprovedDeposits(billing, context.profile().playerId(), requested.moneyTypeId(), pspCurrency);
+  const boxpp::ServiceResult<bool> deposited = hasApprovedDeposits(billing, context.profile().playerId(), funds.moneyTypeId(), currencyId);
   if (!deposited.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*deposited.error);
@@ -334,7 +333,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
     .walletId              = methodSettings.walletId(),
     .serviceId             = methodSettings.payinServiceId(),
     .amount                = *depositTotal,
-    .amountCurrency        = billing_api::toStringStd(pspCurrency),
+    .amountCurrency        = billing_api::toStringStd(currencyId),
     .locale                = getLocaleFor(context.profile().language(), settings.availableLanguages()),
     .externalCustomerId    = context.profile().playerId().value(),
     .customerIpAddress     = customerIp,
@@ -363,7 +362,7 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
                              {
                                return getNextRow(requestedRow,
                                                  billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                 requested.moneyTypeId(),
+                                                 funds.moneyTypeId(),
                                                  billing.getExchange().getBaseCurrency(),
                                                  *base.value,
                                                  *feeBase.value,
@@ -380,8 +379,8 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
   }
 
   const std::string received = answerToWire(getJson<FourBillCreateDepositResponse, FourBillCreateDepositResponseValidator>(*answer.data));
-  const std::optional<FourBillDepositAnswer>& created = answer.data->response();
-  const std::optional<FourBillDepositResult> result   = created ? created->result() : std::nullopt;
+  const std::optional<FourBillDepositAnswer>& response = answer.data->response();
+  const std::optional<FourBillDepositResult> result    = response ? response->result() : std::nullopt;
   if (!result || !result->payUrl())
   {
     // TODO(billing): a 200 without response.result.pay_url fails after 4bill created its transaction, which
@@ -403,8 +402,8 @@ boxpp::ServiceResult<DepositStarted> requestDeposit(BillingService& billing, con
                            {
                              return getNextRow(requestedRow,
                                                billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                               requested.moneyTypeId(),
-                                               pspCurrency,
+                                               funds.moneyTypeId(),
+                                               currencyId,
                                                *fromBaseToPsp.value,
                                                depositFee,
                                                std::nullopt,

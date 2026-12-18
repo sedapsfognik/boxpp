@@ -333,8 +333,8 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   memoryLedger.fund(1, 100);
   const PostingOutcome original = memoryLedger.ledger.post(p2pSpec(1, 2, 30, "x"));
   ASSERT_TRUE(original.journalEntryId()) << test::refusalWords(original);
-  const JournalEntryId posted   = *original.journalEntryId();
-  const PostingOutcome reversed = memoryLedger.ledger.reverse(posted, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test"));
+  const JournalEntryId journalEntryId = *original.journalEntryId();
+  const PostingOutcome reversed       = memoryLedger.ledger.reverse(journalEntryId, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test"));
   ASSERT_EQ(reversed.result(), PostingResult::Posted) << test::refusalWords(reversed);
   ASSERT_TRUE(reversed.journalEntryId());
   const JournalEntryId reversal = *reversed.journalEntryId();
@@ -342,10 +342,10 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   EXPECT_EQ(memoryLedger.available(2), 0);
   const std::optional<JournalEntryData> journalEntry = memoryLedger.getJournalEntry(reversal);
   ASSERT_TRUE(journalEntry);
-  EXPECT_EQ(journalEntry->reversesJournalEntryId(), posted);
+  EXPECT_EQ(journalEntry->reversesJournalEntryId(), journalEntryId);
   EXPECT_EQ(journalEntry->reasonId(), UpdateBalanceReason::ManualBalanceEdit);
 
-  const PostingOutcome again = memoryLedger.ledger.reverse(posted, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test"));
+  const PostingOutcome again = memoryLedger.ledger.reverse(journalEntryId, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test"));
   EXPECT_EQ(again.result(), PostingResult::AlreadyPosted);
   EXPECT_EQ(again.journalEntryId(), reversal);
   EXPECT_EQ(memoryLedger.ledger.reverse(reversal, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(), PostingResult::Invalid)

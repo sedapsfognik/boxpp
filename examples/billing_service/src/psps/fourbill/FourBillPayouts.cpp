@@ -67,9 +67,9 @@ std::optional<std::string> getRefusal(const boxpp::ClientResult<FourBillCreatePa
 
 boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const PaymentTransactionData& original = context.originalRow();
-  const WithdrawalRequest& request       = context.request();
-  const bool isPix                       = gateway.getMethod() == billing_api::PspId::FourBillPix;
+  const PaymentTransactionData& originalRow = context.originalRow();
+  const WithdrawalRequest& request          = context.request();
+  const bool isPix                          = gateway.getMethod() == billing_api::PspId::FourBillPix;
 
   const boxpp::StorageResult<std::optional<PspData>> pspRow = tx.getPsp(gateway.getMethod());
   if (!pspRow.ok())
@@ -83,11 +83,11 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "no payment provider currency match for player's withdraw currency"));
   }
 
-  const PspData& psp                      = **pspRow.value;
-  const billing_api::Currency pspCurrency = psp.currencyId();
+  const PspData& psp                     = **pspRow.value;
+  const billing_api::Currency currencyId = psp.currencyId();
 
   const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =
-    billing.getExchange().getFromBaseToPsp(original.amount().value(), original.currencyId(), pspCurrency);
+    billing.getExchange().getFromBaseToPsp(originalRow.amount().value(), originalRow.currencyId(), currencyId);
 
   if (!fromBaseToPsp.ok())
   {
@@ -140,7 +140,7 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
 
   const FourBillSettings& settings             = gateway.getSettings();
   const FourBillMethodSettings& methodSettings = gateway.getMethodSettings();
-  const std::string uuid                       = original.uuid().value();
+  const std::string uuid                       = originalRow.uuid().value();
 
   const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create({
     .returnUrl   = std::nullopt,
@@ -160,11 +160,11 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     .serviceId             = methodSettings.payoutServiceId(),
     .locale                = "en", // today's note: the locale doesn't matter, no page is shown for a payout
     .amount                = *payoutTotal,
-    .amountCurrency        = billing_api::toStringStd(pspCurrency),
+    .amountCurrency        = billing_api::toStringStd(currencyId),
     .point                 = *point.model,
-    .externalCustomerId    = original.playerId().value(),
+    .externalCustomerId    = originalRow.playerId().value(),
     .customerIpAddress     = customerIp,
-    .externalTransactionId = original.uuid(),
+    .externalTransactionId = originalRow.uuid(),
   });
 
   if (!made.model)
@@ -189,23 +189,23 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
     return boxpp::ServiceResult<PspAnswer>::ofError(badGateway("failed to create Fourbill withdrawal transaction: " + getJsonText(nlohmann::json(*refusal))));
   }
 
-  const std::optional<FourBillPayoutAnswer>& created = answer.data->response();
-  if (!created)
+  const std::optional<FourBillPayoutAnswer>& response = answer.data->response();
+  if (!response)
   {
     // Today response.at("response") throws past the method (Pix.cpp:343): a 500, the approval rolled back.
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("FourBill withdrawal answer has no 'response'"));
   }
 
   const std::string received         = getJson<FourBillCreatePayoutResponse, FourBillCreatePayoutResponseValidator>(*answer.data);
-  const std::string pspTransactionId = std::to_string(created->id().value_or(0));
+  const std::string pspTransactionId = std::to_string(response->id().value_or(0));
 
   const boxpp::ServiceResult<NewPaymentTransactionData> nextRow = getNextRow(context.approvalRow(),
                                                                              billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                             original.moneyTypeId(),
-                                                                             pspCurrency,
+                                                                             originalRow.moneyTypeId(),
+                                                                             currencyId,
                                                                              *fromBaseToPsp.value,
                                                                              payoutFee,
-                                                                             original.playerPaymentMethodId(),
+                                                                             originalRow.playerPaymentMethodId(),
                                                                              pspTransactionId,
                                                                              sent,
                                                                              received);
@@ -226,9 +226,9 @@ boxpp::ServiceResult<PspAnswer> requestPayout(BillingService& billing, const Fou
   // TODO(billing): today's notification also carries pix and documentId, which notifyBalanceUpdated drops
   // (BalanceController.cpp:3487-3488); BalanceUpdated has no field for them.
   const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create({
-                                                    .playerId        = original.playerId(),
+                                                    .playerId        = originalRow.playerId(),
                                                     .reason          = billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp,
-                                                    .transactionUuid = original.uuid(),
+                                                    .transactionUuid = originalRow.uuid(),
                                                     .pspId           = gateway.getMethod(),
                                                     .delta           = std::nullopt,
                                                     .cardHolderName  = request.cardHolderName(),

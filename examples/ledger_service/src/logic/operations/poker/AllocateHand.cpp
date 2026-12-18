@@ -247,9 +247,9 @@ Result<std::vector<PlayerNet>> getNets(const std::vector<HandEdge>& edges) noexc
     }
 
     from = *lost;
-    if (const std::optional<PlayerId>& winner = edge.toPlayerId())
+    if (const std::optional<PlayerId>& toPlayerId = edge.toPlayerId())
     {
-      Cents& to                      = net.try_emplace(*winner, asCents(0)).first->second;
+      Cents& to                      = net.try_emplace(*toPlayerId, asCents(0)).first->second;
       const std::optional<Cents> won = checked::add(to, asCents(edge.amount()));
       if (!won)
       {

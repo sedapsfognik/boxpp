@@ -17,16 +17,16 @@
 
 boxpp::ServiceResult<TerminalDecision> BillingService::declineWithdrawal(const WithdrawalDecision& request) noexcept
 {
-  const boxpp::Uuid& uuid   = request.withdrawalRequestUuid();
-  const std::string comment = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
+  const std::string comment                = request.comment() ? std::string(request.comment()->value()) : std::string();
 
   const boxpp::ServiceResult<PaymentTransactionData> declined = getStorage().write<PaymentTransactionData>(
-    [this, &uuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
+    [this, &withdrawalRequestUuid, &comment](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       // TODO(billing): review — changed from today: the decline checked the transition before its
       // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
       // first. Today: WithdrawalAPI.cpp:2258-2270.
-      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+      const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(withdrawalRequestUuid);
       if (!latestRowLocked.ok())
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(latestRowLocked)));

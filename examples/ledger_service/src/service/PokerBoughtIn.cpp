@@ -50,7 +50,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
   const Account playerInWaitlistAccount = getPlayerInWaitlistAccount(request.playerId(), moneyConfig, waitlistEntryId);
   const Account playerInPlayAccount     = getPlayerInPlayAccount(request.playerId(), moneyConfig, request.tableId());
   const Account playerAvailableAccount  = getPlayerAvailableAccount(request.playerId(), moneyConfig);
-  const PositiveCents chips             = request.funds().amount();
+  const PositiveCents amount            = request.funds().amount();
   return getJournalEntrySpec(
     {
       .operationId      = LedgerOperation::PokerBoughtIn,
@@ -59,10 +59,10 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
       .idempotencyKey   = request.idempotencyKey(),
       .links            = {getGameSessionLink(request.tableId())},
       .reads            = {playerInWaitlistAccount, playerInPlayAccount, playerAvailableAccount},
-      .plannerInput     = chips.toString(),
+      .plannerInput     = amount.toString(),
       .closeAfter       = {playerInWaitlistAccount},
     },
-    [chips, playerInWaitlistAccount, playerInPlayAccount, playerAvailableAccount](const BalanceView& balances) noexcept
+    [amount, playerInWaitlistAccount, playerInPlayAccount, playerAvailableAccount](const BalanceView& balances) noexcept
     {
       if (balances.getStatus(playerInWaitlistAccount) != AccountStatus::Open)
       {
@@ -71,10 +71,10 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
 
       const Cents balance = balances.getBalance(playerInWaitlistAccount);
 
-      const Cents used = std::min(balance, asCents(chips));
+      const Cents used = std::min(balance, asCents(amount));
       return moves({transferIfAny(playerInWaitlistAccount, playerInPlayAccount, used),
                     transferIfAny(playerInWaitlistAccount, playerAvailableAccount, asCents(balance - used)),
-                    transferIfAny(playerAvailableAccount, playerInPlayAccount, asCents(chips - used))});
+                    transferIfAny(playerAvailableAccount, playerInPlayAccount, asCents(amount - used))});
     });
 }
 

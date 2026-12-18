@@ -420,17 +420,17 @@ boxpp::ServiceResult<PaymentTransactionData> recordDeposit(BillingService& billi
   const PaymentTransactionData& previous = **latestRowLocked.value;
   // The duplicate guard (PayplacePp.cpp:426-438). TODO(billing): after approval every callback is refused, so a refund or
   // chargeback of a credited deposit is never recorded (bug B12); kept.
-  const billing_api::TransactionType previousType = previous.typeId();
-  if (previousType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider ||
-      previousType == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider || previousType == billing_api::TransactionType::DepositLinkExpired)
+  const billing_api::TransactionType typeId = previous.typeId();
+  if (typeId == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider ||
+      typeId == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider || typeId == billing_api::TransactionType::DepositLinkExpired)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already finished"));
   }
 
-  if (previousType == billing_api::TransactionType::DepositRefundedByPrmPersonMismatch ||
-      previousType == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard ||
-      previousType == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedAccount)
+  if (typeId == billing_api::TransactionType::DepositRefundedByPrmPersonMismatch ||
+      typeId == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard ||
+      typeId == billing_api::TransactionType::DepositRefundedByPrmNonVerifiedAccount)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already refunded"));

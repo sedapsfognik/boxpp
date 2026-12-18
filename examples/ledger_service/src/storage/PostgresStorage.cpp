@@ -116,11 +116,11 @@ std::map<std::int64_t, std::string> getAccountTypeRows(const Catalog& catalog) n
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.getAccountTypes())
   {
-    const std::optional<AccountRefType>& accountRefType = definition.refTypeId();
+    const std::optional<AccountRefType>& refTypeId = definition.refTypeId();
     rows.insert_or_assign(boxpp::enumColumn(id),
                           definition.code().value() + "|" + std::to_string(boxpp::enumColumn(definition.ownerTypeId())) + "|" +
-                            (accountRefType ? std::to_string(boxpp::enumColumn(*accountRefType)) : "NULL") + "|" + (definition.allowNegative() ? "1" : "0") +
-                            "|" + definition.notes().value());
+                            (refTypeId ? std::to_string(boxpp::enumColumn(*refTypeId)) : "NULL") + "|" + (definition.allowNegative() ? "1" : "0") + "|" +
+                            definition.notes().value());
   }
 
   return rows;

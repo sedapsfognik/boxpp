@@ -40,7 +40,7 @@ Result<JournalEntrySpec> cashedOutAll(const PokerCashedOut& request) noexcept
 Result<JournalEntrySpec> cashedOutPart(const PokerCashedOut& request, const Funds& funds) noexcept
 {
   const MoneyConfig moneyConfig        = getMoneyConfig(funds);
-  const PositiveCents chips            = funds.amount();
+  const PositiveCents amount           = funds.amount();
   const Account playerInPlayAccount    = getPlayerInPlayAccount(request.playerId(), moneyConfig, request.tableId());
   const Account playerAvailableAccount = getPlayerAvailableAccount(request.playerId(), moneyConfig);
   return getJournalEntrySpec(
@@ -50,14 +50,14 @@ Result<JournalEntrySpec> cashedOutPart(const PokerCashedOut& request, const Fund
       .reasonId         = request.reasonId(),
       .idempotencyKey   = request.idempotencyKey(),
       .links            = {getGameSessionLink(request.tableId())},
-      .transfers        = {transfer(playerInPlayAccount, playerAvailableAccount, chips)},
+      .transfers        = {transfer(playerInPlayAccount, playerAvailableAccount, amount)},
       .reads            = {playerInPlayAccount},
       .plannerInput     = "close-if-empty",
     },
     // The planner sees the balance before this journal entry: taking all of it closes the table.
-    [playerInPlayAccount, chips](const BalanceView& balances) noexcept
+    [playerInPlayAccount, amount](const BalanceView& balances) noexcept
     {
-      return balances.getBalance(playerInPlayAccount) == chips ? planned({}, {playerInPlayAccount}) : planned({});
+      return balances.getBalance(playerInPlayAccount) == amount ? planned({}, {playerInPlayAccount}) : planned({});
     });
 }
 

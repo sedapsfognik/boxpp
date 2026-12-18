@@ -193,9 +193,9 @@ bool TgBotClient::start() noexcept
     return false;
   }
 
-  const TelegramUser& bot = *answer->result();
-  username_               = bot.username().value_or(std::string{});
-  spdlog::info("[tgbot] connected as @{} (id={})", username_, bot.id());
+  const TelegramUser& result = *answer->result();
+  username_                  = result.username().value_or(std::string{});
+  spdlog::info("[tgbot] connected as @{} (id={})", username_, result.id());
 
   publishMenu();
 
@@ -286,14 +286,14 @@ void TgBotClient::pollLoop() noexcept
 
 bool TgBotClient::isAuthorized(const std::int64_t userId) const noexcept
 {
-  const std::optional<std::vector<std::int64_t>>& allowed = settings_->allowedUserIds();
+  const std::optional<std::vector<std::int64_t>>& allowedUserIds = settings_->allowedUserIds();
   // No allowlist configured (absent or empty) => the bot is open to everyone.
-  if (!allowed.has_value() || allowed->empty())
+  if (!allowedUserIds.has_value() || allowedUserIds->empty())
   {
     return true;
   }
 
-  return std::find(allowed->begin(), allowed->end(), userId) != allowed->end();
+  return std::find(allowedUserIds->begin(), allowedUserIds->end(), userId) != allowedUserIds->end();
 }
 
 void TgBotClient::dispatch(const TgMessage& msg) noexcept

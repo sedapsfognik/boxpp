@@ -93,8 +93,8 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
     return boxpp::ServiceResult<DepositStarted>::ofError(billing::badRequest(billing_api::DepositErrorCode::DepositLimitError, refusal));
   }
 
-  const billing_api::PspId psp = request.pspId();
-  if (needsKyc(psp) && !profile.value->kyc())
+  const billing_api::PspId pspId = request.pspId();
+  if (needsKyc(pspId) && !profile.value->kyc())
   {
     // TODO(billing): today this BadRequestException is caught with every provider exception (bug B8): the row
     // below and a 500 DepositPreparationFailed instead of 400 DepositInsufficientData; kept.
@@ -109,7 +109,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
                                 billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
   }
 
-  billing::PspIntegration* const integration = getIntegration(psp);
+  billing::PspIntegration* const integration = getIntegration(pspId);
   if (!integration)
   {
     // TODO(billing): today's branch for providers 1-4 builds its error as a JSON array (bug B5, DA:502-509), so its
@@ -117,7 +117,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
     // global limits) and the answer is the outer default's 400; kept.
     return boxpp::ServiceResult<DepositStarted>::ofError(
       billing::badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
-                          "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(psp)))));
+                          "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(pspId)))));
   }
 
   const DepositContext context = billing::expectValid(DepositContextValidator::create({
@@ -146,7 +146,7 @@ boxpp::ServiceResult<DepositStarted> BillingService::startDeposit(const billing_
     return started;
   }
 
-  if (notifiesStart(psp))
+  if (notifiesStart(pspId))
   {
     notifyDepositStarted(getStorage(), getSettings(), player, request, uuid);
   }
@@ -225,11 +225,11 @@ DepositLimitVerdict BillingService::getDepositLimitVerdict(const BillingSettings
                                                            const std::vector<PaymentTransactionData>& depositRows,
                                                            const std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& requested = request.funds();
+  const Funds& funds = request.funds();
 
   const MoneyConfig moneyConfig = billing::expectValid(MoneyConfigValidator::create({
-                                                         .moneyTypeId = requested.moneyTypeId(),
-                                                         .currencyId  = requested.currencyId(),
+                                                         .moneyTypeId = funds.moneyTypeId(),
+                                                         .currencyId  = funds.currencyId(),
                                                        }),
                                                        "MoneyConfig");
 
@@ -242,10 +242,10 @@ DepositLimitVerdict BillingService::getDepositLimitVerdict(const BillingSettings
   const GlobalLimitUsageData monthly =
     billing::deposits::getGlobalLimitUsage(depositRows, moneyConfig, now - billing::deposits::getWindowLength(billing_api::GlobalLimitWindow::Monthly));
 
-  const std::int64_t amount = requested.amount().value();
+  const std::int64_t amount = funds.amount().value();
   return billing::deposits::decideDepositLimits(amount,
                                                 billing::deposits::getAccountLimit(account),
-                                                billing::deposits::getTrafficMinimumLimit(profile.minDeposit(), requested),
+                                                billing::deposits::getTrafficMinimumLimit(profile.minDeposit(), funds),
                                                 billing::deposits::getPspLimit(hints, amount),
                                                 billing::deposits::getGlobalDepositLimit(settings.globalDepositLimits(), daily, weekly, monthly, amount));
 }
@@ -289,8 +289,8 @@ boxpp::ServiceResult<DepositLimitVerdict> BillingService::getDepositLimitVerdict
                                                                                    const LimitCheckAnswer& account,
                                                                                    const std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& requested                                        = request.funds();
-  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(request.pspId(), requested.currencyId());
+  const Funds& funds                                            = request.funds();
+  const boxpp::StorageResult<std::optional<PspHintsData>> hints = tx.getHints(request.pspId(), funds.currencyId());
   if (!hints.ok())
   {
     return boxpp::ServiceResult<DepositLimitVerdict>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));

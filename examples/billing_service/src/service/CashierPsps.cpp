@@ -41,10 +41,10 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
     return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(visibleHints))));
   }
 
-  const boxpp::StorageResult<std::vector<PspData>> catalog = getStorage().getPsps();
-  if (!catalog.ok())
+  const boxpp::StorageResult<std::vector<PspData>> psps = getStorage().getPsps();
+  if (!psps.ok())
   {
-    return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(catalog))));
+    return boxpp::ServiceResult<CashierPsps>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(psps))));
   }
 
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> withdrawals =
@@ -63,7 +63,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   std::map<billing_api::PspId, std::int64_t> feesInBase;
   for (const PspHintsData& hints : seesPsps ? *visibleHints.value : std::vector<PspHintsData>{})
   {
-    for (const PspData& psp : *catalog.value)
+    for (const PspData& psp : *psps.value)
     {
       if (psp.id() == hints.pspId() && hints.currencyId() == baseCurrency && !boxpp::valueAt(feesInBase, psp.id()))
       {
@@ -77,7 +77,7 @@ boxpp::ServiceResult<CashierPsps> BillingService::getCashierPsps(const billing_a
   }
 
   const boxpp::ServiceResult<CashierPsps> entries =
-    getCashierEntries(*profile.value, *visibleHints.value, *catalog.value, *withdrawals.value, baseCurrency, feesInBase, getSettings().maxDepositHints());
+    getCashierEntries(*profile.value, *visibleHints.value, *psps.value, *withdrawals.value, baseCurrency, feesInBase, getSettings().maxDepositHints());
 
   return entries.ok() ? entries : boxpp::ServiceResult<CashierPsps>::ofError(as503(*entries.error));
 }

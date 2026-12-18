@@ -23,8 +23,8 @@
 
 boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions(const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
-  const std::uint32_t limitMax = getSettings().transactionsReportLimit();
-  if (const std::optional<boxpp::ServiceError> reportLimitRefusal = getReportLimitRefusal(search, limitMax))
+  const std::uint32_t transactionsReportLimit = getSettings().transactionsReportLimit();
+  if (const std::optional<boxpp::ServiceError> reportLimitRefusal = getReportLimitRefusal(search, transactionsReportLimit))
   {
     return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(*reportLimitRefusal));
   }
@@ -53,7 +53,7 @@ boxpp::ServiceResult<TransactionReport> BillingService::getFormattedTransactions
     return boxpp::ServiceResult<TransactionReport>::ofError(as400Or503(boxpp::asServiceError(boxpp::errorOf(allPlayerRows))));
   }
 
-  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(*allPlayerRows.value, search, *from.value, *to.value, limitMax));
+  return boxpp::ServiceResult<TransactionReport>::of(getTransactionReport(*allPlayerRows.value, search, *from.value, *to.value, transactionsReportLimit));
 }
 
 std::optional<boxpp::ServiceError> BillingService::getReportLimitRefusal(const TransactionSearch& search, const std::uint32_t limitMax) noexcept

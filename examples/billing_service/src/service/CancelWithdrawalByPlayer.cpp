@@ -17,14 +17,14 @@
 
 boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
 {
-  const boxpp::Uuid& uuid = request.withdrawalRequestUuid();
+  const boxpp::Uuid& withdrawalRequestUuid = request.withdrawalRequestUuid();
 
   // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
   // payment's row lock (cancelWithdrawal locks it), which also serialises replicas.
   const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
-    [this, &player, &uuid](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
+    [this, &player, &withdrawalRequestUuid](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = tx.getHistory(uuid);
+      const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = tx.getHistory(withdrawalRequestUuid);
       if (!history.ok())
       {
         return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(history)));

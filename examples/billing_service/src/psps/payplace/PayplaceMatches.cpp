@@ -92,13 +92,13 @@ PayplaceMatch getCardMatch(const PayplaceInvoiceAttributes& attributes, const st
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard, "No payment card data in payload from payment provider");
   }
 
-  const std::optional<std::string>& rawMask = attributes.payload()->paymentCard()->mask();
-  if (!rawMask)
+  const std::optional<std::string>& mask = attributes.payload()->paymentCard()->mask();
+  if (!mask)
   {
     return held(billing_api::TransactionType::DepositRefundedByPrmNonVerifiedCard, "No card mask in payload from payment provider");
   }
 
-  const std::string normalizedCardMask = getNormalizedCardMask(*rawMask);
+  const std::string normalizedCardMask = getNormalizedCardMask(*mask);
   std::string verifiedMasks;
   for (const KycCardData& card : verifiedCards)
   {

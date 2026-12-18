@@ -97,14 +97,14 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
   std::vector<std::pair<std::optional<PlayerId>, Cents>> winners;
   for (const HandPlayer& handPlayer : request.players())
   {
-    const Cents net = handPlayer.net().amount();
-    if (net < 0)
+    const Cents amount = handPlayer.net().amount();
+    if (amount < 0)
     {
-      losers.emplace_back(handPlayer.playerId(), asCents(-net));
+      losers.emplace_back(handPlayer.playerId(), asCents(-amount));
     }
-    else if (net > 0)
+    else if (amount > 0)
     {
-      winners.emplace_back(handPlayer.playerId(), net);
+      winners.emplace_back(handPlayer.playerId(), amount);
     }
   }
 

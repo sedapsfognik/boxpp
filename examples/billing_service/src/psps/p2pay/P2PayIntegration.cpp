@@ -39,14 +39,14 @@ namespace
 /// blocks the request's thread; 30 s here too.
 std::shared_ptr<billing_api::P2PayApiApiClient> getClient(BillingService& billing) noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing.getSettings().psps().p2pay();
-  if (!settings)
+  const std::optional<P2PaySettings>& p2pay = billing.getSettings().psps().p2pay();
+  if (!p2pay)
   {
     return nullptr;
   }
 
   return std::make_shared<billing_api::P2PayApiApiClient>(billing.clientTransport(),
-                                                          getPspClientSettings(settings->depositApiAddress(), std::chrono::milliseconds(30000)));
+                                                          getPspClientSettings(p2pay->depositApiAddress(), std::chrono::milliseconds(30000)));
 }
 
 /// What today's requestDeposit throws: the core records DepositLinkGenerationByPaymentProviderFailed with
@@ -160,8 +160,8 @@ billing_api::PspId P2PayIntegration::getPsp() const noexcept
 
 boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing_.getSettings().psps().p2pay();
-  if (!settings || !client_)
+  const std::optional<P2PaySettings>& p2pay = billing_.getSettings().psps().p2pay();
+  if (!p2pay || !client_)
   {
     return thrown("P2Pay is not configured");
   }
@@ -185,29 +185,30 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
     return thrown(catalogRow.error->message());
   }
 
-  const Funds& requested                      = context.request().funds();
-  const std::int64_t requestedCents           = requested.amount().value();
-  const boxpp::Uuid& uuid                     = context.transactionUuid();
+  const Funds& funds                          = context.request().funds();
+  const std::int64_t requestedCents           = funds.amount().value();
+  const boxpp::Uuid& transactionUuid          = context.transactionUuid();
   const std::string json                      = getJson<DepositRequest, DepositRequestValidator>(context.request());
   const billing_api::Currency depositCurrency = billing_api::Currency::UAH; // today's hard-coded depositCurrency (P2PayPp.cpp:102-103)
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(requestedCents, requested.currencyId(), depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(requestedCents, funds.currencyId(), depositCurrency);
   if (!fromBaseToPsp.ok())
   {
-    return conversionFailed(billing_, uuid, json, requested.currencyId(), requestedCents, "to payment currency funds: " + fromBaseToPsp.error->message());
+    return conversionFailed(
+      billing_, transactionUuid, json, funds.currencyId(), requestedCents, "to payment currency funds: " + fromBaseToPsp.error->message());
   }
 
   const std::int64_t fee = money::getPspFee(*catalogRow.value, *fromBaseToPsp.value, true, true);
 
   const boxpp::CreateResult<P2PaySearchRequest> search = P2PaySearchRequestValidator::create({
-    .merchantId        = settings->merchantId(),
+    .merchantId        = p2pay->merchantId(),
     .internalClientId  = std::to_string(context.profile().playerId().value()),
-    .countryId         = settings->countryId(),
-    .buyCurrencyId     = settings->buyCurrencyId(),
+    .countryId         = p2pay->countryId(),
+    .buyCurrencyId     = p2pay->buyCurrencyId(),
     .sellCurrencyId    = getSellCurrencyId(depositCurrency),
     .amount            = getAmount(*fromBaseToPsp.value, fee),
     .allowAmountChange = false,
-    .webhookUrl        = std::string(settings->depositWebhookUrl().value()),
+    .webhookUrl        = std::string(p2pay->depositWebhookUrl().value()),
   });
 
   if (!search.model)
@@ -225,21 +226,20 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
 
   const P2PaySearchRequestCreated& created = *answer.data;
 
-  const std::string widgetUrl =
-    getWidgetUrl(created.paymentUrl().value_or(""), getWidgetLanguage(settings->availableLanguages(), context.profile().language()));
+  const std::string widgetUrl = getWidgetUrl(created.paymentUrl().value_or(""), getWidgetLanguage(p2pay->availableLanguages(), context.profile().language()));
 
   // TODO(billing): the amount recorded is the UAH amount converted back to the base currency, which may
   // differ from the request by a cent; kept. Today: P2PayPp.cpp:158.
   const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(*fromBaseToPsp.value, depositCurrency);
   if (!baseAmount.ok())
   {
-    return conversionFailed(billing_, uuid, json, depositCurrency, *fromBaseToPsp.value, "to base currency funds: " + baseAmount.error->message());
+    return conversionFailed(billing_, transactionUuid, json, depositCurrency, *fromBaseToPsp.value, "to base currency funds: " + baseAmount.error->message());
   }
 
   const boxpp::ServiceResult<std::int64_t> baseFee = billing_.getExchange().toBase(fee, depositCurrency);
   if (!baseFee.ok())
   {
-    return conversionFailed(billing_, uuid, json, depositCurrency, fee, "to base currency fee funds: " + baseFee.error->message());
+    return conversionFailed(billing_, transactionUuid, json, depositCurrency, fee, "to base currency fee funds: " + baseFee.error->message());
   }
 
   const std::string sentJson     = getJson<P2PaySearchRequest, P2PaySearchRequestValidator>(*search.model);
@@ -248,7 +248,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
   const boxpp::ServiceResult<PaymentTransactionData> linked = billing_.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::ServiceResult<PaymentTransactionData> depositRow = getDepositRow(tx, uuid);
+      const boxpp::ServiceResult<PaymentTransactionData> depositRow = getDepositRow(tx, transactionUuid);
       if (!depositRow.ok())
       {
         return depositRow;
@@ -291,7 +291,7 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
   // TODO(billing): a widget URL that isn't a Url (no paymentUrl in the answer gives "&lang=…") is answered
   // without one; today the text was answered as it was. Today: P2PayPp.cpp:144, 156, 198.
   const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create({
-    .transactionUuid = uuid,
+    .transactionUuid = transactionUuid,
     .url             = billing_api::Url::create(widgetUrl).value,
     .transactionId   = std::nullopt,
   });
@@ -306,8 +306,8 @@ boxpp::ServiceResult<DepositStarted> P2PayIntegration::requestDeposit(const Depo
 
 std::optional<boxpp::ServiceError> P2PayIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing_.getSettings().psps().p2pay();
-  if (!settings)
+  const std::optional<P2PaySettings>& p2pay = billing_.getSettings().psps().p2pay();
+  if (!p2pay)
   {
     return internal("P2Pay is not configured");
   }
@@ -320,7 +320,7 @@ std::optional<boxpp::ServiceError> P2PayIntegration::checkDepositSignature(const
 
   // TODO(billing): review — changed from today: the check was inverted, so any unsigned webhook credited
   // its deposit (bug 1); here a webhook must carry P2Pay's signature. Today: P2PayPp.cpp:283-286.
-  if (!signedByP2Pay(webhook.value->data().value_or(""), webhook.value->signature().value_or(""), settings->publicKey()))
+  if (!signedByP2Pay(webhook.value->data().value_or(""), webhook.value->signature().value_or(""), p2pay->publicKey()))
   {
     return badRequest("failed signature check");
   }

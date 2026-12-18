@@ -41,10 +41,10 @@ TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
   ASSERT_TRUE(updates->result().has_value());
   ASSERT_EQ(updates->result()->size(), 3u);
 
-  const auto& results        = *updates->result();
-  const auto* const firstPtr = boxpp::elementAt(results, 0);
-  const auto* const edited   = boxpp::elementAt(results, 1);
-  const auto* const photoPtr = boxpp::elementAt(results, 2);
+  const auto& result         = *updates->result();
+  const auto* const firstPtr = boxpp::elementAt(result, 0);
+  const auto* const edited   = boxpp::elementAt(result, 1);
+  const auto* const photoPtr = boxpp::elementAt(result, 2);
   ASSERT_NE(firstPtr, nullptr);
   ASSERT_NE(edited, nullptr);
   ASSERT_NE(photoPtr, nullptr);

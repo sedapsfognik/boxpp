@@ -86,17 +86,18 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
                                                                            const std::optional<bool>& failFundsConversion,
                                                                            const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
-  const billing_api::PspId psp = original.pspId();
+  const billing_api::PspId pspId = original.pspId();
 
-  const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
-                          psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || billing::withdrawals::isPayplacePayout(psp) ||
-                          psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto || psp == billing_api::PspId::Test;
+  const bool dispatched = pspId == billing_api::PspId::InterKassa || pspId == billing_api::PspId::FourBillPix ||
+                          pspId == billing_api::PspId::FourBillMercadoPago || pspId == billing_api::PspId::InsideEx || pspId == billing_api::PspId::Payplay ||
+                          billing::withdrawals::isPayplacePayout(pspId) || pspId == billing_api::PspId::Internal ||
+                          pspId == billing_api::PspId::InternalCrypto || pspId == billing_api::PspId::Test;
 
-  billing::PspIntegration* const integration = dispatched ? billing::PspIntegration::find(integrations, psp) : nullptr;
+  billing::PspIntegration* const integration = dispatched ? billing::PspIntegration::find(integrations, pspId) : nullptr;
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+    return boxpp::ServiceResult<PspAnswer>::ofError(billing::internal("no such payment provider [" + std::to_string(billing_api::toInt(pspId)) +
                                                                       "] available for transaction id: " + std::to_string(original.id().value())));
   }
 
@@ -109,7 +110,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
-  const boxpp::ServiceResult<WithdrawalRequest> payout = billing::withdrawals::getPayoutRequest(request, *profile.value, psp);
+  const boxpp::ServiceResult<WithdrawalRequest> payout = billing::withdrawals::getPayoutRequest(request, *profile.value, pspId);
   if (!payout.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*payout.error);
@@ -135,7 +136,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // TODO(billing): today the provider classes are called inside the database transaction; so are they here,
   // holding the payment's lock for the call. A payout the provider took but answered ambiguously is rolled
   // back with the approval, and the withdrawal can be approved again (bug B10); kept.
-  const bool paidAtOnce = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
+  const bool paidAtOnce = pspId == billing_api::PspId::Internal || pspId == billing_api::PspId::InternalCrypto;
 
   const boxpp::ServiceResult<PspAnswer> answer =
     paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model);
@@ -150,14 +151,14 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // payout had been committed (bug B9). Today: WithdrawalAPI.cpp:1276-1289 and each provider's branch.
   // The 4bill integrations write their own BalanceUpdated in `tx` (docs/requests/fourbill.md §3); the core
   // sends it for the rest.
-  const bool notifiedByPsp = psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago;
+  const bool notifiedByPsp = pspId == billing_api::PspId::FourBillPix || pspId == billing_api::PspId::FourBillMercadoPago;
   if (notifiedByPsp)
   {
     return answer;
   }
 
   if (const std::optional<boxpp::ServiceError> noticed =
-        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::getNotice(original, *payout.value, psp)))
+        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::getNotice(original, *payout.value, pspId)))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*noticed);
   }

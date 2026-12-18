@@ -90,8 +90,8 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
       preparationFailed("Failed to generate payment redirect URL. Code: " + std::to_string(code) + ". Message: " + message));
   }
 
-  const std::optional<InterkassaPaymentResult>& result = modelOfJson.model->resultData();
-  const std::optional<std::string> action              = result && result->paymentForm() ? result->paymentForm()->action() : std::nullopt;
+  const std::optional<InterkassaPaymentResult>& resultData = modelOfJson.model->resultData();
+  const std::optional<std::string> action                  = resultData && resultData->paymentForm() ? resultData->paymentForm()->action() : std::nullopt;
   if (!action)
   {
     // TODO(billing): today nlohmann threw converting the missing action (a 500 DepositPreparationFailed

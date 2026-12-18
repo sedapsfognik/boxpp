@@ -309,10 +309,10 @@ boxpp::StorageResult<std::optional<PostingOutcome>> PostingRun::getReversedBefor
 std::optional<PostingOutcome> PostingRun::answerIfPostedBefore() noexcept
 {
   // The key was looked up with the locks (lockDeclaredAccounts).
-  const std::optional<IdempotencyKey>& key = spec_.idempotencyKey();
-  if (key && postedUnderKey_)
+  const std::optional<IdempotencyKey>& idempotencyKey = spec_.idempotencyKey();
+  if (idempotencyKey && postedUnderKey_)
   {
-    return answerToKeyUsedBefore(*key, postedUnderKey_->id(), postedUnderKey_->requestHash(), requestHash_);
+    return answerToKeyUsedBefore(*idempotencyKey, postedUnderKey_->id(), postedUnderKey_->requestHash(), requestHash_);
   }
 
   const boxpp::StorageResult<std::optional<PostingOutcome>> reversedBefore = getReversedBefore();

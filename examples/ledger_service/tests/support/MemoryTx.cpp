@@ -302,41 +302,41 @@ boxpp::StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const 
 
 boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept
 {
-  const std::optional<IdempotencyKey>& key      = journalEntry.idempotencyKey();
-  const std::optional<JournalEntryId>& reverses = journalEntry.reversesJournalEntryId();
-  if (key && tables_.journalEntryByIdempotencyKey.contains(*key))
+  const std::optional<IdempotencyKey>& idempotencyKey         = journalEntry.idempotencyKey();
+  const std::optional<JournalEntryId>& reversesJournalEntryId = journalEntry.reversesJournalEntryId();
+  if (idempotencyKey && tables_.journalEntryByIdempotencyKey.contains(*idempotencyKey))
   {
     return boxpp::StorageResult<JournalEntryId>::ofError(boxpp::StorageErrorType::Duplicate, "duplicate idempotency key");
   }
 
-  if (reverses && tables_.reversalOf.contains(*reverses))
+  if (reversesJournalEntryId && tables_.reversalOf.contains(*reversesJournalEntryId))
   {
     return boxpp::StorageResult<JournalEntryId>::ofError(boxpp::StorageErrorType::Duplicate, "duplicate reversal");
   }
 
   const JournalEntryId id = nextIdOf(tables_.journalEntries);
   tables_.journalEntries.insert_or_assign(id, expectValid(JournalEntryDataValidator::create(getJournalEntryFields(journalEntry, id)), "a new journal entry"));
-  if (key)
+  if (idempotencyKey)
   {
-    tables_.journalEntryByIdempotencyKey.insert_or_assign(*key, id);
+    tables_.journalEntryByIdempotencyKey.insert_or_assign(*idempotencyKey, id);
   }
 
-  if (reverses)
+  if (reversesJournalEntryId)
   {
-    tables_.reversalOf.insert_or_assign(*reverses, id);
+    tables_.reversalOf.insert_or_assign(*reversesJournalEntryId, id);
   }
 
   undo_.push_back(
-    [this, key, reverses, id]() noexcept
+    [this, idempotencyKey, reversesJournalEntryId, id]() noexcept
     {
-      if (key)
+      if (idempotencyKey)
       {
-        tables_.journalEntryByIdempotencyKey.erase(*key);
+        tables_.journalEntryByIdempotencyKey.erase(*idempotencyKey);
       }
 
-      if (reverses)
+      if (reversesJournalEntryId)
       {
-        tables_.reversalOf.erase(*reverses);
+        tables_.reversalOf.erase(*reversesJournalEntryId);
       }
 
       tables_.journalEntries.erase(id);
@@ -389,11 +389,11 @@ boxpp::StorageResult<void> MemoryTx::insertLinks(const JournalEntryId& journalEn
 
 boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData& transfer) noexcept
 {
-  const JournalEntryId& journalEntry   = transfer.journalEntryId();
-  const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
+  const JournalEntryId& journalEntryId = transfer.journalEntryId();
+  const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntryId);
   if (!stored)
   {
-    return boxpp::StorageResult<TransferId>::ofError(missingRow("journal entry", journalEntry.value()));
+    return boxpp::StorageResult<TransferId>::ofError(missingRow("journal entry", journalEntryId.value()));
   }
 
   const TransferId id = nextIdOf(tables_.transfers);
@@ -410,7 +410,7 @@ boxpp::StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData&
 
   JournalEntryData::Fields fields = stored->fields();
   fields.transfers.push_back(row);
-  replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));
+  replace(tables_.journalEntries, journalEntryId, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));
   tables_.transfers.insert_or_assign(id, row);
   undo_.push_back(
     [this, id]() noexcept
@@ -425,15 +425,15 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
 {
   for (const PostingData& posting : postings)
   {
-    const AccountId& account             = posting.accountId();
-    const JournalEntryId& journalEntry   = posting.journalEntryId();
-    const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
+    const AccountId& accountId           = posting.accountId();
+    const JournalEntryId& journalEntryId = posting.journalEntryId();
+    const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntryId);
     if (!stored)
     {
-      return boxpp::StorageResult<void>::ofError(missingRow("journal entry", journalEntry.value()));
+      return boxpp::StorageResult<void>::ofError(missingRow("journal entry", journalEntryId.value()));
     }
 
-    if (const std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
+    if (const std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, accountId))
     {
       const PostingData* const latest = boxpp::lastOf(*ofAccount);
       if (latest && posting.seq().value() <= latest->seq().value())
@@ -444,12 +444,12 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
 
     JournalEntryData::Fields fields = stored->fields();
     fields.postings.push_back(posting);
-    replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its postings"));
-    tables_.postingsByAccount.try_emplace(account).first->second.push_back(posting);
+    replace(tables_.journalEntries, journalEntryId, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its postings"));
+    tables_.postingsByAccount.try_emplace(accountId).first->second.push_back(posting);
     undo_.push_back(
-      [this, account]() noexcept
+      [this, accountId]() noexcept
       {
-        if (std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
+        if (std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, accountId))
         {
           if (!ofAccount->empty())
           {
@@ -458,7 +458,7 @@ boxpp::StorageResult<void> MemoryTx::insertPostings(const std::vector<PostingDat
 
           if (ofAccount->empty())
           {
-            tables_.postingsByAccount.erase(account);
+            tables_.postingsByAccount.erase(accountId);
           }
         }
       });

@@ -55,19 +55,19 @@ constexpr billing_api::DepositErrorCode preparationFailed = billing_api::Deposit
 
 std::shared_ptr<billing_api::InsideExApiApiClient> getClient(const BillingService& billing) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing.getSettings().psps().insideex();
-  if (!settings)
+  const std::optional<InsideExSettings>& insideex = billing.getSettings().psps().insideex();
+  if (!insideex)
   {
     return nullptr;
   }
 
   const auto authenticated = std::make_shared<HeaderTransport>(billing.clientTransport(),
                                                                std::map<std::string, std::string>{
-                                                                 {"x-api-key", settings->apiKey()},
+                                                                 {"x-api-key", insideex->apiKey()},
                                                                });
 
   // Today's timeout is cpprest's default, 30 s; no retries, as today.
-  return std::make_shared<billing_api::InsideExApiApiClient>(authenticated, getPspClientSettings(settings->baseUrl(), std::chrono::milliseconds(30000)));
+  return std::make_shared<billing_api::InsideExApiApiClient>(authenticated, getPspClientSettings(insideex->baseUrl(), std::chrono::milliseconds(30000)));
 }
 
 /// Today's provider-currency check (getPspCurrencies, ExchangeCalculator.cpp:201-213): the
@@ -347,8 +347,8 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "No last name provided"));
   }
 
-  const std::optional<InsideExSettings>& settings = billing_.getSettings().psps().insideex();
-  if (!settings || !api_)
+  const std::optional<InsideExSettings>& insideex = billing_.getSettings().psps().insideex();
+  if (!insideex || !api_)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
@@ -367,13 +367,13 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, *currencyRefusal));
   }
 
-  const boxpp::StorageResult<std::optional<PspData>> pspRow = billing_.getStorage().getPsp(insideEx);
-  if (!pspRow.ok())
+  const boxpp::StorageResult<std::optional<PspData>> psp = billing_.getStorage().getPsp(insideEx);
+  if (!psp.ok())
   {
-    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(pspRow));
+    return boxpp::ServiceResult<DepositStarted>::ofError(boxpp::errorOf(psp));
   }
 
-  if (!*pspRow.value)
+  if (!*psp.value)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(internal(preparationFailed, "no psp row for InsideEx"));
   }
@@ -387,7 +387,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
   }
 
   // The fee grosses the ARS amount up (deposit_fee_ratio 0.07), rounded up, in ARS cents.
-  const std::int64_t feeArs                          = money::getPspFee(**pspRow.value, *fromBaseToPsp.value, true, true);
+  const std::int64_t feeArs                          = money::getPspFee(**psp.value, *fromBaseToPsp.value, true, true);
   const std::int64_t totalArs                        = *fromBaseToPsp.value + feeArs;
   const boxpp::ServiceResult<std::int64_t> baseFunds = billing_.getExchange().toBase(requested, funds.currencyId());
   if (!baseFunds.ok())
@@ -411,7 +411,7 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
   }
 
   const std::string uuidText                                        = context.transactionUuid().toString();
-  const boxpp::ServiceResult<InsideExDepositRequest> depositRequest = getDepositRequest(*settings, context, uuidText, totalArs);
+  const boxpp::ServiceResult<InsideExDepositRequest> depositRequest = getDepositRequest(*insideex, context, uuidText, totalArs);
   if (!depositRequest.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*depositRequest.error);
@@ -461,15 +461,15 @@ boxpp::ServiceResult<DepositStarted> InsideExIntegration::requestDeposit(const D
 
 boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing_.getSettings().psps().insideex();
-  if (!settings || !api_)
+  const std::optional<InsideExSettings>& insideex = billing_.getSettings().psps().insideex();
+  if (!insideex || !api_)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx has no settings (psps.insideex)"));
   }
 
-  const PaymentTransactionData& original                        = context.originalRow();
-  const std::int64_t funds                                      = original.amount().value();
+  const PaymentTransactionData& originalRow                     = context.originalRow();
+  const std::int64_t funds                                      = originalRow.amount().value();
   const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(insideEx);
   if (!hintsOf.ok())
   {
@@ -483,7 +483,7 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
     return boxpp::ServiceResult<PspAnswer>::ofError(internal(billing_api::DepositErrorCode::FundsInvalidCurrency, *currencyRefusal));
   }
 
-  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(funds, original.currencyId(), billing_api::Currency::ARS);
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp = billing_.getExchange().getFromBaseToPsp(funds, originalRow.currencyId(), billing_api::Currency::ARS);
   if (!fromBaseToPsp.ok())
   {
     // TODO(billing): today a WithdrawalConversionToPaymentProviderCurrencyFailed row (a refund) is written,
@@ -517,7 +517,7 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
   const std::string pocketAddress = context.request().cardNumber().value_or("");
 
   const boxpp::CreateResult<InsideExPayoutRequest> kept =
-    InsideExPayoutRequestValidator::create(getPayoutFieldsOf(*settings, context, totalArs, getMaskedPocketAddress(pocketAddress)));
+    InsideExPayoutRequestValidator::create(getPayoutFieldsOf(*insideex, context, totalArs, getMaskedPocketAddress(pocketAddress)));
 
   if (!kept.model)
   {
@@ -525,7 +525,7 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
       internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx payout request: " + kept.error.value_or("")));
   }
 
-  const boxpp::ClientResult<InsideExPayoutCreated> answer = api_->createPayout(getPayoutFieldsOf(*settings, context, totalArs, pocketAddress));
+  const boxpp::ClientResult<InsideExPayoutCreated> answer = api_->createPayout(getPayoutFieldsOf(*insideex, context, totalArs, pocketAddress));
   if (!answer.ok() || !answer.data)
   {
     // TODO(billing): review — changed from today: a failed payout (a network error, a status other than
@@ -546,7 +546,7 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
 
   // Today: WithdrawalRequestApprovedByPaymentProvider of the requested (base) amount, the base fee, the
   // payment method of the request, no balance effect (InsideExPp.cpp:830-855).
-  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(original, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(originalRow, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
   fields.fee                               = *rowFee;
   fields.countryTax                        = *noTax;
   fields.pspId                             = insideEx;
@@ -575,8 +575,8 @@ boxpp::ServiceResult<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx
 
 std::optional<boxpp::ServiceError> InsideExIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing_.getSettings().psps().insideex();
-  if (!settings)
+  const std::optional<InsideExSettings>& insideex = billing_.getSettings().psps().insideex();
+  if (!insideex)
   {
     return internal("InsideEx has no settings (psps.insideex)");
   }
@@ -591,7 +591,7 @@ std::optional<boxpp::ServiceError> InsideExIntegration::checkDepositSignature(co
   // "is_test": "true" signed with the literal key "DummySecretKey", which credits money without paying;
   // here every callback is checked with the real key, whatever allow_test_mode says. Today:
   // InsideExPp.cpp:283-290.
-  return checkSignature(*callback.value, settings->apiKey());
+  return checkSignature(*callback.value, insideex->apiKey());
 }
 
 std::optional<boxpp::ServiceError> InsideExIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept

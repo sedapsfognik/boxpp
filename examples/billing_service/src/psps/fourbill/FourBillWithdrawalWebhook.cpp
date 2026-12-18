@@ -90,18 +90,18 @@ std::optional<boxpp::ServiceError> getMissingPayeeData(const FourBillFoundTransa
     return std::nullopt;
   }
 
-  const FourBillFoundFields& payee = *found.payer();
+  const FourBillFoundFields& payer = *found.payer();
   if (mercadoPago)
   {
     // Today: "4bill not providing in find response for mercado cbucvu/phone/taxid" (MP.cpp:736).
     // TODO(billing): email, cbuCvu and phone are declared and never read, yet copied into the row's event and
     // the answer (bug 16); not ported, the row doesn't keep them.
-    if (!payee.firstName())
+    if (!payer.firstName())
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'first_name' value acquired in find response");
     }
 
-    if (!payee.lastName())
+    if (!payer.lastName())
     {
       return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'last_name' value acquired in find response");
     }
@@ -109,12 +109,12 @@ std::optional<boxpp::ServiceError> getMissingPayeeData(const FourBillFoundTransa
     return std::nullopt;
   }
 
-  if (!payee.pixKey())
+  if (!payer.pixKey())
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDataExtractionFailed, "No 'pix_key' value acquired in find response");
   }
 
-  if (!payee.taxId())
+  if (!payer.taxId())
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalDocumentIdExtractionFailed, "No 'tax_id' value acquired in find response");
   }
@@ -335,14 +335,14 @@ std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, c
     return badRequest(billing_api::WithdrawalErrorCode::StatusExtractionFailed, "No 'response' field is provided in find response");
   }
 
-  const FourBillFoundTransaction& found                                      = *transaction->response();
-  const boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType = getWithdrawalRowType(found.status().value_or(0));
+  const FourBillFoundTransaction& response                                   = *transaction->response();
+  const boxpp::ServiceResult<billing_api::TransactionType> withdrawalRowType = getWithdrawalRowType(response.status().value_or(0));
   if (!withdrawalRowType.ok())
   {
     return withdrawalRowType.error;
   }
 
-  if (const std::optional<boxpp::ServiceError> missingPayeeData = getMissingPayeeData(found, mercadoPago))
+  if (const std::optional<boxpp::ServiceError> missingPayeeData = getMissingPayeeData(response, mercadoPago))
   {
     return missingPayeeData;
   }
@@ -374,7 +374,7 @@ std::optional<boxpp::ServiceError> recordPayoutStatus(BillingService& billing, c
         return boxpp::ServiceResult<std::optional<boxpp::ServiceError>>::ofError(noApproval());
       }
 
-      return recordStatus(tx, billing, **latestRowLocked.value, **lockedApproval.value, *withdrawalRowType.value, found, findText);
+      return recordStatus(tx, billing, **latestRowLocked.value, **lockedApproval.value, *withdrawalRowType.value, response, findText);
     });
 
   if (!written.ok())

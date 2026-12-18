@@ -17,13 +17,13 @@ namespace
 /// `log_messages` for plain text.
 bool logsMessagesOf(const BaseService& service, const TgRoute& route) noexcept
 {
-  const TgBotSettings::CPtr settings = service.getTgBotSettings(route.bot);
-  if (!settings)
+  const TgBotSettings::CPtr tgBotSettings = service.getTgBotSettings(route.bot);
+  if (!tgBotSettings)
   {
     return false;
   }
 
-  return route.command.empty() ? settings->logMessages().value_or(false) : settings->logCommands().value_or(false);
+  return route.command.empty() ? tgBotSettings->logMessages().value_or(false) : tgBotSettings->logCommands().value_or(false);
 }
 
 } // namespace

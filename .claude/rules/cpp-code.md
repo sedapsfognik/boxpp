@@ -125,10 +125,13 @@ Code is read far more than it is written; a construct the reader has to decode i
   `depositApproved`) and the plans built for them (`plainBet`, `stakeFromBonusWallet`), error builders
   (`badRequest`), codecs named after their algorithm (`sha256Hex`, `base64Encode`), generated model
   fields (`row.pspId()`) and boxpp's runtime API.
-- **A variable takes its getter's name** (decided 2026-12-18): `const BillingPlayerProfile profile =
-  getPlayers().getProfile(player);`, `… latestRowLocked = tx.getLatestRowLocked(uuid);`. When the name is
+- **A variable takes the name of the getter it is initialised from** (decided 2026-12-18), everywhere
+  (boxpp, the services, tests): a function's `getX(…)` gives `x` (`const BillingPlayerProfile profile =
+  getPlayers().getProfile(player);`, `… latestRowLocked = tx.getLatestRowLocked(uuid);`), a model's or a
+  storage row's getter `x()` gives `x` (`const billing_api::PspId pspId = row.pspId();`). When the name is
   taken in that function (a parameter, a second call of the same getter), the variable says which one
-  (`previousProfile`).
+  (`previousProfile`). boxpp's `DataReader::get…Field(name, out)` reads into its argument and answers an
+  error, so its result is named `error`, not after it.
 
 ## const, initialised in one statement
 

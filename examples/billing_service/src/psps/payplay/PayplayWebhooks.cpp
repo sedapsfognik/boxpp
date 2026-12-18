@@ -277,15 +277,15 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status. Received status: " + statusText));
   }
 
-  const billing_api::Currency currency                = previous.currencyId();
-  const boxpp::ServiceResult<std::int64_t> paidAmount = getPaidAmount(transaction, currency);
+  const billing_api::Currency currencyId              = previous.currencyId();
+  const boxpp::ServiceResult<std::int64_t> paidAmount = getPaidAmount(transaction, currencyId);
   if (!paidAmount.ok())
   {
     return rolledBack(*paidAmount.error);
   }
 
   const std::string orderId                     = transaction.orderId().value_or("");
-  const boxpp::ServiceResult<std::int64_t> paid = billing.getExchange().toBase(*paidAmount.value, currency);
+  const boxpp::ServiceResult<std::int64_t> paid = billing.getExchange().toBase(*paidAmount.value, currencyId);
   if (!paid.ok())
   {
     // Today's depositCurrencyConversionFail: its row of the paid funds, committed in its own guard, then
@@ -293,7 +293,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     const std::string errorText = "to base currency funds: " + paid.error->message();
 
     const boxpp::ServiceResult<NewPaymentTransactionData> row =
-      getCallbackRow(previous, billing_api::TransactionType::DepositCurrencyConversionFailed, currency, *paidAmount.value, 0, orderId, bodies);
+      getCallbackRow(previous, billing_api::TransactionType::DepositCurrencyConversionFailed, currencyId, *paidAmount.value, 0, orderId, bodies);
 
     if (!row.ok())
     {
@@ -436,10 +436,10 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
     return rolledBack(internal("bad lexical cast: source type value could not be interpreted as target"));
   }
 
-  const billing_api::Currency currency = previous.currencyId();
-  const std::int64_t fee               = previous.fee().value();
+  const billing_api::Currency currencyId = previous.currencyId();
+  const std::int64_t fee                 = previous.fee().value();
   // The callback's value is converted only as a check: the row moves the approval's amount.
-  const boxpp::ServiceResult<std::int64_t> converted = billing.getExchange().toBase(*amount, currency);
+  const boxpp::ServiceResult<std::int64_t> converted = billing.getExchange().toBase(*amount, currencyId);
   if (!converted.ok())
   {
     // Today's withdrawalCurrencyConversionFail: a WithdrawalConversionToPaymentProviderCurrencyFailed row,
@@ -450,7 +450,7 @@ boxpp::ServiceResult<std::optional<boxpp::ServiceError>> recordPayout(
     const std::string errorText = "to base currency funds: " + converted.error->message();
 
     const boxpp::ServiceResult<NewPaymentTransactionData> row =
-      getCallbackRow(previous, billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed, currency, *amount, fee, orderId, bodies);
+      getCallbackRow(previous, billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed, currencyId, *amount, fee, orderId, bodies);
 
     if (!row.ok())
     {

@@ -62,9 +62,9 @@ void serveNotFound(const HttpSettings::CPtr& settings, const HttpRequest& req, P
 
 void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, const std::string& server) noexcept
 {
-  const HttpSettings::CPtr settings = service.getHttpSettings(server);
-  const bool onlyServer             = service.httpServerNames().size() == 1;
-  Pistache::Rest::Router& router    = service.getHttpServer(server).getRouter();
+  const HttpSettings::CPtr httpSettings = service.getHttpSettings(server);
+  const bool onlyServer                 = service.httpServerNames().size() == 1;
+  Pistache::Rest::Router& router        = service.getHttpServer(server).getRouter();
   for (const HttpRoute& route : routes)
   {
     if (route.server.empty() && !onlyServer)
@@ -80,21 +80,21 @@ void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, 
 
     router.addRoute(route.method,
                     route.path,
-                    [&service, route, settings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
+                    [&service, route, httpSettings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
                     {
                       const HttpRequest req(pistacheRequest); // read once, reused by the whole request
-                      keepConnectionAlive(req, res, settings->keepAliveRequests());
-                      serveRoute(service, route, settings, req, std::move(res));
+                      keepConnectionAlive(req, res, httpSettings->keepAliveRequests());
+                      serveRoute(service, route, httpSettings, req, std::move(res));
                       return Pistache::Rest::Route::Result::Ok;
                     });
   }
 
   router.addNotFoundHandler(
-    [settings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
+    [httpSettings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
     {
       const HttpRequest req(pistacheRequest);
-      keepConnectionAlive(req, res, settings->keepAliveRequests());
-      serveNotFound(settings, req, std::move(res));
+      keepConnectionAlive(req, res, httpSettings->keepAliveRequests());
+      serveNotFound(httpSettings, req, std::move(res));
       return Pistache::Rest::Route::Result::Ok;
     });
 }

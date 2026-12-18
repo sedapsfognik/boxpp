@@ -12,14 +12,14 @@ namespace billing::psps::interkassa
 
 std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings = billing.getSettings().psps().interkassa();
-  if (!settings)
+  const std::optional<InterkassaSettings>& interkassa = billing.getSettings().psps().interkassa();
+  if (!interkassa)
   {
     return nullptr;
   }
 
   return std::make_shared<billing_api::InterkassaApiApiClient>(billing.clientTransport(),
-                                                               getPspClientSettings(settings->withdrawalApiAddress(), settings->timeout()));
+                                                               getPspClientSettings(interkassa->withdrawalApiAddress(), interkassa->timeout()));
 }
 
 } // namespace billing::psps::interkassa

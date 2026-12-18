@@ -251,14 +251,14 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 std::optional<boxpp::ServiceError> runPreauth(BillingService& billing) noexcept
 {
   const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-  const std::optional<PayplaceSettings>& settings     = billing.getSettings().psps().payplace();
-  if (!settings)
+  const std::optional<PayplaceSettings>& payplace     = billing.getSettings().psps().payplace();
+  if (!payplace)
   {
     return std::nullopt;
   }
 
   // Card payin credentials for every hold, Apple/Google Pay's too (PayplaceCardPp.cpp:48).
-  const std::shared_ptr<billing_api::PayplaceApiApiClient> clientFor = getClientFor(billing.clientTransport(), *settings, settings->card().payin());
+  const std::shared_ptr<billing_api::PayplaceApiApiClient> clientFor = getClientFor(billing.clientTransport(), *payplace, payplace->card().payin());
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).

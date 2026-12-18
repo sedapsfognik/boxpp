@@ -61,9 +61,9 @@ Planner reservationIntoBonus(const CasinoWallet& wallet, const std::optional<Acc
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusActivated(const CasinoBonusActivated& request) noexcept
 {
   const MoneyConfig& moneyConfig              = request.moneyConfig();
-  const std::optional<Funds>& cap             = request.cashoutCap(); // fixed mode: the cap; freespin mode: none, frozen ledger::at settlement
+  const std::optional<Funds>& cashoutCap      = request.cashoutCap(); // fixed mode: the cap; freespin mode: none, frozen ledger::at settlement
   const std::optional<boxpp::Uuid>& depositId = request.depositId();  // its reservation becomes the bonus's principal
-  if (!ledger::operations::inMoneyConfig(cap, moneyConfig))
+  if (!ledger::operations::inMoneyConfig(cashoutCap, moneyConfig))
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(ledger::operations::notInBonusMoneyConfig());
   }
@@ -84,11 +84,11 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoBonusActivated
               : std::vector<JournalEntryLink>{ledger::operations::getBonusLink(request.bonusId())};
 
   const std::vector<TransferLine> transfers =
-    cap ? std::vector<TransferLine>{ledger::operations::transfer(wallet.slotSource(), wallet.slot(), ledger::operations::one()),
-                                    ledger::operations::transfer(wallet.slotSource(), wallet.live(), ledger::operations::one()),
-                                    ledger::operations::transfer(wallet.allowanceSource(), wallet.allowance(), cap->amount())}
-        : std::vector<TransferLine>{ledger::operations::transfer(wallet.slotSource(), wallet.slot(), ledger::operations::one()),
-                                    ledger::operations::transfer(wallet.slotSource(), wallet.live(), ledger::operations::one())};
+    cashoutCap ? std::vector<TransferLine>{ledger::operations::transfer(wallet.slotSource(), wallet.slot(), ledger::operations::one()),
+                                           ledger::operations::transfer(wallet.slotSource(), wallet.live(), ledger::operations::one()),
+                                           ledger::operations::transfer(wallet.allowanceSource(), wallet.allowance(), cashoutCap->amount())}
+               : std::vector<TransferLine>{ledger::operations::transfer(wallet.slotSource(), wallet.slot(), ledger::operations::one()),
+                                           ledger::operations::transfer(wallet.slotSource(), wallet.live(), ledger::operations::one())};
 
   return ledger::operations::getJournalEntrySpec(
     {

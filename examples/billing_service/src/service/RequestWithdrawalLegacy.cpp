@@ -66,12 +66,12 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
   for (const WithdrawalMethod& method : *withdrawalMethodsFor.value)
   {
     const std::int64_t methodAmount = method.funds().amount().value();
-    const billing_api::PspId psp    = method.pspId();
+    const billing_api::PspId pspId  = method.pspId();
 
     const boxpp::ServiceResult<WithdrawalLimitVerdict> verdict = getStorage().read<WithdrawalLimitVerdict>(
-      [this, &profile, availableCents, &moneyConfig, methodAmount, psp](billing::BillingTx& tx)
+      [this, &profile, availableCents, &moneyConfig, methodAmount, pspId](billing::BillingTx& tx)
       {
-        return checkWithdrawalLimits(getPlayers(), getSettings(), tx, *profile.value, availableCents, moneyConfig, methodAmount, psp, std::string());
+        return checkWithdrawalLimits(getPlayers(), getSettings(), tx, *profile.value, availableCents, moneyConfig, methodAmount, pspId, std::string());
       });
 
     if (!verdict.ok())
@@ -90,7 +90,7 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
     // TODO(billing): the failure row's amount is the whole request's, not the refused method's; kept.
     // Today: WithdrawalAPI.cpp:539-555.
     const boxpp::ServiceResult<PaymentTransactionData> failed =
-      recordWithdrawalLimitFailure(getStorage(), getSettings(), player, moneyConfig, amount, psp, method.playerPaymentMethodId(), storedRequest, description);
+      recordWithdrawalLimitFailure(getStorage(), getSettings(), player, moneyConfig, amount, pspId, method.playerPaymentMethodId(), storedRequest, description);
 
     if (!failed.ok())
     {
@@ -99,8 +99,9 @@ boxpp::ServiceResult<WithdrawalsStarted> BillingService::requestWithdrawalLegacy
 
     // TODO(boxpp): today's 400 also carries "withdrawals_info": [{id, uuid}] of the failure row; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:562-567.
-    const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->errorCode();
-    return boxpp::ServiceResult<WithdrawalsStarted>::ofError(as400Or503(code ? billing::badRequest(*code, description) : billing::badRequest(description)));
+    const std::optional<billing_api::WithdrawalErrorCode> errorCode = verdict.value->errorCode();
+    return boxpp::ServiceResult<WithdrawalsStarted>::ofError(
+      as400Or503(errorCode ? billing::badRequest(*errorCode, description) : billing::badRequest(description)));
   }
 
   std::vector<WithdrawalStarted> started;
@@ -174,8 +175,8 @@ boxpp::ServiceResult<WithdrawalMethod> BillingService::getChosenWithdrawalMethod
       billing::badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "missed field \"withdrawal_method_id\""));
   }
 
-  const billing_api::PlayerPaymentMethodId& id                                     = *request.withdrawalMethodId();
-  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = storage.getPaymentMethod(id);
+  const billing_api::PlayerPaymentMethodId& withdrawalMethodId                     = *request.withdrawalMethodId();
+  const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = storage.getPaymentMethod(withdrawalMethodId);
   if (!paymentMethod.ok())
   {
     return boxpp::ServiceResult<WithdrawalMethod>::ofError(boxpp::asServiceError(boxpp::errorOf(paymentMethod)));
