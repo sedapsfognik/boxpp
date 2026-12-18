@@ -46,6 +46,20 @@ can't tell from the call site what the client gets.
    points at it). Its absence is then a bug, not the caller's mistake.
 6. **The macro declares the variable.** You write only a name, and the macro writes `const auto`.
 
+## Decided (the owner, 2026-12-18)
+
+7. **`TRY` means "the call must get through", and nothing else.** A storage call that failed answers
+   503; our own function's failure (a `ServiceResult`, a step's refusal) passes on with the status it
+   chose. The value is as it was given: an optional stays optional, a write gives nothing (`TRY(write);`).
+8. **`OR_<status>` is `TRY` and then a value.** The number is only ever what the line answers when the
+   call got through and gave nothing. There is no `OR_503`: it read as "503 when empty" while it never
+   checked for a value. `OR_RETURN`, `RETURN_IF_FAILED` and `RETURN_503_IF_FAILED` are `TRY` too.
+9. **Pistache's `TRY` gives way.** `<pistache/common.h>` defines a `TRY` for its socket calls, and a
+   service's files read it first, through the runtime's precompiled headers. `ResultMacros.hpp`
+   undefines it, the `#undef min` after `<windows.h>` pattern: Pistache uses it only in its own headers,
+   read by then, and a Pistache header read later fails the build ("TRY" redefined) instead of
+   silently taking either.
+
 ## How other languages do it
 
 | Language | Form | Conversion |
@@ -97,8 +111,8 @@ of the getter it is initialised from):
 
 ```cpp
 const auto latestRowLocked = OR_404(tx.getLatestRowLocked(transactionUuid), "transaction not found by uuid: " + transactionUuid.value());
-const auto allPlayerRows   = OR_503(getStorage().getAllPlayerRows(player));
-const auto answer          = OR_RETURN(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));   // the callee's status
+const auto allPlayerRows   = TRY(getStorage().getAllPlayerRows(player));
+const auto answer          = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));   // the callee's status
 RETURN_400_IF(!prmApproves(latestRowLocked.pspId()), "payment provider does not support deposit approval");
 ```
 
@@ -129,10 +143,10 @@ This is a well-known pattern:
 | --- | --- | --- |
 | `OR_<status>(expr)` | the value | no value → that status, the callee's message; didn't get through → 503 |
 | `OR_<status>(expr, [code,] message)` | the value, the optional's value or the checked pointer | no value → that status, `message: <the callee's message>` (the message alone for a pointer or an optional); didn't get through → 503 |
-| `OR_RETURN(expr)` | the value | the callee's status and message (our own functions). Not `TRY`: Pistache's `common.h` defines that name |
+| `TRY(expr)` | the value as it was given (an optional stays optional; nothing for a write) | didn't get through → 503 for a storage call; our own function's failure with its status and message |
 
-The statement macros stay as they are: `RETURN_<status>_IF(cond, [code,] message)`,
-`RETURN_<status>_IF_FAILED(expr)` and `RETURN_IF_FAILED(expr)`.
+The statement macros: `RETURN_<status>_IF(cond, [code,] message)`, `RETURN_<status>_IF_FAILED(expr)`
+(not built yet) and `TRY(expr);` for a call with no value.
 
 What it costs, to decide with it:
 - **boxpp is then GCC/Clang only.** MSVC has no statement expressions, and `-Wpedantic` warns about them
@@ -150,19 +164,19 @@ today's code beside it. Paths are under `examples/billing_service/src/`.
 
 | Shape | Today | With the macros |
 | --- | --- | --- |
-| A read of a value or an array; an empty array is a normal answer (`service/Transactions.cpp:38`) | `getAllPlayerRows(player)`, then `if (!allPlayerRows.ok())` → `ofError(as400Or503(asServiceError(errorOf(…))))` | `const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(player));` |
+| A read of a value or an array; an empty array is a normal answer (`service/Transactions.cpp:38`) | `getAllPlayerRows(player)`, then `if (!allPlayerRows.ok())` → `ofError(as400Or503(asServiceError(errorOf(…))))` | `const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(player));` |
 | A read that may find nothing, `Result<std::optional<T>>` (`service/RequestWithdrawal.cpp:190`) | `getPaymentMethod(id)`, `if (!paymentMethod.ok())`, then `if (!*paymentMethod.value …)` → 400 | `const auto paymentMethod = OR_404(storage.getPaymentMethod(paymentMethodId), code, "payment method not found for this player");` |
 | The same, where the row must exist: we just wrote it (`service/ApproveDepositByPrm.cpp:59`) | `tx.getLatestRow(uuid)`, two `if`s, `internal("… has no row after its approval")` | `const auto latestRow = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");` |
-| A write with no value (`service/RequestDeposit.cpp:322`) | `if (const StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())` → `ofError(asServiceError(errorOf(locked)))` | `RETURN_503_IF_FAILED(tx.lockPlayerDeposits(player));` |
-| A transaction: `getStorage().write<T>(lambda)` (`service/ApproveDepositByPrm.cpp:32`) | the lambda returns `ofError(…)` to roll back | inside the lambda, every macro's `return` rolls back; outside, `RETURN_IF_FAILED(getStorage().write<PspAnswer>(…));` |
+| A write with no value (`service/RequestDeposit.cpp:322`) | `if (const StorageResult<void> locked = tx.lockPlayerDeposits(player); !locked.ok())` → `ofError(asServiceError(errorOf(locked)))` | `TRY(tx.lockPlayerDeposits(player));` |
+| A transaction: `getStorage().write<T>(lambda)` (`service/ApproveDepositByPrm.cpp:32`) | the lambda returns `ofError(…)` to roll back | inside the lambda, every macro's `return` rolls back; outside, `TRY(getStorage().write<PspAnswer>(…));` |
 
 **Our own functions** (their errors already carry a status)
 
 | Shape | Today | With the macros |
 | --- | --- | --- |
-| A function that records a row (`psps/payplay/PayplayWebhooks.cpp:303`) | `const ServiceResult<PaymentTransactionData> recorded = payments::record(…)`, `if (!recorded.ok()) return rolledBack(*recorded.error);` | `const auto recorded = OR_RETURN(payments::record(tx, billing.getSettings(), callbackRow));` |
-| An operation step (`service/ApproveDepositByPrm.cpp:53`) | `if (!answer.ok()) return answer;` | `const auto answer = OR_RETURN(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));` |
-| A step that answers only a refusal, `std::optional<ServiceError>` (`service/ApproveDepositByPrm.cpp:41`) | `if (const std::optional<ServiceError> refused = getPrmApprovalRefusal(…)) return ofError(*refused);` | `RETURN_IF_FAILED(getPrmApprovalRefusal(transactionUuid, latestRowLocked));` |
+| A function that records a row (`psps/payplay/PayplayWebhooks.cpp:303`) | `const ServiceResult<PaymentTransactionData> recorded = payments::record(…)`, `if (!recorded.ok()) return rolledBack(*recorded.error);` | `const auto recorded = TRY(payments::record(tx, billing.getSettings(), callbackRow));` |
+| An operation step (`service/ApproveDepositByPrm.cpp:53`) | `if (!answer.ok()) return answer;` | `const auto answer = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));` |
+| A step that answers only a refusal, `std::optional<ServiceError>` (`service/ApproveDepositByPrm.cpp:41`) | `if (const std::optional<ServiceError> refused = getPrmApprovalRefusal(…)) return ofError(*refused);` | `TRY(getPrmApprovalRefusal(transactionUuid, latestRowLocked));` |
 | A pointer that may be null (`service/ApproveDepositByPrm.cpp:47`) | `if (!integration) return ofError(badRequest("can't handle payment provider: …"));` | `const auto integration = OR_400(getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));` (the checked pointer, used with `->`) |
 
 **Refusals** (a condition, not a call)
@@ -177,7 +191,7 @@ today's code beside it. Paths are under `examples/billing_service/src/`.
 
 | Shape | Today | With the macros |
 | --- | --- | --- |
-| Our own service, down (`billing/ledger/LedgerPort.cpp:17`) | `if (!playerBalances.ok() …) return ofError(unavailable("the ledger's balances: " + error));` | `const auto playerBalances = OR_503(reads_.getPlayerBalances({.playerId = player}), "the ledger's balances");` |
+| Our own service, down (`billing/ledger/LedgerPort.cpp:17`) | `if (!playerBalances.ok() …) return ofError(unavailable("the ledger's balances: " + error));` | `const auto playerBalances = TRY(reads_.getPlayerBalances({.playerId = player}));` |
 | Our own service, "no such thing" (`billing/players/PlayerDirectory.cpp:17`) | `if (billingProfile.statusCode == 404) → notFound(…)`, then `if (!billingProfile.ok() …) → unavailable("account_service: …")` | `const auto billingProfile = OR_404(client_.getBillingProfile({.playerId = player}), "player " + std::to_string(player.value()) + " not found");` (account_service down → 503, its 404 → 404) |
 | A provider that answered wrong (`psps/payplace/PayplaceGateway.cpp:605`) | `if (!answered.ok() …) return ofError(badGateway("failed to create Payplace withdrawal transaction: " + error));` | `const auto createdPayout = OR_502(payout_->createPayoutInvoice({…}), "failed to create Payplace withdrawal transaction");` (the provider answered with an error → 502; unreachable → 503, where today answers 502) |
 | A provider failure that is business logic (`psps/payplace/PayplaceGateway.cpp:360`: write a failure row, then answer) | `if (!answered.ok() …) return creationFailed(text, text);` | stays a plain `if`: the macros cover a bare return, not "do something, then return" |
@@ -212,16 +226,16 @@ boxpp::ServiceResult<void> BillingService::approveDepositByPrm(const DepositAppr
   const boxpp::Uuid& transactionUuid = approval.transactionUuid();
   const std::string approvalComment  = getApprovalComment(approval);
 
-  RETURN_IF_FAILED(getStorage().write<PspAnswer>(
+  TRY(getStorage().write<PspAnswer>(
     [&](billing::BillingTx& tx) -> boxpp::ServiceResult<PspAnswer>
     {
       const auto latestRowLocked = OR_404(tx.getLatestRowLocked(transactionUuid), "transaction not found by uuid: " + transactionUuid.value());
       const billing_api::PspId pspId = latestRowLocked.pspId();
       RETURN_400_IF(!prmApproves(pspId), "payment provider does not support deposit approval: " + toStringStd(pspId));
       const auto integration = OR_400(getIntegration(pspId), "can't handle payment provider: " + toStringStd(pspId));
-      const auto answer      = OR_RETURN(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
+      const auto answer      = TRY(integration->approveDepositByPrm(tx, transactionUuid, approvalComment));
       const auto latestRow   = OR_500(tx.getLatestRow(transactionUuid), "deposit " + transactionUuid.value() + " has no row after its approval");
-      RETURN_503_IF_FAILED(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
+      TRY(announceDepositApproval(tx, getSettings(), pspId, latestRow, answer));
       return boxpp::ServiceResult<PspAnswer>::of(answer);
     }));
 
@@ -236,7 +250,7 @@ boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const bill
   const auto toSearchBound   = OR_400(billing::transactions::getSearchBound(search.to(), true, std::nullopt));
   RETURN_400_IF_FAILED(billing::transactions::getTimeRangeRefusal(fromSearchBound, toSearchBound));
   logDroppedStatuses(search);
-  const auto allPlayerRows = OR_503(getStorage().getAllPlayerRows(playerId));
+  const auto allPlayerRows = TRY(getStorage().getAllPlayerRows(playerId));
   return boxpp::ServiceResult<TransactionPage>::of(
     getTransactionPage(allPlayerRows, search, fromSearchBound, toSearchBound, getSettings().transactionsHistoryMaxCount()));
 }
@@ -244,7 +258,7 @@ boxpp::ServiceResult<TransactionPage> BillingService::getTransactions(const bill
 
 How each line reads:
 - **The variable is named after the getter** (`latestRowLocked = …getLatestRowLocked(…)`), and the line
-  says what happens when there is nothing to name: 404, 500, 503, or the callee's own status (`OR_RETURN`).
+  says what happens when there is nothing to name: 404 or 500 (`OR_<status>`), or nothing to decide (`TRY`: 503 for a failed storage call, the callee's own status otherwise).
 - **Every status is written where it is decided.** Nothing converts it afterwards.
 - **What is left is the operation:** read, read, decide, write, answer.
 - **When one getter is called twice in a function**, the names say which call is which
@@ -309,8 +323,9 @@ they don't go to callers by default (point 3).
 **2. Every place that decides or passes an error adds its line.** The macros capture the line they
 are written on: a macro is expanded where it's used, so `std::source_location::current()` inside it
 is that line:
-- `OR_404`, `OR_503`, `RETURN_400_IF`, … (they decide the status) start the trace with their own line;
-- `OR_RETURN` and `RETURN_IF_FAILED` (they pass a callee's error on) append theirs.
+- `OR_404`, `RETURN_400_IF`, … and `TRY` over a failed storage call (they decide the status) start the
+  trace with their own line;
+- `TRY` over our own function's failure (it passes a callee's error on) appends its line.
 
 So the trace reads from the line that decided the error up to the trigger. This is Zig's *error
 return trace*, where every `try` a failure passes adds its address. Abseil's `StatusBuilder` records the
@@ -326,7 +341,7 @@ ServiceError notFound(const std::string& message, const std::optional<std::strin
 
 `return boxpp::Failure{boxpp::notFound("no note 7")};` records its own line with nothing added.
 `storageError(type, message, where)` does the same, so a storage failure names the storage line that
-failed, and `OR_503` adds the service line that called it.
+failed, and `TRY` adds the service line that called it.
 
 **4. Who sees it.**
 - **The log, always.** The generated `Result::of` writes one line per failed request, with its
@@ -399,7 +414,7 @@ binaries no longer depend on where they were built.
 6. **`Failure`'s implicit conversion** to any `ServiceResult<T>`. The "strong types have no
    conversions" rule is about value types, and `Failure` is a return marker, not a value type. But it
    is the one implicit conversion this adds, so it needs the owner's yes.
-7. **The expression form** (above): the owner leans to it. Its names (`OR_<status>`, `OR_RETURN`)
+7. **The expression form** (above): the owner leans to it. Its names (`OR_<status>`, `TRY`)
    and the `auto` exception need the owner's yes, together with the GCC/Clang-only cost.
 8. **Error locations** (above): the `trace` field, `expose_error_trace`, `-ffile-prefix-map`, and
    whether a trace frame also names the function (`source_location::function_name()` is the whole
