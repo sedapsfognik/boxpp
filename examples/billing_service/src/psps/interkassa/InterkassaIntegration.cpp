@@ -3,6 +3,7 @@
 #include "billing/payments/Recorder.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/Funds.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
@@ -168,14 +169,10 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 /// rounded up, plus the flat fee).
 boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const auto psp = TRY(billing.getStorage().getPsp(billing_api::PspId::InterKassa));
+  const auto psp =
+    OR_500(billing.getStorage().getPsp(billing_api::PspId::InterKassa), billing_api::DepositErrorCode::DepositPreparationFailed, "no psp row for InterKassa");
 
-  if (!psp.has_value())
-  {
-    return boxpp::ServiceResult<std::int64_t>::ofError(preparationFailed("no psp row for InterKassa"));
-  }
-
-  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(*psp, cents, true, true));
+  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(psp, cents, true, true));
 }
 
 /// Appends one row of the deposit in its own transaction.
