@@ -178,7 +178,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::getLatest
 boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingTx::getLatestRowByPspTxId(const billing_api::PspTxId& pspTxId) noexcept
 {
   return sql_.run<std::optional<PaymentTransactionData>>(
-    [this, &getPspTxId]()
+    [this, &pspTxId]()
     {
       const db::billing::PaymentTransaction table{};
 

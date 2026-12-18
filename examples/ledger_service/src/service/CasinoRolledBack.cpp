@@ -38,7 +38,7 @@ const JournalEntryData* getCallbackJournalEntry(const std::vector<JournalEntryDa
   {
     if (journalEntry.idempotency_key() && journalEntry.idempotency_key()->value() == key)
     {
-      return &getJournalEntry;
+      return &journalEntry;
     }
   }
 

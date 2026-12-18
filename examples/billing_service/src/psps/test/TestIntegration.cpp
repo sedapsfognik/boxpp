@@ -56,7 +56,7 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
 
   const NewPaymentTransactionData& newRow = *testRow.value;
   return billing.getStorage().writeStatus(
-    [&billing, &getNewRow](BillingTx& tx) -> std::optional<boxpp::ServiceError>
+    [&billing, &newRow](BillingTx& tx) -> std::optional<boxpp::ServiceError>
     {
       return payments::record(tx, billing.getSettings(), newRow).error;
     });

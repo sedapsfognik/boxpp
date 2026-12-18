@@ -49,7 +49,7 @@ boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingStorage::getL
 boxpp::StorageResult<std::optional<PaymentTransactionData>> BillingStorage::getLatestRowByPspTxId(const billing_api::PspTxId& pspTxId) const noexcept
 {
   return readStored<std::optional<PaymentTransactionData>>(
-    [&getPspTxId](BillingTx& tx)
+    [&pspTxId](BillingTx& tx)
     {
       return tx.getLatestRowByPspTxId(pspTxId);
     });
