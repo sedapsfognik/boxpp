@@ -31,14 +31,14 @@ struct MemoryLedger
   CheckedReads reads() const noexcept;
   // Player `player`'s available money.
   Cents available(std::uint64_t player, const MoneyConfig& moneyConfig = kEur) const noexcept;
-  Cents balance(const Account& account) const noexcept;
-  std::optional<AccountData> account(const Account& account) const noexcept;
-  std::optional<JournalEntryData> journalEntry(const JournalEntryId& id) const noexcept;
-  std::optional<JournalEntryData> journalEntry(const PostingOutcome& outcome) const noexcept;
-  std::vector<JournalEntryData> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
-  std::vector<AccountData> balancesOf(OwnerType ownerType, std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
-  std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
-  // A sharded type's balance: the sum of its shards, refs `refPrefix` + 0 … chart::shardCount - 1
+  Cents getBalance(const Account& account) const noexcept;
+  std::optional<AccountData> getAccount(const Account& account) const noexcept;
+  std::optional<JournalEntryData> getJournalEntry(const JournalEntryId& id) const noexcept;
+  std::optional<JournalEntryData> getJournalEntry(const PostingOutcome& outcome) const noexcept;
+  std::vector<JournalEntryData> getJournalEntriesByLink(const JournalEntryLink& link) const noexcept;
+  std::vector<AccountData> getBalances(OwnerType ownerType, std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
+  std::optional<JournalEntryId> getLatestJournalEntry(std::uint64_t owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
+  // A sharded type's balance: the sum of its shards, refs `refPrefix` + 0 … chart::getShardCount - 1
   // ("Skrill:", "BR:" or none), owned by no one.
   std::int64_t shardsBalance(AccountType type, const MoneyConfig& moneyConfig = kEur, const std::string& refPrefix = {}) const noexcept;
 
@@ -47,7 +47,7 @@ struct MemoryLedger
 
   ReconcileReport reconcile() noexcept;
 
-  std::shared_ptr<Catalog> catalog       = chart::standardCatalog();
+  std::shared_ptr<Catalog> catalog       = chart::getStandardCatalog();
   std::shared_ptr<MemoryStorage> storage = std::make_shared<MemoryStorage>();
   Ledger ledger{catalog, storage, testOptions()};
 

@@ -18,7 +18,7 @@ bool isPayplacePayout(billing_api::PspId psp) noexcept
 }
 
 // The request the provider gets: today's WithdrawalParameters, with its per-provider substitutions.
-boxpp::ServiceResult<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request, const BillingPlayerProfile& profile, billing_api::PspId psp) noexcept
+boxpp::ServiceResult<WithdrawalRequest> getPayoutRequest(const WithdrawalRequest& request, const BillingPlayerProfile& profile, billing_api::PspId psp) noexcept
 {
   WithdrawalRequest::Fields fields = request.fields();
   // FourBillPix's document id as its pix (today's dispatch, WithdrawalAPI.cpp:1306) is done by the 4bill
@@ -49,7 +49,7 @@ boxpp::ServiceResult<WithdrawalRequest> payoutRequest(const WithdrawalRequest& r
 
 // The notice after a successful payout call: today's notifyBalanceUpdated per provider
 // (WithdrawalAPI.cpp:1276-1677; docs/source-notes/01 §9.12).
-BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const WithdrawalRequest& request, billing_api::PspId psp) noexcept
+BalanceUpdated::Fields getNotice(const PaymentTransactionData& original, const WithdrawalRequest& request, billing_api::PspId psp) noexcept
 {
   const bool paidAtOnce   = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
   const bool withDelta    = paidAtOnce || psp == billing_api::PspId::Test;
@@ -65,7 +65,7 @@ BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const Wi
     .reason           = reason,
     .transaction_uuid = original.uuid(),
     .psp_id           = psp,
-    .delta            = withDelta ? deltaOf(original) : std::nullopt,
+    .delta            = withDelta ? getDelta(original) : std::nullopt,
     .card_holder_name = withContacts ? request.card_holder_name() : std::nullopt,
     .phone_number     = withContacts ? request.phone_number() : std::nullopt,
     .crypto_wallet    = withContacts ? request.crypto_wallet() : std::nullopt,
@@ -104,13 +104,13 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
   // (today a join on email_per_player_link and KycAidClient), so an approval waits for it and fails
   // (Unavailable) when it doesn't answer. Today: WithdrawalAPI.cpp:2537-2545, 1468-1475.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.profile(original.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = players.getProfile(original.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*profile.error);
   }
 
-  const boxpp::ServiceResult<WithdrawalRequest> payout = billing::withdrawals::payoutRequest(request, *profile.value, psp);
+  const boxpp::ServiceResult<WithdrawalRequest> payout = billing::withdrawals::getPayoutRequest(request, *profile.value, psp);
   if (!payout.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*payout.error);
@@ -158,7 +158,7 @@ boxpp::ServiceResult<PspAnswer> BillingService::finalizeWithdrawalApproval(billi
   }
 
   if (const std::optional<boxpp::ServiceError> noticed =
-        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::noticeOf(original, *payout.value, psp)))
+        billing::withdrawals::notifyBalanceUpdated(tx, settings, billing::withdrawals::getNotice(original, *payout.value, psp)))
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*noticed);
   }

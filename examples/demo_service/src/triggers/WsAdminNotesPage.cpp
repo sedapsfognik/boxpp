@@ -9,5 +9,5 @@
 
 BOXPP_WS(DemoService, DemoService& service, NotesPage body)
 {
-  return Result::of(service.latestNotes(body->limit()));
+  return Result::of(service.getLatestNotes(body->limit()));
 }

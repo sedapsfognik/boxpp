@@ -17,7 +17,7 @@ namespace billing::storage
 // inside BillingTx's queries (boxpp::SqlTransaction::run), which catch what sqlpp11 throws.
 
 template<typename Row>
-boxpp::StorageResult<PlayerPaymentMethodData> paymentMethodOf(const Row& row);
+boxpp::StorageResult<PlayerPaymentMethodData> getPaymentMethodOf(const Row& row);
 
 /// Every row of a result through `read`, in its order; the first broken row fails them all.
 template<typename Data, typename Result, typename Read>

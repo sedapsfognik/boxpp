@@ -7,16 +7,16 @@
 
 Receipt LedgerService::pokerRestored(const PokerRestored& request) noexcept
 {
-  return receiptOfPosting(planPokerRestored(request));
+  return getReceiptOfPosting(planPokerRestored(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerRestored(const PokerRestored& request) noexcept
 {
   const Account hangingAccount = request.kind() == ledger_api::HangingMoney::Table
-                                   ? ledger::operations::playerInPlayAccount(request.player_id(), request.money_config(), request.ref())
-                                   : ledger::operations::playerInWaitlistAccount(request.player_id(), request.money_config(), request.ref());
+                                   ? ledger::operations::getPlayerInPlayAccount(request.player_id(), request.money_config(), request.ref())
+                                   : ledger::operations::getPlayerInWaitlistAccount(request.player_id(), request.money_config(), request.ref());
 
-  const Account availableAccount = ledger::operations::playerAvailableAccount(request.player_id(), request.money_config());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(request.player_id(), request.money_config());
 
   // Once per restore run and account.
   const ledger::Result<ledger::IdempotencyKey> idempotencyKey =

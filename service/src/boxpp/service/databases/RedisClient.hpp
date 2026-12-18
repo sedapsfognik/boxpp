@@ -18,7 +18,7 @@ namespace boxpp
  * any thread (handlers, chron jobs): every command borrows a connection from
  * the pool for its duration.
  *
- *   auto& redis = cacheRedis().getClient();
+ *   auto& redis = getCacheRedis().getClient();
  *   redis.set("key", "value");
  *   auto count = redis.incr("counter");
  *

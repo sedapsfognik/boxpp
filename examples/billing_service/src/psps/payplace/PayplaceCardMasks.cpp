@@ -53,7 +53,7 @@ std::string starsAsPlus(std::string_view mask) noexcept
 
 } // namespace
 
-std::string normalizedCardMask(std::string_view payplaceMask) noexcept
+std::string getNormalizedCardMask(std::string_view payplaceMask) noexcept
 {
   // Today's regex ^(\d{6})\d*\+(.*): six digits, any more digits, a '+', the rest.
   const std::string mask       = starsAsPlus(payplaceMask);
@@ -72,13 +72,13 @@ std::string normalizedCardMask(std::string_view payplaceMask) noexcept
   return std::string(boxpp::slice(mask, 0, kept)) + "+" + std::string(boxpp::slice(mask, index + 1));
 }
 
-std::string_view maskPrefix(std::string_view mask) noexcept
+std::string_view getMaskPrefix(std::string_view mask) noexcept
 {
   const std::uint64_t plus = mask.find('+');
   return plus == std::string_view::npos ? mask : boxpp::slice(mask, 0, plus);
 }
 
-std::string_view maskSuffix(std::string_view mask) noexcept
+std::string_view getMaskSuffix(std::string_view mask) noexcept
 {
   const std::uint64_t plus = mask.find('+');
   return plus == std::string_view::npos ? std::string_view{} : boxpp::slice(mask, plus + 1);
@@ -91,15 +91,15 @@ bool cardMaskMatches(std::string_view storedMask, std::string_view prefix, std::
     return false;
   }
 
-  const std::string_view storedPrefix = maskPrefix(storedMask);
-  const std::string_view storedSuffix = maskSuffix(storedMask);
-  if (storedPrefix.empty() && storedSuffix.empty())
+  const std::string_view maskPrefix = getMaskPrefix(storedMask);
+  const std::string_view maskSuffix = getMaskSuffix(storedMask);
+  if (maskPrefix.empty() && maskSuffix.empty())
   {
     return false;
   }
 
-  const bool prefixMatches = storedPrefix.empty() || startsWith(prefix, storedPrefix);
-  const bool suffixMatches = storedSuffix.empty() || endsWith(suffix, storedSuffix);
+  const bool prefixMatches = maskPrefix.empty() || startsWith(prefix, maskPrefix);
+  const bool suffixMatches = maskSuffix.empty() || endsWith(suffix, maskSuffix);
   return prefixMatches && suffixMatches;
 }
 
@@ -108,7 +108,7 @@ bool cardMaskMatchesCardNumber(std::string_view storedMask, std::string_view car
   return cardMaskMatches(storedMask, cardNumber, cardNumber);
 }
 
-std::string maskedIban(std::string_view iban) noexcept
+std::string getMaskedIban(std::string_view iban) noexcept
 {
   std::string clean;
   clean.reserve(iban.size());
@@ -128,7 +128,7 @@ std::string maskedIban(std::string_view iban) noexcept
   return std::string(boxpp::slice(clean, 0, 8)) + "+" + std::string(boxpp::slice(clean, clean.size() - 4));
 }
 
-std::string maskedCardNumber(std::string_view cardNumber) noexcept
+std::string getMaskedCardNumber(std::string_view cardNumber) noexcept
 {
   if (cardNumber.size() <= 10)
   {

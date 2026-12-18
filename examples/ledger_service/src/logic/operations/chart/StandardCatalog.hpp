@@ -12,6 +12,6 @@
 namespace ledger::chart
 {
 
-std::shared_ptr<Catalog> standardCatalog() noexcept;
+std::shared_ptr<Catalog> getStandardCatalog() noexcept;
 
 } // namespace ledger::chart

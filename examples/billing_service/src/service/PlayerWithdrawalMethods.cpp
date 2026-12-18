@@ -14,19 +14,19 @@
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
-BillingService::loadMandatoryMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
+BillingService::getMandatoryMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> newestFirst = tx.playerRows(
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> playerRows = tx.getPlayerRows(
     player,
     {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider, billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider},
     std::nullopt);
 
-  if (!newestFirst.ok())
+  if (!playerRows.ok())
   {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(newestFirst));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(playerRows));
   }
 
-  std::vector<PaymentTransactionData> rows = *newestFirst.value;
+  std::vector<PaymentTransactionData> rows = *playerRows.value;
   std::sort(rows.begin(),
             rows.end(),
             [](const PaymentTransactionData& left, const PaymentTransactionData& right)
@@ -44,36 +44,36 @@ BillingService::loadMandatoryMethods(billing::BillingTx& tx, const billing_api::
       continue;
     }
 
-    const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> method = tx.paymentMethod(*row.player_payment_method_id());
-    if (!method.ok())
+    const boxpp::StorageResult<std::optional<PlayerPaymentMethodData>> paymentMethod = tx.getPaymentMethod(*row.player_payment_method_id());
+    if (!paymentMethod.ok())
     {
-      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(method));
+      return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(paymentMethod));
     }
 
-    if (*method.value)
+    if (*paymentMethod.value)
     {
-      dataByMethod.emplace(row.player_payment_method_id()->value(), (*method.value)->data().value());
+      dataByMethod.emplace(row.player_payment_method_id()->value(), (*paymentMethod.value)->data().value());
     }
   }
 
-  return billing::withdrawals::mandatoryMethods(rows, dataByMethod, moneyConfig);
+  return billing::withdrawals::getMandatoryMethods(rows, dataByMethod, moneyConfig);
 }
 
 boxpp::ServiceResult<std::vector<WithdrawalMethod>>
-BillingService::loadDepositMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
+BillingService::getDepositMethods(billing::BillingTx& tx, const billing_api::PlayerId& player, const MoneyConfig& moneyConfig, std::int64_t remaining) noexcept
 {
   const boxpp::StorageResult<std::vector<PaymentTransactionData>> deposits =
-    tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+    tx.getPlayerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
 
   if (!deposits.ok())
   {
     return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(deposits));
   }
 
-  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
-  if (!methods.ok())
+  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> paymentMethods = tx.getPaymentMethods(player);
+  if (!paymentMethods.ok())
   {
-    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(methods));
+    return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(boxpp::errorOf(paymentMethods));
   }
 
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
@@ -105,14 +105,14 @@ BillingService::loadDepositMethods(billing::BillingTx& tx, const billing_api::Pl
       continue;
     }
 
-    const std::vector<PlayerPaymentMethodData>::const_iterator method = std::find_if(methods.value->begin(),
-                                                                                     methods.value->end(),
+    const std::vector<PlayerPaymentMethodData>::const_iterator method = std::find_if(paymentMethods.value->begin(),
+                                                                                     paymentMethods.value->end(),
                                                                                      [&deposit](const PlayerPaymentMethodData& candidate)
                                                                                      {
                                                                                        return candidate.id() == *deposit.player_payment_method_id();
                                                                                      });
 
-    if (method == methods.value->end())
+    if (method == paymentMethods.value->end())
     {
       continue;
     }

@@ -117,7 +117,7 @@ No call site exists (only declared in `MonoFopPp.h:21-25` and defined). Document
 | Method / URL | `POST {payments.casta_pay.mono_fop.create_invoice_url}` = `…/api/merchant/invoice/create` (`:374,376`, `config.template:364`) |
 | Headers | `Content-Type: application/json`, `X-Token: <secret_key>` (`:378-379`) |
 | Body | `amount` (int64, **minor units**; for UAH `ceil(major)*100`, else `(major*100)` truncated) (`:348-353`), `ccy` (ISO-4217 numeric int) (`:354`), `redirectUrl` = result_url + uuid (`:355`), `webhookUrl` (`:356`), `merchantPaymInfo` = `{basketOrder: [{name: deposit_description, qty: 1, sum: amount, code: deposit_item_code}], reference: <our uuid>, destination: deposit_description}` (`:358-369`) |
-| Response | `invoiceId` (string), `pageUrl` (string) (`:389-391`) |
+| Response | `invoiceId` (string), `getPageUrl` (string) (`:389-391`) |
 | Stored | link row with `externalTransactionId = invoiceId`, request/response JSON (`:411-434`) |
 | Returns | `{"url": pageUrl}` without `transaction_uuid` (`:436`) |
 

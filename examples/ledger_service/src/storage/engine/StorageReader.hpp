@@ -31,29 +31,30 @@ class StorageReader
 public:
   virtual ~StorageReader() noexcept = default;
 
-  virtual boxpp::StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept                                        = 0;
-  virtual boxpp::StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept                                               = 0;
-  virtual boxpp::StorageResult<std::vector<AccountData>> accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept = 0;
-  virtual boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept                                = 0;
-  virtual boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept                        = 0;
-  virtual boxpp::StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept                  = 0;
+  virtual boxpp::StorageResult<std::optional<AccountData>> getAccount(const Account& account) noexcept                                            = 0;
+  virtual boxpp::StorageResult<std::optional<AccountData>> getAccount(const AccountId& id) noexcept                                               = 0;
+  virtual boxpp::StorageResult<std::vector<AccountData>> getAccountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept = 0;
+  virtual boxpp::StorageResult<std::optional<JournalEntryData>> getJournalEntry(const JournalEntryId& id) noexcept                                = 0;
+  virtual boxpp::StorageResult<std::vector<JournalEntryId>> getJournalEntriesByLink(const JournalEntryLink& link) noexcept                        = 0;
+  virtual boxpp::StorageResult<std::vector<TransferData>> getTransfers(const AccountId& account, std::uint64_t limit) noexcept                    = 0;
   // The newest journal entry of an operation that posted to any of the accounts.
-  virtual boxpp::StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                   LedgerOperation ledgerOperation) noexcept = 0;
+  virtual boxpp::StorageResult<std::optional<JournalEntryId>> getLatestJournalEntry(const std::vector<AccountId>& accounts,
+                                                                                    LedgerOperation ledgerOperation) noexcept = 0;
 
   // Reconciliation scans. `after` is exclusive; absent - from the first.
-  virtual boxpp::StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept                 = 0;
-  virtual boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<AccountData>> getAccountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<JournalEntryData>> getJournalEntriesAfter(const std::optional<JournalEntryId>& after,
+                                                                                     std::uint64_t limit) noexcept                             = 0;
   // Σ balance per money config (money type and currency) of every account.
-  virtual boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<MoneyConfigSumData>> getBalanceSumsByMoneyConfig() noexcept = 0;
   // Σ balance per money config of the accounts of one type (invariant I11).
-  virtual boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<MoneyConfigSumData>> getBalanceSumsOfType(AccountType type) noexcept = 0;
   // Reconciliation's checkpoints, a batch of accounts at a time, so a run costs a few round trips
   // per batch, not per account. How far it verified each of the accounts, for those it did:
-  virtual boxpp::StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<CheckpointData>> getCheckpoints(const std::vector<AccountId>& accounts) noexcept = 0;
   // The postings of the accounts after each one's checkpoint (every posting of an account without
   // one), by account, then seq:
-  virtual boxpp::StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept = 0;
+  virtual boxpp::StorageResult<std::vector<PostingData>> getPostingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept = 0;
   // Each account's checkpoint moves to the one given:
   virtual boxpp::StorageResult<void> saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept = 0;
 

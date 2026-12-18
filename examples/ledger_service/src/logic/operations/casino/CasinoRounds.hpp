@@ -12,7 +12,7 @@ namespace ledger::operations::casino
 
 // A round's callback (CasinoBetPlaced, CasinoWinPaid, CasinoRolledBack: a CasinoRound) is keyed by
 // the callback id and linked to the round, the callback and the bonus that owns the round, if any.
-Result<IdempotencyKey> roundKey(const CasinoRound& round) noexcept;
-std::vector<JournalEntryLink> roundLinks(const CasinoRound& round) noexcept;
+Result<IdempotencyKey> getRoundKey(const CasinoRound& round) noexcept;
+std::vector<JournalEntryLink> getRoundLinks(const CasinoRound& round) noexcept;
 
 } // namespace ledger::operations::casino

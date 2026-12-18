@@ -31,7 +31,7 @@ boxpp::ServiceResult<boxpp::HttpClientResponse> postForm(const BillingService& b
 
 /// `fields` as a multipart/form-data body: each a part with its Content-Disposition, then the closing
 /// boundary (today's swagger client's MultipartFormData).
-std::string multipartBody(const std::map<std::string, std::string>& fields, std::string_view boundary) noexcept;
+std::string getMultipartBody(const std::map<std::string, std::string>& fields, std::string_view boundary) noexcept;
 
 /// An answer's fields as today's parseGumBallPayResponse reads them (GumBallPayPp.cpp:269-294): every
 /// whitespace character removed from the whole text, split on '&', each pair at its first '='; values are not
@@ -41,7 +41,7 @@ boxpp::ServiceResult<std::map<std::string, std::string>> parseAnswer(std::string
 
 /// The answer's keys as its model's fields: Paynet's '-' as '_' (paynet-order-id → paynet_order_id).
 /// TODO(boxpp): wire names.
-std::map<std::string, std::string> modelKeys(const std::map<std::string, std::string>& answer) noexcept;
+std::map<std::string, std::string> getModelKeys(const std::map<std::string, std::string>& answer) noexcept;
 
 /// The answer as a JSON object, keys sorted, as today's code stores it (json_t of the parsed map, dump()).
 std::string answerJson(const std::map<std::string, std::string>& answer) noexcept;

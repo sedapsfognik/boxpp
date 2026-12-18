@@ -13,18 +13,18 @@
 
 // Today's GET /public/player_payment_accounts. Every failure answers 503.
 
-boxpp::ServiceResult<PaymentAccounts> BillingService::paymentAccounts(const billing_api::PlayerId& player) noexcept
+boxpp::ServiceResult<PaymentAccounts> BillingService::getPaymentAccounts(const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> methods = storage().paymentMethods(player);
-  if (!methods.ok())
+  const boxpp::StorageResult<std::vector<PlayerPaymentMethodData>> paymentMethods = getStorage().getPaymentMethods(player);
+  if (!paymentMethods.ok())
   {
-    return boxpp::ServiceResult<PaymentAccounts>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(methods))));
+    return boxpp::ServiceResult<PaymentAccounts>::ofError(as503(boxpp::asServiceError(boxpp::errorOf(paymentMethods))));
   }
 
-  return boxpp::ServiceResult<PaymentAccounts>::of(paymentAccountsOf(*methods.value));
+  return boxpp::ServiceResult<PaymentAccounts>::of(getPaymentAccountsOf(*paymentMethods.value));
 }
 
-PaymentAccounts BillingService::paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& methods) noexcept
+PaymentAccounts BillingService::getPaymentAccountsOf(const std::vector<PlayerPaymentMethodData>& methods) noexcept
 {
   std::vector<PaymentAccountView> cards;
   std::vector<PaymentAccountView> ibans;
@@ -40,7 +40,7 @@ PaymentAccounts BillingService::paymentAccountsOf(const std::vector<PlayerPaymen
 
     const PaymentAccountView view = billing::expectValid(PaymentAccountViewValidator::create({
                                                            .id     = method.id(),
-                                                           .mask   = isIban ? billing::psps::payplace::maskedIban(account) : account,
+                                                           .mask   = isIban ? billing::psps::payplace::getMaskedIban(account) : account,
                                                            .psp_id = method.psp_id(),
                                                          }),
                                                          "PaymentAccountView");

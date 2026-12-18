@@ -16,7 +16,7 @@
 
 Receipt LedgerService::pokerBoughtIn(const PokerBoughtIn& request) noexcept
 {
-  return receiptOfPosting(planPokerBoughtIn(request));
+  return getReceiptOfPosting(planPokerBoughtIn(request));
 }
 
 namespace ledger::operations::poker
@@ -28,16 +28,16 @@ namespace
 // A buy-in, rebuy or auto-rebuy: available → player_in_play(table).
 Result<JournalEntrySpec> boughtInFromAvailable(const PokerBoughtIn& request) noexcept
 {
-  const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
-  const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
-  const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
-  return journalEntrySpec({
+  const MoneyConfig moneyConfig        = getMoneyConfig(request.funds());
+  const Account playerAvailableAccount = getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const Account playerInPlayAccount    = getPlayerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
+  return getJournalEntrySpec({
     .operation_id      = LedgerOperation::PokerBoughtIn,
     .operation_version = chart::version1(),
     .reason_id         = request.reason_id(),
     .idempotency_key   = request.idempotency_key(),
-    .links             = {gameSessionLink(request.table_id())},
-    .transfers         = {transfer(availableAccount, inPlayAccount, request.funds().amount())},
+    .links             = {getGameSessionLink(request.table_id())},
+    .transfers         = {transfer(playerAvailableAccount, playerInPlayAccount, request.funds().amount())},
   });
 }
 
@@ -46,35 +46,35 @@ Result<JournalEntrySpec> boughtInFromAvailable(const PokerBoughtIn& request) noe
 // lacks comes from available. Closes the entry.
 Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, const ExternalRefId& waitlistEntryId) noexcept
 {
-  const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
-  const Account waitlistAccount  = playerInWaitlistAccount(request.player_id(), moneyConfig, waitlistEntryId);
-  const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
-  const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
-  const PositiveCents chips      = request.funds().amount();
-  return journalEntrySpec(
+  const MoneyConfig moneyConfig         = getMoneyConfig(request.funds());
+  const Account playerInWaitlistAccount = getPlayerInWaitlistAccount(request.player_id(), moneyConfig, waitlistEntryId);
+  const Account playerInPlayAccount     = getPlayerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
+  const Account playerAvailableAccount  = getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const PositiveCents chips             = request.funds().amount();
+  return getJournalEntrySpec(
     {
       .operation_id      = LedgerOperation::PokerBoughtIn,
       .operation_version = chart::version1(),
       .reason_id         = request.reason_id(),
       .idempotency_key   = request.idempotency_key(),
-      .links             = {gameSessionLink(request.table_id())},
-      .reads             = {waitlistAccount, inPlayAccount, availableAccount},
+      .links             = {getGameSessionLink(request.table_id())},
+      .reads             = {playerInWaitlistAccount, playerInPlayAccount, playerAvailableAccount},
       .planner_input     = chips.toString(),
-      .close_after       = {waitlistAccount},
+      .close_after       = {playerInWaitlistAccount},
     },
-    [chips, waitlistAccount, inPlayAccount, availableAccount](const BalanceView& balances) noexcept
+    [chips, playerInWaitlistAccount, playerInPlayAccount, playerAvailableAccount](const BalanceView& balances) noexcept
     {
-      if (balances.status(waitlistAccount) != AccountStatus::Open)
+      if (balances.getStatus(playerInWaitlistAccount) != AccountStatus::Open)
       {
         return rejected("waitlist entry: already closed");
       }
 
-      const Cents held = balances.balance(waitlistAccount);
+      const Cents balance = balances.getBalance(playerInWaitlistAccount);
 
-      const Cents used = std::min(held, asCents(chips));
-      return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
-                    transferIfAny(waitlistAccount, availableAccount, asCents(held - used)),
-                    transferIfAny(availableAccount, inPlayAccount, asCents(chips - used))});
+      const Cents used = std::min(balance, asCents(chips));
+      return moves({transferIfAny(playerInWaitlistAccount, playerInPlayAccount, used),
+                    transferIfAny(playerInWaitlistAccount, playerAvailableAccount, asCents(balance - used)),
+                    transferIfAny(playerAvailableAccount, playerInPlayAccount, asCents(chips - used))});
     });
 }
 

@@ -23,20 +23,20 @@
 namespace
 {
 
-using billing::psps::fourbill::authHash;
-using billing::psps::fourbill::authOf;
-using billing::psps::fourbill::depositCredit;
-using billing::psps::fourbill::depositFee;
-using billing::psps::fourbill::depositRowType;
-using billing::psps::fourbill::depositTotal;
+using billing::psps::fourbill::getAuthHash;
+using billing::psps::fourbill::getAuthOf;
+using billing::psps::fourbill::getDepositCredit;
+using billing::psps::fourbill::getDepositFee;
+using billing::psps::fourbill::getDepositRowType;
+using billing::psps::fourbill::getDepositTotal;
+using billing::psps::fourbill::getLocaleFor;
+using billing::psps::fourbill::getPayeeName;
+using billing::psps::fourbill::getPayoutFee;
+using billing::psps::fourbill::getPayoutFields;
+using billing::psps::fourbill::getPayoutTotal;
+using billing::psps::fourbill::getStatusOf;
+using billing::psps::fourbill::getWithdrawalRowType;
 using billing::psps::fourbill::isRefusal;
-using billing::psps::fourbill::localeFor;
-using billing::psps::fourbill::payeeName;
-using billing::psps::fourbill::payoutFee;
-using billing::psps::fourbill::payoutFields;
-using billing::psps::fourbill::payoutTotal;
-using billing::psps::fourbill::statusOf;
-using billing::psps::fourbill::withdrawalRowType;
 using billing::psps::fourbill::withUuid;
 using billing_api::FourBillStatus;
 using billing_api::TransactionType;
@@ -58,7 +58,7 @@ Strong strong(Value value)
 }
 
 // A provider row with today's 4bill fees: Pix 0.03 / 0.03, Mercado Pago 0.07 / 0.035, no fixed fee.
-PspData psp(billing_api::PspId id, billing_api::Currency currency, double depositRatio, double withdrawalRatio)
+PspData getPsp(billing_api::PspId id, billing_api::Currency currency, double depositRatio, double withdrawalRatio)
 {
   return billing::expectValid(PspDataValidator::create({
                                 .id                    = id,
@@ -80,20 +80,20 @@ PspData psp(billing_api::PspId id, billing_api::Currency currency, double deposi
 
 PspData pix()
 {
-  return psp(billing_api::PspId::FourBillPix, billing_api::Currency::BRL, 0.03, 0.03);
+  return getPsp(billing_api::PspId::FourBillPix, billing_api::Currency::BRL, 0.03, 0.03);
 }
 
 PspData mercadoPago()
 {
-  return psp(billing_api::PspId::FourBillMercadoPago, billing_api::Currency::ARS, 0.07, 0.035);
+  return getPsp(billing_api::PspId::FourBillMercadoPago, billing_api::Currency::ARS, 0.07, 0.035);
 }
 
 // --- the auth object ------------------------------------------------------------------------------------
 
 TEST(FourBillTest, AuthHashIsLowerHexMd5OfPointSecretAndKey)
 {
-  EXPECT_EQ(authHash(12345, "s3cr3t", 1700000000), billing_api::Md5Hash::create(std::string("94b838d0584962da468f0a55781a332d")).value);
-  EXPECT_EQ(authHash(70, "secret_key_example", 1734186000), billing_api::Md5Hash::create(std::string("e4098f7ae80da78433892459d649409e")).value);
+  EXPECT_EQ(getAuthHash(12345, "s3cr3t", 1700000000), billing_api::Md5Hash::create(std::string("94b838d0584962da468f0a55781a332d")).value);
+  EXPECT_EQ(getAuthHash(70, "secret_key_example", 1734186000), billing_api::Md5Hash::create(std::string("e4098f7ae80da78433892459d649409e")).value);
 }
 
 TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
@@ -107,71 +107,71 @@ TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
                                                              }),
                                                              "FourBillMethodSettings");
 
-  const std::optional<FourBillAuth> auth = authOf(method, 1700000000);
-  ASSERT_TRUE(auth.has_value());
-  EXPECT_EQ(auth->key(), 1700000000U);
-  EXPECT_EQ(auth->point(), 12345U);
-  EXPECT_EQ(auth->hash().value(), "94b838d0584962da468f0a55781a332d");
+  const std::optional<FourBillAuth> authOf = getAuthOf(method, 1700000000);
+  ASSERT_TRUE(authOf.has_value());
+  EXPECT_EQ(authOf->key(), 1700000000U);
+  EXPECT_EQ(authOf->point(), 12345U);
+  EXPECT_EQ(authOf->hash().value(), "94b838d0584962da468f0a55781a332d");
 }
 
 // --- statuses -------------------------------------------------------------------------------------------
 
 TEST(FourBillTest, StatusNumbersAreTodaysTable)
 {
-  EXPECT_EQ(statusOf(0), std::optional<FourBillStatus>(FourBillStatus::New));
-  EXPECT_EQ(statusOf(1), std::optional<FourBillStatus>(FourBillStatus::Success));
-  EXPECT_EQ(statusOf(2), std::optional<FourBillStatus>(FourBillStatus::Failed));
-  EXPECT_EQ(statusOf(3), std::optional<FourBillStatus>(FourBillStatus::Cancelled));
-  EXPECT_EQ(statusOf(4), std::optional<FourBillStatus>(FourBillStatus::Reversed));
-  EXPECT_EQ(statusOf(5), std::optional<FourBillStatus>(FourBillStatus::Expired));
-  EXPECT_EQ(statusOf(6), std::optional<FourBillStatus>(FourBillStatus::Authorized));
-  EXPECT_EQ(statusOf(10), std::optional<FourBillStatus>(FourBillStatus::Pending));
-  EXPECT_FALSE(statusOf(-1).has_value());
-  EXPECT_FALSE(statusOf(7).has_value());
-  EXPECT_FALSE(statusOf(256 + 1).has_value());
+  EXPECT_EQ(getStatusOf(0), std::optional<FourBillStatus>(FourBillStatus::New));
+  EXPECT_EQ(getStatusOf(1), std::optional<FourBillStatus>(FourBillStatus::Success));
+  EXPECT_EQ(getStatusOf(2), std::optional<FourBillStatus>(FourBillStatus::Failed));
+  EXPECT_EQ(getStatusOf(3), std::optional<FourBillStatus>(FourBillStatus::Cancelled));
+  EXPECT_EQ(getStatusOf(4), std::optional<FourBillStatus>(FourBillStatus::Reversed));
+  EXPECT_EQ(getStatusOf(5), std::optional<FourBillStatus>(FourBillStatus::Expired));
+  EXPECT_EQ(getStatusOf(6), std::optional<FourBillStatus>(FourBillStatus::Authorized));
+  EXPECT_EQ(getStatusOf(10), std::optional<FourBillStatus>(FourBillStatus::Pending));
+  EXPECT_FALSE(getStatusOf(-1).has_value());
+  EXPECT_FALSE(getStatusOf(7).has_value());
+  EXPECT_FALSE(getStatusOf(256 + 1).has_value());
 }
 
 TEST(FourBillTest, DepositStatusesWriteTodaysRows)
 {
-  EXPECT_EQ(depositRowType(1).value, std::optional<TransactionType>(TransactionType::DepositWebhookApprovedByPaymentProvider));
-  EXPECT_EQ(depositRowType(2).value, std::optional<TransactionType>(TransactionType::DepositRequestedByPlayerFailed));
-  EXPECT_EQ(depositRowType(3).value, std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(depositRowType(10).value, std::optional<TransactionType>(TransactionType::DepositWebhookAwaitFiatReceived));
-  EXPECT_EQ(depositRowType(5).value, std::optional<TransactionType>(TransactionType::DepositLinkExpired));
+  EXPECT_EQ(getDepositRowType(1).value, std::optional<TransactionType>(TransactionType::DepositWebhookApprovedByPaymentProvider));
+  EXPECT_EQ(getDepositRowType(2).value, std::optional<TransactionType>(TransactionType::DepositRequestedByPlayerFailed));
+  EXPECT_EQ(getDepositRowType(3).value, std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getDepositRowType(10).value, std::optional<TransactionType>(TransactionType::DepositWebhookAwaitFiatReceived));
+  EXPECT_EQ(getDepositRowType(5).value, std::optional<TransactionType>(TransactionType::DepositLinkExpired));
 }
 
 TEST(FourBillTest, UnhandledDepositStatusesAreIncorrectWebhookStatus)
 {
   for (const std::int64_t code : std::vector<std::int64_t>{0, 4, 6, 7, -1})
   {
-    const boxpp::ServiceResult<TransactionType> refused = depositRowType(code);
-    ASSERT_FALSE(refused.ok()) << code;
-    ASSERT_TRUE(refused.error.has_value());
-    EXPECT_EQ(refused.error->type(), boxpp::ServiceErrorType::BadRequest);
-    EXPECT_EQ(refused.error->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
+    const boxpp::ServiceResult<TransactionType> depositRowType = getDepositRowType(code);
+    ASSERT_FALSE(depositRowType.ok()) << code;
+    ASSERT_TRUE(depositRowType.error.has_value());
+    EXPECT_EQ(depositRowType.error->type(), boxpp::ServiceErrorType::BadRequest);
+    EXPECT_EQ(depositRowType.error->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
   }
 
-  const boxpp::ServiceResult<TransactionType> invalid = depositRowType(-1);
-  ASSERT_TRUE(invalid.error.has_value());
-  EXPECT_EQ(invalid.error->message(), "Failed to determine payment status - payment status is invalid or empty.");
-  const boxpp::ServiceResult<TransactionType> reversed = depositRowType(4);
+  const boxpp::ServiceResult<TransactionType> depositRowType = getDepositRowType(-1);
+  ASSERT_TRUE(depositRowType.error.has_value());
+  EXPECT_EQ(depositRowType.error->message(), "Failed to determine payment status - payment status is invalid or empty.");
+  const boxpp::ServiceResult<TransactionType> reversed = getDepositRowType(4);
   ASSERT_TRUE(reversed.error.has_value());
   EXPECT_EQ(reversed.error->message(), "Failed to determine payment status. Received status code: ");
 }
 
 TEST(FourBillTest, PayoutStatusesWriteTodaysRows)
 {
-  EXPECT_EQ(withdrawalRowType(1).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookApprovedByPaymentProvider));
-  EXPECT_EQ(withdrawalRowType(2).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(withdrawalRowType(3).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(withdrawalRowType(10).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookQueuedByPaymentProvider));
+  EXPECT_EQ(getWithdrawalRowType(1).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookApprovedByPaymentProvider));
+  EXPECT_EQ(getWithdrawalRowType(2).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getWithdrawalRowType(3).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getWithdrawalRowType(10).value, std::optional<TransactionType>(TransactionType::WithdrawalWebhookQueuedByPaymentProvider));
   // Bug 4, kept: an expired payout is a deposit's DepositLinkExpired.
-  EXPECT_EQ(withdrawalRowType(5).value, std::optional<TransactionType>(TransactionType::DepositLinkExpired));
+  EXPECT_EQ(getWithdrawalRowType(5).value, std::optional<TransactionType>(TransactionType::DepositLinkExpired));
   for (const std::int64_t code : std::vector<std::int64_t>{0, 4, 6, 99})
   {
-    const boxpp::ServiceResult<TransactionType> refused = withdrawalRowType(code);
-    ASSERT_TRUE(refused.error.has_value()) << code;
-    EXPECT_EQ(refused.error->code(), std::optional<std::string>("IncorrectWithdrawalWebhookStatus"));
+    const boxpp::ServiceResult<TransactionType> withdrawalRowType = getWithdrawalRowType(code);
+    ASSERT_TRUE(withdrawalRowType.error.has_value()) << code;
+    EXPECT_EQ(withdrawalRowType.error->code(), std::optional<std::string>("IncorrectWithdrawalWebhookStatus"));
   }
 }
 
@@ -180,27 +180,27 @@ TEST(FourBillTest, PayoutStatusesWriteTodaysRows)
 TEST(FourBillTest, DepositGrossesUpTheFeeAndRoundsUp)
 {
   // 10000 / 0.97 − 10000 = 309.28 → 310; 10000 / 0.93 − 10000 = 752.69 → 753.
-  EXPECT_EQ(depositFee(pix(), 10000), 310);
-  EXPECT_EQ(depositTotal(10000, 310), std::optional<std::int64_t>(10310));
-  EXPECT_EQ(depositFee(mercadoPago(), 10000), 753);
-  EXPECT_EQ(depositFee(pix(), 0), 0);
+  EXPECT_EQ(getDepositFee(pix(), 10000), 310);
+  EXPECT_EQ(getDepositTotal(10000, 310), std::optional<std::int64_t>(10310));
+  EXPECT_EQ(getDepositFee(mercadoPago(), 10000), 753);
+  EXPECT_EQ(getDepositFee(pix(), 0), 0);
 }
 
 TEST(FourBillTest, PayoutFeeIsTheDepositFeeAsToday)
 {
   // Bug 1, kept: Mercado Pago's 0.035 withdrawal ratio is ignored, the deposit's 0.07 grossed up is taken.
-  EXPECT_EQ(payoutFee(mercadoPago(), 10000), 753);
-  EXPECT_EQ(payoutTotal(10000, 753), std::optional<std::int64_t>(9247));
-  EXPECT_EQ(payoutFee(pix(), 10000), 310);
-  EXPECT_EQ(payoutTotal(10000, 310), std::optional<std::int64_t>(9690));
+  EXPECT_EQ(getPayoutFee(mercadoPago(), 10000), 753);
+  EXPECT_EQ(getPayoutTotal(10000, 753), std::optional<std::int64_t>(9247));
+  EXPECT_EQ(getPayoutFee(pix(), 10000), 310);
+  EXPECT_EQ(getPayoutTotal(10000, 310), std::optional<std::int64_t>(9690));
 }
 
 TEST(FourBillTest, DepositCreditIsPaidLessFee)
 {
-  EXPECT_EQ(depositCredit(2000, 62), std::optional<std::int64_t>(1938));
-  EXPECT_EQ(depositCredit(0, 62), std::optional<std::int64_t>(-62));
-  EXPECT_FALSE(depositCredit(std::numeric_limits<std::int64_t>::min(), 1).has_value());
-  EXPECT_FALSE(depositTotal(std::numeric_limits<std::int64_t>::max(), 1).has_value());
+  EXPECT_EQ(getDepositCredit(2000, 62), std::optional<std::int64_t>(1938));
+  EXPECT_EQ(getDepositCredit(0, 62), std::optional<std::int64_t>(-62));
+  EXPECT_FALSE(getDepositCredit(std::numeric_limits<std::int64_t>::min(), 1).has_value());
+  EXPECT_FALSE(getDepositTotal(std::numeric_limits<std::int64_t>::max(), 1).has_value());
 }
 
 // --- requests -------------------------------------------------------------------------------------------
@@ -219,37 +219,37 @@ TEST(FourBillTest, LocaleIsThePlayersWhenThePageHasIt)
     strong<billing_api::LanguageCode>(std::string("pt")),
   };
 
-  EXPECT_EQ(localeFor(strong<billing_api::LanguageCode>(std::string("pt")), available), "pt");
-  EXPECT_EQ(localeFor(strong<billing_api::LanguageCode>(std::string("es")), available), "en");
-  EXPECT_EQ(localeFor(std::nullopt, available), "en");
+  EXPECT_EQ(getLocaleFor(strong<billing_api::LanguageCode>(std::string("pt")), available), "pt");
+  EXPECT_EQ(getLocaleFor(strong<billing_api::LanguageCode>(std::string("es")), available), "en");
+  EXPECT_EQ(getLocaleFor(std::nullopt, available), "en");
 }
 
 TEST(FourBillTest, CardHolderNameSplitsAtTheFirstSpace)
 {
-  const std::optional<FourBillPayeeName> name = payeeName("Maria de la Cruz");
-  ASSERT_TRUE(name.has_value());
-  EXPECT_EQ(name->first_name(), "Maria");
-  EXPECT_EQ(name->last_name(), "de la Cruz");
-  EXPECT_FALSE(payeeName("Maria").has_value());
+  const std::optional<FourBillPayeeName> payeeName = getPayeeName("Maria de la Cruz");
+  ASSERT_TRUE(payeeName.has_value());
+  EXPECT_EQ(payeeName->first_name(), "Maria");
+  EXPECT_EQ(payeeName->last_name(), "de la Cruz");
+  EXPECT_FALSE(getPayeeName("Maria").has_value());
 }
 
 TEST(FourBillTest, PixPayoutSendsThePixKeyAsTaxIdWithoutEmail)
 {
-  const boxpp::ServiceResult<FourBillPayoutFields> fields = payoutFields("12345678900", "12345678900", "player@example.com", "", "", "Joao Silva");
-  ASSERT_TRUE(fields.ok());
-  EXPECT_EQ(fields.value->pix_key(), std::optional<std::string>("12345678900"));
-  EXPECT_EQ(fields.value->tax_id(), "12345678900");
-  EXPECT_EQ(fields.value->tax_id_country(), std::optional<std::string>("BRA"));
-  EXPECT_FALSE(fields.value->email().has_value());
-  EXPECT_FALSE(fields.value->phone().has_value());
-  EXPECT_EQ(fields.value->first_name(), std::optional<std::string>("Joao"));
-  EXPECT_EQ(fields.value->last_name(), std::optional<std::string>("Silva"));
+  const boxpp::ServiceResult<FourBillPayoutFields> payoutFields = getPayoutFields("12345678900", "12345678900", "player@example.com", "", "", "Joao Silva");
+  ASSERT_TRUE(payoutFields.ok());
+  EXPECT_EQ(payoutFields.value->pix_key(), std::optional<std::string>("12345678900"));
+  EXPECT_EQ(payoutFields.value->tax_id(), "12345678900");
+  EXPECT_EQ(payoutFields.value->tax_id_country(), std::optional<std::string>("BRA"));
+  EXPECT_FALSE(payoutFields.value->email().has_value());
+  EXPECT_FALSE(payoutFields.value->phone().has_value());
+  EXPECT_EQ(payoutFields.value->first_name(), std::optional<std::string>("Joao"));
+  EXPECT_EQ(payoutFields.value->last_name(), std::optional<std::string>("Silva"));
 }
 
 TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
 {
   const boxpp::ServiceResult<FourBillPayoutFields> fields =
-    payoutFields("", "20123456789", "player@example.com", "+5491100000000", "0000003100000000000001", "Maria de la Cruz");
+    getPayoutFields("", "20123456789", "player@example.com", "+5491100000000", "0000003100000000000001", "Maria de la Cruz");
 
   ASSERT_TRUE(fields.ok());
   EXPECT_FALSE(fields.value->pix_key().has_value());
@@ -264,11 +264,11 @@ TEST(FourBillTest, MercadoPagoPayoutSendsDocumentEmailPhoneAndCbu)
 
 TEST(FourBillTest, PayoutNameWithoutSpaceIsRefused)
 {
-  const boxpp::ServiceResult<FourBillPayoutFields> fields = payoutFields("", "20123456789", "", "", "", "Maria");
-  ASSERT_FALSE(fields.ok());
-  ASSERT_TRUE(fields.error.has_value());
-  EXPECT_EQ(fields.error->code(), std::optional<std::string>("DepositInsufficientData"));
-  EXPECT_EQ(fields.error->message(), "Invalid full name provided");
+  const boxpp::ServiceResult<FourBillPayoutFields> payoutFields = getPayoutFields("", "20123456789", "", "", "", "Maria");
+  ASSERT_FALSE(payoutFields.ok());
+  ASSERT_TRUE(payoutFields.error.has_value());
+  EXPECT_EQ(payoutFields.error->code(), std::optional<std::string>("DepositInsufficientData"));
+  EXPECT_EQ(payoutFields.error->message(), "Invalid full name provided");
 }
 
 // --- answers --------------------------------------------------------------------------------------------

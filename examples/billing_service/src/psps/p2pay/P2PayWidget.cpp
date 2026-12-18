@@ -7,13 +7,13 @@
 namespace billing::psps::p2pay
 {
 
-std::string sellCurrencyId(billing_api::Currency /*currency*/) noexcept
+std::string getSellCurrencyId(billing_api::Currency /*currency*/) noexcept
 {
   return "2484c217-7a56-477e-b533-1c29e5e04269";
 }
 
-billing_api::LanguageCode widgetLanguage(const std::vector<billing_api::LanguageCode>& availableLanguages,
-                                         const std::optional<billing_api::LanguageCode>& appLanguage) noexcept
+billing_api::LanguageCode getWidgetLanguage(const std::vector<billing_api::LanguageCode>& availableLanguages,
+                                            const std::optional<billing_api::LanguageCode>& appLanguage) noexcept
 {
   if (appLanguage && std::find(availableLanguages.begin(), availableLanguages.end(), *appLanguage) != availableLanguages.end())
   {
@@ -29,7 +29,7 @@ billing_api::LanguageCode widgetLanguage(const std::vector<billing_api::Language
   return *english;
 }
 
-std::string widgetUrl(const std::string& paymentUrl, const billing_api::LanguageCode& language) noexcept
+std::string getWidgetUrl(const std::string& paymentUrl, const billing_api::LanguageCode& language) noexcept
 {
   return paymentUrl + "&lang=" + language.value();
 }

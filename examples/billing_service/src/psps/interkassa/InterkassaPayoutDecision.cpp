@@ -30,11 +30,11 @@ InterkassaPayoutDecision decided(bool accepted, const std::string& text) noexcep
 
 } // namespace
 
-InterkassaPayoutDecision payoutDecision(const std::optional<InterkassaWithdrawAnswer>& posted,
-                                        const std::string& postFailure,
-                                        const std::optional<InterkassaWithdrawalList>& found) noexcept
+InterkassaPayoutDecision getPayoutDecision(const std::optional<InterkassaWithdrawAnswer>& posted,
+                                           const std::string& postFailure,
+                                           const std::optional<InterkassaWithdrawalList>& found) noexcept
 {
-  const std::string postedJson = posted ? jsonOf<InterkassaWithdrawAnswer, InterkassaWithdrawAnswerValidator>(*posted) : "";
+  const std::string postedJson = posted ? getJson<InterkassaWithdrawAnswer, InterkassaWithdrawAnswerValidator>(*posted) : "";
   if (!found || !isOk(found->status()))
   {
     return decided(false, postedJson + "\n" + postFailure);
@@ -50,7 +50,7 @@ InterkassaPayoutDecision payoutDecision(const std::optional<InterkassaWithdrawAn
     return decided(false, postedJson + "\nwithdrawal request status is not \"ok\": \n" + postedJson);
   }
 
-  return decided(true, jsonOf<InterkassaWithdrawalList, InterkassaWithdrawalListValidator>(*found));
+  return decided(true, getJson<InterkassaWithdrawalList, InterkassaWithdrawalListValidator>(*found));
 }
 
 } // namespace billing::psps::interkassa

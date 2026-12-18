@@ -8,5 +8,5 @@
 
 BOXPP_HTTP(DemoService, DemoService& service)
 {
-  return Result::of(service.listNotes());
+  return Result::of(service.getNotes());
 }

@@ -16,12 +16,12 @@ namespace billing::money
 /// false, as MonoFop does for non-UAH); a withdrawal is amount − amount / (1 + ratio), always rounded
 /// up. Then the fixed fee is added, except for Payplay. TODO(billing): the fixed fee is in the
 /// provider's own currency and is added without converting (bug B18); kept.
-std::int64_t pspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept;
+std::int64_t getPspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept;
 
 /// A country's taxes on `cents`: each amount × ratio, rounded up (or truncated), summed.
-std::int64_t countryTax(const std::vector<CountryTaxData>& taxes, std::int64_t cents, bool roundUp) noexcept;
+std::int64_t getCountryTax(const std::vector<CountryTaxData>& taxes, std::int64_t cents, bool roundUp) noexcept;
 
 /// One tax's part of `cents` (the same rounding), for the notifications that list each tax.
-std::int64_t taxPart(const CountryTaxData& tax, std::int64_t cents, bool roundUp) noexcept;
+std::int64_t getTaxPart(const CountryTaxData& tax, std::int64_t cents, bool roundUp) noexcept;
 
 } // namespace billing::money

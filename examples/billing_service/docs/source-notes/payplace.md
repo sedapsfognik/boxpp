@@ -216,7 +216,7 @@ which the handler turns into a 500 (`DepositAPI.cpp:202-214`).
 
 Player-facing response on success: `{"url": hpp_url, "transaction_uuid": uuid}` (`PP.cpp:383-385`).
 
-### 2.3 Get payment invoice — `findTransaction` (`PP.cpp:1618-1661`)
+### 2.3 Get payment invoice — `getTransaction` (`PP.cpp:1618-1661`)
 
 `GET {base}{deposit_url}/{externalId}` = `GET {base}/payment-invoices/{payplace invoice id}`, Basic auth payin
 creds of the instance (the cron runs as `PayplaceCardPp`, so **card payin creds**, even for Apple/Google Pay rows).
@@ -691,7 +691,7 @@ select-then-insert, idempotent per `(player, provider, account)`, swallows its o
 - **IBAN (provider 18)** (`PP.cpp:866-921`): prefer the first `UA\d{27}` found in `payload.platpurpose`
   (`Utils.cpp:47-52`), else `payload.sender_iban`; must match `UA\d+` and be ≥ 12 chars; save the **full IBAN** for
   provider 18 (comment: so withdrawals can match exactly; `getPlayerPaymentAccounts` masks it for display,
-  `PPMysql.cpp:239-241`). Then KYC row with `iban_mask == maskIban(iban)` (`Util.cpp:130-149`: remove spaces, first 8
+  `PPMysql.cpp:239-241`). Then KYC row with `iban_mask == getMaskIban(iban)` (`Util.cpp:130-149`: remove spaces, first 8
   chars + "+" + last 4); if it has a `card_mask`, save it for provider **19**.
 - Apple/Google Pay: nothing saved.
 

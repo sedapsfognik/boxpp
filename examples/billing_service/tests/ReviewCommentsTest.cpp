@@ -13,10 +13,10 @@
 namespace
 {
 
-using billing::withdrawals::actorTgIdOfText;
+using billing::withdrawals::getActorTgIdOfText;
+using billing::withdrawals::getReviewEnvelope;
+using billing::withdrawals::getTgManagerIdOfJson;
 using billing::withdrawals::parseManagerComment;
-using billing::withdrawals::reviewEnvelope;
-using billing::withdrawals::tgManagerIdOfJson;
 
 const std::string rejected = "WithdrawalRejectedByRiskManager";
 
@@ -34,7 +34,7 @@ ReviewComment parsedOrFail(const std::string& json)
                                                               "ReviewComment");
 }
 
-nlohmann::json jsonOf(const std::string& text)
+nlohmann::json getJson(const std::string& text)
 {
   return nlohmann::json::parse(text, nullptr, false);
 }
@@ -43,21 +43,21 @@ nlohmann::json jsonOf(const std::string& text)
 
 TEST(ReviewCommentsTest, ActorIdAsStoullReadsIt)
 {
-  EXPECT_EQ(actorTgIdOfText("123"), std::optional<std::uint64_t>(123));
-  EXPECT_EQ(actorTgIdOfText("  +42abc"), std::optional<std::uint64_t>(42));
-  EXPECT_EQ(actorTgIdOfText(""), std::nullopt);
-  EXPECT_EQ(actorTgIdOfText("abc"), std::nullopt);
-  EXPECT_EQ(actorTgIdOfText("-5"), std::nullopt);
-  EXPECT_EQ(actorTgIdOfText("99999999999999999999"), std::nullopt);
+  EXPECT_EQ(getActorTgIdOfText("123"), std::optional<std::uint64_t>(123));
+  EXPECT_EQ(getActorTgIdOfText("  +42abc"), std::optional<std::uint64_t>(42));
+  EXPECT_EQ(getActorTgIdOfText(""), std::nullopt);
+  EXPECT_EQ(getActorTgIdOfText("abc"), std::nullopt);
+  EXPECT_EQ(getActorTgIdOfText("-5"), std::nullopt);
+  EXPECT_EQ(getActorTgIdOfText("99999999999999999999"), std::nullopt);
 }
 
 TEST(ReviewCommentsTest, ManagerIdFromJson)
 {
-  EXPECT_EQ(tgManagerIdOfJson("7"), std::optional<std::uint64_t>(7));
-  EXPECT_EQ(tgManagerIdOfJson(R"("15")"), std::optional<std::uint64_t>(15));
-  EXPECT_EQ(tgManagerIdOfJson("-1"), std::nullopt);
-  EXPECT_EQ(tgManagerIdOfJson("true"), std::nullopt);
-  EXPECT_EQ(tgManagerIdOfJson("not json"), std::nullopt);
+  EXPECT_EQ(getTgManagerIdOfJson("7"), std::optional<std::uint64_t>(7));
+  EXPECT_EQ(getTgManagerIdOfJson(R"("15")"), std::optional<std::uint64_t>(15));
+  EXPECT_EQ(getTgManagerIdOfJson("-1"), std::nullopt);
+  EXPECT_EQ(getTgManagerIdOfJson("true"), std::nullopt);
+  EXPECT_EQ(getTgManagerIdOfJson("not json"), std::nullopt);
 }
 
 TEST(ReviewCommentsTest, PlainText)
@@ -65,8 +65,8 @@ TEST(ReviewCommentsTest, PlainText)
   const ReviewComment comment = parsedOrFail(R"("player is a fraudster")");
   EXPECT_EQ(comment.text(), "player is a fraudster");
   EXPECT_EQ(comment.tg_manager_id(), std::nullopt);
-  EXPECT_EQ(jsonOf(comment.canonical()), jsonOf(R"({"entries":[{"op":"WithdrawalRejectedByRiskManager","text":"player is a fraudster"}]})"));
-  EXPECT_EQ(jsonOf(parsedOrFail(R"("")").canonical()), jsonOf(R"({"entries":[]})"));
+  EXPECT_EQ(getJson(comment.canonical()), getJson(R"({"entries":[{"op":"WithdrawalRejectedByRiskManager","text":"player is a fraudster"}]})"));
+  EXPECT_EQ(getJson(parsedOrFail(R"("")").canonical()), getJson(R"({"entries":[]})"));
 }
 
 TEST(ReviewCommentsTest, EntriesTheLastObjectIsTheLatest)
@@ -74,8 +74,8 @@ TEST(ReviewCommentsTest, EntriesTheLastObjectIsTheLatest)
   const ReviewComment comment = parsedOrFail(R"({"entries":[{"text":"first","tg_manager_id":"5"},{"text":"second","tg_manager_id":"9","op":"x"},3]})");
   EXPECT_EQ(comment.text(), "second");
   EXPECT_EQ(comment.tg_manager_id(), std::optional<std::uint64_t>(9));
-  EXPECT_EQ(jsonOf(comment.canonical()),
-            jsonOf(R"({"entries":[{"text":"first","tg_manager_id":"5"},{"text":"second","tg_manager_id":9,"op":"WithdrawalRejectedByRiskManager"},3]})"));
+  EXPECT_EQ(getJson(comment.canonical()),
+            getJson(R"({"entries":[{"text":"first","tg_manager_id":"5"},{"text":"second","tg_manager_id":9,"op":"WithdrawalRejectedByRiskManager"},3]})"));
 }
 
 TEST(ReviewCommentsTest, EntriesWithoutAnObjectAreNoComment)
@@ -91,8 +91,8 @@ TEST(ReviewCommentsTest, ObjectWithoutEntries)
 {
   const ReviewComment comment = parsedOrFail(R"({"text":"duplicate account","tg_manager_id":77})");
   EXPECT_EQ(comment.tg_manager_id(), std::optional<std::uint64_t>(77));
-  EXPECT_EQ(jsonOf(comment.canonical()), jsonOf(R"({"entries":[{"op":"WithdrawalRejectedByRiskManager","text":"duplicate account","tg_manager_id":77}]})"));
-  EXPECT_EQ(jsonOf(parsedOrFail(R"({"note":"x"})").canonical()), jsonOf(R"({"entries":[]})"));
+  EXPECT_EQ(getJson(comment.canonical()), getJson(R"({"entries":[{"op":"WithdrawalRejectedByRiskManager","text":"duplicate account","tg_manager_id":77}]})"));
+  EXPECT_EQ(getJson(parsedOrFail(R"({"note":"x"})").canonical()), getJson(R"({"entries":[]})"));
 }
 
 TEST(ReviewCommentsTest, OtherJsonIsNoComment)
@@ -111,21 +111,21 @@ TEST(ReviewCommentsTest, TextThatIsNotAStringIsRefused)
 
 TEST(ReviewCommentsTest, EnvelopeNamesTheActorOnEveryEntry)
 {
-  const ReviewComment comment = parsedOrFail(R"({"entries":[{"text":"a"},{"text":"b","tg_manager_id":3}]})");
-  const std::string envelope  = reviewEnvelope(billing_api::RiskManagerReviewAction::Rejected, comment, 77);
-  EXPECT_EQ(jsonOf(envelope),
-            jsonOf(R"({"entries":[{"text":"a","tg_manager_id":77},{"text":"b","tg_manager_id":3,"op":"WithdrawalRejectedByRiskManager"}],)"
-                   R"("stage":"risk_manager_review","action":"REJECTED","source":"support_bot","terminal":true,"actor_tg_id":77})"));
-  EXPECT_TRUE(billing::withdrawals::isTerminalRiskResponse(envelope));
-  const nlohmann::json anonymous = jsonOf(reviewEnvelope(billing_api::RiskManagerReviewAction::Approved, comment, std::nullopt));
+  const ReviewComment comment      = parsedOrFail(R"({"entries":[{"text":"a"},{"text":"b","tg_manager_id":3}]})");
+  const std::string reviewEnvelope = getReviewEnvelope(billing_api::RiskManagerReviewAction::Rejected, comment, 77);
+  EXPECT_EQ(getJson(reviewEnvelope),
+            getJson(R"({"entries":[{"text":"a","tg_manager_id":77},{"text":"b","tg_manager_id":3,"op":"WithdrawalRejectedByRiskManager"}],)"
+                    R"("stage":"risk_manager_review","action":"REJECTED","source":"support_bot","terminal":true,"actor_tg_id":77})"));
+  EXPECT_TRUE(billing::withdrawals::isTerminalRiskResponse(reviewEnvelope));
+  const nlohmann::json anonymous = getJson(getReviewEnvelope(billing_api::RiskManagerReviewAction::Approved, comment, std::nullopt));
   EXPECT_FALSE(anonymous.contains("actor_tg_id"));
   EXPECT_EQ(anonymous.at("action"), "APPROVED");
 }
 
 TEST(ReviewCommentsTest, OperationsAndRequiredComments)
 {
-  EXPECT_EQ(billing::withdrawals::reviewOperation(billing_api::RiskManagerReviewAction::Approved), "WithdrawalApprovedByRiskManager");
-  EXPECT_EQ(billing::withdrawals::reviewOperation(billing_api::RiskManagerReviewAction::Cancelled), "WithdrawalCancelledByRiskManager");
+  EXPECT_EQ(billing::withdrawals::getReviewOperation(billing_api::RiskManagerReviewAction::Approved), "WithdrawalApprovedByRiskManager");
+  EXPECT_EQ(billing::withdrawals::getReviewOperation(billing_api::RiskManagerReviewAction::Cancelled), "WithdrawalCancelledByRiskManager");
   EXPECT_FALSE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::Approved));
   EXPECT_TRUE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::Rejected));
   EXPECT_TRUE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::Cancelled));

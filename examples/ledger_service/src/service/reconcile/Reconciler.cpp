@@ -45,7 +45,7 @@ std::string toDecimal(const __int128 number) noexcept
 }
 
 // A finding: the invariant (one of the README's codes, written here), what it is about and why.
-Violation violation(const char* invariant, const std::uint64_t subject, const std::string& words) noexcept
+Violation getViolation(const char* invariant, const std::uint64_t subject, const std::string& words) noexcept
 {
   return expectValid(ViolationValidator::create({
                        .invariant = expectValid(ledger_api::InvariantCode::create(invariant), std::string("invariant code ") + invariant),
@@ -57,7 +57,7 @@ Violation violation(const char* invariant, const std::uint64_t subject, const st
 
 void addViolation(ReconcileReport::Fields& report, const char* invariant, const std::uint64_t subject, const std::string& words) noexcept
 {
-  report.violations.push_back(violation(invariant, subject, words));
+  report.violations.push_back(getViolation(invariant, subject, words));
 }
 
 // Why a run stopped: the storage failed while doing `where`.
@@ -183,7 +183,7 @@ std::optional<std::string> Reconciler::runChecks(const Reconciliation& reconcili
     return stopped;
   }
 
-  for (const BalanceLink& link : catalog_.balanceLinks())
+  for (const BalanceLink& link : catalog_.getBalanceLinks())
   {
     if (const std::optional<std::string> stopped = checkBalanceLink(link, report))
     {
@@ -199,11 +199,11 @@ Reconciler::checkAccounts(const Reconciliation& reconciliation, ReconcileReport:
 {
   for (std::optional<AccountId> after = std::nullopt;;)
   {
-    const boxpp::StorageResult<std::vector<AccountData>> read = storage_.accountsAfter(after, reconciliation.batch().value());
-    const std::vector<AccountData>* const accounts            = valueOf(read);
+    const boxpp::StorageResult<std::vector<AccountData>> accountsAfter = storage_.getAccountsAfter(after, reconciliation.batch().value());
+    const std::vector<AccountData>* const accounts                     = valueOf(accountsAfter);
     if (!accounts)
     {
-      return storageFailedWhile("reading accounts", errorOf(read));
+      return storageFailedWhile("reading accounts", errorOf(accountsAfter));
     }
 
     if (accounts->empty())
@@ -233,7 +233,7 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
     ids.push_back(account.id());
   }
 
-  const boxpp::StorageResult<std::vector<CheckpointData>> readCheckpoints = storage_.checkpointsOf(ids);
+  const boxpp::StorageResult<std::vector<CheckpointData>> readCheckpoints = storage_.getCheckpoints(ids);
   const std::vector<CheckpointData>* const checkpoints                    = valueOf(readCheckpoints);
   if (!checkpoints)
   {
@@ -257,11 +257,11 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
     }
   }
 
-  const boxpp::StorageResult<std::vector<PostingData>> readPostings = storage_.postingsSinceCheckpoints(moved);
-  const std::vector<PostingData>* const postings                    = valueOf(readPostings);
+  const boxpp::StorageResult<std::vector<PostingData>> postingsSinceCheckpoints = storage_.getPostingsSinceCheckpoints(moved);
+  const std::vector<PostingData>* const postings                                = valueOf(postingsSinceCheckpoints);
   if (!postings)
   {
-    return storageFailedWhile("reading postings", errorOf(readPostings));
+    return storageFailedWhile("reading postings", errorOf(postingsSinceCheckpoints));
   }
 
   std::map<AccountId, std::vector<PostingData>> postingsOf;
@@ -302,15 +302,16 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   const std::uint64_t seqNow = account.seq().value();
   const Cents accountBalance = account.balance();
   ++report.accounts_checked;
-  const std::uint64_t violationsBefore = report.violations.size();
-  const AccountTypeDef* const type     = catalog_.accountType(account.type_id());
+  const std::uint64_t violationsBefore    = report.violations.size();
+  const AccountTypeDef* const accountType = catalog_.getAccountType(account.type_id());
   if (const std::optional<std::string> shapeError = catalog_.checkAccountShape(AccountDataValidator::toAccount(account)))
   {
     addViolation(report, "I10", id, *shapeError);
   }
 
-  const OwnerTypeDef* const ownerType = type ? catalog_.ownerType(type->owner_type_id()) : nullptr;
-  if (type && ownerType && ownerType->has_owner_id() && reconciliation.ownerExists && !reconciliation.ownerExists(type->owner_type_id(), account.owner_id()))
+  const OwnerTypeDef* const ownerType = accountType ? catalog_.getOwnerType(accountType->owner_type_id()) : nullptr;
+  if (accountType && ownerType && ownerType->has_owner_id() && reconciliation.ownerExists &&
+      !reconciliation.ownerExists(accountType->owner_type_id(), account.owner_id()))
   {
     addViolation(report, "I10", id, "owner " + account.owner_id().toString() + " does not exist");
   }
@@ -340,7 +341,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
       balance = *chainedBalance;
     }
 
-    if (type && !type->allow_negative() && balanceAfter < 0)
+    if (accountType && !accountType->allow_negative() && balanceAfter < 0)
     {
       addViolation(report, "I4", id, "negative balance at seq " + std::to_string(postingSeq));
     }
@@ -356,7 +357,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
     addViolation(report, "I2", id, "running balance " + accountBalance.toString() + " != sum of postings " + balance.toString());
   }
 
-  if (type && !type->allow_negative() && accountBalance < 0)
+  if (accountType && !accountType->allow_negative() && accountBalance < 0)
   {
     addViolation(report, "I4", id, "negative running balance");
   }
@@ -394,11 +395,11 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
   // Journal entry ids start at 1, so a start of 0 is no id: from the first.
   for (std::optional<JournalEntryId> after = JournalEntryId::create(reconciliation.journal_entries_after()).value;;)
   {
-    const boxpp::StorageResult<std::vector<JournalEntryData>> read = storage_.journalEntriesAfter(after, reconciliation.batch().value());
-    const std::vector<JournalEntryData>* const journalEntries      = valueOf(read);
+    const boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesAfter = storage_.getJournalEntriesAfter(after, reconciliation.batch().value());
+    const std::vector<JournalEntryData>* const journalEntries                     = valueOf(journalEntriesAfter);
     if (!journalEntries)
     {
-      return storageFailedWhile("reading journal entries", errorOf(read));
+      return storageFailedWhile("reading journal entries", errorOf(journalEntriesAfter));
     }
 
     if (journalEntries->empty())
@@ -418,11 +419,11 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
 
 std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields& report) noexcept
 {
-  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> read = storage_.balanceSumsByMoneyConfig();
-  const std::vector<MoneyConfigSumData>* const sums                = valueOf(read);
+  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig = storage_.getBalanceSumsByMoneyConfig();
+  const std::vector<MoneyConfigSumData>* const sums                                    = valueOf(balanceSumsByMoneyConfig);
   if (!sums)
   {
-    return storageFailedWhile("summing balances", errorOf(read));
+    return storageFailedWhile("summing balances", errorOf(balanceSumsByMoneyConfig));
   }
 
   for (const MoneyConfigSumData& moneyConfigSum : *sums)
@@ -439,14 +440,14 @@ std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields&
 
 std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link, ReconcileReport::Fields& report) noexcept
 {
-  const std::string linkName                                              = link.name().value();
-  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> readSources = storage_.balanceSumsOfType(link.source_account_type_id());
-  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> readTargets = storage_.balanceSumsOfType(link.target_account_type_id());
-  const std::vector<MoneyConfigSumData>* const sources                    = valueOf(readSources);
-  const std::vector<MoneyConfigSumData>* const targets                    = valueOf(readTargets);
+  const std::string linkName                                                    = link.name().value();
+  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType = storage_.getBalanceSumsOfType(link.source_account_type_id());
+  const boxpp::StorageResult<std::vector<MoneyConfigSumData>> readTargets       = storage_.getBalanceSumsOfType(link.target_account_type_id());
+  const std::vector<MoneyConfigSumData>* const sources                          = valueOf(balanceSumsOfType);
+  const std::vector<MoneyConfigSumData>* const targets                          = valueOf(readTargets);
   if (!sources)
   {
-    return storageFailedWhile("summing " + linkName, errorOf(readSources));
+    return storageFailedWhile("summing " + linkName, errorOf(balanceSumsOfType));
   }
 
   if (!targets)

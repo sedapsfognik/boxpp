@@ -31,7 +31,7 @@ settings: LedgerSettings
 
 http/public/get/health:
   summary: "Health check"
-  operationId: handleHealth
+  operationId: handleGetHealth
   responses:
     200: json::HealthResponse
 
@@ -40,7 +40,7 @@ http/public/get/players/{player_id}/balances:
   description: >
     Every account the player owns (available, pending withdrawal, debt, …), in
     every currency, read from committed data.
-  operationId: handlePlayerBalances
+  operationId: handleGetPlayerBalances
   query: PlayerRef
   responses:
     200: json::PlayerBalances
@@ -53,7 +53,7 @@ http/public/get/players/{player_id}/withdrawal_revision:
     Its revision is absent when the player never asked to withdraw. Gates a legacy casino bonus
     settlement that a withdrawal request has overtaken (welcome v2 bonus/context); read from
     committed data.
-  operationId: handlePlayerWithdrawalRevision
+  operationId: handleGetPlayerWithdrawalRevision
   query: PlayerRef
   responses:
     200: json::WithdrawalRevision

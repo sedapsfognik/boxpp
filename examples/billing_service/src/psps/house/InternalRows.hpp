@@ -23,15 +23,15 @@ namespace billing::psps::house
 // the columns take their defaults).
 
 /// One such row of `provider` (Internal or InternalCrypto), or Internal when a value breaks the row's model.
-boxpp::ServiceResult<NewPaymentTransactionData> internalRow(billing_api::PspId psp,
-                                                            const boxpp::Uuid& uuid,
-                                                            const billing_api::PlayerId& player,
-                                                            billing_api::TransactionType type,
-                                                            billing_api::MoneyType moneyType,
-                                                            billing_api::Currency currency,
-                                                            std::int64_t amount,
-                                                            const std::optional<billing_api::PlayerPaymentMethodId>& method,
-                                                            const std::optional<std::string>& request,
-                                                            const std::optional<std::string>& response) noexcept;
+boxpp::ServiceResult<NewPaymentTransactionData> getInternalRow(billing_api::PspId psp,
+                                                               const boxpp::Uuid& uuid,
+                                                               const billing_api::PlayerId& player,
+                                                               billing_api::TransactionType type,
+                                                               billing_api::MoneyType moneyType,
+                                                               billing_api::Currency currency,
+                                                               std::int64_t amount,
+                                                               const std::optional<billing_api::PlayerPaymentMethodId>& method,
+                                                               const std::optional<std::string>& request,
+                                                               const std::optional<std::string>& response) noexcept;
 
 } // namespace billing::psps::house

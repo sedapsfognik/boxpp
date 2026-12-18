@@ -11,7 +11,7 @@
 namespace billing::ledger
 {
 
-boxpp::Delivery LedgerVerdicts::verdictOf(const std::vector<Receipt>& answer) const noexcept
+boxpp::Delivery LedgerVerdicts::getVerdictOf(const std::vector<Receipt>& answer) const noexcept
 {
   // A batch of one: its only Receipt.
   const Receipt* const receipt = boxpp::firstOf(answer);

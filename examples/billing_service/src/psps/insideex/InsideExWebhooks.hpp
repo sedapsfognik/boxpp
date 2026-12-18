@@ -23,10 +23,10 @@ namespace billing::psps::insideex
 
 /// The callback inside today's envelope {"data": "<JSON text>"} (DepositAPI.cpp:1561-1567,
 /// WithdrawalAPI.cpp:1933-1940).
-boxpp::ServiceResult<nlohmann::json> callbackOf(const std::string& body) noexcept;
+boxpp::ServiceResult<nlohmann::json> getCallback(const std::string& body) noexcept;
 
 /// The fields today's code reads from the callback's `data` (which must be there).
-boxpp::ServiceResult<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept;
+boxpp::ServiceResult<InsideExCallbackData> getData(const nlohmann::json& callback) noexcept;
 
 /// The deposit `uuid`'s next row for the callback's `data`; `callback` is stored as the row's response.
 std::optional<boxpp::ServiceError>

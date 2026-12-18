@@ -9,7 +9,7 @@
 namespace billing::payments
 {
 
-NewPaymentTransactionData::Fields nextRowFields(const PaymentTransactionData& previous, billing_api::TransactionType type) noexcept
+NewPaymentTransactionData::Fields getNextRowFields(const PaymentTransactionData& previous, billing_api::TransactionType type) noexcept
 {
   return NewPaymentTransactionData::Fields{
     .uuid                     = previous.uuid(),
@@ -30,7 +30,7 @@ NewPaymentTransactionData::Fields nextRowFields(const PaymentTransactionData& pr
   };
 }
 
-boxpp::ServiceResult<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Fields& fields) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> getNewRow(const NewPaymentTransactionData::Fields& fields) noexcept
 {
   const boxpp::CreateResult<NewPaymentTransactionData> made = NewPaymentTransactionDataValidator::create(fields);
   if (!made.model)
@@ -41,17 +41,17 @@ boxpp::ServiceResult<NewPaymentTransactionData> newRow(const NewPaymentTransacti
   return boxpp::ServiceResult<NewPaymentTransactionData>::of(*made.model);
 }
 
-std::optional<billing_api::Cents> cents(std::int64_t value) noexcept
+std::optional<billing_api::Cents> getCents(std::int64_t value) noexcept
 {
   return billing_api::Cents::create(value).value;
 }
 
-std::optional<billing_api::CentsOrZero> centsOrZero(std::int64_t value) noexcept
+std::optional<billing_api::CentsOrZero> getCentsOrZero(std::int64_t value) noexcept
 {
   return billing_api::CentsOrZero::create(value).value;
 }
 
-billing_api::PspPayload payload(const std::string& text) noexcept
+billing_api::PspPayload getPayload(const std::string& text) noexcept
 {
   static constexpr std::uint64_t limit              = 1048576;
   const std::string kept                            = text.size() <= limit ? text : std::string(boxpp::slice(text, 0, limit - 32)) + "…[cut by billing]";
@@ -64,7 +64,7 @@ billing_api::PspPayload payload(const std::string& text) noexcept
   return *made;
 }
 
-std::optional<billing_api::PspTxId> pspTxId(const std::string& text) noexcept
+std::optional<billing_api::PspTxId> getPspTxId(const std::string& text) noexcept
 {
   return billing_api::PspTxId::create(text).value;
 }

@@ -30,12 +30,12 @@ bool onlyDigits(std::string_view text) noexcept
 
 } // namespace
 
-std::string amountText(std::int64_t cents) noexcept
+std::string getAmountText(std::int64_t cents) noexcept
 {
-  return money::decimalText(cents);
+  return money::getDecimalText(cents);
 }
 
-std::optional<std::int64_t> wholeMajorCents(double major) noexcept
+std::optional<std::int64_t> getWholeMajorCents(double major) noexcept
 {
   if (!(major >= -largestMajor && major <= largestMajor))
   {
@@ -45,27 +45,27 @@ std::optional<std::int64_t> wholeMajorCents(double major) noexcept
   return static_cast<std::int64_t>(major) * 100;
 }
 
-std::optional<std::int64_t> paidCents(const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<std::int64_t> getPaidCents(const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (attributes.processed_amount())
   {
-    return wholeMajorCents(*attributes.processed_amount());
+    return getWholeMajorCents(*attributes.processed_amount());
   }
 
-  return invoiceCents(attributes);
+  return getInvoiceCents(attributes);
 }
 
-std::optional<std::int64_t> invoiceCents(const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<std::int64_t> getInvoiceCents(const PayplaceInvoiceAttributes& attributes) noexcept
 {
-  return attributes.amount() ? wholeMajorCents(*attributes.amount()) : std::optional<std::int64_t>{0};
+  return attributes.amount() ? getWholeMajorCents(*attributes.amount()) : std::optional<std::int64_t>{0};
 }
 
-std::optional<std::int64_t> feeCents(const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<std::int64_t> getFeeCents(const PayplaceInvoiceAttributes& attributes) noexcept
 {
-  return attributes.fee() ? wholeMajorCents(*attributes.fee()) : std::optional<std::int64_t>{0};
+  return attributes.fee() ? getWholeMajorCents(*attributes.fee()) : std::optional<std::int64_t>{0};
 }
 
-std::optional<std::int64_t> centsOfDecimalText(std::string_view text) noexcept
+std::optional<std::int64_t> getCentsOfDecimalText(std::string_view text) noexcept
 {
   if (text.empty())
   {

@@ -17,6 +17,6 @@ namespace billing::psps::house
 bool depositOrderAllowed(billing_api::TransactionType previous, billing_api::TransactionType next) noexcept;
 
 /// Today's refusal text: "incorrect transaction order from <previous> to <next>: <uuid>".
-std::string depositOrderRefusal(billing_api::TransactionType previous, billing_api::TransactionType next, const boxpp::Uuid& uuid) noexcept;
+std::string getDepositOrderRefusal(billing_api::TransactionType previous, billing_api::TransactionType next, const boxpp::Uuid& uuid) noexcept;
 
 } // namespace billing::psps::house

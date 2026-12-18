@@ -49,14 +49,14 @@ the calls to other services, and the decision, in one place:
   pure function; when the I/O is a loop, the pure function returns the plan and the shell carries it out.
 
 - The spec `name: <Name>` generates `<Name>Base : public boxpp::BaseService`
-  (`<Name>Base.hpp` / `.cpp`): `using SettingsModel` (the settings model, below), `settings()`, a
+  (`<Name>Base.hpp` / `.cpp`): `using SettingsModel` (the settings model, below), `getSettings()`, a
   typed accessor per declared resource, the `setup*Routes()` functions and
   `using GeneratedBase = <Name>Base`. Its constructor is protected and takes the settings model, and
   it leaves `onInit()` / `onShutdown()` pure, so it is never constructed on its own.
 - The team writes `class <Name> final : public <Name>Base` (`src/service/<Name>.hpp`, its methods in
   `src/service/<Name>.cpp` and one `src/service/<Operation>.cpp` per operation, above): the one entry
   point to the business logic. It holds what the logic needs as members (its storage, its domain objects), built in its
-  constructor, where `settings()` and every resource's settings are already
+  constructor, where `getSettings()` and every resource's settings are already
   there (a member keeps the base and takes a resource per call, since the connections exist only
   after `start()`); there is no member that is only valid after `onInit()`. It overrides `onInit()`
   / `onShutdown()`, and has one method
@@ -77,7 +77,7 @@ the calls to other services, and the decision, in one place:
   settings, a failed start). A service's `main.cpp` is that one line.
 - The generated base hands `BaseService` each resource's settings by name from its typed field
   (`resourcesOf()`, a `boxpp::ServiceResources`: pointers that share the model), and keeps the model:
-  `settings()`.
+  `getSettings()`.
 - `BaseService` owns every resource: the HTTP servers (`HttpServiceBase`, one per
   `resources.http` name), MySQL, PostgreSQL, Redis, RabbitMQ, the WebSocket
   servers, the Telegram bots and the chron scheduler, and the one HTTP transport
@@ -103,9 +103,9 @@ the calls to other services, and the decision, in one place:
 - Spec `resources:` ↔ settings: one required field of the settings model per declared name,
   `<name>_<kind>` (the accessor in snake case), typed by the kind (`HttpSettings`, `DbSettings`,
   `RedisSettings`, `RmqSettings`, `WsSettings`, `TgBotSettings`; no `name:` inside).
-- The generated accessors are the base's: `notesPostgres()`, `cacheRedis()`, `adminHttp()`,
-  `busRmq()`, `publicWs()`, `mainTgBot()`. The storage and the service class use them; a Telegram
-  handler replies through its bot's (`service.mainTgBot()` for `tgbot/main/…`).
+- The generated accessors are the base's: `getNotesPostgres()`, `getCacheRedis()`, `getAdminHttp()`,
+  `getBusRmq()`, `getPublicWs()`, `getMainTgBot()`. The storage and the service class use them; a Telegram
+  handler replies through its bot's (`service.getMainTgBot()` for `tgbot/main/…`).
 - `BaseService.hpp` and the generated base's header only declare the resource
   types (the resources live behind pointers): a file that uses a resource includes
   its client header. Keep it that way; every endpoint includes the service header,
@@ -151,7 +151,7 @@ the result: no storage, no SQL, no logic in it.
 | HTTP | `BOXPP_HTTP(S, S& service[, Model kind]…)`, up to four after the service, each written like a C++ parameter; kinds `request` (the request as received, first after the service), `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | `Result`, the endpoint's generated result: `Result::of(outcome)`, or one constructor per declared status (`Result::ok(…)`, `Result::notFound("…")`) |
 | WebSocket | `BOXPP_WS(S, S& service, Model body)` | `Result`, `boxpp::WsResult<T>` (`of(outcome)`, `makeError(msg, code)`) |
 | RabbitMQ | `BOXPP_RMQ(S, S& service, Model body)` | `Result`, `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:` (`of(outcome)`; `makeError` nacks without requeue; `makeRetry`, a transient failure of an idempotent handler, nacks and requeues) |
-| Telegram | `BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg, Model model)`, or `BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg)` | nothing; reply through the key's bot, `service.mainTgBot().sendMessage(msg.chatId, …)` |
+| Telegram | `BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg, Model model)`, or `BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg)` | nothing; reply through the key's bot, `service.getMainTgBot().sendMessage(msg.chatId, …)` |
 | Chron | `BOXPP_CHRON(S, S& service)` | `boxpp::ChronResult` (`of(outcome)`, `ok()`, `error(reason)`) |
 
 Every handler macro writes its parameters like C++ ones, `Model kind`, the kind being the parameter's
@@ -250,7 +250,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   and Rejected Internal, the storage type the code. Never wrap a call whose value the code goes on with
   in a ServiceResult: it copies the value for nothing.
 - **A storage borrows its connections through boxpp** (`storage/postgres/LentConnection.hpp`): its pool's
-  lender is a `PostgresConnectionGuard::Lender` (`[&] { return notesPostgres().acquireConnection(); }`, a
+  lender is a `PostgresConnectionGuard::Lender` (`[&] { return getNotesPostgres().acquireConnection(); }`, a
   test's own pool), `lentConnection(database, lend)` takes a connection (Unavailable, `notConnected`, when there
   is none; what lending throws is caught), `onLentConnection<T>(database, lend, query)` runs one read or
   statement on it outside a transaction, and `SqlTransaction::outside<T>(lend, database, work)` gives the
@@ -320,7 +320,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   statement by its SQLSTATE, `postgresErrorType`, the faults `guardedPostgres` gives).
 - **Verdicts** are `boxpp::Delivery` (`Deliveries.hpp`): `deliveryOf(status)` by default (2xx delivered;
   none, 5xx, 401, 403, 408, 429 retried; another 4xx refused), or for a 207 the service's
-  `<C>Verdicts::verdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,
+  `<C>Verdicts::getVerdictOf(answer)`. A refusal runs the service's `BaseService::onRefused(tx, call,
   refusal)` in the transaction that records it; its failure rolls both back and the call is sent again.
 
 ## HTTP invariants (`http/`: `HttpRouteBinding.cpp`, `HttpHandlerCall.hpp`, `HttpResponse.hpp`)

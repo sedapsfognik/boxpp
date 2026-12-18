@@ -11,7 +11,7 @@ namespace
 using json = nlohmann::json;
 
 // A non-empty string field of an object (RiskReviewUtils.h:12-25).
-std::optional<std::string> stringField(const json& object, const char* key) noexcept
+std::optional<std::string> getStringField(const json& object, const char* key) noexcept
 {
   const auto found = object.find(key);
   if (found == object.end() || !found->is_string())
@@ -30,7 +30,7 @@ std::optional<std::string> stringField(const json& object, const char* key) noex
 
 } // namespace
 
-std::optional<std::string> riskReviewComment(const std::string& response) noexcept
+std::optional<std::string> getRiskReviewComment(const std::string& response) noexcept
 {
   if (response.empty())
   {
@@ -49,14 +49,14 @@ std::optional<std::string> riskReviewComment(const std::string& response) noexce
     return std::nullopt;
   }
 
-  const json& object                     = oneObjectArray ? payload.at(0) : payload;
-  const std::optional<std::string> stage = stringField(object, "stage");
-  if (!stage || *stage != "risk_manager_review")
+  const json& object                           = oneObjectArray ? payload.at(0) : payload;
+  const std::optional<std::string> stringField = getStringField(object, "stage");
+  if (!stringField || *stringField != "risk_manager_review")
   {
     return std::nullopt;
   }
 
-  if (const std::optional<std::string> comment = stringField(object, "comment"))
+  if (const std::optional<std::string> comment = getStringField(object, "comment"))
   {
     return comment;
   }
@@ -74,7 +74,7 @@ std::optional<std::string> riskReviewComment(const std::string& response) noexce
       continue;
     }
 
-    if (const std::optional<std::string> text = stringField(*entry, "text"))
+    if (const std::optional<std::string> text = getStringField(*entry, "text"))
     {
       return text;
     }

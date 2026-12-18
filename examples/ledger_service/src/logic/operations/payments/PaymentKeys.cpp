@@ -5,7 +5,7 @@
 namespace ledger::operations::payments
 {
 
-IdempotencyKey idempotencyKey(const boxpp::Uuid& transactionId, const std::string& operation) noexcept
+IdempotencyKey getIdempotencyKey(const boxpp::Uuid& transactionId, const std::string& operation) noexcept
 {
   return expectValid(IdempotencyKey::create(transactionId.value() + ":" + operation), "payment idempotency key");
 }

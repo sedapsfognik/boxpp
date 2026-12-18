@@ -26,7 +26,7 @@ namespace boxpp
 /// Nothing here throws.
 ///
 /// Usage:
-///   sw::redis::Redis& redis = cacheRedis().getClient();   // or any sw::redis::Redis
+///   sw::redis::Redis& redis = getCacheRedis().getClient();   // or any sw::redis::Redis
 ///   boxpp::RedisHashWriter writer(redis, "player:123");
 ///   writer.setInt64Field("player_id", 42);
 ///   writer.setF64Field("percent", 0.75);

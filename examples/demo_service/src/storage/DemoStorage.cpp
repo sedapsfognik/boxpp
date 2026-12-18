@@ -99,7 +99,7 @@ boxpp::StorageResult<Note> storeNote(const boxpp::PostgresConnectionGuard::Lende
 /// Records in the `audit` database that the note was created.
 boxpp::StorageResult<void> auditCreated(DemoServiceBase& service, const std::string& publicId) noexcept
 {
-  std::optional<boxpp::MysqlConnectionGuard> connection = service.auditMysql().acquireConnection();
+  std::optional<boxpp::MysqlConnectionGuard> connection = service.getAuditMysql().acquireConnection();
   if (!connection)
   {
     return boxpp::StorageResult<void>::ofError(boxpp::notConnected(auditDatabase));
@@ -123,7 +123,7 @@ boxpp::StorageResult<CounterData> increment(DemoServiceBase& service, const std:
   return boxpp::guardedRedis<CounterData>(countersDatabase,
                                           [&service, &key]
                                           {
-                                            const std::int64_t value                    = service.cacheRedis().getClient().incr(key);
+                                            const std::int64_t value                    = service.getCacheRedis().getClient().incr(key);
                                             const boxpp::CreateResult<CounterData> made = CounterDataValidator::create({.value = value});
                                             return made.model ? boxpp::StorageResult<CounterData>::of(*made.model)
                                                               : boxpp::StorageResult<CounterData>::ofError(boxpp::corrupt(key, made.error.value_or("refused")));
@@ -137,7 +137,7 @@ DemoStorage::DemoStorage(DemoServiceBase& service) noexcept
   , notes_(
       [&service]
       {
-        return service.notesPostgres().acquireConnection();
+        return service.getNotesPostgres().acquireConnection();
       })
 {
 }
@@ -163,7 +163,7 @@ boxpp::StorageResult<Note> DemoStorage::createNote(const CreateNoteRequest& requ
   return stored;
 }
 
-boxpp::StorageResult<NoteList> DemoStorage::listNotes() noexcept
+boxpp::StorageResult<NoteList> DemoStorage::getNotes() noexcept
 {
   return boxpp::onLentConnection<NoteList>(notesDatabase,
                                            notes_,
@@ -175,7 +175,7 @@ boxpp::StorageResult<NoteList> DemoStorage::listNotes() noexcept
                                            });
 }
 
-boxpp::StorageResult<NoteList> DemoStorage::latestNotes(const std::uint32_t limit) noexcept
+boxpp::StorageResult<NoteList> DemoStorage::getLatestNotes(const std::uint32_t limit) noexcept
 {
   return boxpp::onLentConnection<NoteList>(
     notesDatabase,
@@ -187,7 +187,7 @@ boxpp::StorageResult<NoteList> DemoStorage::latestNotes(const std::uint32_t limi
     });
 }
 
-boxpp::StorageResult<std::optional<Note>> DemoStorage::findNote(const boxpp::Uuid& publicId) noexcept
+boxpp::StorageResult<std::optional<Note>> DemoStorage::getNote(const boxpp::Uuid& publicId) noexcept
 {
   return boxpp::onLentConnection<std::optional<Note>>(notesDatabase,
                                                       notes_,

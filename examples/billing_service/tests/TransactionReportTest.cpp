@@ -23,17 +23,17 @@
 namespace
 {
 
-using billing::transactions::dayEnd;
-using billing::transactions::dayStart;
-using billing::transactions::latestOfPayments;
-using billing::transactions::payplaceFailureReasonId;
-using billing::transactions::reportableTypes;
-using billing::transactions::reportTypeName;
-using billing::transactions::riskReviewComment;
-using billing::transactions::searchedStatuses;
-using billing::transactions::transactionsCsv;
-using billing::transactions::transactionView;
-using billing::transactions::utcTimestampText;
+using billing::transactions::getDayEnd;
+using billing::transactions::getDayStart;
+using billing::transactions::getLatestOfPayments;
+using billing::transactions::getPayplaceFailureReasonId;
+using billing::transactions::getReportableTypes;
+using billing::transactions::getReportTypeName;
+using billing::transactions::getRiskReviewComment;
+using billing::transactions::getSearchedStatuses;
+using billing::transactions::getTransactionsCsv;
+using billing::transactions::getTransactionView;
+using billing::transactions::getUtcTimestampText;
 using billing_api::TransactionType;
 
 const std::string first  = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -87,9 +87,9 @@ PaymentTransactionData row(std::int64_t id,
                                 .type_id                  = type,
                                 .money_type_id            = billing_api::MoneyType::RealMoney,
                                 .currency_id              = billing_api::Currency::USD,
-                                .amount                   = billing::deposits::anyCents(amount),
-                                .fee                      = billing::deposits::nonNegativeCents(0),
-                                .country_tax              = billing::deposits::nonNegativeCents(0),
+                                .amount                   = billing::deposits::getAnyCents(amount),
+                                .fee                      = billing::deposits::getNonNegativeCents(0),
+                                .country_tax              = billing::deposits::getNonNegativeCents(0),
                                 .resolution_id            = std::nullopt,
                                 .psp_id                   = psp,
                                 .player_payment_method_id = std::nullopt,
@@ -105,25 +105,25 @@ PaymentTransactionData row(std::int64_t id,
 
 TEST(TransactionReport, TimestampAsToday)
 {
-  EXPECT_EQ(utcTimestampText(may1), "2024-05-01 12:34:56.000000");
-  EXPECT_EQ(utcTimestampText(may1 + std::chrono::microseconds(1500)), "2024-05-01 12:34:56.001500");
-  EXPECT_EQ(utcTimestampText(std::chrono::system_clock::time_point{}), "1970-01-01 00:00:00.000000");
+  EXPECT_EQ(getUtcTimestampText(may1), "2024-05-01 12:34:56.000000");
+  EXPECT_EQ(getUtcTimestampText(may1 + std::chrono::microseconds(1500)), "2024-05-01 12:34:56.001500");
+  EXPECT_EQ(getUtcTimestampText(std::chrono::system_clock::time_point{}), "1970-01-01 00:00:00.000000");
 }
 
 TEST(TransactionReport, TypeNames)
 {
-  EXPECT_EQ(reportTypeName(TransactionType::DepositLinkExpired), "ExpireDepositLink");
-  EXPECT_EQ(reportTypeName(TransactionType::DepositWebhookApprovedByPaymentProvider), "DepositWebhookApprovedByPaymentProvider");
+  EXPECT_EQ(getReportTypeName(TransactionType::DepositLinkExpired), "ExpireDepositLink");
+  EXPECT_EQ(getReportTypeName(TransactionType::DepositWebhookApprovedByPaymentProvider), "DepositWebhookApprovedByPaymentProvider");
 }
 
 TEST(TransactionReport, CsvGroupedByUuid)
 {
   const std::vector<TransactionView> views{
-    transactionView(row(9, second, TransactionType::WithdrawalRequestedByPlayer, 2550, may1), false),
-    transactionView(row(4, first, TransactionType::DepositLinkExpired, 1029, may1 - std::chrono::hours(1)), false),
+    getTransactionView(row(9, second, TransactionType::WithdrawalRequestedByPlayer, 2550, may1), false),
+    getTransactionView(row(4, first, TransactionType::DepositLinkExpired, 1029, may1 - std::chrono::hours(1)), false),
   };
 
-  EXPECT_EQ(transactionsCsv(views),
+  EXPECT_EQ(getTransactionsCsv(views),
             "UUID,TYPE,PAYMENT PROVIDER,CURRENCY,AMOUNT,TIMESTAMP(UTC)\n"
             "aaaaaaaa-1111-4111-8111-111111111111,ExpireDepositLink,Payplay,USD,10.29,2024-05-01 11:34:56.000000\n"
             "\n"
@@ -133,7 +133,7 @@ TEST(TransactionReport, CsvGroupedByUuid)
 
 TEST(TransactionReport, CsvEmpty)
 {
-  EXPECT_EQ(transactionsCsv({}), "UUID,TYPE,PAYMENT PROVIDER,CURRENCY,AMOUNT,TIMESTAMP(UTC)\n");
+  EXPECT_EQ(getTransactionsCsv({}), "UUID,TYPE,PAYMENT PROVIDER,CURRENCY,AMOUNT,TIMESTAMP(UTC)\n");
 }
 
 TEST(TransactionList, LatestRowsFilteredByFirstTimeAndLatestStatus)
@@ -145,63 +145,66 @@ TEST(TransactionList, LatestRowsFilteredByFirstTimeAndLatestStatus)
     row(4, second, TransactionType::DepositLinkGeneratedByPaymentProvider, 500, may1),
   };
 
-  const std::vector<PaymentTransactionData> all = latestOfPayments(rows, std::nullopt, std::nullopt, reportableTypes());
-  ASSERT_EQ(all.size(), 2U);
-  EXPECT_EQ(all.at(0).id().value(), 4);
-  EXPECT_EQ(all.at(1).id().value(), 3);
+  const std::vector<PaymentTransactionData> latestOfPayments = getLatestOfPayments(rows, std::nullopt, std::nullopt, getReportableTypes());
+  ASSERT_EQ(latestOfPayments.size(), 2U);
+  EXPECT_EQ(latestOfPayments.at(0).id().value(), 4);
+  EXPECT_EQ(latestOfPayments.at(1).id().value(), 3);
   // The time bounds apply to the first row: the first payment started two days before.
-  const std::vector<PaymentTransactionData> recent = latestOfPayments(rows, may1 - std::chrono::hours(1), std::nullopt, reportableTypes());
+  const std::vector<PaymentTransactionData> recent = getLatestOfPayments(rows, may1 - std::chrono::hours(1), std::nullopt, getReportableTypes());
   ASSERT_EQ(recent.size(), 1U);
   EXPECT_EQ(recent.at(0).id().value(), 4);
 
   // The statuses apply to the latest row.
   const std::vector<PaymentTransactionData> approved =
-    latestOfPayments(rows, std::nullopt, std::nullopt, {TransactionType::DepositWebhookApprovedByPaymentProvider});
+    getLatestOfPayments(rows, std::nullopt, std::nullopt, {TransactionType::DepositWebhookApprovedByPaymentProvider});
 
   ASSERT_EQ(approved.size(), 1U);
   EXPECT_EQ(approved.at(0).id().value(), 3);
-  EXPECT_TRUE(latestOfPayments(rows, std::nullopt, std::nullopt, {TransactionType::DepositRequestedByPlayer}).empty());
+  EXPECT_TRUE(getLatestOfPayments(rows, std::nullopt, std::nullopt, {TransactionType::DepositRequestedByPlayer}).empty());
 }
 
 TEST(TransactionList, SearchedStatuses)
 {
-  EXPECT_EQ(searchedStatuses({}), reportableTypes());
-  EXPECT_EQ(searchedStatuses({TransactionType::DepositWebhookDispute}), reportableTypes());
-  EXPECT_EQ(searchedStatuses({TransactionType::DepositWebhookDispute, TransactionType::WithdrawalRequestedByPlayer}),
+  EXPECT_EQ(getSearchedStatuses({}), getReportableTypes());
+  EXPECT_EQ(getSearchedStatuses({TransactionType::DepositWebhookDispute}), getReportableTypes());
+  EXPECT_EQ(getSearchedStatuses({TransactionType::DepositWebhookDispute, TransactionType::WithdrawalRequestedByPlayer}),
             (std::vector<TransactionType>{TransactionType::WithdrawalRequestedByPlayer}));
 }
 
 TEST(TransactionList, Days)
 {
-  ASSERT_TRUE(dayStart(dateOf("2024-05-01")).has_value());
-  EXPECT_EQ(utcTimestampText(*dayStart(dateOf("2024-05-01"))), "2024-05-01 00:00:00.000000");
-  EXPECT_EQ(utcTimestampText(*dayEnd(dateOf("2024-05-01"))), "2024-05-01 23:59:59.000000");
-  EXPECT_FALSE(dayStart(dateOf("2024-02-30")).has_value());
-  EXPECT_FALSE(dayEnd(dateOf("2023-13-01")).has_value());
+  ASSERT_TRUE(getDayStart(dateOf("2024-05-01")).has_value());
+  EXPECT_EQ(getUtcTimestampText(*getDayStart(dateOf("2024-05-01"))), "2024-05-01 00:00:00.000000");
+  EXPECT_EQ(getUtcTimestampText(*getDayEnd(dateOf("2024-05-01"))), "2024-05-01 23:59:59.000000");
+  EXPECT_FALSE(getDayStart(dateOf("2024-02-30")).has_value());
+  EXPECT_FALSE(getDayEnd(dateOf("2023-13-01")).has_value());
 }
 
 TEST(TransactionViewOfRow, RiskComment)
 {
-  EXPECT_EQ(riskReviewComment(R"({"stage":"risk_manager_review","comment":"looks fine"})"), std::optional<std::string>("looks fine"));
-  EXPECT_EQ(riskReviewComment(R"([{"stage":"risk_manager_review","entries":[{"text":"a"},{"text":"b"},{"x":1}]}])"), std::optional<std::string>("b"));
-  EXPECT_FALSE(riskReviewComment(R"({"stage":"other","comment":"x"})").has_value());
-  EXPECT_FALSE(riskReviewComment("not json").has_value());
-  EXPECT_FALSE(riskReviewComment("").has_value());
+  EXPECT_EQ(getRiskReviewComment(R"({"stage":"risk_manager_review","comment":"looks fine"})"), std::optional<std::string>("looks fine"));
+  EXPECT_EQ(getRiskReviewComment(R"([{"stage":"risk_manager_review","entries":[{"text":"a"},{"text":"b"},{"x":1}]}])"), std::optional<std::string>("b"));
+  EXPECT_FALSE(getRiskReviewComment(R"({"stage":"other","comment":"x"})").has_value());
+  EXPECT_FALSE(getRiskReviewComment("not json").has_value());
+  EXPECT_FALSE(getRiskReviewComment("").has_value());
 }
 
 TEST(TransactionViewOfRow, PayplaceFailureReason)
 {
   const std::string declined = R"({"data":{"attributes":{"failure_reason":"foreign_card"}}})";
   EXPECT_EQ(
-    payplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::PayplaceCard, declined)),
+    getPayplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::PayplaceCard, declined)),
     std::optional<std::uint32_t>(7));
   const std::string none = R"({"data":{"attributes":{"failure_reason":null}}})";
-  EXPECT_EQ(payplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::PayplaceIban, none)),
-            std::optional<std::uint32_t>(0));
-  EXPECT_FALSE(payplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::Payplay, declined))
-                 .has_value());
-  EXPECT_FALSE(payplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::PayplaceCard, "{}"))
-                 .has_value());
+  EXPECT_EQ(
+    getPayplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::PayplaceIban, none)),
+    std::optional<std::uint32_t>(0));
+  EXPECT_FALSE(
+    getPayplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::Payplay, declined))
+      .has_value());
+  EXPECT_FALSE(
+    getPayplaceFailureReasonId(row(1, first, TransactionType::DepositWebhookDeclinedByPaymentProvider, 1, may1, billing_api::PspId::PayplaceCard, "{}"))
+      .has_value());
 }
 
 } // namespace

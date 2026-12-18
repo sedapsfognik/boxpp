@@ -16,7 +16,7 @@ namespace billing::withdrawals
 namespace
 {
 
-billing_api::Cents centsOf(std::int64_t value) noexcept
+billing_api::Cents getCentsOf(std::int64_t value) noexcept
 {
   const std::optional<billing_api::Cents> cents = billing_api::Cents::create(value).value;
   if (!cents)
@@ -29,15 +29,15 @@ billing_api::Cents centsOf(std::int64_t value) noexcept
 
 } // namespace
 
-WithdrawalLimitVerdict limitVerdict(billing_api::LimitCheckResult result,
-                                    std::int64_t crossedLimit,
-                                    std::int64_t corrected,
-                                    const std::optional<billing_api::WithdrawalErrorCode>& code) noexcept
+WithdrawalLimitVerdict getLimitVerdict(billing_api::LimitCheckResult result,
+                                       std::int64_t crossedLimit,
+                                       std::int64_t corrected,
+                                       const std::optional<billing_api::WithdrawalErrorCode>& code) noexcept
 {
   return expectValid(WithdrawalLimitVerdictValidator::create({
                        .result        = result,
-                       .crossed_limit = centsOf(crossedLimit),
-                       .corrected     = centsOf(corrected),
+                       .crossed_limit = getCentsOf(crossedLimit),
+                       .corrected     = getCentsOf(corrected),
                        .error_code    = code,
                      }),
                      "WithdrawalLimitVerdict");
@@ -54,7 +54,7 @@ bool isCriticalFail(billing_api::LimitCheckResult result) noexcept
          result != billing_api::LimitCheckResult::PartiallyUpdatedDueToBalanceRemainder;
 }
 
-std::optional<std::int64_t> minimumWithdrawal(const std::vector<billing_api::CentsOrZero>& steps, std::uint64_t completedPayouts) noexcept
+std::optional<std::int64_t> getMinimumWithdrawal(const std::vector<billing_api::CentsOrZero>& steps, std::uint64_t completedPayouts) noexcept
 {
   const std::uint64_t count = steps.size();
   if (count == 0)
@@ -71,34 +71,34 @@ std::optional<std::int64_t> minimumWithdrawal(const std::vector<billing_api::Cen
   return step->value();
 }
 
-WithdrawalLimitVerdict pspLimitVerdict(std::int64_t delta, const std::optional<std::int64_t>& minimum, std::int64_t maximum) noexcept
+WithdrawalLimitVerdict getPspLimitVerdict(std::int64_t delta, const std::optional<std::int64_t>& minimum, std::int64_t maximum) noexcept
 {
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalPaymentProviderLimitError;
   if (!minimum)
   {
-    return limitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
   }
 
   if (delta < *minimum)
   {
-    return limitVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, *minimum, 0, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, *minimum, 0, code);
   }
 
   if (delta > maximum)
   {
-    return limitVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, maximum, maximum, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, maximum, maximum, code);
   }
 
-  return limitVerdict(billing_api::LimitCheckResult::Updated, 0, delta, code);
+  return getLimitVerdict(billing_api::LimitCheckResult::Updated, 0, delta, code);
 }
 
-std::optional<WithdrawalLimitVerdict> remainderVerdict(bool isBonusPlayer,
-                                                       std::int64_t available,
-                                                       std::int64_t delta,
-                                                       bool hasDeposited,
-                                                       const std::optional<std::int64_t>& pspMinimum,
-                                                       std::int64_t minimumWithBonus,
-                                                       std::int64_t remainder) noexcept
+std::optional<WithdrawalLimitVerdict> getRemainderVerdict(bool isBonusPlayer,
+                                                          std::int64_t available,
+                                                          std::int64_t delta,
+                                                          bool hasDeposited,
+                                                          const std::optional<std::int64_t>& pspMinimum,
+                                                          std::int64_t minimumWithBonus,
+                                                          std::int64_t remainder) noexcept
 {
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalMandatoryRemainderLimitError;
   if (!isBonusPlayer || available < delta)
@@ -108,37 +108,37 @@ std::optional<WithdrawalLimitVerdict> remainderVerdict(bool isBonusPlayer,
 
   if (!pspMinimum)
   {
-    return limitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
   }
 
   const std::int64_t minimum        = hasDeposited ? *pspMinimum : minimumWithBonus;
   const std::int64_t minimumBalance = minimum + remainder;
   if (available < minimumBalance)
   {
-    return limitVerdict(billing_api::LimitCheckResult::FailedDueToMandatoryWithdrawalRemainderLimit, minimumBalance, 0, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::FailedDueToMandatoryWithdrawalRemainderLimit, minimumBalance, 0, code);
   }
 
   const std::int64_t maximumWithdrawal = available - remainder;
   if (delta > maximumWithdrawal)
   {
-    return limitVerdict(billing_api::LimitCheckResult::MandatoryWithdrawalRemainderLimitCrossed, remainder, maximumWithdrawal, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::MandatoryWithdrawalRemainderLimitCrossed, remainder, maximumWithdrawal, code);
   }
 
   return std::nullopt;
 }
 
-std::optional<WithdrawalLimitVerdict> lowBalanceVerdict(std::int64_t available, std::int64_t delta) noexcept
+std::optional<WithdrawalLimitVerdict> getLowBalanceVerdict(std::int64_t available, std::int64_t delta) noexcept
 {
   if (available >= delta)
   {
     return std::nullopt;
   }
 
-  return limitVerdict(
+  return getLimitVerdict(
     billing_api::LimitCheckResult::PartiallyUpdatedDueToLowBalance, available, available, billing_api::WithdrawalErrorCode::WithdrawalLowBalanceLimitError);
 }
 
-std::optional<WithdrawalLimitVerdict> globalLimitVerdict(const std::vector<GlobalWindowUsage>& usages, std::int64_t delta) noexcept
+std::optional<WithdrawalLimitVerdict> getGlobalLimitVerdict(const std::vector<GlobalWindowUsage>& usages, std::int64_t delta) noexcept
 {
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError;
   std::optional<std::int64_t> tightestLimit;
@@ -149,7 +149,7 @@ std::optional<WithdrawalLimitVerdict> globalLimitVerdict(const std::vector<Globa
     const std::int64_t left  = std::max(limit - usage.total().value(), std::int64_t{0});
     if (left == 0)
     {
-      return limitVerdict(billing_api::LimitCheckResult::FailedDueToGlobalWithdrawalLimit, limit, 0, code);
+      return getLimitVerdict(billing_api::LimitCheckResult::FailedDueToGlobalWithdrawalLimit, limit, 0, code);
     }
 
     if (!tightestLimit || left < tightestLeft)
@@ -169,13 +169,13 @@ std::optional<WithdrawalLimitVerdict> globalLimitVerdict(const std::vector<Globa
 
   if (tightestLeft - delta > 0)
   {
-    return limitVerdict(billing_api::LimitCheckResult::Updated, *tightestLimit, delta, code);
+    return getLimitVerdict(billing_api::LimitCheckResult::Updated, *tightestLimit, delta, code);
   }
 
-  return limitVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToGlobalWithdrawalLimit, *tightestLimit, tightestLeft, code);
+  return getLimitVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToGlobalWithdrawalLimit, *tightestLimit, tightestLeft, code);
 }
 
-GlobalAllowance allowedByGlobalLimits(const std::vector<GlobalWindowUsage>& usages) noexcept
+GlobalAllowance getAllowedByGlobalLimits(const std::vector<GlobalWindowUsage>& usages) noexcept
 {
   billing_api::GlobalLimitWindow window = billing_api::GlobalLimitWindow::Invalid;
   std::int64_t allowed                  = std::numeric_limits<std::int64_t>::max();
@@ -191,12 +191,12 @@ GlobalAllowance allowedByGlobalLimits(const std::vector<GlobalWindowUsage>& usag
 
   return expectValid(GlobalAllowanceValidator::create({
                        .window  = window,
-                       .allowed = centsOf(allowed),
+                       .allowed = getCentsOf(allowed),
                      }),
                      "GlobalAllowance");
 }
 
-WithdrawalLimitVerdict smallestVerdict(const std::vector<WithdrawalLimitVerdict>& verdicts) noexcept
+WithdrawalLimitVerdict getSmallestVerdict(const std::vector<WithdrawalLimitVerdict>& verdicts) noexcept
 {
   const WithdrawalLimitVerdict* smallest = boxpp::firstOf(verdicts);
   if (!smallest)

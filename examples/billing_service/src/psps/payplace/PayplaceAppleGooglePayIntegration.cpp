@@ -9,7 +9,7 @@ PayplaceAppleGooglePayIntegration::PayplaceAppleGooglePayIntegration(BillingServ
 {
 }
 
-billing_api::PspId PayplaceAppleGooglePayIntegration::psp() const noexcept
+billing_api::PspId PayplaceAppleGooglePayIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::PayplaceAppleGooglePay;
 }

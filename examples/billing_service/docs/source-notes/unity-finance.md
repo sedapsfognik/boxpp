@@ -75,7 +75,7 @@ There is **no closing `--<boundary>--` line**. The boundary is a static read onc
 | Field | Value | Notes |
 | --- | --- | --- |
 | `ik_act` | `"process"` | literal |
-| `ik_am` | total amount in EUR as decimal string, `printf("%.2f", totalCents / 100.0)` | `totalCents = convertedEurCents + feeCents` (see 2.1.1) |
+| `ik_am` | total amount in EUR as decimal string, `printf("%.2f", totalCents / 100.0)` | `totalCents = convertedEurCents + getFeeCents` (see 2.1.1) |
 | `ik_co_id` | setting `checkout_id` | merchant checkout id |
 | `ik_cur` | `"EUR"` | `CurrencyTools::toString(EUR)` |
 | `ik_customer_email` | player's current email (`PlayerData::getEmail`) | missing email → `InternalErrorException(DepositInsufficientData)` (`UF.cpp:108-113`) |

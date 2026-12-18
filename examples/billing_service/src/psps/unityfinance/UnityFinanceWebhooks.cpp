@@ -37,14 +37,14 @@ using Settled = boxpp::ServiceResult<std::optional<boxpp::ServiceError>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings, keys in order), for the rows'
 /// response column. TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
-std::string webhookJson(const std::map<std::string, std::string>& fields) noexcept
+std::string getWebhookJson(const std::map<std::string, std::string>& fields) noexcept
 {
   const nlohmann::json object(fields);
   return object.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 /// The currency UnityFinance spells `text` (ISO letters, exactly), std::nullopt for anything else.
-std::optional<billing_api::Currency> currencyOf(const std::string& text) noexcept
+std::optional<billing_api::Currency> getCurrency(const std::string& text) noexcept
 {
   const std::optional<billing_api::Currency> currency = boxpp::fromString<billing_api::Currency>(text);
   return currency && billing_api::toStringStd(*currency) == text ? currency : std::nullopt;
@@ -60,7 +60,7 @@ std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& 
     return std::nullopt;
   }
 
-  const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
+  const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(row.amount().value());
 
   const boxpp::CreateResult<FundsOrZero> delta = approved && credited ? FundsOrZeroValidator::create({
                                                                           .money_type_id = row.money_type_id(),
@@ -96,14 +96,14 @@ Settled conversionFailed(BillingTx& tx,
                          const std::optional<std::string>& pspId,
                          const std::string& errorText) noexcept
 {
-  const std::optional<billing_api::Cents> amount     = payments::cents(paidCents);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(paidCents);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return Settled::ofError(internal("a UnityFinance amount is out of range"));
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
     .type_id                  = billing_api::TransactionType::DepositCurrencyConversionFailed,
@@ -115,9 +115,9 @@ Settled conversionFailed(BillingTx& tx,
     .resolution_id            = std::nullopt,
     .psp_id                   = billing_api::PspId::UnityFinance,
     .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::pspTxId(pspId.value_or("")),
+    .psp_transaction_id       = payments::getPspTxId(pspId.value_or("")),
     .request_to_psp           = std::nullopt,
-    .psp_response             = payments::payload(errorText),
+    .psp_response             = payments::getPayload(errorText),
     .commentary               = std::nullopt,
   });
 
@@ -126,7 +126,7 @@ Settled conversionFailed(BillingTx& tx,
     return Settled::ofError(*row.error);
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.getSettings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::ofError(*recorded.error);
@@ -144,18 +144,18 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: UnityFinancePp.cpp:235-256.
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRead = tx.latestRowLocked(uuid);
-  if (!latestRead.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+  if (!latestRowLocked.ok())
   {
-    return Settled::ofError(boxpp::errorOf(latestRead));
+    return Settled::ofError(boxpp::errorOf(latestRowLocked));
   }
 
-  if (!*latestRead.value)
+  if (!*latestRowLocked.value)
   {
     return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.ik_pm_no()));
   }
 
-  const PaymentTransactionData& latest = **latestRead.value;
+  const PaymentTransactionData& latest = **latestRowLocked.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after canceled or
   // expired credits, and a repeated success answers 400, which UnityFinance may retry (bugs 4, nuance 14);
   // kept (the lock above is the one change: two concurrent successes no longer both credit).
@@ -167,7 +167,7 @@ Settled settle(BillingTx& tx,
   // The amount and fee recorded at link generation (today's two sub-selects `a` and `b`). TODO(billing):
   // without a link row (its generation failed) both read as 0 today, and a success then credits 0; kept.
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> linkRead =
-    tx.latestRowOfType(uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
+    tx.getLatestRowOfType(uuid, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider);
 
   if (!linkRead.ok())
   {
@@ -186,22 +186,22 @@ Settled settle(BillingTx& tx,
     return Settled::ofError(badRequest(billing_api::DepositErrorCode::DepositDataMismatch, "checkoutId is different: " + notification.ik_co_id()));
   }
 
-  const boxpp::ServiceResult<billing_api::TransactionType> type = depositRowTypeOf(notification.ik_inv_st());
-  if (!type.ok())
+  const boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf = getDepositRowTypeOf(notification.ik_inv_st());
+  if (!depositRowTypeOf.ok())
   {
-    return Settled::ofError(*type.error);
+    return Settled::ofError(*depositRowTypeOf.error);
   }
 
   // TODO(billing): truncates ("10.29" → 1028, bug 3); kept. Today a text that isn't a number threw
   // boost::bad_lexical_cast, a 500; Internal here.
-  const std::optional<std::int64_t> paid = money::centsTruncated(notification.ik_am());
+  const std::optional<std::int64_t> paid = money::getCentsTruncated(notification.ik_am());
   if (!paid)
   {
     return Settled::ofError(internal("bad lexical cast: ik_am " + notification.ik_am()));
   }
 
   // TODO(billing): ik_cur and ik_am are not compared with the invoice (nuance 13); kept.
-  const std::optional<billing_api::Currency> currency = currencyOf(notification.ik_cur());
+  const std::optional<billing_api::Currency> currency = getCurrency(notification.ik_cur());
   if (!currency)
   {
     // TODO(billing): today an unknown currency read as Invalid and its conversion failed with this row; the
@@ -211,7 +211,7 @@ Settled settle(BillingTx& tx,
   }
 
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked.
-  const boxpp::ServiceResult<std::int64_t> paidBase = billing.exchange().toBase(*paid, *currency);
+  const boxpp::ServiceResult<std::int64_t> paidBase = billing.getExchange().toBase(*paid, *currency);
   if (!paidBase.ok())
   {
     return conversionFailed(tx, billing, latest, *currency, *paid, notification.ik_trn_id(), "to base currency funds: " + paidBase.error->message());
@@ -222,32 +222,32 @@ Settled settle(BillingTx& tx,
   // TODO(billing): the fee is subtracted twice on the rows that aren't approved: the latest row's, then the
   // link row's (bug 1); kept. Today: UnityFinancePp.cpp:403-412.
   const std::int64_t paidAfterFees = *paidBase.value - latest.fee().value() - linkFeeCents;
-  const bool approved              = *type.value == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  const bool approved              = *depositRowTypeOf.value == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
   // TODO(billing): an approval credits the amount requested at link generation, whatever was paid
   // (under- and over-payments, bug 2); kept. Today: UnityFinancePp.cpp:414.
-  const std::optional<billing_api::Cents> amount     = payments::cents(approved ? requestedCents : paidAfterFees);
-  const std::optional<billing_api::CentsOrZero> fee  = payments::centsOrZero(linkFeeCents);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(approved ? requestedCents : paidAfterFees);
+  const std::optional<billing_api::CentsOrZero> fee  = payments::getCentsOrZero(linkFeeCents);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !fee || !zero)
   {
     return Settled::ofError(internal("a UnityFinance amount is out of range"));
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
-    .type_id                  = *type.value,
+    .type_id                  = *depositRowTypeOf.value,
     .money_type_id            = approved ? latest.money_type_id() : billing_api::MoneyType::RealMoney,
-    .currency_id              = approved ? latest.currency_id() : billing.exchange().baseCurrency(),
+    .currency_id              = approved ? latest.currency_id() : billing.getExchange().getBaseCurrency(),
     .amount                   = *amount,
     .fee                      = *fee,
     .country_tax              = *zero,
     .resolution_id            = std::nullopt,
     .psp_id                   = billing_api::PspId::UnityFinance,
     .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::pspTxId(notification.ik_trn_id().value_or("")),
+    .psp_transaction_id       = payments::getPspTxId(notification.ik_trn_id().value_or("")),
     .request_to_psp           = std::nullopt,
-    .psp_response             = payments::payload(webhookJson(fields)),
+    .psp_response             = payments::getPayload(getWebhookJson(fields)),
     .commentary               = std::nullopt,
   });
 
@@ -257,20 +257,20 @@ Settled settle(BillingTx& tx,
   }
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                            billing.settings(),
+                                                                                            billing.getSettings(),
                                                                                             *row.value,
                                                                                             [](const PaymentTransactionData& stored)
                                                                                             {
                                                                                               return ledger::depositApproved(stored, stored.amount().value());
                                                                                             })
-                                                                         : payments::record(tx, billing.settings(), *row.value);
+                                                                         : payments::record(tx, billing.getSettings(), *row.value);
 
   if (!recorded.ok())
   {
     return Settled::ofError(*recorded.error);
   }
 
-  if (const std::optional<boxpp::ServiceError> notified = notify(tx, billing.settings(), *recorded.value))
+  if (const std::optional<boxpp::ServiceError> notified = notify(tx, billing.getSettings(), *recorded.value))
   {
     return Settled::ofError(*notified);
   }
@@ -280,12 +280,12 @@ Settled settle(BillingTx& tx,
 
 } // namespace
 
-boxpp::ServiceResult<UnityFinanceDepositNotification> notificationOf(const std::map<std::string, std::string>& fields) noexcept
+boxpp::ServiceResult<UnityFinanceDepositNotification> getNotification(const std::map<std::string, std::string>& fields) noexcept
 {
   // TODO(billing): today a missing field read as "" and failed later (a missing ik_am was a 500); here a
   // webhook without one of the required fields answers 400 before the payment is read.
   const boxpp::CreateResult<UnityFinanceDepositNotification> notification =
-    formModel<UnityFinanceDepositNotification, UnityFinanceDepositNotificationValidator>(fields);
+    getFormModel<UnityFinanceDepositNotification, UnityFinanceDepositNotificationValidator>(fields);
 
   if (!notification.model)
   {
@@ -301,7 +301,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                          const std::map<std::string, std::string>& fields,
                                                          const boxpp::Uuid& uuid) noexcept
 {
-  const Settled settled = billing.storage().write<std::optional<boxpp::ServiceError>>(
+  const Settled settled = billing.getStorage().write<std::optional<boxpp::ServiceError>>(
     [&billing, &settings, &notification, &fields, &uuid](BillingTx& tx)
     {
       return settle(tx, billing, settings, notification, fields, uuid);

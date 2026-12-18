@@ -8,5 +8,5 @@
 
 BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, ShowNote model)
 {
-  service.mainTgBot().sendMessage(msg.chatId, service.noteText(model.public_id()));
+  service.getMainTgBot().sendMessage(msg.chatId, service.getNoteText(model.public_id()));
 }

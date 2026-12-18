@@ -97,7 +97,7 @@ std::map<std::string, std::string> SigningTransport::withSignature(const std::ma
                                                                    const std::string& body) const noexcept
 {
   std::map<std::string, std::string> signedCall = headers;
-  for (const auto& [name, value] : signedHeaders(method, url, body))
+  for (const auto& [name, value] : getSignedHeaders(method, url, body))
   {
     signedCall.insert_or_assign(name, value);
   }

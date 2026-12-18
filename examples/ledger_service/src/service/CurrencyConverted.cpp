@@ -11,7 +11,7 @@
 
 Receipt LedgerService::currencyConverted(const CurrencyConverted& request) noexcept
 {
-  return receiptOfPosting(planCurrencyConverted(request));
+  return getReceiptOfPosting(planCurrencyConverted(request));
 }
 
 namespace ledger::operations::currency
@@ -22,7 +22,7 @@ namespace
 
 // The caller's rate as the entry's metadata: a JSON object of strings, {"rate":"…"}, quotes and
 // backslashes escaped and control characters dropped (the form the journal has always kept).
-std::string rateMetadata(const std::string& rate) noexcept
+std::string getRateMetadata(const std::string& rate) noexcept
 {
   std::string metadata = "{\"rate\":\"";
   for (const char character : rate)
@@ -47,24 +47,24 @@ std::string rateMetadata(const std::string& rate) noexcept
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCurrencyConverted(const CurrencyConverted& request) noexcept
 {
-  const MoneyConfig fromMoneyConfig = ledger::operations::moneyConfigOf(request.from());
-  const MoneyConfig toMoneyConfig   = ledger::operations::moneyConfigOf(request.to());
+  const MoneyConfig fromMoneyConfig = ledger::operations::getMoneyConfig(request.from());
+  const MoneyConfig toMoneyConfig   = ledger::operations::getMoneyConfig(request.to());
   if (fromMoneyConfig == toMoneyConfig)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail("a conversion needs two different money configs");
   }
 
-  return ledger::operations::journalEntrySpec({
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::CurrencyConverted,
     .operation_version = ledger::chart::version1(),
     .reason_id         = ledger::UpdateBalanceReason::CurrencyConverted,
     .idempotency_key   = request.idempotency_key(),
-    .metadata          = ledger::operations::currency::rateMetadata(request.rate()),
-    .transfers         = {ledger::operations::transfer(ledger::operations::playerAvailableAccount(request.player_id(), fromMoneyConfig),
-                                               ledger::operations::houseFxPositionAccount(fromMoneyConfig, request.player_id()),
+    .metadata          = ledger::operations::currency::getRateMetadata(request.rate()),
+    .transfers         = {ledger::operations::transfer(ledger::operations::getPlayerAvailableAccount(request.player_id(), fromMoneyConfig),
+                                               ledger::operations::getHouseFxPositionAccount(fromMoneyConfig, request.player_id()),
                                                request.from().amount()),
-                          ledger::operations::transfer(ledger::operations::houseFxPositionAccount(toMoneyConfig, request.player_id()),
-                                               ledger::operations::playerAvailableAccount(request.player_id(), toMoneyConfig),
+                          ledger::operations::transfer(ledger::operations::getHouseFxPositionAccount(toMoneyConfig, request.player_id()),
+                                               ledger::operations::getPlayerAvailableAccount(request.player_id(), toMoneyConfig),
                                                request.to().amount())},
   });
 }

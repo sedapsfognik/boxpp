@@ -10,7 +10,7 @@
 
 Receipt LedgerService::casinoDepositReserved(const CasinoDepositReserved& request) noexcept
 {
-  return receiptOfPosting(planCasinoDepositReserved(request));
+  return getReceiptOfPosting(planCasinoDepositReserved(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoDepositReserved(const CasinoDepositReserved& request) noexcept
@@ -23,15 +23,15 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoDepositReserve
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
-  const MoneyConfig moneyConfig    = ledger::operations::moneyConfigOf(request.funds());
-  const Account availableAccount   = ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig);
-  const Account reservationAccount = ledger::operations::playerBonusDepositAccount(request.player_id(), moneyConfig, request.deposit_id());
-  return ledger::operations::journalEntrySpec({
+  const MoneyConfig moneyConfig    = ledger::operations::getMoneyConfig(request.funds());
+  const Account availableAccount   = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  const Account reservationAccount = ledger::operations::getPlayerBonusDepositAccount(request.player_id(), moneyConfig, request.deposit_id());
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::CasinoDepositReserved,
     .operation_version = ledger::chart::version1(),
     .reason_id         = ledger::UpdateBalanceReason::CasinoDepositReserved,
     .idempotency_key   = *key.value,
-    .links             = {ledger::operations::paymentTransactionLink(request.deposit_id())},
+    .links             = {ledger::operations::getPaymentTransactionLink(request.deposit_id())},
     .transfers         = {ledger::operations::transfer(availableAccount, reservationAccount, request.funds().amount())},
   });
 }

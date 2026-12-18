@@ -34,7 +34,7 @@ http/api/post/v1/withdraw:
     200: json::InterkassaWithdrawAnswer
 
 http/api/get/v1/withdraw:
-  operationId: withdrawalsByPaymentNo
+  operationId: getWithdrawalsByPaymentNo
   summary: "The withdrawals of one of billing's payment numbers"
   headers: [authorization, ik-api-account-id]
   query: InterkassaWithdrawalsQuery
@@ -42,7 +42,7 @@ http/api/get/v1/withdraw:
     200: json::InterkassaWithdrawalList
 
 http/api/get/v1/withdraw/{transaction_id}:
-  operationId: withdrawal
+  operationId: getWithdrawal
   summary: "One withdrawal by Interkassa's id (the status poller only)"
   headers: [authorization, ik-api-account-id]
   query: InterkassaWithdrawalPath

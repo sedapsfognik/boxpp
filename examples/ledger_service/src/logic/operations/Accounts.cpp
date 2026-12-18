@@ -14,7 +14,7 @@ namespace
 {
 
 // The owner of a player's accounts: the player's id (a PlayerId is an OwnerId above 0).
-OwnerId ownerOf(const PlayerId& playerId) noexcept
+OwnerId getOwner(const PlayerId& playerId) noexcept
 {
   return expectValid(OwnerId::create(playerId.value()), "a player as an owner");
 }
@@ -27,35 +27,35 @@ OwnerId noOwner() noexcept
 
 // An account ref from the text of a typed id that fits it (a ExternalRefId, a uuid, a provider's name, a
 // country, a shard: none longer than an AccountRef); empty for a type that takes no ref.
-AccountRef refOf(const std::string& text) noexcept
+AccountRef getRef(const std::string& text) noexcept
 {
   return expectValid(AccountRef::create(text), "an account ref");
 }
 
 Account ownedByPlayer(const AccountType type, const PlayerId& playerId, const MoneyConfig& moneyConfig, const std::string& ref = {}) noexcept
 {
-  return account(type, ownerOf(playerId), moneyConfig, refOf(ref));
+  return getAccount(type, getOwner(playerId), moneyConfig, getRef(ref));
 }
 
-// The ref of a house account sharded by `playerId` or `id` (chart::shardCount of `type`): the shard.
-std::string shardRef(const AccountType type, const PlayerId& playerId) noexcept
+// The ref of a house account sharded by `playerId` or `id` (chart::getShardCount of `type`): the shard.
+std::string getShardRef(const AccountType type, const PlayerId& playerId) noexcept
 {
-  return std::to_string(shardOf(playerId, chart::shardCount(type)));
+  return std::to_string(getShard(playerId, chart::getShardCount(type)));
 }
 
-std::string shardRef(const AccountType type, const ExternalRefId& id) noexcept
+std::string getShardRef(const AccountType type, const ExternalRefId& id) noexcept
 {
-  return std::to_string(shardOf(id, chart::shardCount(type)));
+  return std::to_string(getShard(id, chart::getShardCount(type)));
 }
 
 Account ownedByNoPlayer(const AccountType type, const MoneyConfig& moneyConfig, const std::string& ref = {}) noexcept
 {
-  return account(type, noOwner(), moneyConfig, refOf(ref));
+  return getAccount(type, noOwner(), moneyConfig, getRef(ref));
 }
 
 } // namespace
 
-Account account(const AccountType type, const OwnerId& ownerId, const MoneyConfig& moneyConfig, const AccountRef& ref) noexcept
+Account getAccount(const AccountType type, const OwnerId& ownerId, const MoneyConfig& moneyConfig, const AccountRef& ref) noexcept
 {
   return expectValid(AccountValidator::create({
                        .money_type_id = moneyConfig.money_type_id(),
@@ -67,199 +67,200 @@ Account account(const AccountType type, const OwnerId& ownerId, const MoneyConfi
                      "an account");
 }
 
-Account playerAvailableAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
+Account getPlayerAvailableAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByPlayer(AccountType::PlayerAvailable, playerId, moneyConfig);
 }
 
-Account playerInWaitlistAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& waitlistEntryId) noexcept
+Account getPlayerInWaitlistAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& waitlistEntryId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerInWaitlist, playerId, moneyConfig, waitlistEntryId.value());
 }
 
-Account playerInPlayAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& tableId) noexcept
+Account getPlayerInPlayAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& tableId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerInPlay, playerId, moneyConfig, tableId.value());
 }
 
-Account playerPendingWithdrawalAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
+Account getPlayerPendingWithdrawalAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByPlayer(AccountType::PlayerPendingWithdrawal, playerId, moneyConfig);
 }
 
-Account playerWithheldAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
+Account getPlayerWithheldAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerWithheld, playerId, moneyConfig, transactionId.value());
 }
 
-Account playerDepositHoldAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
+Account getPlayerDepositHoldAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerDepositHold, playerId, moneyConfig, transactionId.value());
 }
 
-Account playerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const boxpp::Uuid& depositId) noexcept
+Account getPlayerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const boxpp::Uuid& depositId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerBonusDeposit, playerId, moneyConfig, depositId.value());
 }
 
-Account playerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
+Account getPlayerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerBonusDeposit, playerId, moneyConfig, bonusId.value());
 }
 
-Account playerDebtAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
+Account getPlayerDebtAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByPlayer(AccountType::PlayerDebt, playerId, moneyConfig);
 }
 
-Account playerBonusWinningsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
+Account getPlayerBonusWinningsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerBonusWinnings, playerId, moneyConfig, bonusId.value());
 }
 
-Account bonusAllowanceAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
+Account getBonusAllowanceAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::BonusAllowance, playerId, moneyConfig, bonusId.value());
 }
 
-Account bonusControlSourceAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getBonusControlSourceAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::BonusControlSource, moneyConfig, shardRef(AccountType::BonusControlSource, playerId));
+  return ownedByNoPlayer(AccountType::BonusControlSource, moneyConfig, getShardRef(AccountType::BonusControlSource, playerId));
 }
 
-Account bonusLiveSlotAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
+Account getBonusLiveSlotAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByPlayer(AccountType::BonusLiveSlot, playerId, moneyConfig);
 }
 
-Account bonusLiveAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
+Account getBonusLiveAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::BonusLive, playerId, moneyConfig, bonusId.value());
 }
 
-Account playerRakePointsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
+Account getPlayerRakePointsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByPlayer(AccountType::PlayerRakePoints, playerId, moneyConfig);
 }
 
-Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept
+Account getHouseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept
 {
-  // The rake's count, so a hand's rake and its points share a shard (chart::shardCount keeps the two equal).
-  return ownedByNoPlayer(AccountType::HouseRakePointsIssuer, moneyConfig, std::to_string(shardOf(handId, chart::shardCount(AccountType::HouseRake))));
+  // The rake's count, so a hand's rake and its points share a shard (chart::getShardCount keeps the two equal).
+  return ownedByNoPlayer(AccountType::HouseRakePointsIssuer, moneyConfig, std::to_string(getShard(handId, chart::getShardCount(AccountType::HouseRake))));
 }
 
-Account tournamentPoolAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
+Account getTournamentPoolAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByNoPlayer(AccountType::TournamentPool, moneyConfig, tournamentId.value());
 }
 
-Account tournamentChipIssuerAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
+Account getTournamentChipIssuerAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByNoPlayer(AccountType::TournamentChipIssuer, moneyConfig, tournamentId.value());
 }
 
-Account houseRakeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept
+Account getHouseRakeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseRake, moneyConfig, std::to_string(shardOf(handId, chart::shardCount(AccountType::HouseRake))));
+  return ownedByNoPlayer(AccountType::HouseRake, moneyConfig, std::to_string(getShard(handId, chart::getShardCount(AccountType::HouseRake))));
 }
 
-Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseFeeIncomeAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseFeeIncome, moneyConfig, shardRef(AccountType::HouseFeeIncome, playerId));
+  return ownedByNoPlayer(AccountType::HouseFeeIncome, moneyConfig, getShardRef(AccountType::HouseFeeIncome, playerId));
 }
 
-Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept
+Account getHouseFeeIncomeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseFeeIncome, moneyConfig, shardRef(AccountType::HouseFeeIncome, tournamentId));
+  return ownedByNoPlayer(AccountType::HouseFeeIncome, moneyConfig, getShardRef(AccountType::HouseFeeIncome, tournamentId));
 }
 
-Account houseConfiscationAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseConfiscationAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseConfiscation, moneyConfig, shardRef(AccountType::HouseConfiscation, playerId));
+  return ownedByNoPlayer(AccountType::HouseConfiscation, moneyConfig, getShardRef(AccountType::HouseConfiscation, playerId));
 }
 
-Account houseBonusForfeitAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseBonusForfeitAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseBonusForfeit, moneyConfig, shardRef(AccountType::HouseBonusForfeit, playerId));
+  return ownedByNoPlayer(AccountType::HouseBonusForfeit, moneyConfig, getShardRef(AccountType::HouseBonusForfeit, playerId));
 }
 
-Account houseBonusExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& campaignId) noexcept
+Account getHouseBonusExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& campaignId) noexcept
 {
   return ownedByNoPlayer(AccountType::HouseBonusExpense, moneyConfig, campaignId.value());
 }
 
-Account houseRakebackExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseRakebackExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseRakebackExpense, moneyConfig, shardRef(AccountType::HouseRakebackExpense, playerId));
+  return ownedByNoPlayer(AccountType::HouseRakebackExpense, moneyConfig, getShardRef(AccountType::HouseRakebackExpense, playerId));
 }
 
-Account housePayrollExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHousePayrollExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HousePayrollExpense, moneyConfig, shardRef(AccountType::HousePayrollExpense, playerId));
+  return ownedByNoPlayer(AccountType::HousePayrollExpense, moneyConfig, getShardRef(AccountType::HousePayrollExpense, playerId));
 }
 
-Account houseCompensationExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseCompensationExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseCompensationExpense, moneyConfig, shardRef(AccountType::HouseCompensationExpense, playerId));
+  return ownedByNoPlayer(AccountType::HouseCompensationExpense, moneyConfig, getShardRef(AccountType::HouseCompensationExpense, playerId));
 }
 
-Account houseOverlayExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept
+Account getHouseOverlayExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseOverlayExpense, moneyConfig, shardRef(AccountType::HouseOverlayExpense, tournamentId));
+  return ownedByNoPlayer(AccountType::HouseOverlayExpense, moneyConfig, getShardRef(AccountType::HouseOverlayExpense, tournamentId));
 }
 
-Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, const PspId provider, const boxpp::Uuid& transactionId) noexcept
+Account getHousePspFeeExpenseAccount(const MoneyConfig& moneyConfig, const PspId provider, const boxpp::Uuid& transactionId) noexcept
 {
   // The transaction's shard, as its psp_clearing: a provider's name (at most 22) and a shard fit an AccountRef.
-  const std::uint32_t shard = shardOf(transactionId, chart::shardCount(AccountType::HousePspFeeExpense));
+  const std::uint32_t shard = getShard(transactionId, chart::getShardCount(AccountType::HousePspFeeExpense));
   return ownedByNoPlayer(AccountType::HousePspFeeExpense, moneyConfig, ledger_api::toStringStd(provider) + ":" + std::to_string(shard));
 }
 
-Account houseBadDebtExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseBadDebtExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseBadDebtExpense, moneyConfig, shardRef(AccountType::HouseBadDebtExpense, playerId));
+  return ownedByNoPlayer(AccountType::HouseBadDebtExpense, moneyConfig, getShardRef(AccountType::HouseBadDebtExpense, playerId));
 }
 
-Account houseManagedFloatAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseManagedFloatAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseManagedFloat, moneyConfig, shardRef(AccountType::HouseManagedFloat, playerId));
+  return ownedByNoPlayer(AccountType::HouseManagedFloat, moneyConfig, getShardRef(AccountType::HouseManagedFloat, playerId));
 }
 
-Account pspClearingAccount(const PspId provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
+Account getPspClearingAccount(const PspId provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
 {
-  // A provider's name is at most 22 characters and a shard below chart::shardCount (64): the ref
+  // A provider's name is at most 22 characters and a shard below chart::getShardCount (64): the ref
   // fits an AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts).
-  const std::uint32_t shard = shardOf(transactionId, chart::shardCount(AccountType::PspClearing));
+  const std::uint32_t shard = getShard(transactionId, chart::getShardCount(AccountType::PspClearing));
   return ownedByNoPlayer(AccountType::PspClearing, moneyConfig, ledger_api::toStringStd(provider) + ":" + std::to_string(shard));
 }
 
-Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const ExternalRefId& roundId) noexcept
+Account getCasinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const ExternalRefId& roundId) noexcept
 {
-  // An AggregatorId is at most 61 characters and a shard below chart::shardCount (64): the ref fits an
+  // An AggregatorId is at most 61 characters and a shard below chart::getShardCount (64): the ref fits an
   // AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts, checks the count leaves room).
-  const std::uint32_t shard = shardOf(roundId, chart::shardCount(AccountType::CasinoAggregatorClearing));
+  const std::uint32_t shard = getShard(roundId, chart::getShardCount(AccountType::CasinoAggregatorClearing));
   return ownedByNoPlayer(AccountType::CasinoAggregatorClearing, moneyConfig, aggregatorId.value() + ":" + std::to_string(shard));
 }
 
-Account taxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getTaxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
   // A country code and a shard fit an AccountRef.
-  return ownedByNoPlayer(AccountType::TaxPayable, moneyConfig, country.value() + ":" + shardRef(AccountType::TaxPayable, playerId));
+  return ownedByNoPlayer(AccountType::TaxPayable, moneyConfig, country.value() + ":" + getShardRef(AccountType::TaxPayable, playerId));
 }
 
-Account houseFxPositionAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseFxPositionAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseFxPosition, moneyConfig, shardRef(AccountType::HouseFxPosition, playerId));
+  return ownedByNoPlayer(AccountType::HouseFxPosition, moneyConfig, getShardRef(AccountType::HouseFxPosition, playerId));
 }
 
-Account houseManualAdjustmentAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
+Account getHouseManualAdjustmentAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseManualAdjustment, moneyConfig, shardRef(AccountType::HouseManualAdjustment, playerId));
+  return ownedByNoPlayer(AccountType::HouseManualAdjustment, moneyConfig, getShardRef(AccountType::HouseManualAdjustment, playerId));
 }
 
-Account houseOpeningBalanceAccount(const MoneyConfig& moneyConfig, const OwnerId& ownerId) noexcept
+Account getHouseOpeningBalanceAccount(const MoneyConfig& moneyConfig, const OwnerId& ownerId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseOpeningBalance, moneyConfig, std::to_string(shardOf(ownerId, chart::shardCount(AccountType::HouseOpeningBalance))));
+  return ownedByNoPlayer(
+    AccountType::HouseOpeningBalance, moneyConfig, std::to_string(getShard(ownerId, chart::getShardCount(AccountType::HouseOpeningBalance))));
 }
 
 } // namespace ledger::operations

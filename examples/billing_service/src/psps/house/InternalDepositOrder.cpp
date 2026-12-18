@@ -20,7 +20,7 @@ bool depositOrderAllowed(billing_api::TransactionType previous, billing_api::Tra
   }
 }
 
-std::string depositOrderRefusal(billing_api::TransactionType previous, billing_api::TransactionType next, const boxpp::Uuid& uuid) noexcept
+std::string getDepositOrderRefusal(billing_api::TransactionType previous, billing_api::TransactionType next, const boxpp::Uuid& uuid) noexcept
 {
   // TODO(billing): the statuses are named as the spec names them; today's TransactionTypeTools::toString
   // spells DepositLinkExpired "ExpireDepositLink" (TransactionType.cpp:174, 275). Today: InternalPp.cpp:192-196.

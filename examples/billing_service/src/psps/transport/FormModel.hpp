@@ -12,7 +12,7 @@ namespace billing
 /// model, through boxpp's form reader: the same validation as any other body, so a form webhook's
 /// handler works on a model like every other handler.
 template<typename Model, typename Validator>
-boxpp::CreateResult<Model> formModel(const std::map<std::string, std::string>& fields) noexcept;
+boxpp::CreateResult<Model> getFormModel(const std::map<std::string, std::string>& fields) noexcept;
 
 } // namespace billing
 

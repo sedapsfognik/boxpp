@@ -1316,7 +1316,7 @@ the `HGETALL` fails, every read returns a clear error; nothing throws.
 ```cpp
 #include <boxpp/adapters/redis/RedisHashReader.hpp>
 
-sw::redis::Redis& redis = cacheRedis().getClient(); // a service's `cache` Redis (redis-plus-plus)
+sw::redis::Redis& redis = getCacheRedis().getClient(); // a service's `cache` Redis (redis-plus-plus)
 
 boxpp::RedisHashReader reader(redis, "user:123");
 auto [user, err] = UserProfileValidator::read(reader);
@@ -1427,7 +1427,7 @@ by flat hashes.
 ```cpp
 #include <boxpp/adapters/redis/RedisHashWriter.hpp>
 
-sw::redis::Redis& redis = cacheRedis().getClient();
+sw::redis::Redis& redis = getCacheRedis().getClient();
 
 boxpp::RedisHashWriter writer(redis, "user:123");
 const auto written = UserProfileValidator::write(user, writer); // commits: HSET
@@ -1627,7 +1627,7 @@ public:
   explicit DemoService(const DemoServiceSettingsBase& settings) noexcept;   // its settings model, valid by construction
 
   boxpp::ServiceResult<Note> createNote(const CreateNoteRequest& request) noexcept;
-  boxpp::ServiceResult<Note> findNote(const boxpp::Uuid& publicId) noexcept;
+  boxpp::ServiceResult<Note> getNote(const boxpp::Uuid& publicId) noexcept;
   // …
 
 protected:
@@ -1650,9 +1650,9 @@ private:
   others, calls one method and answers its result:
 
 ```cpp
-BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)
+BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)
 {
-  return Result::of(service.findNote(query->public_id()));
+  return Result::of(service.getNote(query->public_id()));
 }
 ```
 
@@ -1669,9 +1669,9 @@ An operation that may not give its value returns a `boxpp::ServiceResult<T>`: th
 and an optional `code`. The builders make one, `<boxpp/service/ServiceErrors.hpp>`:
 
 ```cpp
-boxpp::ServiceResult<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
+boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noexcept
 {
-  const std::optional<boxpp::CreateResult<Note>> found = storage_.findNote(publicId);
+  const std::optional<boxpp::CreateResult<Note>> found = storage_.getNote(publicId);
   if (!found)
   {
     return boxpp::ServiceResult<Note>::ofError(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
@@ -1714,7 +1714,7 @@ boxpp::ServiceResult<Note> DemoService::note(const boxpp::Uuid& publicId) noexce
 
 boxpp::ServiceResult<bool> DemoService::hasPinned() noexcept
 {
-  const boxpp::StorageResult<NoteList> notes = storage_.listNotes();
+  const boxpp::StorageResult<NoteList> notes = storage_.getNotes();
   if (!notes.ok())
   {
     return boxpp::ServiceResult<bool>::ofError(boxpp::errorOf(notes));   // only the failure becomes the ServiceResult's
@@ -1848,7 +1848,7 @@ Copy any block below as the starting point for your own service.
 
 ```yaml
 http/public/get/health:            # GET /health on the public server — no `auth:`, public
-  operationId: handleHttpDemoHealth
+  operationId: handleGetHealth
   responses:
     200: json::HealthResponse
 
@@ -1871,9 +1871,9 @@ server, method and path come from the generated endpoint header:
 
 #include "DemoService.hpp"
 
-BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
+BOXPP_HTTP(DemoService, DemoService& service, GetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
 {
-  return Result::of(service.findNote(query->public_id()));   // 200, or the declared 404 for NotFound
+  return Result::of(service.getNote(query->public_id()));   // 200, or the declared 404 for NotFound
 }
 ```
 
@@ -1946,7 +1946,7 @@ that is not a server's is refused at the handshake. The handler (`Result` is
 
 BOXPP_WS(DemoService, DemoService& service, GetNote body)      // body: the validated GetNote
 {
-  return Result::of(service.findNote(body->public_id()));     // the Note, or error 404
+  return Result::of(service.getNote(body->public_id()));     // the Note, or error 404
 }
 ```
 
@@ -2096,8 +2096,8 @@ tgbot/main/text:                    # any text that is not a command, on the mai
 
 BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, LatestNotes model)   // model: the validated LatestNotes
 {
-  // The reply goes through the accessor of the key's bot: tgbot/support/… → supportTgBot().
-  service.supportTgBot().sendMessage(msg.chatId, service.latestNotesText(model.limit()));
+  // The reply goes through the accessor of the key's bot: tgbot/support/… → getSupportTgBot().
+  service.getSupportTgBot().sendMessage(msg.chatId, service.getLatestNotesText(model.limit()));
 }
 ```
 
@@ -2154,8 +2154,8 @@ Each declared resource is a key of the settings JSON, `<name>_<kind>` (`public_h
 `bus_rmq`, `live_ws`, `support_tg_bot`: its accessor in snake case), a field of the model boxpp generates
 from `resources:` (`OrdersServiceSettingsBase`, `boxpp service-settings`).
 
-- **Typed accessors.** The generated base (`<Name>Base`) gets one accessor per name: `ordersPostgres()`,
-  `cacheRedis()`, `partnersRmq()`, `adminHttp()`. Each endpoint is bound to the resource
+- **Typed accessors.** The generated base (`<Name>Base`) gets one accessor per name: `getOrdersPostgres()`,
+  `getCacheRedis()`, `getPartnersRmq()`, `getAdminHttp()`. Each endpoint is bound to the resource
   it names — always written out, even when the service declares only one resource of
   that kind, so a reviewer sees on every endpoint which resource it runs on.
   The service header only declares the resource types: a file that calls a resource
@@ -2224,7 +2224,7 @@ service from it, `OrdersService(const OrdersSettings&)`; refused settings stop i
 Error in settings: [orders_postgres] is required; [order_postgres] is not a field of OrdersSettings (…)
 ```
 
-The service's constructor, its members, handlers and `onInit()` read it as `settings()`, a
+The service's constructor, its members, handlers and `onInit()` read it as `getSettings()`, a
 `const OrdersSettings&`, so what the service holds is built in its constructor, never "later, in
 onInit()". The Terraform environments write the resources' keys and take the service's own fields as
 `service_settings`.
@@ -2243,7 +2243,7 @@ const boxpp::ClientResult<std::vector<Receipt>> receipts = ledgerAdmin_.httpAdmi
 if (const std::optional<boxpp::ServiceError> written = tx.atLeastOnce(ledgerAdmin_, payment.value()).httpAdminPostDepositApprove({…})) { … }
 
 // a RabbitMQ publish, the same way
-tx.atLeastOnce(eventsRmq()).publish(exchange, routingKey, message);
+tx.atLeastOnce(getEventsRmq()).publish(exchange, routingKey, message);
 ```
 
 - **The form is generated with the client**: `<Service><Server>AtLeastOnce` has every endpoint with
@@ -2261,7 +2261,7 @@ tx.atLeastOnce(eventsRmq()).publish(exchange, routingKey, message);
   A call never gives up on its own; past `loud_after` attempts each retry is logged as an error.
 - **Verdicts**: a 2xx is delivered; no answer, a 5xx, a 401/403 (a key being rotated), a 408 or a 429
   is retried; another 4xx is refused. A server whose 2xx carries refusals (a 207) gets the service's
-  `boxpp::Delivery verdictOf(const <Answer>&)`: its client's `<Service><Server>Verdicts`, implemented
+  `boxpp::Delivery getVerdictOf(const <Answer>&)`: its client's `<Service><Server>Verdicts`, implemented
   by the service and given to the sender. A refusal runs the service's
   `onRefused(tx, call, refusal)` in the transaction that records it.
 - **Idempotency**: at least once means duplicates. An endpoint that mustn't get a call twice says

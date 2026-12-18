@@ -11,15 +11,15 @@ namespace billing::transactions
 // BalanceStorageMysqlImpl), payment types only.
 
 /// Every deposit status (today's getDepositTransactionTypes, TT:24-49).
-std::vector<billing_api::TransactionType> depositTypes() noexcept;
+std::vector<billing_api::TransactionType> getDepositTypes() noexcept;
 
 /// The latest statuses that leave a deposit pending: it counts against every global deposit limit
 /// (today's getPendingDepositTransactionTypes, BS:19-31).
-std::vector<billing_api::TransactionType> pendingDepositTypes() noexcept;
+std::vector<billing_api::TransactionType> getPendingDepositTypes() noexcept;
 
 /// The statuses a player's transaction list shows (today's getReportableTransactionTypes, TT:93-155, without
 /// the non-payment ones billing doesn't keep).
-std::vector<billing_api::TransactionType> reportableTypes() noexcept;
+std::vector<billing_api::TransactionType> getReportableTypes() noexcept;
 
 /// Whether `type` is one of `types`.
 bool isOneOf(billing_api::TransactionType type, const std::vector<billing_api::TransactionType>& types) noexcept;

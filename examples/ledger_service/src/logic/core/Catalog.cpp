@@ -17,12 +17,12 @@ namespace ledger
 
 namespace
 {
-std::string name(const AccountType type) noexcept
+std::string getName(const AccountType type) noexcept
 {
   return ledger_api::toStringStd(type);
 }
 
-std::string name(const LedgerOperationRef& ref) noexcept
+std::string getName(const LedgerOperationRef& ref) noexcept
 {
   return ledger_api::toStringStd(ref.operation_id()) + " v" + ref.operation_version().toString();
 }
@@ -34,7 +34,7 @@ bool sameMoneyConfig(const Account& fromAccount, const Account& toAccount) noexc
 }
 
 // An account type by its code, or its enum name when the catalog doesn't describe it.
-std::string typeCode(const AccountTypeDef* const accountTypeDef, const AccountType type) noexcept
+std::string getTypeCode(const AccountTypeDef* const accountTypeDef, const AccountType type) noexcept
 {
   return accountTypeDef ? accountTypeDef->code().value() : ledger_api::toStringStd(type);
 }
@@ -65,12 +65,12 @@ std::optional<std::string> Catalog::addLinkType(const LinkTypeDef& definition) n
 std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definition) noexcept
 {
   const std::string code = definition.code().value();
-  if (!ownerType(definition.owner_type_id()))
+  if (!getOwnerType(definition.owner_type_id()))
   {
     return fail("account type " + code + ": unknown owner type");
   }
 
-  if (definition.ref_type_id() && !accountRefType(*definition.ref_type_id()))
+  if (definition.ref_type_id() && !getAccountRefType(*definition.ref_type_id()))
   {
     return fail("account type " + code + ": unknown account ref type");
   }
@@ -87,27 +87,27 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
     return fail("duplicate account type code " + code);
   }
 
-  return accountTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate account type " + name(definition.id()));
+  return accountTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate account type " + getName(definition.id()));
 }
 
 std::optional<std::string> Catalog::addOperation(const LedgerOperationDef& definition) noexcept
 {
   for (const AccountFlow& flow : definition.flows())
   {
-    if (!accountType(flow.from_type_id()) || !accountType(flow.to_type_id()))
+    if (!getAccountType(flow.from_type_id()) || !getAccountType(flow.to_type_id()))
     {
       return fail("operation " + definition.code().value() + ": flow references an unknown account type");
     }
   }
 
   const LedgerOperationRef ref = LedgerOperationDefValidator::toLedgerOperationRef(definition);
-  return operations_.emplace(ref, definition).second ? std::nullopt : fail("duplicate operation " + name(ref));
+  return operations_.emplace(ref, definition).second ? std::nullopt : fail("duplicate operation " + getName(ref));
 }
 
 std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noexcept
 {
   const std::string linkName = link.name().value();
-  if (!accountType(link.source_account_type_id()) || !accountType(link.target_account_type_id()))
+  if (!getAccountType(link.source_account_type_id()) || !getAccountType(link.target_account_type_id()))
   {
     return fail("balance link " + linkName + ": unknown account type");
   }
@@ -156,7 +156,7 @@ std::optional<std::string> Catalog::changeOperation(const LedgerOperationRef& re
   const auto found = operations_.find(ref);
   if (found == operations_.end())
   {
-    return fail("unknown operation " + name(ref));
+    return fail("unknown operation " + getName(ref));
   }
 
   LedgerOperationDef::Fields fields = found->second.fields();
@@ -164,7 +164,7 @@ std::optional<std::string> Catalog::changeOperation(const LedgerOperationRef& re
   const Result<LedgerOperationDef> changed = asResult(LedgerOperationDefValidator::create(fields));
   if (!changed.value)
   {
-    return fail("operation " + name(ref) + ": " + changed.error);
+    return fail("operation " + getName(ref) + ": " + changed.error);
   }
 
   found->second = *changed.value;
@@ -198,7 +198,7 @@ std::optional<std::string> Catalog::restrictServices(const LedgerOperationRef& r
                          });
 }
 
-const std::vector<std::string>& Catalog::errors() const noexcept
+const std::vector<std::string>& Catalog::getErrors() const noexcept
 {
   return errors_;
 }
@@ -208,69 +208,69 @@ bool Catalog::ok() const noexcept
   return errors_.empty();
 }
 
-const std::vector<BalanceLink>& Catalog::balanceLinks() const noexcept
+const std::vector<BalanceLink>& Catalog::getBalanceLinks() const noexcept
 {
   return balanceLinks_;
 }
 
-const OwnerTypeDef* Catalog::ownerType(const OwnerType id) const noexcept
+const OwnerTypeDef* Catalog::getOwnerType(const OwnerType id) const noexcept
 {
   return boxpp::valueAt(ownerTypes_, id);
 }
 
-const AccountRefTypeDef* Catalog::accountRefType(const AccountRefType id) const noexcept
+const AccountRefTypeDef* Catalog::getAccountRefType(const AccountRefType id) const noexcept
 {
   return boxpp::valueAt(accountRefTypes_, id);
 }
 
-const LinkTypeDef* Catalog::linkType(const LinkType id) const noexcept
+const LinkTypeDef* Catalog::getLinkType(const LinkType id) const noexcept
 {
   return boxpp::valueAt(linkTypes_, id);
 }
 
-const AccountTypeDef* Catalog::accountType(const AccountType id) const noexcept
+const AccountTypeDef* Catalog::getAccountType(const AccountType id) const noexcept
 {
   return boxpp::valueAt(accountTypes_, id);
 }
 
-const LedgerOperationDef* Catalog::operationDef(const LedgerOperationRef& ref) const noexcept
+const LedgerOperationDef* Catalog::getOperationDef(const LedgerOperationRef& ref) const noexcept
 {
   return boxpp::valueAt(operations_, ref);
 }
 
 std::optional<std::string> Catalog::checkAccountShape(const Account& account) const noexcept
 {
-  const AccountTypeDef* const type = accountType(account.type_id());
-  if (!type)
+  const AccountTypeDef* const accountType = getAccountType(account.type_id());
+  if (!accountType)
   {
-    return "unknown account type " + name(account.type_id());
+    return "unknown account type " + getName(account.type_id());
   }
 
-  const std::string code          = type->code().value();
-  const OwnerTypeDef* const owner = ownerType(type->owner_type_id());
-  if (!owner)
+  const std::string code              = accountType->code().value();
+  const OwnerTypeDef* const ownerType = getOwnerType(accountType->owner_type_id());
+  if (!ownerType)
   {
     return code + ": unknown owner type";
   }
 
   const bool hasOwner = account.owner_id().value() != 0;
-  if (owner->has_owner_id() && !hasOwner)
+  if (ownerType->has_owner_id() && !hasOwner)
   {
     return code + ": owner id required";
   }
 
-  if (!owner->has_owner_id() && hasOwner)
+  if (!ownerType->has_owner_id() && hasOwner)
   {
     return code + ": owner id must be 0";
   }
 
   const bool hasRef = !account.ref().value().empty();
-  if (type->ref_type_id() && !hasRef)
+  if (accountType->ref_type_id() && !hasRef)
   {
     return code + ": ref required";
   }
 
-  if (!type->ref_type_id() && hasRef)
+  if (!accountType->ref_type_id() && hasRef)
   {
     return code + ": takes no ref";
   }
@@ -304,8 +304,8 @@ std::optional<std::string> Catalog::checkTransfer(const LedgerOperationDef& defi
   const AccountType to   = reversal ? transfer.from().type_id() : transfer.to().type_id();
   if (!allowsFlow(definition, from, to))
   {
-    return "operation " + definition.code().value() + " does not allow " + typeCode(accountType(transfer.from().type_id()), transfer.from().type_id()) +
-           " -> " + typeCode(accountType(transfer.to().type_id()), transfer.to().type_id());
+    return "operation " + definition.code().value() + " does not allow " + getTypeCode(getAccountType(transfer.from().type_id()), transfer.from().type_id()) +
+           " -> " + getTypeCode(getAccountType(transfer.to().type_id()), transfer.to().type_id());
   }
 
   return std::nullopt;
@@ -313,29 +313,29 @@ std::optional<std::string> Catalog::checkTransfer(const LedgerOperationDef& defi
 
 std::optional<std::string> Catalog::check(const JournalEntrySpec& spec, const ServiceName& service, const bool reversal) const noexcept
 {
-  const LedgerOperationDef* const definition = operationDef(JournalEntryDraftValidator::toLedgerOperationRef(spec));
-  if (!definition)
+  const LedgerOperationDef* const operationDef = getOperationDef(JournalEntryDraftValidator::toLedgerOperationRef(spec));
+  if (!operationDef)
   {
     return "unknown operation " + ledger_api::toStringStd(spec.operation_id()) + " v" + spec.operation_version().toString();
   }
 
-  const std::string code = definition->code().value();
-  if (!definition->enabled())
+  const std::string code = operationDef->code().value();
+  if (!operationDef->enabled())
   {
     return "operation " + code + " is disabled";
   }
 
-  if (!reversal && !allowsReason(*definition, spec.reason_id()))
+  if (!reversal && !allowsReason(*operationDef, spec.reason_id()))
   {
     return "reason " + ledger_api::toStringStd(spec.reason_id()) + " not allowed for operation " + code;
   }
 
-  if (!allowsService(*definition, service))
+  if (!allowsService(*operationDef, service))
   {
     return "service " + service.value() + " may not post operation " + code;
   }
 
-  if (definition->requires_actor() && (!spec.actor() || !spec.comment()))
+  if (operationDef->requires_actor() && (!spec.actor() || !spec.comment()))
   {
     return "operation " + code + " requires an actor and a comment";
   }
@@ -343,7 +343,7 @@ std::optional<std::string> Catalog::check(const JournalEntrySpec& spec, const Se
   std::set<JournalEntryLink> seen;
   for (const JournalEntryLink& link : spec.links())
   {
-    if (!linkType(link.type_id()))
+    if (!getLinkType(link.type_id()))
     {
       return "unknown link type " + std::to_string(ledger_api::toInt(link.type_id()));
     }
@@ -361,7 +361,7 @@ std::optional<std::string> Catalog::check(const JournalEntrySpec& spec, const Se
 
   for (const TransferLine& transfer : spec.transfers())
   {
-    if (const std::optional<std::string> error = checkTransfer(*definition, transfer, reversal))
+    if (const std::optional<std::string> error = checkTransfer(*operationDef, transfer, reversal))
     {
       return error;
     }
@@ -406,27 +406,27 @@ bool Catalog::allowsService(const LedgerOperationDef& definition, const ServiceN
   return definition.services().empty() || std::find(definition.services().begin(), definition.services().end(), service) != definition.services().end();
 }
 
-const std::map<OwnerType, OwnerTypeDef>& Catalog::ownerTypes() const noexcept
+const std::map<OwnerType, OwnerTypeDef>& Catalog::getOwnerTypes() const noexcept
 {
   return ownerTypes_;
 }
 
-const std::map<AccountRefType, AccountRefTypeDef>& Catalog::accountRefTypes() const noexcept
+const std::map<AccountRefType, AccountRefTypeDef>& Catalog::getAccountRefTypes() const noexcept
 {
   return accountRefTypes_;
 }
 
-const std::map<LinkType, LinkTypeDef>& Catalog::linkTypes() const noexcept
+const std::map<LinkType, LinkTypeDef>& Catalog::getLinkTypes() const noexcept
 {
   return linkTypes_;
 }
 
-const std::map<AccountType, AccountTypeDef>& Catalog::accountTypes() const noexcept
+const std::map<AccountType, AccountTypeDef>& Catalog::getAccountTypes() const noexcept
 {
   return accountTypes_;
 }
 
-const std::map<LedgerOperationRef, LedgerOperationDef>& Catalog::operations() const noexcept
+const std::map<LedgerOperationRef, LedgerOperationDef>& Catalog::getOperations() const noexcept
 {
   return operations_;
 }

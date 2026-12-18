@@ -19,7 +19,7 @@ namespace
 /// The value whose wire string (its string alias, what toStringStd gives) is exactly `text`: the enums'
 /// fromString also reads the C++ names, which Payplace never sends.
 template<typename Enum>
-std::optional<Enum> wireValueOf(std::string_view text) noexcept
+std::optional<Enum> getWireValue(std::string_view text) noexcept
 {
   const std::optional<Enum> parsed = boxpp::fromString<Enum>(text);
   if (!parsed || billing_api::toStringStd(*parsed) != text)
@@ -32,15 +32,15 @@ std::optional<Enum> wireValueOf(std::string_view text) noexcept
 
 } // namespace
 
-std::optional<billing_api::PayplaceTrxStatus> statusOf(const std::optional<std::string>& text) noexcept
+std::optional<billing_api::PayplaceTrxStatus> getStatusOf(const std::optional<std::string>& text) noexcept
 {
   if (!text)
   {
     return std::nullopt;
   }
 
-  const std::optional<billing_api::PayplaceTrxStatus> status = wireValueOf<billing_api::PayplaceTrxStatus>(*text);
-  if (!status)
+  const std::optional<billing_api::PayplaceTrxStatus> wireValue = getWireValue<billing_api::PayplaceTrxStatus>(*text);
+  if (!wireValue)
   {
     return std::nullopt;
   }
@@ -48,15 +48,15 @@ std::optional<billing_api::PayplaceTrxStatus> statusOf(const std::optional<std::
   // TODO(billing): partially_processed and terminated are missing from today's string maps (bug B3): a payout
   // callback with them answers 400 and a terminated payout is never returned to the player; kept.
   // Today: PayplaceTrxStatus.cpp:9-57, PayplacePp.cpp:1024,1092.
-  if (*status == billing_api::PayplaceTrxStatus::PartiallyProcessed || *status == billing_api::PayplaceTrxStatus::Terminated)
+  if (*wireValue == billing_api::PayplaceTrxStatus::PartiallyProcessed || *wireValue == billing_api::PayplaceTrxStatus::Terminated)
   {
     return std::nullopt;
   }
 
-  return status;
+  return wireValue;
 }
 
-std::optional<billing_api::PayplaceResolution> resolutionOf(const std::optional<std::string>& text) noexcept
+std::optional<billing_api::PayplaceResolution> getResolution(const std::optional<std::string>& text) noexcept
 {
   // TODO(billing): review — changed from today: a null resolution threw (value() on null, bug B17) and
   // answered 500; here it is no resolution. Today: PayplacePp.cpp:504.
@@ -65,10 +65,10 @@ std::optional<billing_api::PayplaceResolution> resolutionOf(const std::optional<
     return std::nullopt;
   }
 
-  return wireValueOf<billing_api::PayplaceResolution>(*text);
+  return getWireValue<billing_api::PayplaceResolution>(*text);
 }
 
-billing_api::PaymentResolution paymentResolutionOf(billing_api::PayplaceResolution resolution) noexcept
+billing_api::PaymentResolution getPaymentResolution(billing_api::PayplaceResolution resolution) noexcept
 {
   switch (resolution)
   {
@@ -194,18 +194,18 @@ billing_api::PaymentResolution paymentResolutionOf(billing_api::PayplaceResoluti
   boxpp::fatal("a PayplaceResolution outside its spec");
 }
 
-std::optional<billing_api::PaymentResolution> storedResolutionOf(const std::optional<std::string>& text) noexcept
+std::optional<billing_api::PaymentResolution> getStoredResolution(const std::optional<std::string>& text) noexcept
 {
-  const std::optional<billing_api::PayplaceResolution> resolution = resolutionOf(text);
+  const std::optional<billing_api::PayplaceResolution> resolution = getResolution(text);
   if (!resolution)
   {
     return std::nullopt;
   }
 
-  return paymentResolutionOf(*resolution);
+  return getPaymentResolution(*resolution);
 }
 
-billing_api::PayplaceFailureReason failureReasonOf(const std::optional<std::string>& text) noexcept
+billing_api::PayplaceFailureReason getFailureReason(const std::optional<std::string>& text) noexcept
 {
   if (!text || text->empty())
   {
@@ -213,15 +213,15 @@ billing_api::PayplaceFailureReason failureReasonOf(const std::optional<std::stri
   }
 
   // "unknown" itself has no wire string: it is Unknown by the fallback, as today.
-  return wireValueOf<billing_api::PayplaceFailureReason>(*text).value_or(billing_api::PayplaceFailureReason::Unknown);
+  return getWireValue<billing_api::PayplaceFailureReason>(*text).value_or(billing_api::PayplaceFailureReason::Unknown);
 }
 
-std::optional<billing_api::PayplaceService> serviceOf(std::string_view text) noexcept
+std::optional<billing_api::PayplaceService> getService(std::string_view text) noexcept
 {
-  return wireValueOf<billing_api::PayplaceService>(text);
+  return getWireValue<billing_api::PayplaceService>(text);
 }
 
-billing_api::PayplacePaymentNetwork networkOf(const std::optional<std::string>& text) noexcept
+billing_api::PayplacePaymentNetwork getNetwork(const std::optional<std::string>& text) noexcept
 {
   if (!text)
   {

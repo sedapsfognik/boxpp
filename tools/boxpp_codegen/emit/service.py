@@ -364,7 +364,7 @@ class {base} : public boxpp::BaseService {{
   using GeneratedBase = {base};
 
   /// Every setting, typed: each resource's and the service's own.
-  const {model}& settings() const noexcept;
+  const {model}& getSettings() const noexcept;
 
 {accessors_block}
  protected:
@@ -375,7 +375,7 @@ class {base} : public boxpp::BaseService {{
   explicit {base}(const std::shared_ptr<const {model}>& settings) noexcept;
 
   /// Each declared resource's settings, by its name, sharing `settings`: what BaseService builds them from.
-  static boxpp::ServiceResources resourcesOf(const std::shared_ptr<const {model}>& settings) noexcept;
+  static boxpp::ServiceResources getResources(const std::shared_ptr<const {model}>& settings) noexcept;
 
   std::shared_ptr<const {model}> settings_;
 }};
@@ -383,7 +383,7 @@ class {base} : public boxpp::BaseService {{
 
 
 def _resource_accessor_list(resources: Dict[str, List[str]], service_name: str) -> List[Tuple[str, str, str, str]]:
-    """(kind, C++ type, accessor, getter call) of every declared resource: notesPostgres() →
+    """(kind, C++ type, accessor, getter call) of every declared resource: getNotesPostgres() →
     getPostgres("notes")."""
     accessors: List[Tuple[str, str, str, str]] = []
     seen: Dict[str, str] = {}
@@ -508,12 +508,12 @@ void {base}::setupChronRoutes() noexcept
 }}
 
 {base}::{base}(const std::shared_ptr<const {model}>& settings) noexcept
-    : BaseService(resourcesOf(settings))
+    : BaseService(getResources(settings))
     , settings_(settings)
 {{
 }}
 
-boxpp::ServiceResources {base}::resourcesOf(const std::shared_ptr<const {model}>& settings) noexcept
+boxpp::ServiceResources {base}::getResources(const std::shared_ptr<const {model}>& settings) noexcept
 {{
   if (!settings)
   {{
@@ -529,7 +529,7 @@ boxpp::CreateResult<{model}> {base}::readSettings(const std::string& json) noexc
   return {model}Validator::create<boxpp::NlohmannJsonReader>(json);
 }}
 
-const {model}& {base}::settings() const noexcept
+const {model}& {base}::getSettings() const noexcept
 {{
   return *settings_;
 }}
@@ -538,7 +538,7 @@ const {model}& {base}::settings() const noexcept
 
 
 def _resources_of(resources: Dict[str, List[str]]) -> str:
-    """resourcesOf()'s designated initialisers: the base settings and, per kind, each declared name with
+    """getResources()'s designated initialisers: the base settings and, per kind, each declared name with
     its field of the settings model, as a pointer that shares the model (the aliasing constructor)."""
     lines = ["      .base = std::shared_ptr<const BaseSettings>(settings, &settings->base()),"]
     for kind in KINDS:

@@ -111,14 +111,14 @@ public:
   // --- Health and reads --------------------------------------------------------------------------
 
   // The service is up.
-  boxpp::ServiceResult<HealthResponse> health() noexcept;
+  boxpp::ServiceResult<HealthResponse> getHealth() noexcept;
   // Every account the player has, with its balance.
-  boxpp::ServiceResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept;
+  boxpp::ServiceResult<PlayerBalances> getPlayerBalances(const ledger_api::PlayerId& player) noexcept;
   // The journal entry of the player's latest withdrawal request, absent if none (HANDOVER, D-R4).
-  boxpp::ServiceResult<WithdrawalRevision> playerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept;
+  boxpp::ServiceResult<WithdrawalRevision> getPlayerWithdrawalRevision(const ledger_api::PlayerId& player) noexcept;
   // One journal entry as stored, its transfers and postings naming accounts by what they are;
   // NotFound when there is none.
-  boxpp::ServiceResult<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
+  boxpp::ServiceResult<JournalEntry> getJournalEntry(const ledger_api::JournalEntryId& id) noexcept;
 
   // --- Casino ------------------------------------------------------------------------------------
 
@@ -155,7 +155,7 @@ public:
   Receipt withdrawalPaid(const WithdrawalPaid& request) noexcept;
   Receipt withdrawalRequested(const WithdrawalRequested& request) noexcept;
   Receipt withdrawalReturned(const WithdrawalReturned& request) noexcept;
-  Receipt withdrawalWithheld(const WithdrawalWithheld& request) noexcept;
+  Receipt getWithdrawalWithheld(const WithdrawalWithheld& request) noexcept;
   // The RabbitMQ twins of depositApproved / withdrawalPaid: the same operation and idempotency key,
   // answered as the EntryPosted to publish.
   boxpp::ServiceResult<EntryPosted> depositApprovedEvent(const DepositApproved& event) noexcept;
@@ -194,7 +194,7 @@ public:
   /// winnings is paid within the allowance (the rest forfeited) after a completion and forfeited after
   /// a cancel, and a win is taken back from the forfeit after a cancel (refused after a completion: it
   /// was paid out).
-  /// What the handler looked up before posting: `legs`, of every target (legsOf), and
+  /// What the handler looked up before posting: `legs`, of every target (getLegs), and
   /// `targetEntries`, the targets' entries (each is rolled back at most once).
   static ledger::Result<ledger::JournalEntrySpec>
   planCasinoRolledBack(const CasinoRolledBack& request, const std::vector<RolledBack>& legs, const std::vector<ledger::JournalEntryId>& targetEntries) noexcept;
@@ -285,32 +285,32 @@ protected:
 
 private:
   // The engine.
-  ledger::Ledger& engine() noexcept;
+  ledger::Ledger& getEngine() noexcept;
   // An account by its row id (the journal names accounts by id), committed data.
-  boxpp::StorageResult<std::optional<AccountData>> storedAccount(const ledger::AccountId& id) noexcept;
+  boxpp::StorageResult<std::optional<AccountData>> getStoredAccount(const ledger::AccountId& id) noexcept;
   // Every account the transfers of a stored journal entry (`named` in the words) name by row id,
   // read into `accounts`. Why the entry can't be shown, or nullopt.
   std::optional<std::string>
-  readTransferAccounts(const JournalEntryData& stored, const std::string& named, std::map<ledger::AccountId, Account>& accounts) noexcept;
+  getReadTransferAccounts(const JournalEntryData& stored, const std::string& named, std::map<ledger::AccountId, Account>& accounts) noexcept;
   // An account by its row id, for a rollback's legs: nullopt when it isn't stored or can't be read.
   // The first read that failed is kept in `firstReadFailure`.
-  std::optional<Account> accountForLegs(const ledger::AccountId& id, std::optional<std::string>& firstReadFailure) noexcept;
+  std::optional<Account> getAccountForLegs(const ledger::AccountId& id, std::optional<std::string>& firstReadFailure) noexcept;
 
   // An operation's journal entry, posted, as its Receipt; an operation's refusal is Invalid.
-  Receipt receiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept;
+  Receipt getReceiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept;
   // A posting's outcome as one item's Receipt: Posted with the balances it left, AlreadyPosted with
   // the first journal entry, NothingToPost, or the refusal with its words. RetryTransaction (only
   // postInTransaction answers it) means the database stayed busy: Unavailable.
-  static Receipt receiptOf(const PostingOutcome& outcome) noexcept;
+  static Receipt getReceipt(const PostingOutcome& outcome) noexcept;
   // An item refused before posting (Invalid, PreconditionFailed, Unavailable).
   static Receipt refusedReceipt(ledger::PostingResult result, const std::string& why) noexcept;
   // A posting's outcome as a RabbitMQ answer: the EntryPosted to publish; Unavailable (requeued:
   // postings are idempotent) or a refusal (nacked: it needs a person, not a retry loop), logged.
-  static boxpp::ServiceResult<EntryPosted> entryPostedOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept;
+  static boxpp::ServiceResult<EntryPosted> getEntryPosted(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept;
   // The words of a posting's refusal, or "" when it wasn't refused.
-  static std::string refusalText(const PostingOutcome& outcome) noexcept;
+  static std::string getRefusalText(const PostingOutcome& outcome) noexcept;
   // A storage failure in words, for a log line or an answer: "<type>: <message>".
-  static std::string storageErrorText(const boxpp::StorageError& failure) noexcept;
+  static std::string getStorageErrorText(const boxpp::StorageError& failure) noexcept;
   // A stored row the API can't show, logged; the words of the answer.
   static std::string logCorrupt(const std::string& what) noexcept;
 

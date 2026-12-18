@@ -19,17 +19,17 @@
 namespace
 {
 
-using billing::psps::kvitum::callbackFields;
-using billing::psps::kvitum::callbackSignature;
 using billing::psps::kvitum::callbackSigned;
-using billing::psps::kvitum::currencyOfCodeText;
-using billing::psps::kvitum::depositRowType;
-using billing::psps::kvitum::kvitumCodeOf;
-using billing::psps::kvitum::pageAmount;
-using billing::psps::kvitum::pageLanguage;
-using billing::psps::kvitum::pageSignature;
-using billing::psps::kvitum::pageUrl;
-using billing::psps::kvitum::paidCents;
+using billing::psps::kvitum::getCallbackFields;
+using billing::psps::kvitum::getCallbackSignature;
+using billing::psps::kvitum::getCurrencyOfCodeText;
+using billing::psps::kvitum::getDepositRowType;
+using billing::psps::kvitum::getKvitumCode;
+using billing::psps::kvitum::getPageAmount;
+using billing::psps::kvitum::getPageLanguage;
+using billing::psps::kvitum::getPageSignature;
+using billing::psps::kvitum::getPageUrl;
+using billing::psps::kvitum::getPaidCents;
 using billing_api::Currency;
 using billing_api::KvitumCurrencyCode;
 using billing_api::TransactionType;
@@ -114,16 +114,16 @@ constexpr std::string_view callbackVector = "acc176cf9b478bac1e48ca7d0cc74afb6bc
 TEST(KvitumTest, thePageSignatureSignsTheFourMandatoryParameters)
 {
   // sha256("457:980:476:<uuid>test-secret")
-  const std::optional<std::string> sign = pageSignature(457, KvitumCurrencyCode::UAH, 476, uuid, secretKey);
-  ASSERT_TRUE(sign.has_value());
-  EXPECT_EQ(*sign, "0771a0c2c28ce0446826d9483a4dabeedbe91d9c297ce40397dc42f5917de40f");
+  const std::optional<std::string> pageSignature = getPageSignature(457, KvitumCurrencyCode::UAH, 476, uuid, secretKey);
+  ASSERT_TRUE(pageSignature.has_value());
+  EXPECT_EQ(*pageSignature, "0771a0c2c28ce0446826d9483a4dabeedbe91d9c297ce40397dc42f5917de40f");
 }
 
 TEST(KvitumTest, theCallbackSignatureSignsTheListedNonEmptyFieldsInNameOrder)
 {
-  const std::optional<std::string> sign = callbackSignature(callback(), secretKey);
-  ASSERT_TRUE(sign.has_value());
-  EXPECT_EQ(*sign, callbackVector);
+  const std::optional<std::string> callbackSignature = getCallbackSignature(callback(), secretKey);
+  ASSERT_TRUE(callbackSignature.has_value());
+  EXPECT_EQ(*callbackSignature, callbackVector);
 }
 
 TEST(KvitumTest, theCallbackSignatureIgnoresSignAndIsTest)
@@ -131,13 +131,13 @@ TEST(KvitumTest, theCallbackSignatureIgnoresSignAndIsTest)
   std::map<std::string, std::string> fields = callback();
   fields.insert_or_assign("sign", "anything");
   fields.insert_or_assign("is_test", "true");
-  EXPECT_EQ(callbackSignature(fields, secretKey), std::optional<std::string>(callbackVector));
+  EXPECT_EQ(getCallbackSignature(fields, secretKey), std::optional<std::string>(callbackVector));
 }
 
 TEST(KvitumTest, aCallbackWithNoListedValueHasNoSignature)
 {
   // Today this popped from an empty string (bug 7).
-  EXPECT_FALSE(callbackSignature({{"sign", "abc"}, {"is_test", "true"}}, secretKey).has_value());
+  EXPECT_FALSE(getCallbackSignature({{"sign", "abc"}, {"is_test", "true"}}, secretKey).has_value());
 }
 
 TEST(KvitumTest, aCallbackIsSignedWithTheConfiguredKey)
@@ -167,9 +167,9 @@ TEST(KvitumTest, theDummySecretKeyNoLongerSignsATestCallback)
   // Today is_test=true was checked against the literal "DummySecretKey" (bug 1).
   std::map<std::string, std::string> fields = callback();
   fields.insert_or_assign("is_test", "true");
-  const std::optional<std::string> forged = callbackSignature(fields, "DummySecretKey");
-  ASSERT_TRUE(forged.has_value());
-  fields.insert_or_assign("sign", *forged);
+  const std::optional<std::string> callbackSignature = getCallbackSignature(fields, "DummySecretKey");
+  ASSERT_TRUE(callbackSignature.has_value());
+  fields.insert_or_assign("sign", *callbackSignature);
   EXPECT_FALSE(callbackSigned(fields, secretKey, false));
   EXPECT_FALSE(callbackSigned(fields, secretKey, true));
 }
@@ -177,7 +177,7 @@ TEST(KvitumTest, theDummySecretKeyNoLongerSignsATestCallback)
 TEST(KvitumTest, theFormIsDecodedWholeThenSplit)
 {
   // Today's split_query(uri::decode(body)): an encoded '&' or '=' splits (bug 6), '+' stays.
-  const std::map<std::string, std::string> fields = callbackFields("a=1%262&b=x%3Dy&c=d+e&=empty-key&flag");
+  const std::map<std::string, std::string> callbackFields = getCallbackFields("a=1%262&b=x%3Dy&c=d+e&=empty-key&flag");
   const std::map<std::string, std::string> expected{
     {"", "empty-key"},
     {"a", "1"},
@@ -185,12 +185,12 @@ TEST(KvitumTest, theFormIsDecodedWholeThenSplit)
     {"c", "d+e"},
   };
 
-  EXPECT_EQ(fields, expected);
+  EXPECT_EQ(callbackFields, expected);
 }
 
 TEST(KvitumTest, aRepeatedFieldKeepsItsLastValue)
 {
-  EXPECT_EQ(callbackFields("status=fail&status=success"), (std::map<std::string, std::string>{{"status", "success"}}));
+  EXPECT_EQ(getCallbackFields("status=fail&status=success"), (std::map<std::string, std::string>{{"status", "success"}}));
 }
 
 TEST(KvitumTest, semicolonsSplitOnlyWhereNoAmpersandFollows)
@@ -202,66 +202,66 @@ TEST(KvitumTest, semicolonsSplitOnlyWhereNoAmpersandFollows)
     {"e", "5"},
   };
 
-  EXPECT_EQ(callbackFields("a=1&b=2;c=3&d=4;e=5"), expected);
+  EXPECT_EQ(getCallbackFields("a=1&b=2;c=3&d=4;e=5"), expected);
 }
 
 TEST(KvitumTest, anEmptyBodyHasNoFields)
 {
-  EXPECT_TRUE(callbackFields("").empty());
+  EXPECT_TRUE(getCallbackFields("").empty());
 }
 
 TEST(KvitumTest, onlySuccessApproves)
 {
-  EXPECT_EQ(depositRowType("success"), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(depositRowType("fail"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType("SUCCESS"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType("Success"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType(""), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("success"), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("fail"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("SUCCESS"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType("Success"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType(""), TransactionType::DepositWebhookDeclinedByPaymentProvider);
 }
 
 TEST(KvitumTest, currenciesAreTheirIsoNumericCodes)
 {
-  EXPECT_EQ(kvitumCodeOf(Currency::UAH), KvitumCurrencyCode::UAH);
-  EXPECT_EQ(kvitumCodeOf(Currency::USD), KvitumCurrencyCode::USD);
-  EXPECT_EQ(kvitumCodeOf(Currency::EUR), KvitumCurrencyCode::EUR);
-  EXPECT_FALSE(kvitumCodeOf(Currency::BRL).has_value());
-  EXPECT_EQ(currencyOfCodeText("980"), Currency::UAH);
-  EXPECT_EQ(currencyOfCodeText("840"), Currency::USD);
-  EXPECT_EQ(currencyOfCodeText("978"), Currency::EUR);
-  EXPECT_FALSE(currencyOfCodeText("986").has_value());
-  EXPECT_FALSE(currencyOfCodeText("").has_value());
-  EXPECT_FALSE(currencyOfCodeText("980 ").has_value());
-  EXPECT_FALSE(currencyOfCodeText("UAH").has_value());
+  EXPECT_EQ(getKvitumCode(Currency::UAH), KvitumCurrencyCode::UAH);
+  EXPECT_EQ(getKvitumCode(Currency::USD), KvitumCurrencyCode::USD);
+  EXPECT_EQ(getKvitumCode(Currency::EUR), KvitumCurrencyCode::EUR);
+  EXPECT_FALSE(getKvitumCode(Currency::BRL).has_value());
+  EXPECT_EQ(getCurrencyOfCodeText("980"), Currency::UAH);
+  EXPECT_EQ(getCurrencyOfCodeText("840"), Currency::USD);
+  EXPECT_EQ(getCurrencyOfCodeText("978"), Currency::EUR);
+  EXPECT_FALSE(getCurrencyOfCodeText("986").has_value());
+  EXPECT_FALSE(getCurrencyOfCodeText("").has_value());
+  EXPECT_FALSE(getCurrencyOfCodeText("980 ").has_value());
+  EXPECT_FALSE(getCurrencyOfCodeText("UAH").has_value());
 }
 
 TEST(KvitumTest, thePageAmountIsWholeHryvniasRoundedUp)
 {
   // The notes' worked example: 10.00 USD at 41.50 = 41500 UAH cents, fee ceil(41500 / 0.91 - 41500) = 4105.
-  EXPECT_EQ(pageAmount(41500, 4105), 457);
-  EXPECT_EQ(pageAmount(41500, 0), 415);
-  EXPECT_EQ(pageAmount(90000, 1), 901);
+  EXPECT_EQ(getPageAmount(41500, 4105), 457);
+  EXPECT_EQ(getPageAmount(41500, 0), 415);
+  EXPECT_EQ(getPageAmount(90000, 1), 901);
 }
 
 TEST(KvitumTest, thePaidAmountIsReadAsTodayLexicalCastReadsIt)
 {
-  EXPECT_EQ(paidCents("457.0"), std::optional<std::int64_t>(45700));
-  EXPECT_EQ(paidCents("332"), std::optional<std::int64_t>(33200));
-  EXPECT_EQ(paidCents("456.29"), std::optional<std::int64_t>(45629));
+  EXPECT_EQ(getPaidCents("457.0"), std::optional<std::int64_t>(45700));
+  EXPECT_EQ(getPaidCents("332"), std::optional<std::int64_t>(33200));
+  EXPECT_EQ(getPaidCents("456.29"), std::optional<std::int64_t>(45629));
   // 1.15 * 100 is 114.99999999999999 in a double: today's lexical_cast throws (bug 3).
-  EXPECT_FALSE(paidCents("1.15").has_value());
-  EXPECT_FALSE(paidCents("").has_value());
-  EXPECT_FALSE(paidCents("12,5").has_value());
-  EXPECT_FALSE(paidCents("abc").has_value());
+  EXPECT_FALSE(getPaidCents("1.15").has_value());
+  EXPECT_FALSE(getPaidCents("").has_value());
+  EXPECT_FALSE(getPaidCents("12,5").has_value());
+  EXPECT_FALSE(getPaidCents("abc").has_value());
 }
 
 TEST(KvitumTest, thePageLanguageFallsBackToUkrainian)
 {
   const std::vector<billing_api::LanguageCode> languages{language("uk"), language("en"), language("pl")};
-  EXPECT_EQ(pageLanguage(languages, language("en")).value(), "en");
-  EXPECT_EQ(pageLanguage(languages, language("ru")).value(), "uk");
-  EXPECT_EQ(pageLanguage(languages, std::nullopt).value(), "uk");
+  EXPECT_EQ(getPageLanguage(languages, language("en")).value(), "en");
+  EXPECT_EQ(getPageLanguage(languages, language("ru")).value(), "uk");
+  EXPECT_EQ(getPageLanguage(languages, std::nullopt).value(), "uk");
   const std::vector<billing_api::LanguageCode> withUa{language("ua"), language("en")};
-  EXPECT_EQ(pageLanguage(withUa, language("ua")).value(), "uk");
+  EXPECT_EQ(getPageLanguage(withUa, language("ua")).value(), "uk");
 }
 
 TEST(KvitumTest, thePageUrlKeepsTodaysOrderUnencoded)
@@ -281,7 +281,7 @@ TEST(KvitumTest, thePageUrlKeepsTodaysOrderUnencoded)
   });
 
   ASSERT_NE(query.model, nullptr) << query.error.value_or("");
-  EXPECT_EQ(pageUrl(url("https://pay.kvitum.net"), *query.model),
+  EXPECT_EQ(getPageUrl(url("https://pay.kvitum.net"), *query.model),
             "https://pay.kvitum.net/uk/pay?amount=457&currency=980&shop_id=476"
             "&sign=0771a0c2c28ce0446826d9483a4dabeedbe91d9c297ce40397dc42f5917de40f"
             "&shop_order_id=0b6f1c3e-5a52-4d2b-9a3e-2f1d6c7b8a90&failed_url=https://example.com/depositfail"

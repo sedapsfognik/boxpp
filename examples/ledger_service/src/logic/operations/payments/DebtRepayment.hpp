@@ -9,7 +9,7 @@ namespace ledger::operations::payments
 {
 
 // What the player owes on `debtAccount` (0 when nothing).
-Cents debtOf(const BalanceView& balances, const Account& debtAccount) noexcept;
+Cents getDebt(const BalanceView& balances, const Account& debtAccount) noexcept;
 
 // `amount` coming from `fromAccount`, split between the player's debt (repaid first) and available
 // money.

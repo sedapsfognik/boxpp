@@ -69,7 +69,7 @@ std::string dumped(const nlohmann::json& json) noexcept
 }
 
 /// The SCI form's fields, in the names SCI reads. TODO(boxpp): form:: encoding.
-std::map<std::string, std::string> formOf(const InterkassaPaymentRequest& request) noexcept
+std::map<std::string, std::string> getForm(const InterkassaPaymentRequest& request) noexcept
 {
   std::map<std::string, std::string> form{
     {"ik_act", std::string(InterkassaPaymentRequest::ik_act())},
@@ -99,7 +99,7 @@ std::map<std::string, std::string> formOf(const InterkassaPaymentRequest& reques
 
 /// The payout's form fields, in the names the withdraw API reads (`details[card]`, …: TODO(boxpp): wire
 /// names; form:: encoding). The generated client of today always sent all 15, the PIX ones empty.
-std::map<std::string, std::string> formOf(const InterkassaWithdrawRequest& request) noexcept
+std::map<std::string, std::string> getForm(const InterkassaWithdrawRequest& request) noexcept
 {
   return std::map<std::string, std::string>{
     {"amount", request.amount()},
@@ -121,16 +121,16 @@ std::map<std::string, std::string> formOf(const InterkassaWithdrawRequest& reque
 }
 
 /// The provider's hints rows' currencies (today's ExchangeCalculator::getPspCurrencies).
-boxpp::ServiceResult<std::vector<billing_api::Currency>> pspCurrencies(BillingTx& tx) noexcept
+boxpp::ServiceResult<std::vector<billing_api::Currency>> getPspCurrencies(BillingTx& tx) noexcept
 {
-  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::InterKassa);
-  if (!hints.ok())
+  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(billing_api::PspId::InterKassa);
+  if (!hintsOf.ok())
   {
-    return boxpp::ServiceResult<std::vector<billing_api::Currency>>::ofError(boxpp::errorOf(hints));
+    return boxpp::ServiceResult<std::vector<billing_api::Currency>>::ofError(boxpp::errorOf(hintsOf));
   }
 
   std::vector<billing_api::Currency> currencies;
-  for (const PspHintsData& row : *hints.value)
+  for (const PspHintsData& row : *hintsOf.value)
   {
     currencies.push_back(row.currency_id());
   }
@@ -143,10 +143,10 @@ boxpp::ServiceResult<std::vector<billing_api::Currency>> pspCurrencies(BillingTx
 /// the core stored was nlohmann's; here it is the text today's code meant.
 std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noexcept
 {
-  const boxpp::ServiceResult<std::vector<billing_api::Currency>> currencies = billing.storage().read<std::vector<billing_api::Currency>>(
+  const boxpp::ServiceResult<std::vector<billing_api::Currency>> currencies = billing.getStorage().read<std::vector<billing_api::Currency>>(
     [](BillingTx& tx)
     {
-      return pspCurrencies(tx);
+      return getPspCurrencies(tx);
     });
 
   if (!currencies.ok())
@@ -169,9 +169,9 @@ std::optional<boxpp::ServiceError> checkCurrencies(BillingService& billing) noex
 
 /// The provider's deposit fee on `cents` of UAH (BasePp::calculateFee: gross-up at deposit_fee_ratio 0.07,
 /// rounded up, plus the flat fee).
-boxpp::ServiceResult<std::int64_t> feeOf(BillingService& billing, std::int64_t cents) noexcept
+boxpp::ServiceResult<std::int64_t> getFee(BillingService& billing, std::int64_t cents) noexcept
 {
-  const boxpp::StorageResult<std::optional<PspData>> psp = billing.storage().psp(billing_api::PspId::InterKassa);
+  const boxpp::StorageResult<std::optional<PspData>> psp = billing.getStorage().getPsp(billing_api::PspId::InterKassa);
   if (!psp.ok())
   {
     return boxpp::ServiceResult<std::int64_t>::ofError(boxpp::errorOf(psp));
@@ -182,22 +182,22 @@ boxpp::ServiceResult<std::int64_t> feeOf(BillingService& billing, std::int64_t c
     return boxpp::ServiceResult<std::int64_t>::ofError(preparationFailed("no psp row for InterKassa"));
   }
 
-  return boxpp::ServiceResult<std::int64_t>::of(money::pspFee(**psp.value, cents, true, true));
+  return boxpp::ServiceResult<std::int64_t>::of(money::getPspFee(**psp.value, cents, true, true));
 }
 
 /// Appends one row of the deposit in its own transaction.
 boxpp::ServiceResult<PaymentTransactionData> recordRow(BillingService& billing, const NewPaymentTransactionData::Fields& fields) noexcept
 {
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);
   }
 
-  return billing.storage().write<PaymentTransactionData>(
+  return billing.getStorage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.settings(), *row.value);
+      return payments::record(tx, billing.getSettings(), *row.value);
     });
 }
 
@@ -207,8 +207,8 @@ boxpp::ServiceResult<PaymentTransactionData> recordRow(BillingService& billing, 
 boxpp::ServiceError conversionFailed(
   BillingService& billing, const DepositContext& context, billing_api::Currency currency, std::int64_t cents, const std::string& errorText) noexcept
 {
-  const std::optional<billing_api::Cents> amount     = payments::cents(cents);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(cents);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText);
@@ -229,8 +229,8 @@ boxpp::ServiceError conversionFailed(
                 .psp_id                   = billing_api::PspId::InterKassa,
                 .player_payment_method_id = std::nullopt,
                 .psp_transaction_id       = std::nullopt,
-                .request_to_psp           = payments::payload(jsonOf<DepositRequest, DepositRequestValidator>(context.request())),
-                .psp_response             = payments::payload(errorText),
+                .request_to_psp           = payments::getPayload(getJson<DepositRequest, DepositRequestValidator>(context.request())),
+                .psp_response             = payments::getPayload(errorText),
                 .commentary               = std::nullopt,
               });
 
@@ -247,7 +247,7 @@ boxpp::ServiceError conversionFailed(
 /// player and phone tables, InterkassaP2PPp.cpp:130-138); a missing one is sent empty, as today's NULL was.
 /// TODO(billing): several active phone links picked one at random today (bug B19); the profile's is the latest.
 boxpp::CreateResult<InterkassaPaymentRequest>
-formRequestOf(const InterkassaSettings& settings, const DepositContext& context, const InterkassaCheckout& checkout, std::int64_t wholeHryvnias) noexcept
+getFormRequest(const InterkassaSettings& settings, const DepositContext& context, const InterkassaCheckout& checkout, std::int64_t wholeHryvnias) noexcept
 {
   const std::optional<billing_api::Url> resultUrl =
     billing_api::Url::create(std::string(settings.result_url().value()) + std::string(context.transaction_uuid().value())).value;
@@ -279,7 +279,7 @@ formRequestOf(const InterkassaSettings& settings, const DepositContext& context,
 }
 
 /// The card holder's name split at its first space: first and last names; std::nullopt without a space.
-std::optional<std::pair<std::string, std::string>> holderNames(const std::string& holder) noexcept
+std::optional<std::pair<std::string, std::string>> getHolderNames(const std::string& holder) noexcept
 {
   const std::uint64_t space = holder.find(' ');
   if (space == std::string::npos)
@@ -303,14 +303,14 @@ InterkassaIntegration::InterkassaIntegration(BillingService& billing) noexcept :
 {
 }
 
-billing_api::PspId InterkassaIntegration::psp() const noexcept
+billing_api::PspId InterkassaIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::InterKassa;
 }
 
 boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.getSettings().psps().interkassa();
   if (!configured)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("InterKassa is not configured"));
@@ -322,15 +322,18 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
     return boxpp::ServiceResult<DepositStarted>::ofError(*refused);
   }
 
-  const Funds& requested                             = context.request().funds();
-  const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(requested.amount().value(), requested.currency_id(), depositCurrency);
-  if (!converted.ok())
+  const Funds& requested = context.request().funds();
+
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =
+    billing_.getExchange().getFromBaseToPsp(requested.amount().value(), requested.currency_id(), depositCurrency);
+
+  if (!fromBaseToPsp.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
-      conversionFailed(billing_, context, requested.currency_id(), requested.amount().value(), "to payment currency funds: " + converted.error->message()));
+      conversionFailed(billing_, context, requested.currency_id(), requested.amount().value(), "to payment currency funds: " + fromBaseToPsp.error->message()));
   }
 
-  const boxpp::ServiceResult<std::int64_t> fee = feeOf(billing_, *converted.value);
+  const boxpp::ServiceResult<std::int64_t> fee = getFee(billing_, *fromBaseToPsp.value);
   if (!fee.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(*fee.error);
@@ -338,32 +341,32 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
 
   // ceil(converted / 100 + fee / 100): whole hryvnias, rounded up (InterkassaP2PPp.cpp:128). TODO(billing):
   // the round-up (at most 1 UAH) is paid by the player and credited back by the webhook (nuance 7); kept.
-  const std::int64_t total = money::wholeUnitsRoundedUp(*converted.value + *fee.value);
+  const std::int64_t total = money::getWholeUnitsRoundedUp(*fromBaseToPsp.value + *fee.value);
 
   // TODO(billing): every deposit is in UAH at the `ua` checkout, whatever the player's country; kept.
-  const std::optional<InterkassaCheckout> checkout = checkoutFor(settings, depositGeo);
-  if (!checkout)
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(settings, depositGeo);
+  if (!checkoutFor)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("no such 'ua' geo found in Interkassa settings"));
   }
 
-  const boxpp::CreateResult<InterkassaPaymentRequest> formRequest = formRequestOf(settings, context, *checkout, total);
+  const boxpp::CreateResult<InterkassaPaymentRequest> formRequest = getFormRequest(settings, context, *checkoutFor, total);
   if (!formRequest.model)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("Interkassa payment form: " + formRequest.error.value_or("")));
   }
 
-  std::map<std::string, std::string> form    = formOf(*formRequest.model);
-  const std::optional<std::string> signature = interkassaSignature(form, settings.secret_key());
-  if (!signature)
+  std::map<std::string, std::string> form              = getForm(*formRequest.model);
+  const std::optional<std::string> interkassaSignature = getInterkassaSignature(form, settings.secret_key());
+  if (!interkassaSignature)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("Interkassa signature: OpenSSL failed"));
   }
 
-  form.insert_or_assign("ik_sign", *signature);
+  form.insert_or_assign("ik_sign", *interkassaSignature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (InterkassaP2PPp.cpp:168-176).
-  const bool isTest = billing_.settings().allow_test_mode() && context.request().is_test().value_or(false);
+  const bool isTest = billing_.getSettings().allow_test_mode() && context.request().is_test().value_or(false);
 
   const boxpp::ServiceResult<InterkassaRedirect> redirect = isTest
                                                               ? boxpp::ServiceResult<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
@@ -382,23 +385,23 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
   // TODO(billing): the conversions back to the base currency run after the payment form exists at
   // Interkassa: on a failure the player has a live form while billing answers 500, and a later webhook
   // still credits (bug B17); kept. The amount is the converted UAH back in the base currency (a round trip).
-  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.exchange().toBase(*converted.value, depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> baseAmount = billing_.getExchange().toBase(*fromBaseToPsp.value, depositCurrency);
   if (!baseAmount.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
-      conversionFailed(billing_, context, depositCurrency, *converted.value, "to base currency funds: " + baseAmount.error->message()));
+      conversionFailed(billing_, context, depositCurrency, *fromBaseToPsp.value, "to base currency funds: " + baseAmount.error->message()));
   }
 
-  const boxpp::ServiceResult<std::int64_t> baseFee = billing_.exchange().toBase(*fee.value, depositCurrency);
+  const boxpp::ServiceResult<std::int64_t> baseFee = billing_.getExchange().toBase(*fee.value, depositCurrency);
   if (!baseFee.ok())
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(
       conversionFailed(billing_, context, depositCurrency, *fee.value, "to base currency fee funds: " + baseFee.error->message()));
   }
 
-  const std::optional<billing_api::Cents> amount         = payments::cents(*baseAmount.value);
-  const std::optional<billing_api::CentsOrZero> feeCents = payments::centsOrZero(*baseFee.value);
-  const std::optional<billing_api::CentsOrZero> zero     = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount         = payments::getCents(*baseAmount.value);
+  const std::optional<billing_api::CentsOrZero> feeCents = payments::getCentsOrZero(*baseFee.value);
+  const std::optional<billing_api::CentsOrZero> zero     = payments::getCentsOrZero(0);
   if (!amount || !feeCents || !zero)
   {
     return boxpp::ServiceResult<DepositStarted>::ofError(preparationFailed("Interkassa: the link row's amounts are out of range"));
@@ -410,7 +413,7 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
                                                                         .player_id     = context.profile().player_id(),
                                                                         .type_id       = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
                                                                         .money_type_id = requested.money_type_id(),
-                                                                        .currency_id   = billing_.exchange().baseCurrency(),
+                                                                        .currency_id   = billing_.getExchange().getBaseCurrency(),
                                                                         .amount        = *amount,
                                                                         .fee           = *feeCents,
                                                                         .country_tax   = *zero,
@@ -418,8 +421,8 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
                                                                         .psp_id        = billing_api::PspId::InterKassa,
                                                                         .player_payment_method_id = std::nullopt,
                                                                         .psp_transaction_id       = std::nullopt,
-                                                                        .request_to_psp           = payments::payload(dumped(nlohmann::json(form))),
-                                                                        .psp_response             = payments::payload(redirect.value->answer()),
+                                                                        .request_to_psp           = payments::getPayload(dumped(nlohmann::json(form))),
+                                                                        .psp_response             = payments::getPayload(redirect.value->answer()),
                                                                         .commentary               = std::nullopt,
                                                                       });
 
@@ -446,7 +449,7 @@ boxpp::ServiceResult<DepositStarted> InterkassaIntegration::requestDeposit(const
 
 boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.getSettings().psps().interkassa();
   if (!configured || !withdrawApi_)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("InterKassa is not configured"));
@@ -459,13 +462,13 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   // the approval (its caller answers 500 without a commit), so the net effect is the same.
   // TODO(billing): today's errors here are deposit codes (FundsInvalidCurrency, DepositCurrencyConversionFailed;
   // bug B20) and lost their text (bug B6); the codes are kept, the texts are today's intended ones.
-  const boxpp::ServiceResult<std::vector<billing_api::Currency>> currencies = pspCurrencies(tx);
-  if (!currencies.ok())
+  const boxpp::ServiceResult<std::vector<billing_api::Currency>> pspCurrencies = getPspCurrencies(tx);
+  if (!pspCurrencies.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*currencies.error);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*pspCurrencies.error);
   }
 
-  if (currencies.value->empty())
+  if (pspCurrencies.value->empty())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
       internal(billing_api::DepositErrorCode::FundsInvalidCurrency, "failed to determine payment provider currencies"));
@@ -481,23 +484,26 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   }
 
   // The payout is in the base currency: the withdrawal's amount converted to itself (InterkassaP2PPp.cpp:433, 469).
-  const billing_api::Currency base                   = billing_.exchange().baseCurrency();
-  const boxpp::ServiceResult<std::int64_t> converted = billing_.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), base);
-  if (!converted.ok())
+  const billing_api::Currency baseCurrency = billing_.getExchange().getBaseCurrency();
+
+  const boxpp::ServiceResult<std::int64_t> fromBaseToPsp =
+    billing_.getExchange().getFromBaseToPsp(original.amount().value(), original.currency_id(), baseCurrency);
+
+  if (!fromBaseToPsp.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(
-      internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "to payment currency funds: " + converted.error->message()));
+      internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "to payment currency funds: " + fromBaseToPsp.error->message()));
   }
 
-  const std::string geo                            = crypto::toLower(*country);
-  const std::optional<InterkassaCheckout> checkout = checkoutFor(settings, geo);
-  if (!checkout)
+  const std::string geo                               = crypto::toLower(*country);
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(settings, geo);
+  if (!checkoutFor)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("no such '" + geo + "' geo found in Interkassa settings"));
   }
 
-  const std::optional<std::pair<std::string, std::string>> names = holderNames(context.request().card_holder_name().value_or(""));
-  if (!names)
+  const std::optional<std::pair<std::string, std::string>> holderNames = getHolderNames(context.request().card_holder_name().value_or(""));
+  if (!holderNames)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(badRequest("incorrect card holder name provided - both first and last name required"));
   }
@@ -513,23 +519,23 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
 
   // TODO(billing): review — changed from today: a checkout without a USD purse (the `ua` one) threw
   // std::out_of_range, a 500 (bug B5); here it is Internal with a text.
-  const std::optional<std::string> purse = purseFor(*checkout, purseCurrency);
-  if (!purse)
+  const std::optional<std::string> purseFor = getPurseFor(*checkoutFor, purseCurrency);
+  if (!purseFor)
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(internal("the Interkassa checkout " + checkout->id() + " has no USD purse"));
+    return boxpp::ServiceResult<PspAnswer>::ofError(internal("the Interkassa checkout " + checkoutFor->id() + " has no USD purse"));
   }
 
   // TODO(billing): whole units by integer division: the cents of every payout are dropped (bug B7), and the
   // configured withdrawal fee (0.02) is never applied (bug B8); kept.
   const boxpp::CreateResult<InterkassaWithdrawRequest> payout = InterkassaWithdrawRequestValidator::create({
-    .amount              = std::to_string(*converted.value / 100),
-    .currency            = billing_api::toStringStd(base),
+    .amount              = std::to_string(*fromBaseToPsp.value / 100),
+    .currency            = billing_api::toStringStd(baseCurrency),
     .paymentNo           = context.approval_row().uuid(),
-    .purseId             = *purse,
+    .purseId             = *purseFor,
     .details_card        = withoutSpaces(context.request().card_number().value_or("")),
     .details_phone       = std::string(boxpp::slice(phone, 3)),
-    .details_first_name  = names->first,
-    .details_last_name   = names->second,
+    .details_first_name  = holderNames->first,
+    .details_last_name   = holderNames->second,
     .details_document_id = std::nullopt,
     .details_pix_key     = std::nullopt,
     .details_email       = std::nullopt,
@@ -540,9 +546,9 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("Interkassa payout: " + payout.error.value_or("")));
   }
 
-  const std::map<std::string, std::string> form = formOf(*payout.model);
+  const std::map<std::string, std::string> form = getForm(*payout.model);
   // The same Authorization and Ik-Api-Account-Id on both calls (InterkassaP2PPp.cpp:492-495, 563).
-  const std::map<std::string, std::string> headers = withdrawApiHeaders(settings, *checkout);
+  const std::map<std::string, std::string> headers = withdrawApiHeaders(settings, *checkoutFor);
 
   // TODO(billing): the calls run inside the approval's transaction, holding the payment's lock; when the
   // provider took the payout but billing rolls back, the PRM can approve again: a second payout with the same
@@ -551,7 +557,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   const std::string postFailure                               = posted.ok() ? "" : "withdrawal request failed: " + posted.error->message();
 
   const boxpp::ClientResult<InterkassaWithdrawalList> found =
-    withdrawApi_->withdrawalsByPaymentNo({.paymentNo = context.approval_row().uuid()}, settings.api_key(), checkout->id());
+    withdrawApi_->getWithdrawalsByPaymentNo({.paymentNo = context.approval_row().uuid()}, settings.api_key(), checkoutFor->id());
 
   if (!found.data)
   {
@@ -559,7 +565,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
   }
 
   const InterkassaPayoutDecision decision =
-    payoutDecision(posted.value, postFailure, found.data ? std::optional<InterkassaWithdrawalList>(*found.data) : std::nullopt);
+    getPayoutDecision(posted.value, postFailure, found.data ? std::optional<InterkassaWithdrawalList>(*found.data) : std::nullopt);
 
   if (!decision.accepted())
   {
@@ -570,20 +576,20 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
     return boxpp::ServiceResult<PspAnswer>::ofError(badGateway("interkassa responded: " + decision.text()));
   }
 
-  const std::optional<billing_api::Cents> amount     = payments::cents(*converted.value);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(*fromBaseToPsp.value);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(internal("an Interkassa payout amount is out of range"));
   }
 
   // TODO(billing): today's request column is json_t{params}: the 12 fields it named; here the 15 the form sends.
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                     = context.approval_row().uuid(),
     .player_id                = original.player_id(),
     .type_id                  = billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
     .money_type_id            = original.money_type_id(),
-    .currency_id              = base,
+    .currency_id              = baseCurrency,
     .amount                   = *amount,
     .fee                      = *zero,
     .country_tax              = *zero,
@@ -591,8 +597,8 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
     .psp_id                   = billing_api::PspId::InterKassa,
     .player_payment_method_id = original.player_payment_method_id(),
     .psp_transaction_id       = std::nullopt,
-    .request_to_psp           = payments::payload(dumped(nlohmann::json(form))),
-    .psp_response             = payments::payload(decision.text()),
+    .request_to_psp           = payments::getPayload(dumped(nlohmann::json(form))),
+    .psp_response             = payments::getPayload(decision.text()),
     .commentary               = std::nullopt,
   });
 
@@ -603,7 +609,7 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
 
   // WithdrawalRequestApproveByPp: state only, the money stays pending. TODO(billing): no webhook and no running
   // poller settles it: an accepted Interkassa payout stays here, pending, until handled by hand (bug B13).
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing_.getSettings(), *row.value);
   if (!recorded.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*recorded.error);
@@ -615,17 +621,17 @@ boxpp::ServiceResult<PspAnswer> InterkassaIntegration::requestWithdrawal(Billing
 
 std::optional<boxpp::ServiceError> InterkassaIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.getSettings().psps().interkassa();
   if (!configured)
   {
     return internal("InterKassa is not configured");
   }
 
-  const std::map<std::string, std::string> fields = decodedBodyForm(request.body());
+  const std::map<std::string, std::string> decodedBodyForm = getDecodedBodyForm(request.body());
   // TODO(billing): review — changed from today: in test builds (__ALLOW_BOTS__) a webhook with is_test=true was
   // checked with the key "DummySecretKey" and the checkout "DummyCheckoutId" (InterkassaP2PPp.cpp:230-237,
   // 279), so anyone could approve a deposit there; here the configured ones always (HANDOVER S5).
-  if (!interkassaWebhookSigned(fields, configured->secret_key()))
+  if (!interkassaWebhookSigned(decodedBodyForm, configured->secret_key()))
   {
     return badRequest("failed signature check");
   }
@@ -635,18 +641,18 @@ std::optional<boxpp::ServiceError> InterkassaIntegration::checkDepositSignature(
 
 std::optional<boxpp::ServiceError> InterkassaIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.getSettings().psps().interkassa();
   if (!configured)
   {
     return internal("InterKassa is not configured");
   }
 
-  const std::map<std::string, std::string> fields = decodedBodyForm(request.body());
+  const std::map<std::string, std::string> decodedBodyForm = getDecodedBodyForm(request.body());
 
   // TODO(billing): today a missing field read as "" and failed later (a missing ik_am was a 500); here a
   // webhook without one of the required fields answers 400 before the payment is read.
   const boxpp::CreateResult<InterkassaDepositNotification> notification =
-    formModel<InterkassaDepositNotification, InterkassaDepositNotificationValidator>(fields);
+    getFormModel<InterkassaDepositNotification, InterkassaDepositNotificationValidator>(decodedBodyForm);
 
   if (!notification.model)
   {
@@ -659,7 +665,7 @@ std::optional<boxpp::ServiceError> InterkassaIntegration::depositWebhook(const b
     return badRequest("failed to find transaction by uuid: " + notification.model->ik_pm_no());
   }
 
-  return recordDepositCallback(billing_, *configured, *notification.model, fields, *uuid);
+  return recordDepositCallback(billing_, *configured, *notification.model, decodedBodyForm, *uuid);
 }
 
 } // namespace billing::psps::interkassa

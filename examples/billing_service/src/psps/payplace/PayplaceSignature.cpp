@@ -41,7 +41,7 @@ std::optional<std::string> bytesOfHex(std::string_view hex) noexcept
 
 } // namespace
 
-std::optional<std::string> signatureOf(std::string_view privateKey, std::string_view rawBody) noexcept
+std::optional<std::string> getSignature(std::string_view privateKey, std::string_view rawBody) noexcept
 {
   std::string message;
   message.reserve(privateKey.size() * 2 + rawBody.size());
@@ -67,8 +67,8 @@ std::optional<std::string> signatureOf(std::string_view privateKey, std::string_
 
 bool signatureMatches(std::string_view received, std::string_view privateKey, std::string_view rawBody) noexcept
 {
-  const std::optional<std::string> expected = signatureOf(privateKey, rawBody);
-  return expected.has_value() && crypto::sameSignature(received, *expected);
+  const std::optional<std::string> signature = getSignature(privateKey, rawBody);
+  return signature.has_value() && crypto::sameSignature(received, *signature);
 }
 
 } // namespace billing::psps::payplace

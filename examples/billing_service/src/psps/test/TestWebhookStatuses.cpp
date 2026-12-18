@@ -3,7 +3,7 @@
 namespace billing::psps::test
 {
 
-billing_api::TransactionType depositRowType(billing_api::TestDepositWebhookStatus status) noexcept
+billing_api::TransactionType getDepositRowType(billing_api::TestDepositWebhookStatus status) noexcept
 {
   switch (status)
   {
@@ -18,7 +18,7 @@ billing_api::TransactionType depositRowType(billing_api::TestDepositWebhookStatu
   return billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider;
 }
 
-billing_api::UpdateBalanceReason depositReason(billing_api::TestDepositWebhookStatus status) noexcept
+billing_api::UpdateBalanceReason getDepositReason(billing_api::TestDepositWebhookStatus status) noexcept
 {
   switch (status)
   {
@@ -33,7 +33,7 @@ billing_api::UpdateBalanceReason depositReason(billing_api::TestDepositWebhookSt
   return billing_api::UpdateBalanceReason::DepositQueueByPp;
 }
 
-billing_api::TransactionType withdrawalRowType(billing_api::TestWithdrawalWebhookStatus status) noexcept
+billing_api::TransactionType getWithdrawalRowType(billing_api::TestWithdrawalWebhookStatus status) noexcept
 {
   switch (status)
   {
@@ -48,7 +48,7 @@ billing_api::TransactionType withdrawalRowType(billing_api::TestWithdrawalWebhoo
   return billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider;
 }
 
-billing_api::UpdateBalanceReason withdrawalReason(billing_api::TestWithdrawalWebhookStatus status) noexcept
+billing_api::UpdateBalanceReason getWithdrawalReason(billing_api::TestWithdrawalWebhookStatus status) noexcept
 {
   switch (status)
   {

@@ -23,7 +23,7 @@ constexpr std::array<std::string_view, 23> signedFields{
   "shop_amount",           "shop_currency", "shop_id",       "shop_order_id", "shop_refund", "status",      "success_url",
 };
 
-std::string fieldOrEmpty(const std::map<std::string, std::string>& fields, const std::string& name) noexcept
+std::string getFieldOrEmpty(const std::map<std::string, std::string>& fields, const std::string& name) noexcept
 {
   const std::string* const value = boxpp::valueAt(fields, name);
   return value ? *value : std::string();
@@ -31,7 +31,7 @@ std::string fieldOrEmpty(const std::map<std::string, std::string>& fields, const
 
 } // namespace
 
-std::optional<std::string> pageSignature(
+std::optional<std::string> getPageSignature(
   std::int64_t amount, billing_api::KvitumCurrencyCode currency, std::uint16_t shopId, std::string_view orderId, std::string_view secretKey) noexcept
 {
   const std::string text = std::to_string(amount) + ":" + std::to_string(billing_api::toInt(currency)) + ":" + std::to_string(shopId) + ":" +
@@ -40,13 +40,13 @@ std::optional<std::string> pageSignature(
   return crypto::sha256Hex(text);
 }
 
-std::optional<std::string> callbackSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept
+std::optional<std::string> getCallbackSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept
 {
   std::string joined;
   for (const std::string_view name : signedFields)
   {
-    const std::string value = fieldOrEmpty(fields, std::string(name));
-    if (value.empty() || value == "null")
+    const std::string fieldOrEmpty = getFieldOrEmpty(fields, std::string(name));
+    if (fieldOrEmpty.empty() || fieldOrEmpty == "null")
     {
       continue;
     }
@@ -56,7 +56,7 @@ std::optional<std::string> callbackSignature(const std::map<std::string, std::st
       joined.push_back(':');
     }
 
-    joined += value;
+    joined += fieldOrEmpty;
   }
 
   if (joined.empty())
@@ -71,20 +71,20 @@ std::optional<std::string> callbackSignature(const std::map<std::string, std::st
 
 bool callbackSigned(const std::map<std::string, std::string>& fields, std::string_view secretKey, bool allowTestMode) noexcept
 {
-  const std::string sign = fieldOrEmpty(fields, "sign");
-  if (sign.empty() || fields.empty())
+  const std::string fieldOrEmpty = getFieldOrEmpty(fields, "sign");
+  if (fieldOrEmpty.empty() || fields.empty())
   {
     return false;
   }
 
-  const bool isTest = fieldOrEmpty(fields, "is_test") == "true";
+  const bool isTest = getFieldOrEmpty(fields, "is_test") == "true";
   if (isTest && !allowTestMode)
   {
     return false;
   }
 
-  const std::optional<std::string> expected = callbackSignature(fields, secretKey);
-  return expected && crypto::sameSignature(sign, *expected);
+  const std::optional<std::string> callbackSignature = getCallbackSignature(fields, secretKey);
+  return callbackSignature && crypto::sameSignature(fieldOrEmpty, *callbackSignature);
 }
 
 } // namespace billing::psps::kvitum

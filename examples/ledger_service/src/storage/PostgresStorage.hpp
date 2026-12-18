@@ -8,7 +8,7 @@
 // row its model refuses is a Corrupt failure. Writes are sqlpp11 statements fed from the models.
 //
 // Connections come from the caller: in the service, boxpp's pool for the `ledger` database
-// (LedgerService::ledgerPostgres()); in tests, a small pool of their own.
+// (LedgerService::getLedgerPostgres()); in tests, a small pool of their own.
 
 #include "generated/cpp/types/DbLockTimeout.hpp"
 #include "logic/core/Catalog.hpp"
@@ -42,20 +42,20 @@ public:
   // returned object never commits or rolls back.
   static std::unique_ptr<StorageTx> join(sqlpp::postgresql::connection& callerConnection) noexcept;
 
-  boxpp::StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept override;
-  boxpp::StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept override;
-  boxpp::StorageResult<std::vector<AccountData>> accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept override;
-  boxpp::StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept override;
-  boxpp::StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
-  boxpp::StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                           LedgerOperation ledgerOperation) noexcept override;
-  boxpp::StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
-  boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
-  boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override;
-  boxpp::StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept override;
-  boxpp::StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
-  boxpp::StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> getAccount(const Account& account) noexcept override;
+  boxpp::StorageResult<std::optional<AccountData>> getAccount(const AccountId& id) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> getAccountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryData>> getJournalEntry(const JournalEntryId& id) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryId>> getJournalEntriesByLink(const JournalEntryLink& link) noexcept override;
+  boxpp::StorageResult<std::vector<TransferData>> getTransfers(const AccountId& account, std::uint64_t limit) noexcept override;
+  boxpp::StorageResult<std::optional<JournalEntryId>> getLatestJournalEntry(const std::vector<AccountId>& accounts,
+                                                                            LedgerOperation ledgerOperation) noexcept override;
+  boxpp::StorageResult<std::vector<AccountData>> getAccountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
+  boxpp::StorageResult<std::vector<JournalEntryData>> getJournalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
+  boxpp::StorageResult<std::vector<MoneyConfigSumData>> getBalanceSumsByMoneyConfig() noexcept override;
+  boxpp::StorageResult<std::vector<MoneyConfigSumData>> getBalanceSumsOfType(AccountType type) noexcept override;
+  boxpp::StorageResult<std::vector<CheckpointData>> getCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
+  boxpp::StorageResult<std::vector<PostingData>> getPostingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
   boxpp::StorageResult<void> saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
   // Compares the seeded catalog tables with the C++ catalog (Appendix B, B1).
   boxpp::StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;

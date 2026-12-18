@@ -59,7 +59,7 @@ change nothing today.
 
 ## 4. One form reader for the decode-then-split webhooks (clean-up)
 
-- **What**: move `billing::providers::interkassa::decodedBodyForm` (src/psps/interkassa/
+- **What**: move `billing::providers::interkassa::getDecodedBodyForm` (src/psps/interkassa/
   DecodedBodyForm) into `psps/transport/FormEncoding` (Kvitum's request 3 names it
   `decodeThenSplitForm(body)`); UnityFinance, Interkassa and Kvitum call it.
 - **Why**: today's `split_query(uri::decode(body))` (DepositAPI.cpp:1121, 1251, 1490) is one quirk; UnityFinance
@@ -89,7 +89,7 @@ find just becomes an unqualified type name):
   sub-folders. Add the enum sub-folders as the models' are (`_MODEL_SUBDIR_INCLUDES`).
 - **Why it matters**: other providers' models in `models/psps/` with enum fields won't compile.
   UnityFinance's and Interkassa's models carry the provider's words and currencies as strings, and the code
-  reads them through the enums (`invoiceStatusOf`, `paymentMethodOf`, `InterkassaApiStatus`, `purseFor`).
+  reads them through the enums (`getInvoiceStatus`, `getPaymentMethodOf`, `InterkassaApiStatus`, `getPurseFor`).
 
 ## Not asked (decided here, say if you disagree)
 

@@ -28,8 +28,8 @@
 //   {
 //     // `model` is the Echo parsed from the command's arguments and validated;
 //     // `msg` is the boxpp::TgMessage (chatId, fromUser, text, command, args);
-//     // the bot that received it is the service's accessor of the key's bot (tgbot/main/… → mainTgBot()).
-//     service.mainTgBot().sendMessage(msg.chatId, service.echo(model));
+//     // the bot that received it is the service's accessor of the key's bot (tgbot/main/… → getMainTgBot()).
+//     service.getMainTgBot().sendMessage(msg.chatId, service.echo(model));
 //   }
 //
 //   BOXPP_TG_MESSAGE(MyService, MyService& service, boxpp::TgMessage msg)   // plain text, unparsed: msg.text
@@ -87,7 +87,7 @@
 //      label from the endpoint header, and a route function that reads the model and runs the
 //      handler on the service cast to Service through boxpp::callTgHandler;
 //   4. the start of the handler's definition: the braces after the macro are its body.
-// The handler replies through the service's accessor of its bot (`service.mainTgBot()`).
+// The handler replies through the service's accessor of its bot (`service.getMainTgBot()`).
 #define BOXPP_TG_MESSAGE_WITH_MODEL_(ServiceType, ServiceParameter, serviceKind, MessageType, messageName, ModelType, modelName)                               \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \

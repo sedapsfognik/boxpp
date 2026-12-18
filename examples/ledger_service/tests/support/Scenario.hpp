@@ -46,7 +46,7 @@ private:
 
   // A JSON object of these fields (without the braces), and its fields.
   static std::string jsonObject(const std::string& fields) noexcept;
-  static std::string jsonText(const char* name, const std::string& value) noexcept;
+  static std::string getJsonText(const char* name, const std::string& value) noexcept;
   static std::string jsonNumber(const char* name, std::uint64_t value) noexcept;
   static std::string jsonFunds(const char* name, const MoneyConfig& moneyConfig, std::int64_t amount) noexcept;
 

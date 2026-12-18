@@ -19,7 +19,7 @@ std::optional<boxpp::ServiceError> notifyBalanceUpdated(BillingTx& tx, const Bil
   return events::balanceUpdated(tx, settings, *event.model);
 }
 
-std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
+std::optional<FundsOrZero> getDelta(const PaymentTransactionData& row) noexcept
 {
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(row.amount().value()).value;
   if (!amount)

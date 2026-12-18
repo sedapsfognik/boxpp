@@ -14,22 +14,22 @@
 
 boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) noexcept
 {
-  return answered(storage().write<PspRef>(
+  return answered(getStorage().write<PspRef>(
                     [&update](billing::BillingTx& tx) -> boxpp::ServiceResult<PspRef>
                     {
-                      const boxpp::StorageResult<std::optional<PspData>> existing = tx.psp(update.id());
-                      if (!existing.ok())
+                      const boxpp::StorageResult<std::optional<PspData>> psp = tx.getPsp(update.id());
+                      if (!psp.ok())
                       {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(existing)));
+                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(psp)));
                       }
 
-                      const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(update.id());
-                      if (!hints.ok())
+                      const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(update.id());
+                      if (!hintsOf.ok())
                       {
-                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));
+                        return boxpp::ServiceResult<PspRef>::ofError(boxpp::asServiceError(boxpp::errorOf(hintsOf)));
                       }
 
-                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(*existing.value, *hints.value))
+                      if (const std::optional<boxpp::ServiceError> refused = updatePspRefusal(*psp.value, *hintsOf.value))
                       {
                         return boxpp::ServiceResult<PspRef>::ofError(*refused);
                       }
@@ -41,7 +41,7 @@ boxpp::ServiceResult<PspRef> BillingService::updatePsp(const PspUpdate& update) 
 
                       // TODO(billing): review — changed from today: today the answer is the new row's new id (bug
                       // B12); here the id stays the provider's.
-                      return boxpp::ServiceResult<PspRef>::of(pspRefOf(update.id()));
+                      return boxpp::ServiceResult<PspRef>::of(getPspRef(update.id()));
                     }),
                   as400Or503);
 }

@@ -52,13 +52,13 @@ boxpp::ServiceResult<void> LedgerService::reconcile() noexcept
   // Journal entries reconcile_overlap behind the last one a clean run checked are checked again: an
   // entry gets its id when its posting starts, so one with a lower id can commit after a higher one.
   // Only this job touches verifiedThrough_, and a chron job never overlaps itself.
-  const LedgerSettings& ledgerSettings = settings();
-  const std::uint64_t overlap          = ledgerSettings.reconcile_overlap();
-  const std::uint64_t verified         = verifiedThrough_.load();
+  const LedgerSettings& settings = getSettings();
+  const std::uint64_t overlap    = settings.reconcile_overlap();
+  const std::uint64_t verified   = verifiedThrough_.load();
   const ReconcileOptions::Fields options{
     .save_checkpoints      = true,
     .journal_entries_after = verified > overlap ? verified - overlap : 0,
-    .batch                 = ledgerSettings.reconcile_batch(),
+    .batch                 = settings.reconcile_batch(),
   };
 
   ledger::Reconciler reconciler(*catalog_, *replica_, *storage_);

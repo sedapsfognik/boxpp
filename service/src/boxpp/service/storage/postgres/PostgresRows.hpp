@@ -4,7 +4,7 @@
 // through boxpp's row reader (PostgresSqlppRowReader). The columns carry the model's field names; a
 // column the model doesn't have is ignored, NULL is an absent optional, integers are range-checked,
 // enums come from their numbers and JSON columns feed array and nested fields. A row its model refuses
-// is Corrupt. Reading a result throws (sqlpp11): call these only inside guardedPostgres().
+// is Corrupt. Reading a result throws (sqlpp11): call these only inside getGuardedPostgres().
 //
 //   return boxpp::guardedPostgres<std::vector<NoteData>>("postgres 'notes'",
 //     [&] { return boxpp::modelsFrom<NoteDataValidator>(connection(select(all_of(notes)).from(notes)…), "notes"); });

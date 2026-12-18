@@ -16,18 +16,18 @@ namespace billing::withdrawals
 
 /// The operation a review's latest comment entry is labelled with: WithdrawalApprovedByRiskManager,
 /// WithdrawalRejectedByRiskManager or WithdrawalCancelledByRiskManager.
-std::string reviewOperation(billing_api::RiskManagerReviewAction action) noexcept;
+std::string getReviewOperation(billing_api::RiskManagerReviewAction action) noexcept;
 
 /// REJECTED and CANCELLED need a comment text; APPROVED doesn't.
 bool reviewNeedsComment(billing_api::RiskManagerReviewAction action) noexcept;
 
 /// `actor_tg_id` as today's std::stoull reads it: leading blanks and a '+' skipped, the leading digits
 /// taken; std::nullopt when there are none or they overflow.
-std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept;
+std::optional<std::uint64_t> getActorTgIdOfText(const std::string& text) noexcept;
 
 /// A Telegram manager id from JSON text (`reviewed_by`, an entry's `tg_manager_id`): an unsigned
-/// number, a non-negative integer, or text as actorTgIdOfText reads it; std::nullopt otherwise.
-std::optional<std::uint64_t> tgManagerIdOfJson(const std::string& json) noexcept;
+/// number, a non-negative integer, or text as getActorTgIdOfText reads it; std::nullopt otherwise.
+std::optional<std::uint64_t> getTgManagerIdOfJson(const std::string& json) noexcept;
 
 /// A comment (`comment_object`, or `comment`), its JSON text, as today's parseManagerCommentObject: a
 /// string is the text; an object with an `entries` array keeps the entries, the last object entry being
@@ -39,6 +39,7 @@ boxpp::ServiceResult<std::optional<ReviewComment>> parseManagerComment(const std
 /// The review envelope stored as the outcome row's response (today's buildRiskManagerReviewResponse):
 /// the comment's entries, `stage`, `action`, `source`, `terminal: true` and `actor_tg_id` when known;
 /// every object entry without a `tg_manager_id` gets the actor's.
-std::string reviewEnvelope(billing_api::RiskManagerReviewAction action, const ReviewComment& comment, const std::optional<std::uint64_t>& actorTgId) noexcept;
+std::string
+getReviewEnvelope(billing_api::RiskManagerReviewAction action, const ReviewComment& comment, const std::optional<std::uint64_t>& actorTgId) noexcept;
 
 } // namespace billing::withdrawals

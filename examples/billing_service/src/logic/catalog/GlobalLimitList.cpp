@@ -15,7 +15,7 @@ namespace billing::catalog
 namespace
 {
 
-std::vector<GlobalLimit> limitsOf(const GlobalLimitSettings& limits) noexcept
+std::vector<GlobalLimit> getLimits(const GlobalLimitSettings& limits) noexcept
 {
   std::vector<GlobalLimit> listed;
   for (const std::optional<billing_api::CentsOrZero>& limit : {limits.daily(), limits.weekly(), limits.monthly()})
@@ -31,11 +31,11 @@ std::vector<GlobalLimit> limitsOf(const GlobalLimitSettings& limits) noexcept
 
 } // namespace
 
-GlobalLimits globalLimits(const BillingSettings& settings) noexcept
+GlobalLimits getGlobalLimits(const BillingSettings& settings) noexcept
 {
   return expectValid(GlobalLimitsValidator::create({
-                       .global_withdrawal_limits = limitsOf(settings.global_withdrawal_limits()),
-                       .global_deposit_limits    = limitsOf(settings.global_deposit_limits()),
+                       .global_withdrawal_limits = getLimits(settings.global_withdrawal_limits()),
+                       .global_deposit_limits    = getLimits(settings.global_deposit_limits()),
                      }),
                      "GlobalLimits");
 }

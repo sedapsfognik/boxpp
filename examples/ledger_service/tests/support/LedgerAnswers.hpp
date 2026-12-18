@@ -23,7 +23,7 @@ std::optional<Cents> balanceAfter(const PostingOutcome& outcome, const Account& 
 std::string refusalWords(const PostingOutcome& outcome) noexcept;
 
 // An account's status, nullopt when there is no such account.
-std::optional<AccountStatus> statusOf(const std::optional<AccountData>& account) noexcept;
+std::optional<AccountStatus> getStatusOf(const std::optional<AccountData>& account) noexcept;
 
 // A catalog's first error, for a failure message.
 std::string firstError(const Catalog& catalog) noexcept;

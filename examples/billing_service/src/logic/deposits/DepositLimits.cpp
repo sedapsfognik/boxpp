@@ -20,12 +20,12 @@ namespace billing::deposits
 namespace
 {
 
-DepositLimitVerdict verdict(billing_api::LimitCheckResult result, std::optional<std::int64_t> crossed, std::int64_t allowed) noexcept
+DepositLimitVerdict getVerdict(billing_api::LimitCheckResult result, std::optional<std::int64_t> crossed, std::int64_t allowed) noexcept
 {
   return expectValid(DepositLimitVerdictValidator::create({
                        .result        = result,
-                       .crossed_limit = crossed ? std::optional<billing_api::CentsOrZero>(nonNegativeCents(*crossed)) : std::nullopt,
-                       .allowed       = nonNegativeCents(allowed),
+                       .crossed_limit = crossed ? std::optional<billing_api::CentsOrZero>(getNonNegativeCents(*crossed)) : std::nullopt,
+                       .allowed       = getNonNegativeCents(allowed),
                      }),
                      "DepositLimitVerdict");
 }
@@ -38,7 +38,7 @@ bool isLudomanRefusal(billing_api::LimitCheckResult result) noexcept
 }
 
 // Today's CurrencyTools::currencyToSymbol (games/engine/src/engine/money/Currency.cpp:66-76).
-std::string currencySymbol(billing_api::Currency currency) noexcept
+std::string getCurrencySymbol(billing_api::Currency currency) noexcept
 {
   switch (currency)
   {
@@ -73,9 +73,9 @@ std::string currencySymbol(billing_api::Currency currency) noexcept
 
 // Today's Funds::toString (games/engine/src/engine/money/Funds.cpp:32-68): the symbol, then whole chips for
 // TournamentChip, else the amount in major units with two decimals.
-std::string fundsText(billing_api::Currency currency, std::int64_t cents) noexcept
+std::string getFundsText(billing_api::Currency currency, std::int64_t cents) noexcept
 {
-  return currencySymbol(currency) + (currency == billing_api::Currency::TournamentChip ? std::to_string(cents) : money::decimalText(cents));
+  return getCurrencySymbol(currency) + (currency == billing_api::Currency::TournamentChip ? std::to_string(cents) : money::getDecimalText(cents));
 }
 
 } // namespace
@@ -98,7 +98,7 @@ bool isCriticalFailure(billing_api::LimitCheckResult result) noexcept
   }
 }
 
-std::optional<DepositLimitVerdict> trafficMinimumLimit(const std::optional<Funds>& minimum, const Funds& requested) noexcept
+std::optional<DepositLimitVerdict> getTrafficMinimumLimit(const std::optional<Funds>& minimum, const Funds& requested) noexcept
 {
   if (!minimum || minimum->money_type_id() != requested.money_type_id() || minimum->currency_id() != requested.currency_id() ||
       requested.amount().value() >= minimum->amount().value())
@@ -106,39 +106,39 @@ std::optional<DepositLimitVerdict> trafficMinimumLimit(const std::optional<Funds
     return std::nullopt;
   }
 
-  return verdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, minimum->amount().value(), 0);
+  return getVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, minimum->amount().value(), 0);
 }
 
-DepositLimitVerdict pspLimit(const std::optional<PspHintsData>& hints, std::int64_t requested) noexcept
+DepositLimitVerdict getPspLimit(const std::optional<PspHintsData>& hints, std::int64_t requested) noexcept
 {
   if (!hints)
   {
-    return verdict(billing_api::LimitCheckResult::FailedInternally, std::nullopt, 0);
+    return getVerdict(billing_api::LimitCheckResult::FailedInternally, std::nullopt, 0);
   }
 
   if (requested < hints->min_deposit().value())
   {
-    return verdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, hints->min_deposit().value(), 0);
+    return getVerdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, hints->min_deposit().value(), 0);
   }
 
   if (requested > hints->max_deposit().value())
   {
-    return verdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, hints->max_deposit().value(), hints->max_deposit().value());
+    return getVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, hints->max_deposit().value(), hints->max_deposit().value());
   }
 
-  return verdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested);
+  return getVerdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested);
 }
 
-DepositLimitVerdict accountLimit(const LimitCheckAnswer& answer) noexcept
+DepositLimitVerdict getAccountLimit(const LimitCheckAnswer& answer) noexcept
 {
-  return verdict(answer.result(), answer.allowed().value(), answer.allowed().value());
+  return getVerdict(answer.result(), answer.allowed().value(), answer.allowed().value());
 }
 
-std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings& limits,
-                                                      const GlobalLimitUsageData& daily,
-                                                      const GlobalLimitUsageData& weekly,
-                                                      const GlobalLimitUsageData& monthly,
-                                                      std::int64_t requested) noexcept
+std::optional<DepositLimitVerdict> getGlobalDepositLimit(const GlobalLimitSettings& limits,
+                                                         const GlobalLimitUsageData& daily,
+                                                         const GlobalLimitUsageData& weekly,
+                                                         const GlobalLimitUsageData& monthly,
+                                                         std::int64_t requested) noexcept
 {
   // TODO(billing): today all three limits are required settings (SET:355-358); here a window without one is
   // not checked.
@@ -161,7 +161,7 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
     const std::int64_t remaining = std::max<std::int64_t>(limit->value() - total, 0);
     if (remaining == 0)
     {
-      return verdict(billing_api::LimitCheckResult::FailedDueToGlobalDepositLimit, limit->value(), 0);
+      return getVerdict(billing_api::LimitCheckResult::FailedDueToGlobalDepositLimit, limit->value(), 0);
     }
 
     remainders.emplace_back(limit->value(), remaining);
@@ -181,10 +181,10 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
 
   if (smallest->second - requested > 0)
   {
-    return verdict(billing_api::LimitCheckResult::Updated, smallest->first, requested);
+    return getVerdict(billing_api::LimitCheckResult::Updated, smallest->first, requested);
   }
 
-  return verdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit, smallest->first, smallest->second);
+  return getVerdict(billing_api::LimitCheckResult::PartiallyUpdatedDueToGlobalDepositLimit, smallest->first, smallest->second);
 }
 
 DepositLimitVerdict decideDepositLimits(std::int64_t requested,
@@ -205,7 +205,7 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
     return *traffic;
   }
 
-  std::vector<DepositLimitVerdict> candidates{verdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested)};
+  std::vector<DepositLimitVerdict> candidates{getVerdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested)};
   if (isCriticalFailure(psp.result()))
   {
     return psp;
@@ -238,7 +238,7 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
   return *least;
 }
 
-boxpp::ServiceResult<std::optional<std::string>> refusalText(const DepositLimitVerdict& decided, const Funds& requested) noexcept
+boxpp::ServiceResult<std::optional<std::string>> getRefusalText(const DepositLimitVerdict& decided, const Funds& requested) noexcept
 {
   if (decided.allowed().value() >= requested.amount().value())
   {
@@ -251,7 +251,7 @@ boxpp::ServiceResult<std::optional<std::string>> refusalText(const DepositLimitV
   }
 
   const std::string text = "request failed due to deposit limit[" + billing_api::toStringStd(decided.result()) + " -> " +
-                           fundsText(requested.currency_id(), decided.crossed_limit()->value()) +
+                           getFundsText(requested.currency_id(), decided.crossed_limit()->value()) +
                            "], requested: " + std::to_string(requested.amount().value()) + ", allowed: " + std::to_string(decided.allowed().value());
 
   return boxpp::ServiceResult<std::optional<std::string>>::of(std::optional<std::string>(text));

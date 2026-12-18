@@ -14,41 +14,41 @@
 
 // Today's POST /private/psps_info (TPP:613-654, BS:329-362). Every failure answers 503.
 
-boxpp::ServiceResult<PspsInfo> BillingService::pspsInfo() noexcept
+boxpp::ServiceResult<PspsInfo> BillingService::getPspsInfo() noexcept
 {
-  return answered(storage().read<PspsInfo>(
+  return answered(getStorage().read<PspsInfo>(
                     [](billing::BillingTx& tx) -> boxpp::ServiceResult<PspsInfo>
                     {
-                      const boxpp::StorageResult<std::vector<PspData>> catalog = tx.psps();
-                      if (!catalog.ok())
+                      const boxpp::StorageResult<std::vector<PspData>> psps = tx.getPsps();
+                      if (!psps.ok())
                       {
-                        return boxpp::ServiceResult<PspsInfo>::ofError(boxpp::asServiceError(boxpp::errorOf(catalog)));
+                        return boxpp::ServiceResult<PspsInfo>::ofError(boxpp::asServiceError(boxpp::errorOf(psps)));
                       }
 
                       // The hints of every provider the exposure rule applies to: only those are shown.
                       std::map<billing_api::PspId, std::vector<PspHintsData>> hintsByPsp;
-                      for (const PspData& psp : *catalog.value)
+                      for (const PspData& psp : *psps.value)
                       {
                         if (!psp.exposure_rule_applies())
                         {
                           continue;
                         }
 
-                        const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp.id());
-                        if (!hints.ok())
+                        const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp.id());
+                        if (!hintsOf.ok())
                         {
-                          return boxpp::ServiceResult<PspsInfo>::ofError(boxpp::asServiceError(boxpp::errorOf(hints)));
+                          return boxpp::ServiceResult<PspsInfo>::ofError(boxpp::asServiceError(boxpp::errorOf(hintsOf)));
                         }
 
-                        hintsByPsp.insert_or_assign(psp.id(), *hints.value);
+                        hintsByPsp.insert_or_assign(psp.id(), *hintsOf.value);
                       }
 
-                      return boxpp::ServiceResult<PspsInfo>::of(pspsInfoOf(*catalog.value, hintsByPsp));
+                      return boxpp::ServiceResult<PspsInfo>::of(getPspsInfoOf(*psps.value, hintsByPsp));
                     }),
                   as503);
 }
 
-PspsInfo BillingService::pspsInfoOf(const std::vector<PspData>& catalog, const std::map<billing_api::PspId, std::vector<PspHintsData>>& hintsByPsp) noexcept
+PspsInfo BillingService::getPspsInfoOf(const std::vector<PspData>& catalog, const std::map<billing_api::PspId, std::vector<PspHintsData>>& hintsByPsp) noexcept
 {
   std::vector<PspInfo> items;
   for (const PspData& psp : catalog)

@@ -15,7 +15,7 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDecline(billi
                                                                            const std::string& response) noexcept
 {
   const boxpp::ServiceResult<NewPaymentTransactionData> row =
-    billing::withdrawals::decisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
+    billing::withdrawals::getDecisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
 
   if (!row.ok())
   {
@@ -32,6 +32,6 @@ boxpp::ServiceResult<PaymentTransactionData> BillingService::recordDecline(billi
                                    *row.value,
                                    [withheld, reason](const PaymentTransactionData& stored)
                                    {
-                                     return billing::ledger::withdrawalWithheld(stored, withheld, reason);
+                                     return billing::ledger::getWithdrawalWithheld(stored, withheld, reason);
                                    });
 }

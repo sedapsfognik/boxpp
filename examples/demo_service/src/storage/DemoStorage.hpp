@@ -6,7 +6,7 @@
 // src/service/DemoService.hpp) and its business methods call its members; nothing else does, and nothing
 // sees SQL, a table, a Redis key or a connection. It is built with the service, before start()
 // creates the resources: it keeps the generated base, whose accessors it calls per member
-// (notesPostgres(), auditMysql(), cacheRedis()), each taking a connection for that call only.
+// (getNotesPostgres(), getAuditMysql(), getCacheRedis()), each taking a connection for that call only.
 //
 // Models in, models out: every member takes and returns generated models from the spec
 // (protocol/spec/models), read straight from the row or value by the model's validator, so what
@@ -50,11 +50,11 @@ public:
   // the note is stored either way.
   boxpp::StorageResult<Note> createNote(const CreateNoteRequest& request) noexcept;
   // Every stored note, oldest first.
-  boxpp::StorageResult<NoteList> listNotes() noexcept;
+  boxpp::StorageResult<NoteList> getNotes() noexcept;
   // The newest `limit` notes, newest first.
-  boxpp::StorageResult<NoteList> latestNotes(std::uint32_t limit) noexcept;
+  boxpp::StorageResult<NoteList> getLatestNotes(std::uint32_t limit) noexcept;
   // The note with this public id; nullopt when there is none.
-  boxpp::StorageResult<std::optional<Note>> findNote(const boxpp::Uuid& publicId) noexcept;
+  boxpp::StorageResult<std::optional<Note>> getNote(const boxpp::Uuid& publicId) noexcept;
 
   // --- Counters (Redis `cache`) ------------------------------------------------------------------
 

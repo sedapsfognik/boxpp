@@ -66,7 +66,7 @@ TestConnection PostgresTestDb::connect() const noexcept
   return connectTo(name_);
 }
 
-std::shared_ptr<pg::PostgresStorage> PostgresTestDb::storage() const noexcept
+std::shared_ptr<pg::PostgresStorage> PostgresTestDb::getStorage() const noexcept
 {
   const auto pool = std::make_shared<TestPool>(postgresConfig(name_));
   // The lock timeout the service runs with (config/settings.example.json).
@@ -74,7 +74,7 @@ std::shared_ptr<pg::PostgresStorage> PostgresTestDb::storage() const noexcept
   return std::make_shared<pg::PostgresStorage>(pool->source(), dbLockTimeout);
 }
 
-const std::string& PostgresTestDb::name() const noexcept
+const std::string& PostgresTestDb::getName() const noexcept
 {
   return name_;
 }

@@ -10,7 +10,7 @@
 
 Receipt LedgerService::fundsConfiscated(const FundsConfiscated& request) noexcept
 {
-  return receiptOfPosting(planFundsConfiscated(request));
+  return getReceiptOfPosting(planFundsConfiscated(request));
 }
 
 namespace ledger::operations::funds
@@ -20,18 +20,18 @@ namespace
 {
 
 // The account the money is taken from; nullopt for a withheld withdrawal without its transaction.
-std::optional<Account> confiscatedFrom(const FundsConfiscated& request, const MoneyConfig& moneyConfig) noexcept
+std::optional<Account> getConfiscatedFrom(const FundsConfiscated& request, const MoneyConfig& moneyConfig) noexcept
 {
   switch (request.from())
   {
     case ledger_api::ConfiscatedFrom::Available:
-      return playerAvailableAccount(request.player_id(), moneyConfig);
+      return getPlayerAvailableAccount(request.player_id(), moneyConfig);
     case ledger_api::ConfiscatedFrom::PendingWithdrawal:
-      return playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
+      return getPlayerPendingWithdrawalAccount(request.player_id(), moneyConfig);
     case ledger_api::ConfiscatedFrom::Withheld:
       if (request.transaction_id())
       {
-        return playerWithheldAccount(request.player_id(), moneyConfig, *request.transaction_id());
+        return getPlayerWithheldAccount(request.player_id(), moneyConfig, *request.transaction_id());
       }
 
       break;
@@ -48,14 +48,14 @@ std::optional<Account> confiscatedFrom(const FundsConfiscated& request, const Mo
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planFundsConfiscated(const FundsConfiscated& request) noexcept
 {
-  const MoneyConfig moneyConfig            = ledger::operations::moneyConfigOf(request.funds());
-  const std::optional<Account> fromAccount = ledger::operations::funds::confiscatedFrom(request, moneyConfig);
+  const MoneyConfig moneyConfig            = ledger::operations::getMoneyConfig(request.funds());
+  const std::optional<Account> fromAccount = ledger::operations::funds::getConfiscatedFrom(request, moneyConfig);
   if (!fromAccount)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail("a withheld confiscation names the withdrawal's transaction");
   }
 
-  return ledger::operations::journalEntrySpec({
+  return ledger::operations::getJournalEntrySpec({
     .operation_id      = ledger::LedgerOperation::FundsConfiscated,
     .operation_version = ledger::chart::version1(),
     .reason_id         = ledger::UpdateBalanceReason::FundsConfiscated,
@@ -63,6 +63,6 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planFundsConfiscated(con
     .actor             = request.actor(),
     .comment           = request.comment(),
     .transfers         = {ledger::operations::transfer(
-      *fromAccount, ledger::operations::houseConfiscationAccount(moneyConfig, request.player_id()), request.funds().amount())},
+      *fromAccount, ledger::operations::getHouseConfiscationAccount(moneyConfig, request.player_id()), request.funds().amount())},
   });
 }

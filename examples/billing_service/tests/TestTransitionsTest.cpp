@@ -8,7 +8,7 @@
 namespace
 {
 
-using billing::psps::test::refusedTransitionText;
+using billing::psps::test::getRefusedTransitionText;
 using billing::psps::test::transitionAllowed;
 using billing_api::TransactionType;
 
@@ -52,9 +52,9 @@ TEST(TestTransitions, OtherStatusesAreRefused)
 
 TEST(TestTransitions, RefusalNamesThePreviousStatusNumber)
 {
-  EXPECT_EQ(refusedTransitionText(TransactionType::WithdrawalApprovedByPrm), "inappropriate previous transaction type state id: 11");
-  EXPECT_EQ(refusedTransitionText(TransactionType::DepositWebhookApprovedByPaymentProvider), "inappropriate previous transaction type state id: 5");
-  EXPECT_EQ(refusedTransitionText(std::nullopt), "inappropriate previous transaction type state id: 0");
+  EXPECT_EQ(getRefusedTransitionText(TransactionType::WithdrawalApprovedByPrm), "inappropriate previous transaction type state id: 11");
+  EXPECT_EQ(getRefusedTransitionText(TransactionType::DepositWebhookApprovedByPaymentProvider), "inappropriate previous transaction type state id: 5");
+  EXPECT_EQ(getRefusedTransitionText(std::nullopt), "inappropriate previous transaction type state id: 0");
 }
 
 } // namespace

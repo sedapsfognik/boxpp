@@ -12,7 +12,7 @@ namespace billing::psps::payplace
 
 /// base64(SHA1(privateKey + rawBody + privateKey)): the 20 digest bytes in the standard alphabet, padded,
 /// no newline (28 characters). The body is the exact bytes received. std::nullopt when OpenSSL fails.
-std::optional<std::string> signatureOf(std::string_view privateKey, std::string_view rawBody) noexcept;
+std::optional<std::string> getSignature(std::string_view privateKey, std::string_view rawBody) noexcept;
 
 /// Whether `received` (the x-signature header) is the body's signature under `privateKey`, compared in
 /// constant time. TODO(billing): review — changed from today: today's compare is a plain != (bug B19);

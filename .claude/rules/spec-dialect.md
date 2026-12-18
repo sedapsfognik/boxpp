@@ -209,7 +209,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 
 A service spec has `name:`, `type: service`, `resources:`, optionally `settings:`, and then one key
 per endpoint. `operationId:` is optional (a name is derived from the key); `summary:`
-and `description:` are documentation.
+and `description:` are documentation. A read's `operationId` starts with `get` (`handleGetPlayerBalances`,
+a provider's `getPublicKey`), so the generated client's method is a getter like every function that
+returns something (`cpp-code.md`, "Names").
 
 **A service's settings are one model** (decided 2026-12-15). boxpp generates `<Name>SettingsBase` from
 `resources:` (`spec/settings.py`, `boxpp service-settings`): `base: BaseSettings` and one required

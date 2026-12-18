@@ -33,7 +33,7 @@ boxpp::ModelOf<Validator> make(const typename boxpp::ModelOf<Validator>::Fields&
 template<class T>
 T strong(const typename T::value_type& raw) noexcept;
 
-// The value of what a builder that can refuse (operations::transfer of an std::int64_t, journalEntrySpec, …) returned.
+// The value of what a builder that can refuse (operations::transfer of an std::int64_t, getJournalEntrySpec, …) returned.
 template<class T>
 T must(const Result<T>& result) noexcept;
 

@@ -62,7 +62,7 @@ const std::string vectorSignature = "fd2cce11eda95d22c1ed799082a9e5bec8223d64554
 
 TEST(PayplayTest, SignatureMatchesTodaysVector)
 {
-  const std::optional<std::string> signature = billing::psps::payplay::callbackSignature(vectorBody(), vectorKey);
+  const std::optional<std::string> signature = billing::psps::payplay::getCallbackSignature(vectorBody(), vectorKey);
   ASSERT_TRUE(signature.has_value());
   EXPECT_EQ(*signature, vectorSignature);
 }
@@ -74,7 +74,7 @@ TEST(PayplayTest, SignatureIsOverTheReserialisedBodyNotItsBytes)
   const std::string raw             = vectorBody().dump(2, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
   const nlohmann::ordered_json body = nlohmann::ordered_json::parse(raw, nullptr, false);
   ASSERT_FALSE(body.is_discarded());
-  EXPECT_EQ(billing::psps::payplay::callbackSignature(body, vectorKey), std::optional<std::string>(vectorSignature));
+  EXPECT_EQ(billing::psps::payplay::getCallbackSignature(body, vectorKey), std::optional<std::string>(vectorSignature));
 }
 
 TEST(PayplayTest, SignedTextKeepsTheOrderAndEscapesSlashes)
@@ -82,13 +82,13 @@ TEST(PayplayTest, SignedTextKeepsTheOrderAndEscapesSlashes)
   const nlohmann::ordered_json body = nlohmann::ordered_json::parse(R"({"z": "a\/b", "a": "c/d", "n": 1.50})", nullptr, false);
   ASSERT_FALSE(body.is_discarded());
   // Keys as received; every '/' written '\/', whether it came escaped or not; numbers as nlohmann prints them.
-  EXPECT_EQ(billing::psps::payplay::signedText(body), R"({"z":"a\/b","a":"c\/d","n":1.5})");
-  EXPECT_EQ(billing::psps::payplay::callbackSignature(body, "key"), billing::crypto::hmacSha256Hex("key", R"({"z":"a\/b","a":"c\/d","n":1.5})"));
+  EXPECT_EQ(billing::psps::payplay::getSignedText(body), R"({"z":"a\/b","a":"c\/d","n":1.5})");
+  EXPECT_EQ(billing::psps::payplay::getCallbackSignature(body, "key"), billing::crypto::hmacSha256Hex("key", R"({"z":"a\/b","a":"c\/d","n":1.5})"));
 }
 
 TEST(PayplayTest, AnEmptyPayloadHasNoSignature)
 {
-  EXPECT_FALSE(billing::psps::payplay::callbackSignature(nlohmann::ordered_json::object(), vectorKey).has_value());
+  EXPECT_FALSE(billing::psps::payplay::getCallbackSignature(nlohmann::ordered_json::object(), vectorKey).has_value());
 }
 
 TEST(PayplayTest, StatusesAreReadOnlyAsPayplaySpellsThem)
@@ -102,25 +102,26 @@ TEST(PayplayTest, StatusesAreReadOnlyAsPayplaySpellsThem)
 
 TEST(PayplayTest, DepositStatuses)
 {
-  using billing::psps::payplay::depositRowType;
-  EXPECT_EQ(depositRowType(PayplayStatus::Complete), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(depositRowType(PayplayStatus::Init), TransactionType::DepositWebhookAwaitFiatSent);
-  EXPECT_EQ(depositRowType(PayplayStatus::Open), TransactionType::DepositWebhookAwaitFiatReceived);
-  EXPECT_FALSE(depositRowType(PayplayStatus::Declined).has_value());
-  EXPECT_FALSE(depositRowType(PayplayStatus::PendingWithdrawal).has_value());
+  using billing::psps::payplay::getDepositRowType;
+  EXPECT_EQ(getDepositRowType(PayplayStatus::Complete), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getDepositRowType(PayplayStatus::Init), TransactionType::DepositWebhookAwaitFiatSent);
+  EXPECT_EQ(getDepositRowType(PayplayStatus::Open), TransactionType::DepositWebhookAwaitFiatReceived);
+  EXPECT_FALSE(getDepositRowType(PayplayStatus::Declined).has_value());
+  EXPECT_FALSE(getDepositRowType(PayplayStatus::PendingWithdrawal).has_value());
 }
 
 TEST(PayplayTest, PayoutStatuses)
 {
-  using billing::psps::payplay::withdrawalRowType;
-  EXPECT_EQ(withdrawalRowType(PayplayStatus::Complete), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(PayplayStatus::Declined), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(PayplayStatus::PendingWithdrawal), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
-  EXPECT_FALSE(withdrawalRowType(PayplayStatus::Init).has_value());
-  EXPECT_FALSE(withdrawalRowType(PayplayStatus::Open).has_value());
+  using billing::psps::payplay::getWithdrawalRowType;
+  EXPECT_EQ(getWithdrawalRowType(PayplayStatus::Complete), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(getWithdrawalRowType(PayplayStatus::Declined), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(getWithdrawalRowType(PayplayStatus::PendingWithdrawal), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
+  EXPECT_FALSE(getWithdrawalRowType(PayplayStatus::Init).has_value());
+  EXPECT_FALSE(getWithdrawalRowType(PayplayStatus::Open).has_value());
 }
 
 TEST(PayplayTest, ErrorJsonIsTodaysErrorObject)
 {
-  EXPECT_EQ(billing::psps::payplay::errorJson(2, "to base currency funds: no rate"), R"({"error":{"code":2,"description":"to base currency funds: no rate"}})");
+  EXPECT_EQ(billing::psps::payplay::getErrorJson(2, "to base currency funds: no rate"),
+            R"({"error":{"code":2,"description":"to base currency funds: no rate"}})");
 }

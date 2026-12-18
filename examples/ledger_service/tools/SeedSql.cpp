@@ -1,6 +1,6 @@
 // Writes the catalog rows into the ledger's migration, between its markers:
 //   ./ledger_seed_sql ../db/ledger/migrations/<the migration>.sql
-// (the enum catalogs from the YAML enums, the chart from ledger::chart::standardCatalog()).
+// (the enum catalogs from the YAML enums, the chart from ledger::chart::getStandardCatalog()).
 #include "logic/operations/chart/ChartSql.hpp"
 #include "logic/operations/chart/StandardCatalog.hpp"
 
@@ -25,8 +25,8 @@ int main(int argc, char** argv)
     return 2;
   }
 
-  const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::standardCatalog();
-  for (const std::string& error : catalog->errors())
+  const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::getStandardCatalog();
+  for (const std::string& error : catalog->getErrors())
   {
     std::cerr << "chart error: " << error << "\n";
   }

@@ -12,7 +12,7 @@ namespace
 {
 
 // `text` as an SQL string literal.
-std::string sqlString(const std::string& text) noexcept
+std::string getSqlString(const std::string& text) noexcept
 {
   std::string literal = "'";
   for (const char character : text)
@@ -36,7 +36,7 @@ void enumRows(std::ostringstream& sql, const char* table) noexcept
 {
   for (const Enum value : ledger_api::allValues<Enum>())
   {
-    sql << "INSERT INTO " << table << " (id, code) VALUES (" << std::to_string(ledger_api::toInt(value)) << ", " << sqlString(ledger_api::toStringStd(value))
+    sql << "INSERT INTO " << table << " (id, code) VALUES (" << std::to_string(ledger_api::toInt(value)) << ", " << getSqlString(ledger_api::toStringStd(value))
         << ");\n";
   }
 
@@ -45,7 +45,7 @@ void enumRows(std::ostringstream& sql, const char* table) noexcept
 
 } // namespace
 
-std::string catalogRowsSql(const Catalog& catalog) noexcept
+std::string getCatalogRowsSql(const Catalog& catalog) noexcept
 {
   std::ostringstream sql;
   // The journal's enum catalogs: every value of each YAML enum, its number and its name.
@@ -55,33 +55,33 @@ std::string catalogRowsSql(const Catalog& catalog) noexcept
   enumRows<ledger_api::MoneyType>(sql, "ledger_money_type");
   enumRows<ledger_api::Currency>(sql, "ledger_currency");
   // The chart: owner types, account ref types, link types, account types.
-  for (const auto& [id, definition] : catalog.ownerTypes())
+  for (const auto& [id, definition] : catalog.getOwnerTypes())
   {
     sql << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", "
-        << sqlString(definition.code().value()) << ", " << (definition.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
+        << getSqlString(definition.code().value()) << ", " << (definition.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
   }
 
   sql << "\n";
-  for (const auto& [id, definition] : catalog.accountRefTypes())
+  for (const auto& [id, definition] : catalog.getAccountRefTypes())
   {
-    sql << "INSERT INTO ledger_account_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(definition.code().value())
+    sql << "INSERT INTO ledger_account_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << getSqlString(definition.code().value())
         << ");\n";
   }
 
   sql << "\n";
-  for (const auto& [id, definition] : catalog.linkTypes())
+  for (const auto& [id, definition] : catalog.getLinkTypes())
   {
-    sql << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(definition.code().value())
+    sql << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << getSqlString(definition.code().value())
         << ");\n";
   }
 
   sql << "\n";
-  for (const auto& [id, definition] : catalog.accountTypes())
+  for (const auto& [id, definition] : catalog.getAccountTypes())
   {
     sql << "INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
-        << ", " << sqlString(definition.code().value()) << ", " << std::to_string(ledger_api::toInt(definition.owner_type_id())) << ", "
+        << ", " << getSqlString(definition.code().value()) << ", " << std::to_string(ledger_api::toInt(definition.owner_type_id())) << ", "
         << (definition.ref_type_id() ? std::to_string(ledger_api::toInt(*definition.ref_type_id())) : std::string("NULL")) << ", "
-        << (definition.allow_negative() ? "TRUE" : "FALSE") << ", " << sqlString(definition.notes().value()) << ");\n";
+        << (definition.allow_negative() ? "TRUE" : "FALSE") << ", " << getSqlString(definition.notes().value()) << ");\n";
   }
 
   return sql.str();
@@ -98,7 +98,7 @@ std::optional<std::string> withCatalogRows(const std::string& migration, const C
     return std::nullopt;
   }
 
-  return std::string(boxpp::slice(migration, 0, from + begin.size())) + catalogRowsSql(catalog) +
+  return std::string(boxpp::slice(migration, 0, from + begin.size())) + getCatalogRowsSql(catalog) +
          std::string(boxpp::slice(migration, to, migration.size() - to));
 }
 

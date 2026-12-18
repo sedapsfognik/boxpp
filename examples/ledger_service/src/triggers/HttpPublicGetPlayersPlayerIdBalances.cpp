@@ -8,5 +8,5 @@
 
 BOXPP_HTTP(LedgerService, LedgerService& service, PlayerRef query)
 {
-  return Result::of(service.playerBalances(query->player_id()));
+  return Result::of(service.getPlayerBalances(query->player_id()));
 }

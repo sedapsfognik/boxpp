@@ -11,9 +11,9 @@ namespace billing
 {
 
 /// An HttpTransport that adds a provider's authentication to every call of a generated client:
-/// it hands the final method, URL and body to signedHeaders() and sends the call through the shared
+/// it hands the final method, URL and body to getSignedHeaders() and sends the call through the shared
 /// transport with those headers added (docs/DESIGN.md §4). A provider's transport derives from it
-/// and implements signedHeaders(); the generated client never knows which provider it talks to.
+/// and implements getSignedHeaders(); the generated client never knows which provider it talks to.
 class SigningTransport : public boxpp::HttpTransport
 {
 public:
@@ -43,7 +43,7 @@ public:
 protected:
   /// The headers this provider adds to a call: its key, its signature of `body`, its content type.
   /// A header the client already set is replaced by the one returned here.
-  virtual std::map<std::string, std::string> signedHeaders(const std::string& method, const std::string& url, const std::string& body) const noexcept = 0;
+  virtual std::map<std::string, std::string> getSignedHeaders(const std::string& method, const std::string& url, const std::string& body) const noexcept = 0;
 
 private:
   std::map<std::string, std::string>

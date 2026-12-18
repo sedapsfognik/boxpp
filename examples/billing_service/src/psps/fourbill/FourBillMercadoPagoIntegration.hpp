@@ -18,7 +18,7 @@ class FourBillMercadoPagoIntegration : public FourBillIntegration
 public:
   explicit FourBillMercadoPagoIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
   boxpp::ServiceResult<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 

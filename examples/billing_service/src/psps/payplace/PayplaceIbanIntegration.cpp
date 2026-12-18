@@ -9,7 +9,7 @@ PayplaceIbanIntegration::PayplaceIbanIntegration(BillingService& billing) noexce
 {
 }
 
-billing_api::PspId PayplaceIbanIntegration::psp() const noexcept
+billing_api::PspId PayplaceIbanIntegration::getPsp() const noexcept
 {
   return billing_api::PspId::PayplaceIban;
 }

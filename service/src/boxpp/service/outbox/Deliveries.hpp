@@ -3,7 +3,7 @@
 // boxpp::Delivery, made: the verdicts on one attempt at an at-least-once call (docs/proposals/OUTBOX.md).
 //
 // A Delivery (service/spec/models/Delivery.yaml) is a type and an optional reason. boxpp makes the
-// default one from the HTTP status of the answer (deliveryOf); a service's verdictOf(answer), for an
+// default one from the HTTP status of the answer (deliveryOf); a service's getVerdictOf(answer), for an
 // endpoint whose 2xx carries refusals (a 207), returns one of the builders below.
 
 #include "generated/cpp/boxpp/Delivery.hpp"

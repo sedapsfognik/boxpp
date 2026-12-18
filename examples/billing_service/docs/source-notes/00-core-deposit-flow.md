@@ -278,7 +278,7 @@ POST `/public/validate_card` (DA:889-984) — GumBallPay card whitelisting. Body
 
 GET `/public/player_card_masks` (DA:986-1007 → PD:462-500): 200 JSON array of mask strings from `kyc_aml_cards_data` for the player; the mask matching `bin + "+" + last-four-digits` of the newest `DepositWebhookApprovedByPaymentProvider.payment_provider_response` is moved to the front.
 
-GET `/public/player_payment_accounts` (DA:1009-1040 → PPM:223-246): rows of `player_payment_method` with non-empty `payment_account`, ordered by `created_at`; IBANs (provider 18) are masked with `maskIban` (UT:130-149: strip spaces; if ≥12 chars → first 8 chars + `+` + last 4). Response `{"cards":[{id, mask, payment_provider_id}], "ibans":[…]}` (provider 18 → `ibans`, everything else → `cards`).
+GET `/public/player_payment_accounts` (DA:1009-1040 → PPM:223-246): rows of `player_payment_method` with non-empty `payment_account`, ordered by `created_at`; IBANs (provider 18) are masked with `getMaskIban` (UT:130-149: strip spaces; if ≥12 chars → first 8 chars + `+` + last 4). Response `{"cards":[{id, mask, payment_provider_id}], "ibans":[…]}` (provider 18 → `ibans`, everything else → `cards`).
 
 ### 1.8 Transaction reads
 
@@ -333,7 +333,7 @@ POST `/public/testpp/deposit_webhook` (TPP:255-452). Body: `internal_transaction
 | --- | --- |
 | `static Funds calculateFee(db, funds, isDeposit, provider, ceil=true)` (BP:16-81) | §5.2 |
 | `static TaxInfo calculateCountryTax(db, funds, provider, countryId, ceil=true)` (BP:83-105) | §5.2 |
-| `virtual json_t findTransaction(uuid) = 0` (BPh:28) | pure; provider status lookup |
+| `virtual json_t getTransaction(uuid) = 0` (BPh:28) | pure; provider status lookup |
 | `std::string getDepositPageLanguageCode(playerId)` (BP:107-111) | player's app language (ISO-639-1 from `language`, default `"uk"` when missing, PD:216-228) if it is in `m_DepositPageLanguages`, else `"en"` |
 | `bool matchWithdrawalAndDepositCard(cardNumber, playerId)` (BP:113-127) | true if any `kyc_aml_cards_data.card_mask` of the player matches the card via `cardMaskMatchesCardNumber` (UT:168-211: prefix/suffix of the stored `PPPPPP+SSSS` mask; masks containing `*` are rejected) |
 
@@ -554,7 +554,7 @@ There is **no** exchange-rate table: rates come from settings, Redis, or the ext
 - `minDeposit = max(row.min_deposit, tps.min_deposit)` when the player has a traffic processing strategy (amounts compared raw, tps is base currency) (PPM:127-129).
 - `depositHints = getAdaptedTrafficStrategyHints(minDeposit, row.deposit_hints)` (PPM:130, 92-112): find the first hint ≥ min; return up to `max_deposit_hints` hints from there; if none ≥ min, return the first `max_deposit_hints` hints (all below min).
 - `defaultDeposit = depositHints[1]` if ≥2 hints else `minDeposit` (PPM:134) — the DB `default_deposit` column is ignored.
-- `withdrawalSteps` parsed (`{}` if NULL), `maxWithdrawal`, `defaultWithdrawal`, `withdrawalHints` from the row; fee ratios from `payment_provider`.
+- `withdrawalSteps` parsed (`{}` if NULL), `maxWithdrawal`, `defaultWithdrawal`, `getWithdrawalHints` from the row; fee ratios from `payment_provider`.
 
 ### 5.4 Deposit limits (BC:2708-2775)
 

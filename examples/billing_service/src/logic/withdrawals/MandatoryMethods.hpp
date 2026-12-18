@@ -25,12 +25,12 @@ namespace billing::withdrawals
 /// paid-out withdrawals (WithdrawalWebhookApprovedByPaymentProvider) taken from the front while the front
 /// deposit has the payout's method. `rows` oldest first. An Internal failure for a row whose amount
 /// isn't a FundsOrZero (a bug).
-boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<PaymentTransactionData>& rows,
-                                                                     const std::map<std::int64_t, std::string>& dataByMethod,
-                                                                     const MoneyConfig& moneyConfig) noexcept;
+boxpp::ServiceResult<std::vector<WithdrawalMethod>> getMandatoryMethods(const std::vector<PaymentTransactionData>& rows,
+                                                                        const std::map<std::int64_t, std::string>& dataByMethod,
+                                                                        const MoneyConfig& moneyConfig) noexcept;
 
 /// `amount` less the methods' funds (negative when they cover more).
-std::int64_t remainingAmount(const std::vector<WithdrawalMethod>& methods, std::int64_t amount) noexcept;
+std::int64_t getRemainingAmount(const std::vector<WithdrawalMethod>& methods, std::int64_t amount) noexcept;
 
 /// The methods that cover `amount`, first first: the last kept one cut to what is left, the rest dropped.
 std::vector<WithdrawalMethod> coverAmount(const std::vector<WithdrawalMethod>& methods, std::int64_t amount) noexcept;
@@ -40,7 +40,7 @@ std::optional<WithdrawalMethod> withFunds(const WithdrawalMethod& method, std::i
 
 /// The `account` of a payment method's data (`{"account": "…"}`), std::nullopt when the data isn't JSON
 /// with a string `account`.
-std::optional<std::string> accountOfData(const std::string& data) noexcept;
+std::optional<std::string> getAccountOfData(const std::string& data) noexcept;
 
 /// Every method with its data replaced by the account in it. An Internal failure for data without one
 /// (today a 500).

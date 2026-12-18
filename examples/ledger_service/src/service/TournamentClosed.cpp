@@ -10,7 +10,7 @@
 
 Receipt LedgerService::tournamentClosed(const TournamentClosed& request) noexcept
 {
-  return receiptOfPosting(planTournamentClosed(request));
+  return getReceiptOfPosting(planTournamentClosed(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentClosed(const TournamentClosed& request) noexcept
@@ -23,16 +23,16 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentClosed(con
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
-  const Account poolAccount       = ledger::operations::tournamentPoolAccount(request.tournament_id(), request.money_config());
-  const Account feeIncomeAccount  = ledger::operations::houseFeeIncomeAccount(request.money_config(), request.tournament_id());
-  const Account chipIssuerAccount = ledger::operations::tournamentChipIssuerAccount(request.tournament_id(), request.chip_config());
-  return ledger::operations::journalEntrySpec(
+  const Account poolAccount       = ledger::operations::getTournamentPoolAccount(request.tournament_id(), request.money_config());
+  const Account feeIncomeAccount  = ledger::operations::getHouseFeeIncomeAccount(request.money_config(), request.tournament_id());
+  const Account chipIssuerAccount = ledger::operations::getTournamentChipIssuerAccount(request.tournament_id(), request.chip_config());
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::TournamentClosed,
       .operation_version = ledger::chart::version1(),
       .reason_id         = ledger::UpdateBalanceReason::TournamentClosed,
       .idempotency_key   = *key.value,
-      .links             = {ledger::operations::competitionLink(request.tournament_id())},
+      .links             = {ledger::operations::getCompetitionLink(request.tournament_id())},
       .reads             = {poolAccount, feeIncomeAccount, chipIssuerAccount},
       .planner_input     = "close",
       .close_after       = {poolAccount, chipIssuerAccount},
@@ -40,8 +40,8 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentClosed(con
     // Already closed: nothing to do.
     [poolAccount, feeIncomeAccount](const ledger::BalanceView& balances) noexcept
     {
-      return balances.status(poolAccount) == ledger::AccountStatus::Open
-               ? ledger::operations::moves({ledger::operations::transferIfAny(poolAccount, feeIncomeAccount, balances.balance(poolAccount))})
+      return balances.getStatus(poolAccount) == ledger::AccountStatus::Open
+               ? ledger::operations::moves({ledger::operations::transferIfAny(poolAccount, feeIncomeAccount, balances.getBalance(poolAccount))})
                : ledger::planned({});
     });
 }

@@ -24,7 +24,7 @@ bool isPayplace(billing_api::PspId psp) noexcept
 
 } // namespace
 
-std::optional<std::uint32_t> payplaceFailureReasonId(const PaymentTransactionData& row) noexcept
+std::optional<std::uint32_t> getPayplaceFailureReasonId(const PaymentTransactionData& row) noexcept
 {
   if (!isPayplace(row.psp_id()) || !row.psp_response() || row.psp_response()->value().empty())
   {
@@ -54,12 +54,12 @@ std::optional<std::uint32_t> payplaceFailureReasonId(const PaymentTransactionDat
   const auto reason                     = attributes->is_object() ? attributes->find("failure_reason") : attributes->end();
   const bool hasText                    = attributes->is_object() && reason != attributes->end() && reason->is_string();
   const std::optional<std::string> text = hasText ? std::optional<std::string>(*reason->get_ptr<const std::string*>()) : std::nullopt;
-  return static_cast<std::uint32_t>(billing_api::toInt(psps::payplace::failureReasonOf(text)));
+  return static_cast<std::uint32_t>(billing_api::toInt(psps::payplace::getFailureReason(text)));
 }
 
-TransactionView transactionView(const PaymentTransactionData& row, bool withFailureReason) noexcept
+TransactionView getTransactionView(const PaymentTransactionData& row, bool withFailureReason) noexcept
 {
-  const std::optional<std::string> riskComment = row.psp_response() ? riskReviewComment(std::string(row.psp_response()->value())) : std::nullopt;
+  const std::optional<std::string> riskComment = row.psp_response() ? getRiskReviewComment(std::string(row.psp_response()->value())) : std::nullopt;
   return expectValid(TransactionViewValidator::create({
                        .uuid              = row.uuid(),
                        .psp_id            = row.psp_id(),
@@ -72,7 +72,7 @@ TransactionView transactionView(const PaymentTransactionData& row, bool withFail
                        .resolution_id     = row.resolution_id(),
                        .date              = row.created_at(),
                        .risk_comment      = riskComment,
-                       .failure_reason_id = withFailureReason ? payplaceFailureReasonId(row) : std::nullopt,
+                       .failure_reason_id = withFailureReason ? getPayplaceFailureReasonId(row) : std::nullopt,
                        .bonuses           = {},
                      }),
                      "TransactionView");

@@ -10,7 +10,7 @@
 
 Every field is required, so the settings JSON (flat: one key per resource) misses no resource; the model
 is strict (a key it has no field for is an error), so it carries no leftover. A resource's key is its
-accessor in snake case (`public_http` ↔ `publicHttp()`): unique across kinds, never a C++ keyword. The
+accessor's name after `get`, in snake case (`public_http` ↔ `getPublicHttp()`): unique across kinds, never a C++ keyword. The
 service's own settings model, `settings: <Model>`, derives from it (`type: BillingServiceSettingsBase`)
 and adds its fields; a spec without one runs on the generated model as it is.
 

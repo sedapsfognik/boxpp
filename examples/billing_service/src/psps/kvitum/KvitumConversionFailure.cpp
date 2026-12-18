@@ -15,23 +15,23 @@ boxpp::ServiceResult<PaymentTransactionData> recordConversionFailure(BillingTx& 
                                                                      const std::string& request,
                                                                      const std::string& errorText) noexcept
 {
-  const std::optional<billing_api::Cents> amount     = payments::cents(cents);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(cents);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(internal("a conversion failure's amount is not Cents: " + std::to_string(cents)));
   }
 
-  NewPaymentTransactionData::Fields fields                  = payments::nextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
-  fields.currency_id                                        = currency;
-  fields.amount                                             = *amount;
-  fields.fee                                                = *zero;
-  fields.country_tax                                        = *zero;
-  fields.psp_id                                             = billing_api::PspId::Kvitum;
-  fields.player_payment_method_id                           = std::nullopt;
-  fields.request_to_psp                                     = payments::payload(request);
-  fields.psp_response                                       = payments::payload(errorText);
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, billing_api::TransactionType::DepositCurrencyConversionFailed);
+  fields.currency_id                       = currency;
+  fields.amount                            = *amount;
+  fields.fee                               = *zero;
+  fields.country_tax                       = *zero;
+  fields.psp_id                            = billing_api::PspId::Kvitum;
+  fields.player_payment_method_id          = std::nullopt;
+  fields.request_to_psp                    = payments::getPayload(request);
+  fields.psp_response                      = payments::getPayload(errorText);
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(fields);
   if (!row.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*row.error);

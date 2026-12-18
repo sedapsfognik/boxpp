@@ -6,7 +6,7 @@
 // declared resources and their accessors, the routes. This class derives from it and holds what
 // the logic needs as members (here the storage); main() constructs it. A handler (src/<Endpoint>.cpp)
 // gets it as its first parameter, `DemoService& service`, calls one method and answers the result
-// (`return Result::of(service.findNote(query->public_id()));`): no storage, no SQL, no logic there.
+// (`return Result::of(service.getNote(query->public_id()));`): no storage, no SQL, no logic there.
 //
 // The methods take and return generated models: a value, or a boxpp::ServiceResult<T> that may carry the
 // boxpp::ServiceError saying why there is none. Each is defined in its own file,
@@ -36,7 +36,7 @@ public:
   // --- Health and echo ---------------------------------------------------------------------------
 
   // The service is up.
-  boxpp::ServiceResult<HealthResponse> health() noexcept;
+  boxpp::ServiceResult<HealthResponse> getHealth() noexcept;
   // The text back, as an EchoResponse (HTTP and WebSocket).
   boxpp::ServiceResult<EchoResponse> echo(const std::string& text) noexcept;
   // The text back, as the Echoed event (RabbitMQ).
@@ -53,11 +53,11 @@ public:
   // A NoteStored event came back: counts it (Redis `cache`) and logs the count.
   boxpp::ServiceResult<void> noteStored(const NoteStored& event) noexcept;
   // Every stored note, oldest first.
-  boxpp::ServiceResult<NoteList> listNotes() noexcept;
+  boxpp::ServiceResult<NoteList> getNotes() noexcept;
   // The newest `limit` notes, newest first.
-  boxpp::ServiceResult<NoteList> latestNotes(std::uint32_t limit) noexcept;
+  boxpp::ServiceResult<NoteList> getLatestNotes(std::uint32_t limit) noexcept;
   // The note with this public id; NotFound when there is none.
-  boxpp::ServiceResult<Note> findNote(const boxpp::Uuid& publicId) noexcept;
+  boxpp::ServiceResult<Note> getNote(const boxpp::Uuid& publicId) noexcept;
 
   // --- The chron job -----------------------------------------------------------------------------
 
@@ -67,14 +67,14 @@ public:
   // --- The bots' answers -------------------------------------------------------------------------
 
   // The note with this public id as a line of text, or why there is none.
-  std::string noteText(const boxpp::Uuid& publicId) noexcept;
+  std::string getNoteText(const boxpp::Uuid& publicId) noexcept;
   /// The note as the bot shows it, or why it can't (NoteText.cpp; pure).
-  static std::string noteTextOf(const boxpp::ServiceResult<Note>& found) noexcept;
+  static std::string getNoteTextOf(const boxpp::ServiceResult<Note>& found) noexcept;
   // The newest `limit` notes, one per line, or why there are none.
-  std::string latestNotesText(std::uint32_t limit) noexcept;
+  std::string getLatestNotesText(std::uint32_t limit) noexcept;
   /// The latest notes as the bot lists them, "No notes yet." for none, or why they can't be read
   /// (LatestNotesText.cpp; pure).
-  static std::string latestNotesTextOf(const boxpp::ServiceResult<NoteList>& notes) noexcept;
+  static std::string getLatestNotesTextOf(const boxpp::ServiceResult<NoteList>& notes) noexcept;
 
 protected:
   bool onInit() noexcept override;

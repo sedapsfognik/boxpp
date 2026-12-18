@@ -15,7 +15,7 @@ namespace billing::withdrawals
 namespace
 {
 
-std::optional<FundsOrZero> fundsOrZero(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t amount) noexcept
+std::optional<FundsOrZero> getFundsOrZero(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t amount) noexcept
 {
   const std::optional<billing_api::CentsOrZero> cents = billing_api::CentsOrZero::create(amount).value;
   if (!cents)
@@ -50,9 +50,9 @@ boxpp::ServiceError noAccount(const WithdrawalMethod& method) noexcept
 
 } // namespace
 
-boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<PaymentTransactionData>& rows,
-                                                                     const std::map<std::int64_t, std::string>& dataByMethod,
-                                                                     const MoneyConfig& moneyConfig) noexcept
+boxpp::ServiceResult<std::vector<WithdrawalMethod>> getMandatoryMethods(const std::vector<PaymentTransactionData>& rows,
+                                                                        const std::map<std::int64_t, std::string>& dataByMethod,
+                                                                        const MoneyConfig& moneyConfig) noexcept
 {
   std::vector<WithdrawalMethod> methods;
   for (const PaymentTransactionData& row : rows)
@@ -71,8 +71,8 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::
 
     if (row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
     {
-      const std::optional<FundsOrZero> funds = fundsOrZero(row.money_type_id(), row.currency_id(), row.amount().value());
-      if (!funds)
+      const std::optional<FundsOrZero> fundsOrZero = getFundsOrZero(row.money_type_id(), row.currency_id(), row.amount().value());
+      if (!fundsOrZero)
       {
         return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(
           internal("deposit row " + std::to_string(row.id().value()) + " has a negative amount"));
@@ -83,7 +83,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::
         .player_payment_method_id = *row.player_payment_method_id(),
         .psp_id                   = row.psp_id(),
         .account                  = *data,
-        .funds                    = *funds,
+        .funds                    = *fundsOrZero,
       });
 
       if (!method.model)
@@ -129,7 +129,7 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> mandatoryMethods(const std::
   return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::of(std::move(methods));
 }
 
-std::int64_t remainingAmount(const std::vector<WithdrawalMethod>& methods, std::int64_t amount) noexcept
+std::int64_t getRemainingAmount(const std::vector<WithdrawalMethod>& methods, std::int64_t amount) noexcept
 {
   std::int64_t total = 0;
   for (const WithdrawalMethod& method : methods)
@@ -172,19 +172,19 @@ std::vector<WithdrawalMethod> coverAmount(const std::vector<WithdrawalMethod>& m
 
 std::optional<WithdrawalMethod> withFunds(const WithdrawalMethod& method, std::int64_t amount) noexcept
 {
-  const std::optional<FundsOrZero> funds = fundsOrZero(method.funds().money_type_id(), method.funds().currency_id(), amount);
-  if (!funds)
+  const std::optional<FundsOrZero> fundsOrZero = getFundsOrZero(method.funds().money_type_id(), method.funds().currency_id(), amount);
+  if (!fundsOrZero)
   {
     return std::nullopt;
   }
 
   WithdrawalMethod::Fields fields                  = method.fields();
-  fields.funds                                     = *funds;
+  fields.funds                                     = *fundsOrZero;
   const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create(fields);
   return made.model ? std::optional<WithdrawalMethod>(*made.model) : std::nullopt;
 }
 
-std::optional<std::string> accountOfData(const std::string& data) noexcept
+std::optional<std::string> getAccountOfData(const std::string& data) noexcept
 {
   const nlohmann::json parsed = nlohmann::json::parse(data, nullptr, false);
   if (parsed.is_discarded() || !parsed.is_object())
@@ -211,8 +211,8 @@ boxpp::ServiceResult<std::vector<WithdrawalMethod>> withParsedAccounts(const std
   std::vector<WithdrawalMethod> parsed;
   for (const WithdrawalMethod& method : methods)
   {
-    const std::optional<std::string> account    = accountOfData(method.account());
-    const std::optional<WithdrawalMethod> named = account ? withAccount(method, *account) : std::nullopt;
+    const std::optional<std::string> accountOfData = getAccountOfData(method.account());
+    const std::optional<WithdrawalMethod> named    = accountOfData ? withAccount(method, *accountOfData) : std::nullopt;
     if (!named)
     {
       return boxpp::ServiceResult<std::vector<WithdrawalMethod>>::ofError(noAccount(method));

@@ -35,7 +35,7 @@ namespace
 {
 
 /// Today's {"error": {"code", "description"}} text of a failed conversion (PayplacePp.cpp:1162-1166).
-std::string conversionErrorJson(const std::string& description) noexcept
+std::string getConversionErrorJson(const std::string& description) noexcept
 {
   nlohmann::json error = nlohmann::json::object();
   error["code"]        = static_cast<std::int32_t>(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed); // safe: a new object
@@ -47,23 +47,25 @@ std::string conversionErrorJson(const std::string& description) noexcept
 
 /// The withdrawal's approval: its latest WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager row
 /// (getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-31).
-boxpp::ServiceResult<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<std::optional<PaymentTransactionData>> getApproval(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> byPrm = tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
-  if (!byPrm.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowOfType =
+    tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
+
+  if (!latestRowOfType.ok())
   {
-    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(byPrm));
+    return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(latestRowOfType));
   }
 
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> byRiskManager =
-    tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+    tx.getLatestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
 
   if (!byRiskManager.ok())
   {
     return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::ofError(boxpp::errorOf(byRiskManager));
   }
 
-  const std::optional<PaymentTransactionData>& prm         = *byPrm.value;
+  const std::optional<PaymentTransactionData>& prm         = *latestRowOfType.value;
   const std::optional<PaymentTransactionData>& riskManager = *byRiskManager.value;
   if (!riskManager || !prm)
   {
@@ -74,13 +76,13 @@ boxpp::ServiceResult<std::optional<PaymentTransactionData>> approvalOf(BillingTx
 }
 
 /// The row of a payout's status (PayplacePp.cpp:1021-1121); std::nullopt for one today refuses.
-std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxStatus status) noexcept
+std::optional<billing_api::TransactionType> getRowType(billing_api::PayplaceTrxStatus status) noexcept
 {
   switch (status)
   {
     case billing_api::PayplaceTrxStatus::Processed:
     case billing_api::PayplaceTrxStatus::PartiallyProcessed:
-      // TODO(billing): a partially processed payout would count as paid in full (bug B24); statusOf never reads it (B3).
+      // TODO(billing): a partially processed payout would count as paid in full (bug B24); getStatusOf never reads it (B3).
       return billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider;
     case billing_api::PayplaceTrxStatus::Terminated:
     case billing_api::PayplaceTrxStatus::ProcessFailed:
@@ -111,7 +113,7 @@ std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxSt
 
 /// A paid card payout's parts for its receipt (PayplacePp.cpp:1030-1067): each must carry string rrn, approval_code
 /// and amount, else the callback is refused with today's deposit codes (payplace.md N20).
-boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>> fiscalPayoutsOf(const PayplaceInvoiceAttributes& attributes) noexcept
+boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>> getFiscalPayouts(const PayplaceInvoiceAttributes& attributes) noexcept
 {
   std::vector<PayplaceFiscalPayout> payouts;
   if (!attributes.payouts())
@@ -133,7 +135,7 @@ boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>> fiscalPayoutsOf(const Pa
         badRequest(billing_api::DepositErrorCode::DepositNoApprovalCode, "Payout does not contain approval code or type mismatch"));
     }
 
-    const std::optional<std::int64_t> cents = item.amount() ? centsOfDecimalText(*item.amount()) : std::nullopt;
+    const std::optional<std::int64_t> cents = item.amount() ? getCentsOfDecimalText(*item.amount()) : std::nullopt;
     if (!cents)
     {
       return boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>>::ofError(
@@ -151,7 +153,7 @@ boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>> fiscalPayoutsOf(const Pa
     payouts.push_back(expectValid(PayplaceFiscalPayoutValidator::create({
                                     .rrn           = *item.rrn(),
                                     .approval_code = *item.approval_code(),
-                                    .funds         = fiscalFunds(billing_api::MoneyType::RealMoney, *currency, *cents),
+                                    .funds         = getFiscalFunds(billing_api::MoneyType::RealMoney, *currency, *cents),
                                   }),
                                   "PayplaceFiscalPayout"));
   }
@@ -199,19 +201,19 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
-  if (!latest.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(*uuid);
+  if (!latestRowLocked.ok())
   {
-    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latest));
+    return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::errorOf(latestRowLocked));
   }
 
-  if (!*latest.value)
+  if (!*latestRowLocked.value)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
 
-  const PaymentTransactionData& previous = **latest.value;
+  const PaymentTransactionData& previous = **latestRowLocked.value;
   // TODO(billing): only a paid payout is final (bug B6 of payplace.md): a second process_failed or expired returns the
   // money again, and a late processed after a decline is refused by the ledger. The lock serialises concurrent
   // duplicates (bug B7), and the ledger's idempotency key ({transaction_id}:{operation}) makes a repeated return of the
@@ -222,7 +224,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalAlreadyFinished, "transaction is already finished"));
   }
 
-  const boxpp::ServiceResult<std::optional<PaymentTransactionData>> approval = approvalOf(tx, *uuid);
+  const boxpp::ServiceResult<std::optional<PaymentTransactionData>> approval = getApproval(tx, *uuid);
   if (!approval.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*approval.error);
@@ -234,11 +236,11 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
       internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found"));
   }
 
-  const std::optional<billing_api::PayplaceTrxStatus> status = statusOf(attributes.status());
+  const std::optional<billing_api::PayplaceTrxStatus> statusOf = getStatusOf(attributes.status());
 
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
   const boxpp::StorageResult<std::optional<PaymentTransactionData>> requested =
-    tx.latestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+    tx.getLatestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
 
   if (!requested.ok())
   {
@@ -258,25 +260,25 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
       internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "Initial withdrawal amount is not in UAH!"));
   }
 
-  if (!status)
+  if (!statusOf)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus,
                                                                             "Failed to determine payment status - payment status is invalid or empty."));
   }
 
-  const std::optional<billing_api::TransactionType> type = rowTypeOf(*status);
-  if (!type)
+  const std::optional<billing_api::TransactionType> rowType = getRowType(*statusOf);
+  if (!rowType)
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(
       badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus,
                  "Failed to determine payment status. Received status " + attributes.status().value_or("")));
   }
 
-  const bool paid   = *type == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider;
+  const bool paid   = *rowType == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider;
   const bool isCard = psp == billing_api::PspId::PayplaceCard;
 
   const boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>> payouts =
-    paid && isCard ? fiscalPayoutsOf(attributes) : boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>>::of({});
+    paid && isCard ? getFiscalPayouts(attributes) : boxpp::ServiceResult<std::vector<PayplaceFiscalPayout>>::of({});
 
   if (!payouts.ok())
   {
@@ -284,10 +286,10 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   }
 
   // The callback's amount is read only for its money config (PayplacePp.cpp:1123-1178); the row moves the approval's.
-  const std::optional<std::int64_t> amount            = attributes.amount() ? wholeMajorCents(*attributes.amount()) : std::optional<std::int64_t>{0};
+  const std::optional<std::int64_t> amount            = attributes.amount() ? getWholeMajorCents(*attributes.amount()) : std::optional<std::int64_t>{0};
   const std::string currencyText                      = attributes.currency().value_or("");
   const std::optional<billing_api::Currency> currency = boxpp::fromString<billing_api::Currency>(currencyText);
-  const std::optional<billing_api::PspTxId> invoiceId = invoiceIdOf(invoice.data().id());
+  const std::optional<billing_api::PspTxId> invoiceId = getInvoiceId(invoice.data().id());
   const billing_api::CentsOrZero fee                  = previous.fee();
   if (!amount || !currency)
   {
@@ -297,29 +299,29 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
                                                                           "to base currency funds: unknown amount or currency '" + currencyText + "'"));
   }
 
-  const boxpp::ServiceResult<std::int64_t> baseCents = billing.exchange().toBase(*amount, *currency);
+  const boxpp::ServiceResult<std::int64_t> baseCents = billing.getExchange().toBase(*amount, *currency);
   if (!baseCents.ok())
   {
     // TODO(billing): today the failed conversion returns the callback's amount, in its own currency (UAH), to the player's
     // available balance, though pending holds the base currency's (PayplacePp.cpp:1133-1178); kept: the ledger refuses
     // a return it doesn't hold, and the posting waits in the outbox.
-    conversionError = conversionErrorJson("to base currency funds: " + baseCents.error->message());
+    conversionError = getConversionErrorJson("to base currency funds: " + baseCents.error->message());
 
     NewPaymentTransactionData::Fields fields =
-      payments::nextRowFields(previous, billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed);
+      payments::getNextRowFields(previous, billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed);
 
     fields.money_type_id            = billing_api::MoneyType::RealMoney;
     fields.currency_id              = *currency;
-    fields.amount                   = centsOf(*amount);
+    fields.amount                   = getCentsOf(*amount);
     fields.fee                      = fee;
-    fields.country_tax              = zeroOrMore(0);
+    fields.country_tax              = getZeroOrMore(0);
     fields.psp_id                   = psp;
     fields.player_payment_method_id = std::nullopt;
     fields.psp_transaction_id       = invoiceId;
-    fields.request_to_psp           = payments::payload(rawBody);
-    fields.psp_response             = payments::payload(rawBody);
+    fields.request_to_psp           = payments::getPayload(rawBody);
+    fields.psp_response             = payments::getPayload(rawBody);
     return appendRow(tx,
-                     billing.settings(),
+                     billing.getSettings(),
                      fields,
                      [](const PaymentTransactionData& row)
                      {
@@ -329,17 +331,17 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
   }
 
   // The row: the approval's amount in the base currency, the previous row's fee, no tax (PayplacePp.cpp:1180-1237).
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, *type);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(previous, *rowType);
   fields.money_type_id                     = billing_api::MoneyType::RealMoney;
-  fields.currency_id                       = billing.exchange().baseCurrency();
+  fields.currency_id                       = billing.getExchange().getBaseCurrency();
   fields.amount                            = (*approval.value)->amount();
   fields.fee                               = fee;
-  fields.country_tax                       = zeroOrMore(0);
+  fields.country_tax                       = getZeroOrMore(0);
   fields.psp_id                            = psp;
   fields.player_payment_method_id          = std::nullopt;
   fields.psp_transaction_id                = invoiceId;
-  fields.request_to_psp                    = payments::payload(rawBody);
-  fields.psp_response                      = payments::payload(rawBody);
+  fields.request_to_psp                    = payments::getPayload(rawBody);
+  fields.psp_response                      = payments::getPayload(rawBody);
 
   // TODO(billing): a paid payout takes amount + fee from pending, though the request put only the amount there, and the
   // fee is the provider-currency fee of the payout's row (bugs B22, B23); fees are 0 for Payplace, so it holds; kept.
@@ -350,7 +352,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
              {
                return ledger::withdrawalPaid(row, row.amount().value() + row.fee().value(), row.fee().value(), 0);
              })
-    : *type == billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider
+    : *rowType == billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider
       ? payments::LedgerEffect{}
       : payments::LedgerEffect(
           [](const PaymentTransactionData& row)
@@ -358,13 +360,13 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
             return ledger::withdrawalReturned(row, row.amount().value() + row.fee().value(), billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp);
           });
 
-  const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx, billing.settings(), fields, effect);
+  const boxpp::ServiceResult<PaymentTransactionData> written = appendRow(tx, billing.getSettings(), fields, effect);
   if (!written.ok())
   {
     return written;
   }
 
-  if (const std::optional<boxpp::ServiceError> notNotified = notifyWithdrawal(tx, billing.settings(), *written.value))
+  if (const std::optional<boxpp::ServiceError> notNotified = notifyWithdrawal(tx, billing.getSettings(), *written.value))
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notNotified);
   }
@@ -376,7 +378,7 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
 
   // The receipt (IBAN included, unlike deposits; WithdrawalAPI.cpp:2157-2170). TODO(account_service): today the e-mail
   // is read from account_service's tables; here through its API, the payment locked.
-  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.players().profile(previous.player_id());
+  const boxpp::ServiceResult<BillingPlayerProfile> profile = billing.getPlayers().getProfile(previous.player_id());
   if (!profile.ok())
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*profile.error);
@@ -389,19 +391,19 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
                   .type             = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplaceFiscalRequestType::Withdraw)),
                   .transaction_uuid = *uuid,
                   .psp              = static_cast<std::int32_t>(billing_api::toInt(psp)),
-                  .funds            = fiscalFunds(payoutRow.money_type_id(), payoutRow.currency_id(), payoutRow.amount().value()),
+                  .funds            = getFiscalFunds(payoutRow.money_type_id(), payoutRow.currency_id(), payoutRow.amount().value()),
                   .email            = profile.value->email() ? std::optional<std::string>{std::string(profile.value->email()->value())} : std::nullopt,
                   // Payplace's masked card number of the payout (fields.card_number), card payouts only.
-                  .card_number = isCard ? payoutCardNumber(document) : std::nullopt,
+                  .card_number = isCard ? getPayoutCardNumber(document) : std::nullopt,
                   .payment_network =
-                    static_cast<std::int32_t>(billing_api::toInt(isCard && card ? networkOf(card->network()) : billing_api::PayplacePaymentNetwork::Unknown)),
+                    static_cast<std::int32_t>(billing_api::toInt(isCard && card ? getNetwork(card->network()) : billing_api::PayplacePaymentNetwork::Unknown)),
                   .rrn           = std::nullopt,
                   .approval_code = std::nullopt,
                   .payouts       = isCard && attributes.payouts() ? std::optional<std::vector<PayplaceFiscalPayout>>{*payouts.value} : std::nullopt,
                 }),
                 "PayplaceFiscalReceipt");
 
-  if (const std::optional<boxpp::ServiceError> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
+  if (const std::optional<boxpp::ServiceError> notQueued = requestFiscalReceipt(tx, billing.getSettings(), receipt))
   {
     return boxpp::ServiceResult<PaymentTransactionData>::ofError(*notQueued);
   }
@@ -414,11 +416,11 @@ boxpp::ServiceResult<PaymentTransactionData> recordPayout(BillingService& billin
 std::optional<boxpp::ServiceError> recordPayoutCallback(
   BillingService& billing, billing_api::PspId psp, const PayplaceInvoice& invoice, const nlohmann::json& document, const std::string& rawBody) noexcept
 {
-  // TODO(billing): review — changed from today: the payment is locked (BillingTx::latestRowLocked), so of two concurrent
+  // TODO(billing): review — changed from today: the payment is locked (BillingTx::getLatestRowLocked), so of two concurrent
   // callbacks the second sees the first one's row (bug B7: today both could return the money).
   std::string conversionError;
 
-  const boxpp::ServiceResult<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> written = billing.getStorage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
       return recordPayout(billing, tx, psp, invoice, document, rawBody, conversionError);

@@ -16,7 +16,7 @@ Result<JournalEntrySpec> drainAndClose(const LedgerOperation ledgerOperation,
                                        const Account& toAccount,
                                        const std::string& what) noexcept
 {
-  return journalEntrySpec(
+  return getJournalEntrySpec(
     {
       .operation_id      = ledgerOperation,
       .operation_version = chart::version1(),
@@ -29,8 +29,8 @@ Result<JournalEntrySpec> drainAndClose(const LedgerOperation ledgerOperation,
     },
     [fromAccount, toAccount, what](const BalanceView& balances) noexcept
     {
-      return balances.status(fromAccount) == AccountStatus::Open ? moves({transferIfAny(fromAccount, toAccount, balances.balance(fromAccount))})
-                                                                 : rejected(what + ": already closed");
+      return balances.getStatus(fromAccount) == AccountStatus::Open ? moves({transferIfAny(fromAccount, toAccount, balances.getBalance(fromAccount))})
+                                                                    : rejected(what + ": already closed");
     });
 }
 

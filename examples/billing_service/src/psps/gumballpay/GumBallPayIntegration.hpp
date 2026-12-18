@@ -21,7 +21,7 @@ class GumBallPayIntegration : public billing::PspIntegration
 public:
   explicit GumBallPayIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's requestDeposit (GumBallPayPp.cpp:57-257): the player's personal data and the amount in the base
   /// currency as a sale form; Paynet answers the page to send the player to.

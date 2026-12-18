@@ -158,7 +158,7 @@ Response: same checks as 2.2 but code `WithdrawalPreparationFailed` (`FB.cpp:209
 
 ### 2.4 Find transaction — `POST {base}/transaction/find`
 
-Setting `find_transaction_api_address`. `findTransaction` (`FB.cpp:231-271`).
+Setting `find_transaction_api_address`. `getTransaction` (`FB.cpp:231-271`).
 
 Body: `{"auth": {…}, "external_transaction_id": "<uuid>"}`.
 
@@ -362,7 +362,7 @@ Global: `ip_data.key` (only compared with `"INVALID_IP_DATA_API_KEY"` to skip th
 | 6 | `Pix.cpp:413`, `MP.cpp:425` | Same for deposits, plus no row lock around read-check-write. | Concurrent SUCCESS callbacks can double-credit. |
 | 7 | `Pix.cpp:560-562`, `MP.cpp:591-593` | Link fee `b` (stored in BRL/ARS) is labelled with the **latest** row's currency. After a PENDING callback the latest row is USD, so `b` (BRL) is treated as USD. | Wrong fee deducted on the final callback (BRL amount taken as USD ≈ ×5 too much). |
 | 8 | `Pix.cpp:165`, `MP.cpp:176` | `hasSuccessfulDeposits` is asked for the BRL/ARS money config, but approvals are stored in USD. | `traffic_type` is always `"ftd"`. |
-| 9 | `FB.cpp:261-268` | `findTransaction` swallows errors and returns the partial body; an HTTP-200 error body with a `response` key is processed as valid. | Wrong status decisions on 4bill errors; otherwise a confusing 400 "No 'response'". |
+| 9 | `FB.cpp:261-268` | `getTransaction` swallows errors and returns the partial body; an HTTP-200 error body with a `response` key is processed as valid. | Wrong status decisions on 4bill errors; otherwise a confusing 400 "No 'response'". |
 | 10 | `FB.cpp:86,193,237` | TLS validation disabled. | MITM on payouts/status. |
 | 11 | `FB.cpp:45,131` vs `Pix.cpp:37` | Empty-IP error uses `SignUpErrorCode::EmptyXRealIp` in the base, `DepositEmptyXRealIp` in the subclass; payouts use a deposit code too. | Wrong error domains. |
 | 12 | `FB.cpp:129-176` | `BadRequestException`s thrown outside the `try` (empty IP, bad full name) escape `createWithdrawalTransaction`; `Pix.cpp:338-341` `catch (...)` returns `{"error": "unknown error…"}` **without** writing a decline row. MP's `catch (...)` (`MP.cpp:350-353`) likewise. | Payout neither sent nor refunded; caller returns 500 (`contains("error")` true for Pix) and the transaction guard is not committed — state depends on the outer guard. |
@@ -430,7 +430,7 @@ Same as deposit minus `fields.traffic_type`/`point.return_url`, with:
 
 Response `200`: `response: optional<{ id: u64 }>`, `error: optional<FourBillError>`.
 
-### Operation `findTransaction` — `POST /transaction/find`, `body: json::FourBillFindRequest`
+### Operation `getTransaction` — `POST /transaction/find`, `body: json::FourBillFindRequest`
 
 Request: `auth: FourBillAuth`, `external_transaction_id: uuid`.
 
@@ -450,5 +450,5 @@ Response `200: json::FourBillFindResponse`:
 - `GET /fourbill/deposit_webhook/{transaction_uuid}` — `query: {transaction_uuid: uuid}`; responses `200: none`, `400: json::Error`.
 - `GET /fourbill/withdrawal_webhook/{transaction_uuid}` — same.
 
-No body, no signature: the handler must call `findTransaction` with the method's credentials (picked by the
+No body, no signature: the handler must call `getTransaction` with the method's credentials (picked by the
 stored transaction's provider id) before changing anything.

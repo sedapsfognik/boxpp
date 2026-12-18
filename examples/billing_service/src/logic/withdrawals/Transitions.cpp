@@ -10,15 +10,15 @@ namespace billing::withdrawals
 namespace
 {
 
-std::string typeNumber(billing_api::TransactionType type) noexcept
+std::string getTypeNumber(billing_api::TransactionType type) noexcept
 {
   return std::to_string(billing_api::toInt(type));
 }
 
 /// The previous row's type as today's text names it: 0 (today's Invalid) when there is none.
-std::string previousNumber(const std::optional<billing_api::TransactionType>& previous) noexcept
+std::string getPreviousNumber(const std::optional<billing_api::TransactionType>& previous) noexcept
 {
-  return previous ? typeNumber(*previous) : std::string("0");
+  return previous ? getTypeNumber(*previous) : std::string("0");
 }
 
 } // namespace
@@ -103,7 +103,7 @@ boxpp::ServiceResult<bool> isTransitionAllowed(billing_api::TransactionType newT
       // TODO(billing): WithdrawalWebhookExpiredByPaymentProvider (55) and the conversion failures (18/19)
       // have no rule, so asking for them refuses (bug B24); kept. Today: WithdrawalAPI.cpp:2943-2948.
       return boxpp::ServiceResult<bool>::ofError(
-        badRequest(billing_api::DepositErrorCode::IncorrectNewTransactionTypeId, "incorrect new transaction type id: " + typeNumber(newType)));
+        badRequest(billing_api::DepositErrorCode::IncorrectNewTransactionTypeId, "incorrect new transaction type id: " + getTypeNumber(newType)));
   }
 }
 
@@ -123,7 +123,7 @@ std::optional<boxpp::ServiceError> checkTransition(billing_api::TransactionType 
   if (!*allowed.value)
   {
     return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
-                      "inappropriate previous transaction type state id: " + previousNumber(previous));
+                      "inappropriate previous transaction type state id: " + getPreviousNumber(previous));
   }
 
   return std::nullopt;

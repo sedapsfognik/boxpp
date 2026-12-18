@@ -9,7 +9,7 @@
 namespace ledger::operations::casino
 {
 
-std::vector<RolledBack> legsOf(const JournalEntryData& entry, const std::function<std::optional<Account>(const AccountId&)>& accountOf) noexcept
+std::vector<RolledBack> getLegs(const JournalEntryData& entry, const std::function<std::optional<Account>(const AccountId&)>& accountOf) noexcept
 {
   std::vector<RolledBack> legs;
   if (!accountOf)

@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service)
 {
-  return Result::of(service.globalLimits());
+  return Result::of(service.getGlobalLimits());
 }

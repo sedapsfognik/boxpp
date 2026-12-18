@@ -18,55 +18,55 @@ CheckedReads MemoryLedger::reads() const noexcept
 
 Cents MemoryLedger::available(const std::uint64_t player, const MoneyConfig& moneyConfig) const noexcept
 {
-  return reads().balance(availableAccount(player, moneyConfig));
+  return reads().getBalance(availableAccount(player, moneyConfig));
 }
 
-Cents MemoryLedger::balance(const Account& account) const noexcept
+Cents MemoryLedger::getBalance(const Account& account) const noexcept
 {
-  return reads().balance(account);
+  return reads().getBalance(account);
 }
 
-std::optional<AccountData> MemoryLedger::account(const Account& account) const noexcept
+std::optional<AccountData> MemoryLedger::getAccount(const Account& account) const noexcept
 {
-  return reads().account(account);
+  return reads().getAccount(account);
 }
 
-std::optional<JournalEntryData> MemoryLedger::journalEntry(const JournalEntryId& id) const noexcept
+std::optional<JournalEntryData> MemoryLedger::getJournalEntry(const JournalEntryId& id) const noexcept
 {
-  return reads().journalEntry(id);
+  return reads().getJournalEntry(id);
 }
 
-std::optional<JournalEntryData> MemoryLedger::journalEntry(const PostingOutcome& outcome) const noexcept
+std::optional<JournalEntryData> MemoryLedger::getJournalEntry(const PostingOutcome& outcome) const noexcept
 {
-  return reads().journalEntry(outcome);
+  return reads().getJournalEntry(outcome);
 }
 
-std::vector<JournalEntryData> MemoryLedger::journalEntriesByLink(const JournalEntryLink& link) const noexcept
+std::vector<JournalEntryData> MemoryLedger::getJournalEntriesByLink(const JournalEntryLink& link) const noexcept
 {
-  return reads().journalEntriesByLink(link);
+  return reads().getJournalEntriesByLink(link);
 }
 
 std::vector<AccountData>
-MemoryLedger::balancesOf(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig) const noexcept
+MemoryLedger::getBalances(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig) const noexcept
 {
-  return reads().balancesOf(ownerType, owner, moneyConfig);
+  return reads().getBalances(ownerType, owner, moneyConfig);
 }
 
 std::int64_t MemoryLedger::shardsBalance(const AccountType type, const MoneyConfig& moneyConfig, const std::string& refPrefix) const noexcept
 {
   std::int64_t sum = 0;
-  for (std::uint32_t shard = 0; shard < chart::shardCount(type); ++shard)
+  for (std::uint32_t shard = 0; shard < chart::getShardCount(type); ++shard)
   {
-    sum += balance(anyAccount(type, 0, moneyConfig, refPrefix + std::to_string(shard))).value();
+    sum += getBalance(anyAccount(type, 0, moneyConfig, refPrefix + std::to_string(shard))).value();
   }
 
   return sum;
 }
 
 std::optional<JournalEntryId>
-MemoryLedger::latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
+MemoryLedger::getLatestJournalEntry(const std::uint64_t owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
-  return reads().latestJournalEntryOf(owner, type, ledgerOperation);
+  return reads().getLatestJournalEntry(owner, type, ledgerOperation);
 }
 
 void MemoryLedger::fund(const std::uint64_t player, const std::int64_t amount, const MoneyConfig& moneyConfig) noexcept

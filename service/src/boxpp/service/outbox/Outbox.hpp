@@ -31,7 +31,7 @@ class SqlTransaction;
 /// the service's chron scheduler every settings.interval, `runOnStart`. A refusal runs the service's
 /// BaseService::onRefused in the transaction that records it.
 ///
-///   outbox_(*this, "postgres 'billing'", [this] { return billingPostgres().acquireConnection(); },
+///   outbox_(*this, "postgres 'billing'", [this] { return getBillingPostgres().acquireConnection(); },
 ///            settings().outbox(), {&ledgerAdminDelivery_})
 class Outbox
 {

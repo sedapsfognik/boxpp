@@ -27,16 +27,16 @@ namespace billing::psps::payplace
 /// TODO(billing): boost::to_lower_copy leaves Cyrillic as is, so a case-only difference in a Ukrainian name
 /// is a mismatch (bug B28); kept.
 boxpp::ServiceResult<PayplaceMatch>
-personMatch(const std::optional<KycPersonalData>& kyc, std::string_view callbackName, std::string_view callbackTaxId) noexcept;
+getPersonMatch(const std::optional<KycPersonalData>& kyc, std::string_view callbackName, std::string_view callbackTaxId) noexcept;
 
 /// The paid card's mask against the player's verified cards (checkCardDataMatch, PlayerData.cpp:2496-2578).
-PayplaceMatch cardMatch(const PayplaceInvoiceAttributes& attributes, const std::vector<KycCardData>& verifiedCards) noexcept;
+PayplaceMatch getCardMatch(const PayplaceInvoiceAttributes& attributes, const std::vector<KycCardData>& verifiedCards) noexcept;
 
 /// The row a check holds the deposit as, std::nullopt when it matched.
-std::optional<billing_api::TransactionType> heldAs(const PayplaceMatch& match) noexcept;
+std::optional<billing_api::TransactionType> getHeldAs(const PayplaceMatch& match) noexcept;
 
 /// An IBAN transfer's payer against KYC (checkAccountDataMatch, PlayerData.cpp:2580-2650): the payer's tax id
 /// (sender_identifycode), else the 10-digit number in the purpose text.
-PayplaceMatch accountMatch(const std::optional<KycPersonalData>& kyc, const PayplaceInvoiceAttributes& attributes) noexcept;
+PayplaceMatch getAccountMatch(const std::optional<KycPersonalData>& kyc, const PayplaceInvoiceAttributes& attributes) noexcept;
 
 } // namespace billing::psps::payplace

@@ -13,6 +13,6 @@ namespace billing
 /// PSP's address from its own settings block and the call's timeout, no key (each PSP signs or
 /// authenticates its calls in its own transport, src/psps/). A Url is never refused
 /// as a base_url, so neither is the result.
-ClientSettings pspClientSettings(const billing_api::Url& baseUrl, std::chrono::milliseconds timeout) noexcept;
+ClientSettings getPspClientSettings(const billing_api::Url& baseUrl, std::chrono::milliseconds timeout) noexcept;
 
 } // namespace billing

@@ -42,7 +42,7 @@ PostingData postingOf(const PostingLegData& leg, const JournalEntryId& journalEn
 
 // A journal entry as stored, before its links, transfers and postings: the one the engine writes
 // (NewJournalEntryData) with its id.
-JournalEntryData::Fields journalEntryFields(const NewJournalEntryData& journalEntry, const JournalEntryId& id) noexcept
+JournalEntryData::Fields getJournalEntryFields(const NewJournalEntryData& journalEntry, const JournalEntryId& id) noexcept
 {
   return JournalEntryData::Fields{
     .operation_id              = journalEntry.operation_id(),
@@ -178,7 +178,7 @@ boxpp::StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std:
   return boxpp::StorageResult<std::vector<AccountData>>::of(std::move(locked));
 }
 
-boxpp::StorageResult<std::optional<JournalEntryHeaderData>> MemoryTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
+boxpp::StorageResult<std::optional<JournalEntryHeaderData>> MemoryTx::getByIdempotencyKey(const IdempotencyKey& key) noexcept
 {
   const JournalEntryId* const id = boxpp::valueAt(tables_.journalEntryByIdempotencyKey, key);
   if (!id)
@@ -195,12 +195,12 @@ boxpp::StorageResult<std::optional<JournalEntryHeaderData>> MemoryTx::findByIdem
   return boxpp::StorageResult<std::optional<JournalEntryHeaderData>>::of(JournalEntryDataValidator::toJournalEntryHeaderData(*journalEntry));
 }
 
-boxpp::StorageResult<std::optional<JournalEntryId>> MemoryTx::findReversalOf(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryId>> MemoryTx::getReversal(const JournalEntryId& id) noexcept
 {
   return copyOf(tables_.reversalOf, id);
 }
 
-boxpp::StorageResult<std::vector<JournalEntryId>> MemoryTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
+boxpp::StorageResult<std::vector<JournalEntryId>> MemoryTx::getJournalEntriesWithLink(const JournalEntryLink& link) noexcept
 {
   return boxpp::StorageResult<std::vector<JournalEntryId>>::of(linkedTo(tables_.journalEntriesByLink, link));
 }
@@ -315,7 +315,7 @@ boxpp::StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJourn
   }
 
   const JournalEntryId id = nextIdOf(tables_.journalEntries);
-  tables_.journalEntries.insert_or_assign(id, expectValid(JournalEntryDataValidator::create(journalEntryFields(journalEntry, id)), "a new journal entry"));
+  tables_.journalEntries.insert_or_assign(id, expectValid(JournalEntryDataValidator::create(getJournalEntryFields(journalEntry, id)), "a new journal entry"));
   if (key)
   {
     tables_.journalEntryByIdempotencyKey.insert_or_assign(*key, id);
@@ -527,12 +527,12 @@ boxpp::StorageResult<void> MemoryTx::closeAccount(const AccountId& id) noexcept
   return boxpp::StorageResult<void>::of();
 }
 
-boxpp::StorageResult<std::optional<JournalEntryData>> MemoryTx::loadJournalEntry(const JournalEntryId& id) noexcept
+boxpp::StorageResult<std::optional<JournalEntryData>> MemoryTx::getJournalEntry(const JournalEntryId& id) noexcept
 {
   return copyOf(tables_.journalEntries, id);
 }
 
-boxpp::StorageResult<std::optional<AccountData>> MemoryTx::loadAccount(const AccountId& id) noexcept
+boxpp::StorageResult<std::optional<AccountData>> MemoryTx::getAccount(const AccountId& id) noexcept
 {
   return copyOf(tables_.accounts, id);
 }

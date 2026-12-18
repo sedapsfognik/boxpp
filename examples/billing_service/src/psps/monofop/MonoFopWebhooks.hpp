@@ -22,7 +22,7 @@ namespace billing::psps::monofop
 
 /// The body as Monobank's invoice: a BadRequest when it isn't JSON, Internal when it doesn't read as the
 /// invoice (today's 500).
-boxpp::ServiceResult<MonoFopInvoiceWebhook> invoiceOf(const std::string& body) noexcept;
+boxpp::ServiceResult<MonoFopInvoiceWebhook> getInvoice(const std::string& body) noexcept;
 
 /// The deposit `transactionUuid`'s next row for `invoice`'s status, the payment locked, its order checked;
 /// `success` credits `requestedCents` (what the player requested), converted to the base currency. `body`

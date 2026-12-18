@@ -4,7 +4,7 @@
 // becomes its StorageError (redisError()).
 //
 //   return boxpp::guardedRedis<CounterData>("redis 'cache'",
-//     [&] { return counterFrom(service.cacheRedis().getClient().incr(key)); });
+//     [&] { return counterFrom(service.getCacheRedis().getClient().incr(key)); });
 
 #include <functional>
 

@@ -6,24 +6,24 @@
 namespace billing::withdrawals
 {
 
-boxpp::ServiceResult<NewPaymentTransactionData> decisionRow(const PaymentTransactionData& from,
-                                                            billing_api::TransactionType type,
-                                                            std::int64_t fee,
-                                                            std::int64_t countryTax,
-                                                            const std::optional<std::string>& response) noexcept
+boxpp::ServiceResult<NewPaymentTransactionData> getDecisionRow(const PaymentTransactionData& from,
+                                                               billing_api::TransactionType type,
+                                                               std::int64_t fee,
+                                                               std::int64_t countryTax,
+                                                               const std::optional<std::string>& response) noexcept
 {
-  const std::optional<billing_api::CentsOrZero> feeCents = payments::centsOrZero(fee);
-  const std::optional<billing_api::CentsOrZero> taxCents = payments::centsOrZero(countryTax);
+  const std::optional<billing_api::CentsOrZero> feeCents = payments::getCentsOrZero(fee);
+  const std::optional<billing_api::CentsOrZero> taxCents = payments::getCentsOrZero(countryTax);
   if (!feeCents || !taxCents)
   {
     return boxpp::ServiceResult<NewPaymentTransactionData>::ofError(internal("a withdrawal row's fee or tax is negative"));
   }
 
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(from, type);
+  NewPaymentTransactionData::Fields fields = payments::getNextRowFields(from, type);
   fields.fee                               = *feeCents;
   fields.country_tax                       = *taxCents;
-  fields.psp_response                      = response ? std::optional<billing_api::PspPayload>(payments::payload(*response)) : std::nullopt;
-  return payments::newRow(fields);
+  fields.psp_response                      = response ? std::optional<billing_api::PspPayload>(payments::getPayload(*response)) : std::nullopt;
+  return payments::getNewRow(fields);
 }
 
 } // namespace billing::withdrawals

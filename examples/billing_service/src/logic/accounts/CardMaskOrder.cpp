@@ -13,7 +13,7 @@ namespace
 using json = nlohmann::json;
 
 // A string field of an object as today's value(key, "") reads it: "" when absent or not a string.
-std::string textOf(const json& object, const char* key) noexcept
+std::string getTextOf(const json& object, const char* key) noexcept
 {
   const auto found = object.find(key);
   if (found == object.end() || !found->is_string())
@@ -25,7 +25,7 @@ std::string textOf(const json& object, const char* key) noexcept
   return text ? *text : std::string();
 }
 
-std::optional<std::string> depositMask(const std::optional<std::string>& response) noexcept
+std::optional<std::string> getDepositMask(const std::optional<std::string>& response) noexcept
 {
   if (!response)
   {
@@ -38,23 +38,23 @@ std::optional<std::string> depositMask(const std::optional<std::string>& respons
     return std::nullopt;
   }
 
-  return textOf(parsed, "bin") + "+" + textOf(parsed, "last-four-digits");
+  return getTextOf(parsed, "bin") + "+" + getTextOf(parsed, "last-four-digits");
 }
 
 } // namespace
 
-std::vector<billing_api::CardMask> orderedCardMasks(const std::vector<billing_api::CardMask>& masks,
-                                                    const std::optional<std::string>& latestDepositResponse) noexcept
+std::vector<billing_api::CardMask> getOrderedCardMasks(const std::vector<billing_api::CardMask>& masks,
+                                                       const std::optional<std::string>& latestDepositResponse) noexcept
 {
-  const std::optional<std::string> first = depositMask(latestDepositResponse);
+  const std::optional<std::string> depositMask = getDepositMask(latestDepositResponse);
 
-  const auto found = first ? std::find_if(masks.begin(),
-                                          masks.end(),
-                                          [&first](const billing_api::CardMask& mask)
-                                          {
-                                            return mask.value() == *first;
-                                          })
-                           : masks.end();
+  const auto found = depositMask ? std::find_if(masks.begin(),
+                                                masks.end(),
+                                                [&depositMask](const billing_api::CardMask& mask)
+                                                {
+                                                  return mask.value() == *depositMask;
+                                                })
+                                 : masks.end();
 
   if (found == masks.end())
   {

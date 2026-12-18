@@ -28,15 +28,15 @@ namespace
 {
 
 // A chart code ("player_available") as its type; the error names the code.
-Result<ledger_api::CatalogCode> codeOf(const char* code) noexcept
+Result<ledger_api::CatalogCode> getCode(const char* code) noexcept
 {
   const Result<ledger_api::CatalogCode> typed = asResult(ledger_api::CatalogCode::create(code));
   return typed.value ? typed : Result<ledger_api::CatalogCode>::fail(std::string(code) + ": " + typed.error);
 }
 
-Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool hasOwnerId) noexcept
+Result<OwnerTypeDef> getOwnerType(const OwnerType id, const char* code, const bool hasOwnerId) noexcept
 {
-  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = getCode(code);
   if (!typeCode.value)
   {
     return Result<OwnerTypeDef>::fail(typeCode.error);
@@ -49,9 +49,9 @@ Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool 
   }));
 }
 
-Result<AccountRefTypeDef> accountRefType(const AccountRefType id, const char* code) noexcept
+Result<AccountRefTypeDef> getAccountRefType(const AccountRefType id, const char* code) noexcept
 {
-  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = getCode(code);
   if (!typeCode.value)
   {
     return Result<AccountRefTypeDef>::fail(typeCode.error);
@@ -63,9 +63,9 @@ Result<AccountRefTypeDef> accountRefType(const AccountRefType id, const char* co
   }));
 }
 
-Result<LinkTypeDef> linkType(const LinkType id, const char* code) noexcept
+Result<LinkTypeDef> getLinkType(const LinkType id, const char* code) noexcept
 {
-  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = getCode(code);
   if (!typeCode.value)
   {
     return Result<LinkTypeDef>::fail(typeCode.error);
@@ -87,7 +87,7 @@ void describeAccountType(Catalog& catalog,
                          const bool allowNegative,
                          const char* notes) noexcept
 {
-  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = getCode(code);
   const Result<ledger_api::CatalogNotes> words   = asResult(ledger_api::CatalogNotes::create(notes));
   if (!typeCode.value || !words.value)
   {
@@ -113,7 +113,7 @@ void describeOperation(Catalog& catalog,
                        const std::initializer_list<std::pair<AccountType, AccountType>> flows,
                        const bool requiresActor = false) noexcept
 {
-  const Result<ledger_api::CatalogCode> operationCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> operationCode = getCode(code);
   if (!operationCode.value)
   {
     catalog.addOperation(Result<LedgerOperationDef>::fail(operationCode.error));
@@ -512,17 +512,17 @@ void addOperations(Catalog& catalog) noexcept
 
 // Invariant I11's link: the rake points issued (-Σ house_rake_points_issuer) are house_rake x
 // kRakePointsPerMinor, per money config.
-Result<BalanceLinkDef> rakePointsLink() noexcept
+Result<BalanceLinkDef> getRakePointsLink() noexcept
 {
-  const Result<ledger_api::CatalogCode> name = codeOf("rake_points");
+  const Result<ledger_api::CatalogCode> code = getCode("rake_points");
   const Result<PositiveCents> ratio          = asResult(PositiveCents::create(kRakePointsPerMinor));
-  if (!name.value || !ratio.value)
+  if (!code.value || !ratio.value)
   {
-    return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
+    return Result<BalanceLinkDef>::fail(code.value ? ratio.error : code.error);
   }
 
   return asResult(BalanceLinkDefValidator::create({
-    .name                   = *name.value,
+    .name                   = *code.value,
     .source_account_type_id = AccountType::HouseRake,
     .target_account_type_id = AccountType::HouseRakePointsIssuer,
     .ratio                  = *ratio.value,
@@ -531,39 +531,39 @@ Result<BalanceLinkDef> rakePointsLink() noexcept
 
 } // namespace
 
-std::shared_ptr<Catalog> standardCatalog() noexcept
+std::shared_ptr<Catalog> getStandardCatalog() noexcept
 {
   const auto catalog = std::make_shared<Catalog>();
-  catalog->addOwnerType(ownerType(OwnerType::Player, "player", true));
-  catalog->addOwnerType(ownerType(OwnerType::House, "house", false));
-  catalog->addOwnerType(ownerType(OwnerType::External, "external", false));
-  catalog->addOwnerType(ownerType(OwnerType::Pool, "pool", false));
+  catalog->addOwnerType(getOwnerType(OwnerType::Player, "player", true));
+  catalog->addOwnerType(getOwnerType(OwnerType::House, "house", false));
+  catalog->addOwnerType(getOwnerType(OwnerType::External, "external", false));
+  catalog->addOwnerType(getOwnerType(OwnerType::Pool, "pool", false));
 
-  catalog->addAccountRefType(accountRefType(AccountRefType::GameSession, "game_session"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::QueueEntry, "queue_entry"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::Competition, "competition"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::Counterparty, "counterparty"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::Campaign, "campaign"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::Bonus, "bonus"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::Shard, "shard"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::PaymentTransaction, "payment_transaction"));
-  catalog->addAccountRefType(accountRefType(AccountRefType::Country, "country"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::GameSession, "game_session"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::QueueEntry, "queue_entry"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::Competition, "competition"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::Counterparty, "counterparty"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::Campaign, "campaign"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::Bonus, "bonus"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::Shard, "shard"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::PaymentTransaction, "payment_transaction"));
+  catalog->addAccountRefType(getAccountRefType(AccountRefType::Country, "country"));
 
-  catalog->addLinkType(linkType(LinkType::PaymentTransaction, "payment_transaction"));
-  catalog->addLinkType(linkType(LinkType::PaymentTransactionState, "payment_transaction_state"));
-  catalog->addLinkType(linkType(LinkType::GameSession, "game_session"));
-  catalog->addLinkType(linkType(LinkType::GameRound, "game_round"));
-  catalog->addLinkType(linkType(LinkType::Competition, "competition"));
-  catalog->addLinkType(linkType(LinkType::AggregatorTx, "aggregator_tx"));
-  catalog->addLinkType(linkType(LinkType::ProviderTx, "provider_tx"));
-  catalog->addLinkType(linkType(LinkType::Bonus, "bonus"));
-  catalog->addLinkType(linkType(LinkType::RestoreRun, "restore_run"));
-  catalog->addLinkType(linkType(LinkType::Campaign, "campaign"));
-  catalog->addLinkType(linkType(LinkType::JournalEntry, "journal_entry"));
+  catalog->addLinkType(getLinkType(LinkType::PaymentTransaction, "payment_transaction"));
+  catalog->addLinkType(getLinkType(LinkType::PaymentTransactionState, "payment_transaction_state"));
+  catalog->addLinkType(getLinkType(LinkType::GameSession, "game_session"));
+  catalog->addLinkType(getLinkType(LinkType::GameRound, "game_round"));
+  catalog->addLinkType(getLinkType(LinkType::Competition, "competition"));
+  catalog->addLinkType(getLinkType(LinkType::AggregatorTx, "aggregator_tx"));
+  catalog->addLinkType(getLinkType(LinkType::ProviderTx, "provider_tx"));
+  catalog->addLinkType(getLinkType(LinkType::Bonus, "bonus"));
+  catalog->addLinkType(getLinkType(LinkType::RestoreRun, "restore_run"));
+  catalog->addLinkType(getLinkType(LinkType::Campaign, "campaign"));
+  catalog->addLinkType(getLinkType(LinkType::JournalEntry, "journal_entry"));
 
   addAccountTypes(*catalog);
   addOperations(*catalog);
-  catalog->addBalanceLink(rakePointsLink(), rakePointsMoneyConfig);
+  catalog->addBalanceLink(getRakePointsLink(), getRakePointsMoneyConfig);
   return catalog;
 }
 

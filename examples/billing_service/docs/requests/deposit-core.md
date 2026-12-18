@@ -8,8 +8,8 @@ The code is written as if each request below were merged, unless it says otherwi
 
 Today's refusal text is `request failed due to deposit limit[<result> -> <crossed limit as Funds>], requested: N,
 allowed: M` (DA:351-354). `LimitCheckAnswer` has only `result` and `allowed`, so for a player-limit or Ludoman refusal
-the allowed amount stands in for the crossed limit (`logic/deposits/DepositLimits.hpp`, `accountLimit`). Add
-`crossed_limit: optional<CentsOrZero>` to `LimitCheckAnswer`; then `accountLimit` takes it (one line).
+the allowed amount stands in for the crossed limit (`logic/deposits/DepositLimits.hpp`, `getAccountLimit`). Add
+`crossed_limit: optional<CentsOrZero>` to `LimitCheckAnswer`; then `getAccountLimit` takes it (one line).
 
 ## 3. Today's other error codes (enums + logic/core/ServiceErrors)
 
@@ -30,10 +30,10 @@ Three reads load a player's rows and aggregate them in C++ where today's code ru
 TODO(billing)); fine for today's volumes, worth a query each later:
 
 - the global deposit limits' usage (`GlobalLimitUsageData`: approved deposits since a time + pending deposits of all
-  time, per player and money config; BS:252-285) — `src/service/RequestDeposit.cpp` over `playerRows`;
+  time, per player and money config; BS:252-285) — `src/service/RequestDeposit.cpp` over `getPlayerRows`;
 - the transaction list's grouping and paging (first and latest row per uuid, GE:401-450) —
-  `src/service/Transactions.cpp` over `allPlayerRows`;
-- the net deposit (SUM/MIN/MAX, GE:1298-1310) — `src/service/NetDeposit.cpp` over `playerRows`.
+  `src/service/Transactions.cpp` over `getAllPlayerRows`;
+- the net deposit (SUM/MIN/MAX, GE:1298-1310) — `src/service/NetDeposit.cpp` over `getPlayerRows`.
 
 ## 5. Contract with the Payplace port (approveDepositByPrm, deposits)
 
@@ -49,9 +49,9 @@ TODO(billing)); fine for today's volumes, worth a query each later:
   `profile.kyc` before dispatching (today's DA:450-479: the `DepositLinkGenerationByPaymentProviderFailed` row and 500
   `DepositPreparationFailed`, bug B8 kept), so the integration may rely on `context.profile.kyc()` being present.
 - `logic/transactions/TransactionViews.cpp` reads a stored Payplace answer's failure reason with
-  `providers::payplace::failureReasonOf` (PayplaceCodes.hpp) and `PayplaceFailureReason`'s number.
-- `src/service/PaymentAccounts.cpp` masks IBANs with `providers::payplace::maskedIban`. The same function
-  also exists as `billing::withdrawals::maskIban` (withdrawals/RequisiteMasks.hpp): one of them should go.
+  `providers::payplace::getFailureReason` (PayplaceCodes.hpp) and `PayplaceFailureReason`'s number.
+- `src/service/PaymentAccounts.cpp` masks IBANs with `providers::payplace::getMaskedIban`. The same function
+  also exists as `billing::withdrawals::getMaskIban` (withdrawals/RequisiteMasks.hpp): one of them should go.
 
 ## 6. Spec: one new model
 

@@ -5,14 +5,14 @@
 namespace ledger::operations::casino
 {
 
-MoneyConfig allowanceMoneyConfig(const Currency currency) noexcept
+MoneyConfig getAllowanceMoneyConfig(const Currency currency) noexcept
 {
-  return moneyConfigOf(MoneyType::Allowance, currency);
+  return getMoneyConfig(MoneyType::Allowance, currency);
 }
 
-MoneyConfig slotMoneyConfig(const Currency currency) noexcept
+MoneyConfig getSlotMoneyConfig(const Currency currency) noexcept
 {
-  return moneyConfigOf(MoneyType::BonusSlot, currency);
+  return getMoneyConfig(MoneyType::BonusSlot, currency);
 }
 
 } // namespace ledger::operations::casino

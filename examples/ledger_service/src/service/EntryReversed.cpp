@@ -4,5 +4,5 @@
 
 Receipt LedgerService::entryReversed(const EntryReversed& request) noexcept
 {
-  return receiptOf(engine().reverse(request.journal_entry_id(), request.reason_id(), request.actor(), request.comment()));
+  return getReceipt(getEngine().reverse(request.journal_entry_id(), request.reason_id(), request.actor(), request.comment()));
 }

@@ -13,10 +13,10 @@ namespace billing::psps::insideex
 
 /// A deposit callback: PAID approves, CANCELED declines, PENDING / PROCESSING / DISPUTE / EXPIRED are
 /// in-flight rows; CONFIRMED (a payout's success) is refused.
-std::optional<billing_api::TransactionType> depositRowType(billing_api::InsideExStatus status) noexcept;
+std::optional<billing_api::TransactionType> getDepositRowType(billing_api::InsideExStatus status) noexcept;
 
 /// A payout callback: CONFIRMED pays out, CANCELED returns the money, PENDING queues, EXPIRED writes a
 /// DepositLinkExpired row (bug B6, kept); PROCESSING, PAID and DISPUTE are refused.
-std::optional<billing_api::TransactionType> withdrawalRowType(billing_api::InsideExStatus status) noexcept;
+std::optional<billing_api::TransactionType> getWithdrawalRowType(billing_api::InsideExStatus status) noexcept;
 
 } // namespace billing::psps::insideex

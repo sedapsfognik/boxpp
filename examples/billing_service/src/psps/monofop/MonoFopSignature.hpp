@@ -20,7 +20,7 @@ namespace billing::psps::monofop
 /// Monobank's public key (base64 of a PEM public key), fetched with the merchant token in X-Token.
 /// TODO(billing): fetched on every webhook, as today (bug #2): a Monobank outage fails every webhook and each
 /// one waits for the call. Cache it and fetch again only when a signature fails. Kept.
-boxpp::ServiceResult<std::string> fetchPublicKey(const BillingService& billing, const MonoFopSettings& settings) noexcept;
+boxpp::ServiceResult<std::string> getPublicKey(const BillingService& billing, const MonoFopSettings& settings) noexcept;
 
 /// Whether `base64Signature` signs `body` with `base64PublicKey` (EVP_DigestVerify, SHA-256; the curve is the
 /// key's). False for a key or a signature that doesn't decode, as today.

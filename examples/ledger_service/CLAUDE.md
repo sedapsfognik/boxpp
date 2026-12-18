@@ -124,7 +124,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `TransferLine`, `JournalEntryLink`) and uses `expectValid(...)` inside. Only what really can fail
   returns a `Result`: a transfer of a computed `Cents` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
-  parts so it can't, where possible), and the journal entry (`journalEntrySpec(...)`). The builders are
+  parts so it can't, where possible), and the journal entry (`getJournalEntrySpec(...)`). The builders are
   `logic/operations/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and
   `JournalEntries.hpp`.
 - **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
@@ -134,15 +134,15 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   builder takes the `PositiveCents`, `ExternalRefId`, `PlayerId` or uuid itself (`transfer(fromAccount,
   toAccount, request.funds().amount())`); `.value()` is for text and arithmetic only (an
   idempotency key, a sum).
-- **Names say what a value is.** A `MoneyConfig` is `moneyConfig` (`moneyConfigOf(funds)`,
-  `allowanceMoneyConfig`, `rakePointsMoneyConfig`), never "money" or "unit". A variable or parameter
+- **Names say what a value is.** A `MoneyConfig` is `moneyConfig` (`getMoneyConfig(funds)`,
+  `getAllowanceMoneyConfig`, `getRakePointsMoneyConfig`), never "money" or "unit". A variable or parameter
   holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
-  after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
-  `pspClearingAccount(provider, moneyConfig, transactionId)`), one per type, all in
+  after their `AccountType` plus `Account` (`getPlayerAvailableAccount(playerId, moneyConfig)`,
+  `getPspClearingAccount(provider, moneyConfig, transactionId)`), one per type, all in
   `logic/operations/Accounts.hpp`, and operations name accounts only through them; a sharded
   account's builder takes what its shard comes from (the transaction, the round, the hand) and
   picks the shard itself: no caller computes or passes a shard, and no helper wraps a builder; links likewise
-  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `logic/operations/Links.hpp`.
+  (`getGameSessionLink(tableId)`, `getPaymentTransactionLink(transactionId)`) in `logic/operations/Links.hpp`.
 - **The storage is the ledger's one door to its data** (`../../.claude/rules/service-runtime.md`,
   "Storage"): `storage/engine/Storage.hpp` (`StorageReader` + `begin()`) and `StorageTx.hpp`, implemented
   by `storage/PostgresStorage` (and, for the differential tests only, `tests/support/MemoryStorage`). Every read or write, the startup catalog
@@ -184,7 +184,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   the handler is `return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::<operation>));`
   (boxpp's `EachOf.hpp`; an empty item answers `emptyItemAnswer()`, a Receipt refused as Invalid)
   over the operation's method, which is one line,
-  `return receiptOfPosting(ledger::operations::<area>::<fn>(request));`, so every outcome becomes
+  `return getReceiptOfPosting(ledger::operations::<area>::<fn>(request));`, so every outcome becomes
   the same Receipt (`refusedReceipt()` for what the service refuses itself, a rollback's missing
   target). Every other handler is `return Result::of(service.<method>(…));` (reads:
   `boxpp::ServiceResult<Model>`, NotFound → 404, Unavailable → 503; RabbitMQ: `ServiceResult<EntryPosted>`,

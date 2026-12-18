@@ -26,7 +26,7 @@ public:
 
   /// The player's e-mail, language, traffic country, KYC data and limits. NotFound for an unknown
   /// player; Unavailable when account_service doesn't answer.
-  boxpp::ServiceResult<BillingPlayerProfile> profile(const billing_api::PlayerId& player) const noexcept;
+  boxpp::ServiceResult<BillingPlayerProfile> getProfile(const billing_api::PlayerId& player) const noexcept;
 
   /// The player-side limits of a payment: Ludoman and the player's own limits (account_service's part
   /// of today's checkLimits).

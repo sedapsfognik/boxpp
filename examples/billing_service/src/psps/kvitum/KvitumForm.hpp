@@ -15,8 +15,8 @@ namespace billing::psps::kvitum
 /// these values (KvitumSignature), so the decoding is kept.
 /// TODO(billing): an encoded '&', '=' or '%' in a value is split or decoded wrongly (bug 6: decode, then
 /// split, then decode again when signing); kept. Today: DepositAPI.cpp:1121, KvitumPp.cpp:457-460.
-/// TODO(billing): the same reader as Interkassa's decodedBodyForm; one copy belongs in
+/// TODO(billing): the same reader as Interkassa's getDecodedBodyForm; one copy belongs in
 /// psps/transport/FormEncoding (docs/requests/kvitum-p2pay.md).
-std::map<std::string, std::string> callbackFields(std::string_view body) noexcept;
+std::map<std::string, std::string> getCallbackFields(std::string_view body) noexcept;
 
 } // namespace billing::psps::kvitum

@@ -8,7 +8,7 @@
 namespace ledger::operations
 {
 
-Result<JournalEntrySpec> journalEntrySpec(const JournalEntryDraft::Fields& fields, Planner planner) noexcept
+Result<JournalEntrySpec> getJournalEntrySpec(const JournalEntryDraft::Fields& fields, Planner planner) noexcept
 {
   const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create(fields));
   if (!draft.value)

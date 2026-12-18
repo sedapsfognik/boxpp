@@ -76,9 +76,9 @@ Code is read far more than it is written; a construct the reader has to decode i
   ternary or a named function (in the `.cpp`'s unnamed namespace when only that file needs it).
 - Names say what a thing is: `templ`, `r`, `R`, `f`, `v` and other abbreviations are spelled out,
   unless the name is a loop index or the one-line lambda parameter it obviously is.
-- No `this->`: a member is called by its name (`settings()`, `storage_`). A local that would hide a
-  member gets its own name (`const LedgerSettings& ledgerSettings = settings();`), and a typed test's
-  helpers are free function templates over the test's type (`insertDraft<TypeParam>(…)`), not
+- No `this->`: a member is called by its name (`getSettings()`, `storage_`). A local can't hide one
+  (data members end in `_`, a member function that returns something starts with `get`), and a typed
+  test's helpers are free function templates over the test's type (`insertDraft<TypeParam>(…)`), not
   fixture members a dependent base would hide.
 - A type alias exists only when it names a concept (`Planner`), never to shorten a type.
 - `auto` only where the type is written on the same line (`std::make_shared<Foo>()`, a cast) or is
@@ -113,6 +113,21 @@ Code is read far more than it is written; a construct the reader has to decode i
   forward declaration of a library's name (`namespace Pistache::Rest`, `class logger`) gets
   `// NOLINT(readability-identifier-naming): <whose name>`.
 - Generated code is not checked: its names follow the spec's fields (`update_id()`).
+- **A function that returns something without changing anything is `getX`** (decided 2026-12-18), `X`
+  naming what it returns: a storage read (`getAccount`, `getLatestRowLocked`; never `find…`, `search…`,
+  `read…`, `load…`, `fetch…`, `list…`), a service's read operation (`getTransactions`), an accessor
+  (`getStorage()`, the generated `getSettings()` and `getNotesPostgres()`), a generated client's read (its
+  `operationId`, `getPublicKey`) and a pure computation (`getApprovalComment`, `getTransactionPage`). A
+  trailing `Of` goes (`getBalances(account)`) unless two functions would then share a name. Keeping their
+  names: commands (a verb: `record`, `approveDeposit`, `post`), predicates (`isOpen`, `hasKycCard`,
+  `allowsFlow`: a `bool`), operations and request builders named after their event (`casinoBetPlaced`,
+  `depositApproved`) and the plans built for them (`plainBet`, `stakeFromBonusWallet`), error builders
+  (`badRequest`), codecs named after their algorithm (`sha256Hex`, `base64Encode`), generated model
+  fields (`row.psp_id()`) and boxpp's runtime API.
+- **A variable takes its getter's name** (decided 2026-12-18): `const BillingPlayerProfile profile =
+  getPlayers().getProfile(player);`, `… latestRowLocked = tx.getLatestRowLocked(uuid);`. When the name is
+  taken in that function (a parameter, a second call of the same getter), the variable says which one
+  (`previousProfile`).
 
 ## const, initialised in one statement
 

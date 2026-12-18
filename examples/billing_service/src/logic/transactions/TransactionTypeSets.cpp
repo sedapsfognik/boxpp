@@ -5,7 +5,7 @@
 namespace billing::transactions
 {
 
-std::vector<billing_api::TransactionType> depositTypes() noexcept
+std::vector<billing_api::TransactionType> getDepositTypes() noexcept
 {
   return {
     billing_api::TransactionType::DepositRequestedByPlayer,
@@ -32,7 +32,7 @@ std::vector<billing_api::TransactionType> depositTypes() noexcept
   };
 }
 
-std::vector<billing_api::TransactionType> pendingDepositTypes() noexcept
+std::vector<billing_api::TransactionType> getPendingDepositTypes() noexcept
 {
   // TODO(billing): Payplace's card pre-auth (DepositWebhookAuthPending, Authorized) is not pending here, so it
   // doesn't count against the global limits (today's rule, BS:19-31); kept.
@@ -46,7 +46,7 @@ std::vector<billing_api::TransactionType> pendingDepositTypes() noexcept
   };
 }
 
-std::vector<billing_api::TransactionType> reportableTypes() noexcept
+std::vector<billing_api::TransactionType> getReportableTypes() noexcept
 {
   // TODO(billing): today's list leaves out DepositWebhookAwaitFiatSent, AwaitFiatReceived and Dispute, so a
   // player's list never shows a deposit in those statuses (TT:93-155); kept.

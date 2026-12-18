@@ -110,10 +110,10 @@ InterkassaWithdrawalList found(const std::string& status)
 TEST(InterkassaTest, signsOnlyTheIkFields)
 {
   std::map<std::string, std::string> fields = todaysWebhook();
-  EXPECT_EQ(billing::psps::interkassa::interkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
+  EXPECT_EQ(billing::psps::interkassa::getInterkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
   fields.insert_or_assign("is_test", "true");
   fields.insert_or_assign("platform", "ios");
-  EXPECT_EQ(billing::psps::interkassa::interkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
+  EXPECT_EQ(billing::psps::interkassa::getInterkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
 }
 
 TEST(InterkassaTest, acceptsTodaysWebhook)
@@ -144,10 +144,10 @@ TEST(InterkassaTest, refusesAWebhookWithoutASignature)
 
 TEST(InterkassaTest, decodesTheWholeBodyBeforeSplittingIt)
 {
-  using billing::psps::interkassa::decodedBodyForm;
+  using billing::psps::interkassa::getDecodedBodyForm;
 
   const std::map<std::string, std::string> fields =
-    decodedBodyForm("ik_desc=Deposit+to+PokerCasta&ik_sign=a%2Bb%3D%3D&ik_inv_crt=2024-01-01%2012%3A00&bare&k=1&k=2");
+    getDecodedBodyForm("ik_desc=Deposit+to+PokerCasta&ik_sign=a%2Bb%3D%3D&ik_inv_crt=2024-01-01%2012%3A00&bare&k=1&k=2");
 
   EXPECT_EQ(fields.at("ik_desc"), "Deposit+to+PokerCasta");
   EXPECT_EQ(fields.at("ik_sign"), "a+b==");
@@ -155,21 +155,21 @@ TEST(InterkassaTest, decodesTheWholeBodyBeforeSplittingIt)
   EXPECT_EQ(fields.at("k"), "2");
   EXPECT_EQ(fields.count("bare"), 0U);
   // An encoded '&' splits after the decode, as today (bug B12).
-  const std::map<std::string, std::string> split = decodedBodyForm("a=1%262&b=3");
-  EXPECT_EQ(split.at("a"), "1");
-  EXPECT_EQ(split.count("2"), 0U);
-  EXPECT_EQ(split.at("b"), "3");
+  const std::map<std::string, std::string> decodedBodyForm = getDecodedBodyForm("a=1%262&b=3");
+  EXPECT_EQ(decodedBodyForm.at("a"), "1");
+  EXPECT_EQ(decodedBodyForm.count("2"), 0U);
+  EXPECT_EQ(decodedBodyForm.at("b"), "3");
   // ';' separates where no '&' follows, as cpprest's split_query.
-  const std::map<std::string, std::string> semicolons = decodedBodyForm("a=1;b=2");
+  const std::map<std::string, std::string> semicolons = getDecodedBodyForm("a=1;b=2");
   EXPECT_EQ(semicolons.at("a"), "1");
   EXPECT_EQ(semicolons.at("b"), "2");
-  EXPECT_TRUE(decodedBodyForm("").empty());
+  EXPECT_TRUE(getDecodedBodyForm("").empty());
 }
 
 TEST(InterkassaTest, picksTheLowestCheckoutOfAGeo)
 {
-  using billing::psps::interkassa::checkoutFor;
-  using billing::psps::interkassa::purseFor;
+  using billing::psps::interkassa::getCheckoutFor;
+  using billing::psps::interkassa::getPurseFor;
 
   const InterkassaSettings settings = settingsWith({
     checkout("b-kz-br", {"kz", "br"}, billing_api::Currency::USD),
@@ -177,38 +177,38 @@ TEST(InterkassaTest, picksTheLowestCheckoutOfAGeo)
     checkout("a-br", {"br"}, billing_api::Currency::USD),
   });
 
-  ASSERT_TRUE(checkoutFor(settings, "br").has_value());
-  EXPECT_EQ(checkoutFor(settings, "br")->id(), "a-br");
-  EXPECT_EQ(checkoutFor(settings, "kz")->id(), "b-kz-br");
-  EXPECT_FALSE(checkoutFor(settings, "UA").has_value());
-  const std::optional<InterkassaCheckout> ukraine = checkoutFor(settings, "ua");
-  ASSERT_TRUE(ukraine.has_value());
-  EXPECT_FALSE(purseFor(*ukraine, billing_api::Currency::USD).has_value());
-  EXPECT_EQ(purseFor(*ukraine, billing_api::Currency::UAH), std::optional<std::string>("purse-c-ua"));
+  ASSERT_TRUE(getCheckoutFor(settings, "br").has_value());
+  EXPECT_EQ(getCheckoutFor(settings, "br")->id(), "a-br");
+  EXPECT_EQ(getCheckoutFor(settings, "kz")->id(), "b-kz-br");
+  EXPECT_FALSE(getCheckoutFor(settings, "UA").has_value());
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(settings, "ua");
+  ASSERT_TRUE(checkoutFor.has_value());
+  EXPECT_FALSE(getPurseFor(*checkoutFor, billing_api::Currency::USD).has_value());
+  EXPECT_EQ(getPurseFor(*checkoutFor, billing_api::Currency::UAH), std::optional<std::string>("purse-c-ua"));
 }
 
 TEST(InterkassaTest, acceptsAPayoutOnlyWhenBothCallsAreOk)
 {
-  using billing::psps::interkassa::payoutDecision;
-  const InterkassaPayoutDecision accepted = payoutDecision(posted("ok"), "", found("ok"));
-  EXPECT_TRUE(accepted.accepted());
-  EXPECT_NE(accepted.text().find("\"status\":\"ok\""), std::string::npos);
+  using billing::psps::interkassa::getPayoutDecision;
+  const InterkassaPayoutDecision payoutDecision = getPayoutDecision(posted("ok"), "", found("ok"));
+  EXPECT_TRUE(payoutDecision.accepted());
+  EXPECT_NE(payoutDecision.text().find("\"status\":\"ok\""), std::string::npos);
 
-  const InterkassaPayoutDecision refused = payoutDecision(posted("error"), "", found("ok"));
+  const InterkassaPayoutDecision refused = getPayoutDecision(posted("error"), "", found("ok"));
   EXPECT_FALSE(refused.accepted());
   EXPECT_NE(refused.text().find("\nwithdrawal request status is not \"ok\": \n"), std::string::npos);
 
-  EXPECT_FALSE(payoutDecision(posted("ok"), "", found("error")).accepted());
-  EXPECT_FALSE(payoutDecision(posted("ok"), "", std::nullopt).accepted());
+  EXPECT_FALSE(getPayoutDecision(posted("ok"), "", found("error")).accepted());
+  EXPECT_FALSE(getPayoutDecision(posted("ok"), "", std::nullopt).accepted());
 }
 
 TEST(InterkassaTest, declinesWithoutCrashingWhenThePostFailed)
 {
   // Today both of these dereferenced the missing POST answer (bug B1).
-  using billing::psps::interkassa::payoutDecision;
-  const InterkassaPayoutDecision bothFailed = payoutDecision(std::nullopt, "withdrawal request failed: HTTP 0", std::nullopt);
-  EXPECT_FALSE(bothFailed.accepted());
-  EXPECT_EQ(bothFailed.text(), "\nwithdrawal request failed: HTTP 0");
-  const InterkassaPayoutDecision postFailed = payoutDecision(std::nullopt, "withdrawal request failed: HTTP 0", found("ok"));
+  using billing::psps::interkassa::getPayoutDecision;
+  const InterkassaPayoutDecision payoutDecision = getPayoutDecision(std::nullopt, "withdrawal request failed: HTTP 0", std::nullopt);
+  EXPECT_FALSE(payoutDecision.accepted());
+  EXPECT_EQ(payoutDecision.text(), "\nwithdrawal request failed: HTTP 0");
+  const InterkassaPayoutDecision postFailed = getPayoutDecision(std::nullopt, "withdrawal request failed: HTTP 0", found("ok"));
   EXPECT_FALSE(postFailed.accepted());
 }

@@ -6,5 +6,5 @@
 
 BOXPP_HTTP(BillingService, BillingService& service, ExchangeRateQuery body)
 {
-  return Result::of(service.exchangeRate(*body));
+  return Result::of(service.getExchangeRate(*body));
 }

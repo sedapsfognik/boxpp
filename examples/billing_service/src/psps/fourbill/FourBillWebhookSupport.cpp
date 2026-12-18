@@ -16,20 +16,20 @@
 namespace billing::psps::fourbill
 {
 
-boxpp::ServiceResult<std::optional<PaymentTransactionData>> latestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
+boxpp::ServiceResult<std::optional<PaymentTransactionData>> getLatestRowOf(const BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
-  return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::of(billing.storage().latestRow(transactionUuid));
+  return boxpp::ServiceResult<std::optional<PaymentTransactionData>>::of(billing.getStorage().getLatestRow(transactionUuid));
 }
 
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept
 {
-  return jsonOf<TransactionPath, TransactionPathValidator>(expectValid(TransactionPathValidator::create({
-                                                                         .transaction_uuid = transactionUuid,
-                                                                       }),
-                                                                       "TransactionPath"));
+  return getJson<TransactionPath, TransactionPathValidator>(expectValid(TransactionPathValidator::create({
+                                                                          .transaction_uuid = transactionUuid,
+                                                                        }),
+                                                                        "TransactionPath"));
 }
 
-std::optional<billing_api::Currency> currencyOf(const std::optional<std::string>& code) noexcept
+std::optional<billing_api::Currency> getCurrency(const std::optional<std::string>& code) noexcept
 {
   if (!code)
   {
@@ -39,9 +39,9 @@ std::optional<billing_api::Currency> currencyOf(const std::optional<std::string>
   return boxpp::fromString<billing_api::Currency>(*code);
 }
 
-std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t cents) noexcept
+std::optional<FundsOrZero> getBaseDelta(const BillingService& billing, std::int64_t cents) noexcept
 {
-  const std::optional<billing_api::CentsOrZero> amount = payments::centsOrZero(cents);
+  const std::optional<billing_api::CentsOrZero> amount = payments::getCentsOrZero(cents);
   if (!amount)
   {
     return std::nullopt;
@@ -49,7 +49,7 @@ std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t
 
   return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = billing_api::MoneyType::RealMoney,
-                       .currency_id   = billing.settings().base_currency(),
+                       .currency_id   = billing.getSettings().base_currency(),
                        .amount        = *amount,
                      }),
                      "FundsOrZero");
@@ -77,7 +77,7 @@ std::optional<boxpp::ServiceError> notifyPlayer(BillingTx& tx,
                                                   }),
                                                   "BalanceUpdated");
 
-  return events::balanceUpdated(tx, billing.settings(), notification);
+  return events::balanceUpdated(tx, billing.getSettings(), notification);
 }
 
 } // namespace billing::psps::fourbill

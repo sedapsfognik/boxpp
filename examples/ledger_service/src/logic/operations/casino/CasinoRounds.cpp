@@ -8,19 +8,19 @@
 namespace ledger::operations::casino
 {
 
-Result<IdempotencyKey> roundKey(const CasinoRound& round) noexcept
+Result<IdempotencyKey> getRoundKey(const CasinoRound& round) noexcept
 {
   return asResult(IdempotencyKey::create("casino:" + round.aggregator_tx_id().value()));
 }
 
-std::vector<JournalEntryLink> roundLinks(const CasinoRound& round) noexcept
+std::vector<JournalEntryLink> getRoundLinks(const CasinoRound& round) noexcept
 {
   if (const std::optional<ExternalRefId>& bonusId = round.bonus_id())
   {
-    return {gameRoundLink(round.round_id()), aggregatorTxLink(round.aggregator_tx_id()), bonusLink(*bonusId)};
+    return {getGameRoundLink(round.round_id()), getAggregatorTxLink(round.aggregator_tx_id()), getBonusLink(*bonusId)};
   }
 
-  return {gameRoundLink(round.round_id()), aggregatorTxLink(round.aggregator_tx_id())};
+  return {getGameRoundLink(round.round_id()), getAggregatorTxLink(round.aggregator_tx_id())};
 }
 
 } // namespace ledger::operations::casino

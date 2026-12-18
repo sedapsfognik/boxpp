@@ -230,7 +230,7 @@ Steps:
    type 10 `WithdrawalRequestedByPlayerFailed`, provider, **new uuid**, request = `requestBody`, response = error description
    `"request failed due to limit[<ErrorCodeName>] -> requested: <amount>, allowed: <corrected>"`, commit (WA:738-765). Then 400 with
    `code = m_WithdrawalErrorCode` and extra top-level `id`, `uuid` of the failure row (WA:767-771).
-7. Else guard; `updateBalance` reason `WithdrawalRequestByPlayer`, type 9, `fee`/`countryTax` unset (stored 0), provider, no
+7. Else guard; `updateBalance` reason `WithdrawalRequestByPlayer`, type 9, `fee`/`getCountryTax` unset (stored 0), provider, no
    `player_payment_method_id` (even when `payment_method_id` was given), new uuid, request = `requestBody` (WA:774-797). Balance: **hold**
    `available -= amount; pending_withdrawal += amount`. Commit (WA:798).
 8. After commit: `notifyBalanceUpdated(player, WithdrawalRequestByPlayer, uuid, …, cardHolderName, phoneNumber, cryptoWallet)` (WA:800-810) →
@@ -496,7 +496,7 @@ Evaluated in this order; "critical" results return immediately, others are colle
    * PayplaceCard: player must have a successful deposit in this money config → else 30 `WithdrawalNoDeposits`; if card given: prefix = first 6, suffix = last 4 chars;
      must match a non-archived KYC card mask (`kyc_aml_cards_data.card_mask` joined to `kyc_aml_card_status` with `archived_at IS NULL`) **and** a successful-deposit
      account (`PaymentProviderMysqlImpl::getSuccessfulDepositAccounts`, `cardMaskMatchesCardNumber`) → else 26 `WithdrawalCardNotMatchingDeposit`.
-   * PayplaceIban: needs successful deposits (30); IBAN required (empty → 26); `maskIban(iban)` must match a KYC IBAN mask (`KycAmlMysqlImpl::findByIbanMask`) **or**
+   * PayplaceIban: needs successful deposits (30); IBAN required (empty → 26); `getMaskIban(iban)` must match a KYC IBAN mask (`KycAmlMysqlImpl::findByIbanMask`) **or**
      any successful-deposit account via `ibanMaskMatchesIban` → else 26.
 5. **Provider min/max** (BC:3364-3394): row `hints_per_currency_per_payment_provider(provider, currency)`; min = `withdrawal_steps[min(N, len-1)]` where N = number of
    the player's completed payouts (type 16) in that money config (PD:1175-1195); max = `max_withdrawal`. No row or NULL/empty steps → `FailedInternally` (critical, corrected 0, code 7).

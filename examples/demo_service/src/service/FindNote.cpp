@@ -5,9 +5,9 @@
 #include <boxpp/service/ServiceErrors.hpp>
 #include <boxpp/service/storage/StorageResultAccess.hpp>
 
-boxpp::ServiceResult<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
+boxpp::ServiceResult<Note> DemoService::getNote(const boxpp::Uuid& publicId) noexcept
 {
-  const boxpp::StorageResult<std::optional<Note>> found = storage_.findNote(publicId);
+  const boxpp::StorageResult<std::optional<Note>> found = storage_.getNote(publicId);
   const std::optional<Note>* const note                 = boxpp::valueOf(found);
   if (!note)
   {

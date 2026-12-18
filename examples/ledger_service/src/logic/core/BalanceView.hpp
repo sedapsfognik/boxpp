@@ -12,9 +12,9 @@ namespace ledger
 class BalanceView
 {
 public:
-  virtual ~BalanceView() noexcept                                     = default;
-  virtual Cents balance(const Account& account) const noexcept        = 0;
-  virtual AccountStatus status(const Account& account) const noexcept = 0;
+  virtual ~BalanceView() noexcept                                        = default;
+  virtual Cents getBalance(const Account& account) const noexcept        = 0;
+  virtual AccountStatus getStatus(const Account& account) const noexcept = 0;
 };
 
 } // namespace ledger

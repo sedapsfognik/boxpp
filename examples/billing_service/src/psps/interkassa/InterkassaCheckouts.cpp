@@ -7,7 +7,7 @@
 namespace billing::psps::interkassa
 {
 
-std::optional<InterkassaCheckout> checkoutFor(const InterkassaSettings& settings, std::string_view geo) noexcept
+std::optional<InterkassaCheckout> getCheckoutFor(const InterkassaSettings& settings, std::string_view geo) noexcept
 {
   std::optional<InterkassaCheckout> chosen;
   for (const InterkassaCheckout& checkout : settings.checkouts())
@@ -22,7 +22,7 @@ std::optional<InterkassaCheckout> checkoutFor(const InterkassaSettings& settings
   return chosen;
 }
 
-std::optional<std::string> purseFor(const InterkassaCheckout& checkout, billing_api::Currency currency) noexcept
+std::optional<std::string> getPurseFor(const InterkassaCheckout& checkout, billing_api::Currency currency) noexcept
 {
   for (const InterkassaPurse& purse : checkout.purse_ids())
   {

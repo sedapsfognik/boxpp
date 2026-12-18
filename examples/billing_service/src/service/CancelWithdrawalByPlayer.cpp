@@ -21,24 +21,24 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
 
   // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
   // payment's row lock (cancelWithdrawal locks it), which also serialises replicas.
-  const boxpp::ServiceResult<PaymentTransactionData> cancelled = storage().write<PaymentTransactionData>(
+  const boxpp::ServiceResult<PaymentTransactionData> cancelled = getStorage().write<PaymentTransactionData>(
     [this, &player, &uuid](billing::BillingTx& tx) -> boxpp::ServiceResult<PaymentTransactionData>
     {
-      const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
-      if (!rows.ok())
+      const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = tx.getHistory(uuid);
+      if (!history.ok())
       {
-        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(rows)));
+        return boxpp::ServiceResult<PaymentTransactionData>::ofError(boxpp::asServiceError(boxpp::errorOf(history)));
       }
 
-      const boxpp::ServiceResult<PaymentTransactionData> latest = playerCancellableRow(player, *rows.value);
-      if (!latest.ok())
+      const boxpp::ServiceResult<PaymentTransactionData> playerCancellableRow = getPlayerCancellableRow(player, *history.value);
+      if (!playerCancellableRow.ok())
       {
-        return latest;
+        return playerCancellableRow;
       }
 
       return cancelWithdrawal(tx,
-                              settings(),
-                              latest.value->id(),
+                              getSettings(),
+                              playerCancellableRow.value->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPlayer,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,
                               std::string());
@@ -47,8 +47,8 @@ boxpp::ServiceResult<void> BillingService::cancelWithdrawalByPlayer(const billin
   return cancelled.ok() ? boxpp::ServiceResult<void>::of() : boxpp::ServiceResult<void>::ofError(as400Or503(*cancelled.error));
 }
 
-boxpp::ServiceResult<PaymentTransactionData> BillingService::playerCancellableRow(const billing_api::PlayerId& player,
-                                                                                  const std::vector<PaymentTransactionData>& history) noexcept
+boxpp::ServiceResult<PaymentTransactionData> BillingService::getPlayerCancellableRow(const billing_api::PlayerId& player,
+                                                                                     const std::vector<PaymentTransactionData>& history) noexcept
 {
   // The payment's latest withdrawal row of the player; only a request still waiting may be cancelled.
   const auto latest = std::find_if(history.rbegin(),

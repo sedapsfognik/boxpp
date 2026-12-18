@@ -33,7 +33,7 @@ class InterkassaIntegration : public billing::PspIntegration
 public:
   explicit InterkassaIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's requestDeposit (InterkassaP2PPp.cpp:61-220): the requested amount in UAH plus the fee, rounded up
   /// to whole hryvnias, a payment form from SCI, the DepositLinkGeneratedByPaymentProvider row, the form's
@@ -43,7 +43,7 @@ public:
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's requestWithdrawal (InterkassaP2PPp.cpp:408-608), inside the approval's transaction: the payout
-  /// POST, the GET by paymentNo that always follows, and today's decision (payoutDecision). Accepted: the
+  /// POST, the GET by paymentNo that always follows, and today's decision (getPayoutDecision). Accepted: the
   /// WithdrawalRequestApprovedByPaymentProvider row (no balance effect; the money stays pending) and
   /// {"withdrawal_info": <the GET's answer>}. Declined: BadGateway "interkassa responded: …", which rolls
   /// the approval back, as today.
@@ -51,7 +51,7 @@ public:
 
 private:
   /// POST /interkassa/deposit_webhook (today's DepositAPI.cpp:1243-1314, InterkassaP2PPp.cpp:222-240): the
-  /// form decoded as today (decodedBodyForm), its `ik_sign` checked over every received field.
+  /// form decoded as today (getDecodedBodyForm), its `ik_sign` checked over every received field.
   std::optional<boxpp::ServiceError> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's InterkassaP2PPp::processDepositWebhook: the form's notification, the row for the deposit its

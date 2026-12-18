@@ -3,12 +3,12 @@
 #include <cstdint>
 #include <string>
 
-std::string DemoService::latestNotesText(const std::uint32_t limit) noexcept
+std::string DemoService::getLatestNotesText(const std::uint32_t limit) noexcept
 {
-  return latestNotesTextOf(latestNotes(limit));
+  return getLatestNotesTextOf(getLatestNotes(limit));
 }
 
-std::string DemoService::latestNotesTextOf(const boxpp::ServiceResult<NoteList>& notes) noexcept
+std::string DemoService::getLatestNotesTextOf(const boxpp::ServiceResult<NoteList>& notes) noexcept
 {
   if (!notes.value)
   {

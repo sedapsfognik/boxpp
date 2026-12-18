@@ -24,7 +24,7 @@ public:
   explicit LedgerPort(const billing_api::LedgerServicePublicClient& reads) noexcept;
 
   /// The player's available balance in a money config (0 when the player has no such account yet).
-  boxpp::ServiceResult<billing_api::Cents> availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept;
+  boxpp::ServiceResult<billing_api::Cents> getAvailableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept;
 
 private:
   const billing_api::LedgerServicePublicClient& reads_;

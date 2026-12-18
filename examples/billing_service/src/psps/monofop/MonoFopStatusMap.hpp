@@ -15,7 +15,7 @@ namespace billing::psps::monofop
 /// The row a Monobank invoice status writes: created → DepositWebhookAwaitFiatSent, processing →
 /// DepositWebhookAwaitFiatReceived, hold and reversed → DepositWebhookDispute, success → Approved,
 /// failure → Declined, expired → DepositLinkExpired; any other text → std::nullopt (today's Invalid).
-std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view status) noexcept;
+std::optional<billing_api::TransactionType> getTransactionType(std::string_view status) noexcept;
 
 /// Whether a row of `next` may follow the payment's latest row `previous` (today's strict table, which is
 /// also the duplicate guard: a repeated status is refused). TODO(billing): too strict (bug #3): success right

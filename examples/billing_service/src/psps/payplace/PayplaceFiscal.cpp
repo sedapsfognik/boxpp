@@ -11,18 +11,18 @@
 namespace billing::psps::payplace
 {
 
-PayplaceFiscalFunds fiscalFunds(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents) noexcept
+PayplaceFiscalFunds getFiscalFunds(billing_api::MoneyType moneyType, billing_api::Currency currency, std::int64_t cents) noexcept
 {
   return expectValid(PayplaceFiscalFundsValidator::create({
                        .money_type      = static_cast<std::int32_t>(billing_api::toInt(moneyType)),
                        .currency        = static_cast<std::int32_t>(billing_api::toInt(currency)),
-                       .currency_symbol = currencySymbol(currency),
+                       .currency_symbol = getCurrencySymbol(currency),
                        .amount          = cents,
                      }),
                      "PayplaceFiscalFunds");
 }
 
-std::string currencySymbol(billing_api::Currency currency) noexcept
+std::string getCurrencySymbol(billing_api::Currency currency) noexcept
 {
   switch (currency)
   {
@@ -57,7 +57,7 @@ std::string currencySymbol(billing_api::Currency currency) noexcept
 
 std::optional<boxpp::ServiceError> requestFiscalReceipt(BillingTx& tx, const BillingSettings& settings, const PayplaceFiscalReceipt& receipt) noexcept
 {
-  return events::fiscalReceiptRequested(tx, settings, jsonOf<PayplaceFiscalReceipt, PayplaceFiscalReceiptValidator>(receipt));
+  return events::fiscalReceiptRequested(tx, settings, getJson<PayplaceFiscalReceipt, PayplaceFiscalReceiptValidator>(receipt));
 }
 
 } // namespace billing::psps::payplace

@@ -37,14 +37,14 @@ using Settled = boxpp::ServiceResult<std::optional<boxpp::ServiceError>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings, keys in order), for the rows'
 /// response column. TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
-std::string webhookJson(const std::map<std::string, std::string>& fields) noexcept
+std::string getWebhookJson(const std::map<std::string, std::string>& fields) noexcept
 {
   const nlohmann::json object(fields);
   return object.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 /// The currency Interkassa spells `text` (ISO letters, exactly), std::nullopt for anything else.
-std::optional<billing_api::Currency> currencyOf(const std::string& text) noexcept
+std::optional<billing_api::Currency> getCurrency(const std::string& text) noexcept
 {
   const std::optional<billing_api::Currency> currency = boxpp::fromString<billing_api::Currency>(text);
   return currency && billing_api::toStringStd(*currency) == text ? currency : std::nullopt;
@@ -59,7 +59,7 @@ bool isSuccess(const std::string& state) noexcept
 std::optional<boxpp::ServiceError> notify(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   const bool approved                                    = row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-  const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
+  const std::optional<billing_api::CentsOrZero> credited = payments::getCentsOrZero(row.amount().value());
 
   const boxpp::CreateResult<FundsOrZero> delta = approved && credited ? FundsOrZeroValidator::create({
                                                                           .money_type_id = row.money_type_id(),
@@ -96,14 +96,14 @@ Settled conversionFailed(BillingTx& tx,
                          const std::optional<std::string>& pspId,
                          const std::string& errorText) noexcept
 {
-  const std::optional<billing_api::Cents> amount     = payments::cents(paidCents);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(paidCents);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return Settled::ofError(internal("an Interkassa amount is out of range"));
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid                     = latest.uuid(),
     .player_id                = latest.player_id(),
     .type_id                  = billing_api::TransactionType::DepositCurrencyConversionFailed,
@@ -115,9 +115,9 @@ Settled conversionFailed(BillingTx& tx,
     .resolution_id            = std::nullopt,
     .psp_id                   = billing_api::PspId::InterKassa,
     .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::pspTxId(pspId.value_or("")),
+    .psp_transaction_id       = payments::getPspTxId(pspId.value_or("")),
     .request_to_psp           = std::nullopt,
-    .psp_response             = payments::payload(errorText),
+    .psp_response             = payments::getPayload(errorText),
     .commentary               = std::nullopt,
   });
 
@@ -126,7 +126,7 @@ Settled conversionFailed(BillingTx& tx,
     return Settled::ofError(*row.error);
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
+  const boxpp::ServiceResult<PaymentTransactionData> recorded = payments::record(tx, billing.getSettings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::ofError(*recorded.error);
@@ -144,20 +144,20 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: InterkassaP2PPp.cpp:244-258.
-  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRead = tx.latestRowLocked(uuid);
-  if (!latestRead.ok())
+  const boxpp::StorageResult<std::optional<PaymentTransactionData>> latestRowLocked = tx.getLatestRowLocked(uuid);
+  if (!latestRowLocked.ok())
   {
-    return Settled::ofError(boxpp::errorOf(latestRead));
+    return Settled::ofError(boxpp::errorOf(latestRowLocked));
   }
 
   // Today's codes here are Interkassa's own (FailedToFindTransactionId = 2, 0, FailedCheckoutCheck = 3,
   // InterkassaP2PPp.cpp:34-39), which the handler dropped: the texts are the answer.
-  if (!*latestRead.value)
+  if (!*latestRowLocked.value)
   {
     return Settled::ofError(badRequest("failed to find transaction by uuid: " + notification.ik_pm_no()));
   }
 
-  const PaymentTransactionData& latest = **latestRead.value;
+  const PaymentTransactionData& latest = **latestRowLocked.value;
   // TODO(billing): the only duplicate guard is "the latest row isn't approved": a success after a decline
   // credits, and a repeated success answers 400 (bug B10); kept (the lock above is the one change: two
   // concurrent successes no longer both credit).
@@ -166,26 +166,26 @@ Settled settle(BillingTx& tx,
     return Settled::ofError(badRequest("transaction is already finished"));
   }
 
-  const std::optional<InterkassaCheckout> checkout = checkoutFor(settings, "ua");
-  if (!checkout)
+  const std::optional<InterkassaCheckout> checkoutFor = getCheckoutFor(settings, "ua");
+  if (!checkoutFor)
   {
     return Settled::ofError(internal("no such 'ua' geo found in Interkassa settings"));
   }
 
-  if (notification.ik_co_id() != checkout->id())
+  if (notification.ik_co_id() != checkoutFor->id())
   {
     return Settled::ofError(badRequest("checkoutId is different: " + notification.ik_co_id()));
   }
 
   // TODO(billing): truncates ("10.29" → 1028, bug B11); kept. Today a text that isn't a number threw
   // boost::bad_lexical_cast, a 500; Internal here.
-  const std::optional<std::int64_t> paid = money::centsTruncated(notification.ik_am());
+  const std::optional<std::int64_t> paid = money::getCentsTruncated(notification.ik_am());
   if (!paid)
   {
     return Settled::ofError(internal("bad lexical cast: ik_am " + notification.ik_am()));
   }
 
-  const std::optional<billing_api::Currency> currency = currencyOf(notification.ik_cur());
+  const std::optional<billing_api::Currency> currency = getCurrency(notification.ik_cur());
   if (!currency)
   {
     // TODO(billing): today an unknown currency read as Invalid and its conversion failed with this row; the
@@ -196,7 +196,7 @@ Settled settle(BillingTx& tx,
 
   // TODO(billing): the exchange rate may be fetched while the payment's row is locked (UAH's fixed rate needs
   // no call).
-  const boxpp::ServiceResult<std::int64_t> paidBase = billing.exchange().toBase(*paid, *currency);
+  const boxpp::ServiceResult<std::int64_t> paidBase = billing.getExchange().toBase(*paid, *currency);
   if (!paidBase.ok())
   {
     return conversionFailed(tx, billing, latest, *currency, *paid, notification.ik_trn_id(), "to base currency funds: " + paidBase.error->message());
@@ -215,29 +215,29 @@ Settled settle(BillingTx& tx,
     return Settled::ofError(internal("negative deposit delta: " + std::to_string(delta)));
   }
 
-  const std::optional<billing_api::Cents> amount     = payments::cents(delta);
-  const std::optional<billing_api::CentsOrZero> zero = payments::centsOrZero(0);
+  const std::optional<billing_api::Cents> amount     = payments::getCents(delta);
+  const std::optional<billing_api::CentsOrZero> zero = payments::getCentsOrZero(0);
   if (!amount || !zero)
   {
     return Settled::ofError(internal("an Interkassa amount is out of range"));
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::newRow(NewPaymentTransactionData::Fields{
+  const boxpp::ServiceResult<NewPaymentTransactionData> row = payments::getNewRow(NewPaymentTransactionData::Fields{
     .uuid      = latest.uuid(),
     .player_id = latest.player_id(),
     .type_id =
       approved ? billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider : billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider,
     .money_type_id            = billing_api::MoneyType::RealMoney,
-    .currency_id              = billing.exchange().baseCurrency(),
+    .currency_id              = billing.getExchange().getBaseCurrency(),
     .amount                   = *amount,
     .fee                      = latest.fee(),
     .country_tax              = *zero,
     .resolution_id            = std::nullopt,
     .psp_id                   = billing_api::PspId::InterKassa,
     .player_payment_method_id = std::nullopt,
-    .psp_transaction_id       = payments::pspTxId(notification.ik_trn_id().value_or("")),
+    .psp_transaction_id       = payments::getPspTxId(notification.ik_trn_id().value_or("")),
     .request_to_psp           = std::nullopt,
-    .psp_response             = payments::payload(webhookJson(fields)),
+    .psp_response             = payments::getPayload(getWebhookJson(fields)),
     .commentary               = std::nullopt,
   });
 
@@ -247,20 +247,20 @@ Settled settle(BillingTx& tx,
   }
 
   const boxpp::ServiceResult<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                            billing.settings(),
+                                                                                            billing.getSettings(),
                                                                                             *row.value,
                                                                                             [](const PaymentTransactionData& stored)
                                                                                             {
                                                                                               return ledger::depositApproved(stored, stored.amount().value());
                                                                                             })
-                                                                         : payments::record(tx, billing.settings(), *row.value);
+                                                                         : payments::record(tx, billing.getSettings(), *row.value);
 
   if (!recorded.ok())
   {
     return Settled::ofError(*recorded.error);
   }
 
-  if (const std::optional<boxpp::ServiceError> notified = notify(tx, billing.settings(), *recorded.value))
+  if (const std::optional<boxpp::ServiceError> notified = notify(tx, billing.getSettings(), *recorded.value))
   {
     return Settled::ofError(*notified);
   }
@@ -276,7 +276,7 @@ std::optional<boxpp::ServiceError> recordDepositCallback(BillingService& billing
                                                          const std::map<std::string, std::string>& fields,
                                                          const boxpp::Uuid& uuid) noexcept
 {
-  const Settled settled = billing.storage().write<std::optional<boxpp::ServiceError>>(
+  const Settled settled = billing.getStorage().write<std::optional<boxpp::ServiceError>>(
     [&billing, &settings, &notification, &fields, &uuid](BillingTx& tx)
     {
       return settle(tx, billing, settings, notification, fields, uuid);

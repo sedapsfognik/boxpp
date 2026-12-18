@@ -10,8 +10,8 @@ Planner burnAll(const Account& heldAccount, const Account& chipIssuerAccount) no
 {
   return [heldAccount, chipIssuerAccount](const BalanceView& balances) noexcept
   {
-    const Cents chips = balances.balance(heldAccount);
-    return chips > 0 ? moves({operations::transferIfAny(heldAccount, chipIssuerAccount, chips)}, {heldAccount}) : planned({});
+    const Cents balance = balances.getBalance(heldAccount);
+    return balance > 0 ? moves({operations::transferIfAny(heldAccount, chipIssuerAccount, balance)}, {heldAccount}) : planned({});
   };
 }
 

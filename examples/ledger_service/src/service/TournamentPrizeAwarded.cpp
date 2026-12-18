@@ -17,7 +17,7 @@
 
 Receipt LedgerService::tournamentPrizeAwarded(const TournamentPrizeAwarded& request) noexcept
 {
-  return receiptOfPosting(planTournamentPrizeAwarded(request));
+  return getReceiptOfPosting(planTournamentPrizeAwarded(request));
 }
 
 ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentPrizeAwarded(const TournamentPrizeAwarded& request) noexcept
@@ -30,25 +30,25 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planTournamentPrizeAward
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
-  const MoneyConfig moneyConfig = ledger::operations::moneyConfigOf(request.funds());
+  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.funds());
   const ledger::Cents amount    = ledger::asCents(request.funds().amount());
-  const Account poolAccount     = ledger::operations::tournamentPoolAccount(request.tournament_id(), moneyConfig);
-  const Account overlayAccount  = ledger::operations::houseOverlayExpenseAccount(moneyConfig, request.tournament_id());
-  const Account winnerAccount   = ledger::operations::playerAvailableAccount(request.player_id(), moneyConfig);
-  return ledger::operations::journalEntrySpec(
+  const Account poolAccount     = ledger::operations::getTournamentPoolAccount(request.tournament_id(), moneyConfig);
+  const Account overlayAccount  = ledger::operations::getHouseOverlayExpenseAccount(moneyConfig, request.tournament_id());
+  const Account winnerAccount   = ledger::operations::getPlayerAvailableAccount(request.player_id(), moneyConfig);
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::TournamentPrizeAwarded,
       .operation_version = ledger::chart::version1(),
       .reason_id         = ledger::UpdateBalanceReason::AwardTournamentPrizes,
       .idempotency_key   = *key.value,
-      .links             = {ledger::operations::competitionLink(request.tournament_id())},
+      .links             = {ledger::operations::getCompetitionLink(request.tournament_id())},
       .reads             = {poolAccount, overlayAccount, winnerAccount},
       .planner_input     = request.player_id().toString() + ";" + amount.toString(),
     },
     // The overlay first: the pool never goes below zero, not even inside the entry.
     [amount, poolAccount, overlayAccount, winnerAccount](const ledger::BalanceView& balances) noexcept
     {
-      const std::optional<ledger::Cents> lacking = ledger::checked::sub(amount, balances.balance(poolAccount));
+      const std::optional<ledger::Cents> lacking = ledger::checked::sub(amount, balances.getBalance(poolAccount));
 
       if (!lacking)
       {

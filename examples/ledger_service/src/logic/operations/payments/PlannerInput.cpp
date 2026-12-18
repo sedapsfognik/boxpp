@@ -3,7 +3,7 @@
 namespace ledger::operations::payments
 {
 
-std::string plannerInput(std::initializer_list<std::string> parts) noexcept
+std::string getPlannerInput(std::initializer_list<std::string> parts) noexcept
 {
   std::string input;
   for (const std::string& part : parts)

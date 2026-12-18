@@ -3,7 +3,7 @@
 
 #include <string>
 
-boxpp::ServiceResult<HealthResponse> DemoService::health() noexcept
+boxpp::ServiceResult<HealthResponse> DemoService::getHealth() noexcept
 {
   return boxpp::ServiceResult<HealthResponse>::of(HealthResponseValidator::create(std::string{"OK"}));
 }

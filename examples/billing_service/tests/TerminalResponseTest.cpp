@@ -10,7 +10,7 @@ namespace
 
 using billing::withdrawals::isTerminalRiskResponse;
 
-std::string textOf(const nlohmann::json& value)
+std::string getTextOf(const nlohmann::json& value)
 {
   return value.dump();
 }
@@ -50,10 +50,10 @@ TEST(TerminalResponseTest, OneElementArraysAreUnwrapped)
 TEST(TerminalResponseTest, SerialisedStringsUpToDepthTwo)
 {
   const nlohmann::json envelope = nlohmann::json::object({{"terminal", true}});
-  const std::string once        = textOf(nlohmann::json(textOf(envelope)));
-  const std::string twice       = textOf(nlohmann::json(once));
-  const std::string thrice      = textOf(nlohmann::json(twice));
-  EXPECT_TRUE(isTerminalRiskResponse(once));
+  const std::string textOf      = getTextOf(nlohmann::json(getTextOf(envelope)));
+  const std::string twice       = getTextOf(nlohmann::json(textOf));
+  const std::string thrice      = getTextOf(nlohmann::json(twice));
+  EXPECT_TRUE(isTerminalRiskResponse(textOf));
   EXPECT_TRUE(isTerminalRiskResponse(twice));
   EXPECT_FALSE(isTerminalRiskResponse(thrice));
 }

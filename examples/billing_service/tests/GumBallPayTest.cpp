@@ -13,13 +13,13 @@ namespace
 {
 
 using billing::psps::gumballpay::answerJson;
-using billing::psps::gumballpay::cardMaskOf;
-using billing::psps::gumballpay::modelKeys;
-using billing::psps::gumballpay::multipartBody;
-using billing::psps::gumballpay::orderControl;
+using billing::psps::gumballpay::getCardMask;
+using billing::psps::gumballpay::getModelKeys;
+using billing::psps::gumballpay::getMultipartBody;
+using billing::psps::gumballpay::getOrderControl;
+using billing::psps::gumballpay::getSaleFormControl;
+using billing::psps::gumballpay::getTransactionType;
 using billing::psps::gumballpay::parseAnswer;
-using billing::psps::gumballpay::saleFormControl;
-using billing::psps::gumballpay::transactionTypeOf;
 using billing_api::TransactionType;
 
 constexpr std::string_view uuid = "a31e410c-9c7f-4713-9f4b-396843129f62";
@@ -27,17 +27,17 @@ constexpr std::string_view uuid = "a31e410c-9c7f-4713-9f4b-396843129f62";
 TEST(GumBallPayTest, theSaleFormControlTakesTheAmountInMinorUnits)
 {
   // sha1("1234" + uuid + "1000" + "player@example.com" + "controlkey")
-  const std::optional<std::string> control = saleFormControl("1234", uuid, 1000, "player@example.com", "controlkey");
-  ASSERT_TRUE(control.has_value());
-  EXPECT_EQ(*control, "d545db6b1ce44b60d59bb574d59e2204f30f18ec");
+  const std::optional<std::string> saleFormControl = getSaleFormControl("1234", uuid, 1000, "player@example.com", "controlkey");
+  ASSERT_TRUE(saleFormControl.has_value());
+  EXPECT_EQ(*saleFormControl, "d545db6b1ce44b60d59bb574d59e2204f30f18ec");
 }
 
 TEST(GumBallPayTest, theOrderControlStartsWithTheLogin)
 {
   // sha1("merchantlogin" + uuid + "90210" + "controlkey")
-  const std::optional<std::string> control = orderControl("merchantlogin", uuid, "90210", "controlkey");
-  ASSERT_TRUE(control.has_value());
-  EXPECT_EQ(*control, "5dbd077aa6d229af8ecb1529354565c42f59dd65");
+  const std::optional<std::string> orderControl = getOrderControl("merchantlogin", uuid, "90210", "controlkey");
+  ASSERT_TRUE(orderControl.has_value());
+  EXPECT_EQ(*orderControl, "5dbd077aa6d229af8ecb1529354565c42f59dd65");
 }
 
 TEST(GumBallPayTest, anAnswerIsSplitWithoutDecoding)
@@ -72,10 +72,10 @@ TEST(GumBallPayTest, aPairWithoutEqualsCannotBeParsed)
 
 TEST(GumBallPayTest, hyphenatedKeysBecomeModelFields)
 {
-  const std::map<std::string, std::string> fields = modelKeys({{"paynet-order-id", "1"}, {"last-four-digits", "1111"}, {"type", "status-response"}});
-  EXPECT_EQ(fields.at("paynet_order_id"), "1");
-  EXPECT_EQ(fields.at("last_four_digits"), "1111");
-  EXPECT_EQ(fields.at("type"), "status-response");
+  const std::map<std::string, std::string> modelKeys = getModelKeys({{"paynet-order-id", "1"}, {"last-four-digits", "1111"}, {"type", "status-response"}});
+  EXPECT_EQ(modelKeys.at("paynet_order_id"), "1");
+  EXPECT_EQ(modelKeys.at("last_four_digits"), "1111");
+  EXPECT_EQ(modelKeys.at("type"), "status-response");
 }
 
 TEST(GumBallPayTest, theStoredAnswerIsAJsonObject)
@@ -85,26 +85,26 @@ TEST(GumBallPayTest, theStoredAnswerIsAJsonObject)
 
 TEST(GumBallPayTest, onlyASixteenDigitCardHasAMask)
 {
-  EXPECT_EQ(cardMaskOf("4111111111111111"), std::optional<std::string>("411111+1111"));
-  EXPECT_EQ(cardMaskOf("411111111111111"), std::nullopt);
-  EXPECT_EQ(cardMaskOf("4111111111111111111"), std::nullopt);
+  EXPECT_EQ(getCardMask("4111111111111111"), std::optional<std::string>("411111+1111"));
+  EXPECT_EQ(getCardMask("411111111111111"), std::nullopt);
+  EXPECT_EQ(getCardMask("4111111111111111111"), std::nullopt);
 }
 
 TEST(GumBallPayTest, statusesMapToTodaysRows)
 {
-  EXPECT_EQ(transactionTypeOf("approved"), std::optional<TransactionType>(TransactionType::DepositWebhookApprovedByPaymentProvider));
-  EXPECT_EQ(transactionTypeOf("declined"), std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(transactionTypeOf("error"), std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(transactionTypeOf("filtered"), std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(transactionTypeOf("processing"), std::nullopt);
-  EXPECT_EQ(transactionTypeOf("unknown"), std::nullopt);
-  EXPECT_EQ(transactionTypeOf("Approved"), std::nullopt);
-  EXPECT_EQ(transactionTypeOf(""), std::nullopt);
+  EXPECT_EQ(getTransactionType("approved"), std::optional<TransactionType>(TransactionType::DepositWebhookApprovedByPaymentProvider));
+  EXPECT_EQ(getTransactionType("declined"), std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getTransactionType("error"), std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getTransactionType("filtered"), std::optional<TransactionType>(TransactionType::DepositWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getTransactionType("processing"), std::nullopt);
+  EXPECT_EQ(getTransactionType("unknown"), std::nullopt);
+  EXPECT_EQ(getTransactionType("Approved"), std::nullopt);
+  EXPECT_EQ(getTransactionType(""), std::nullopt);
 }
 
 TEST(GumBallPayTest, aFormIsOnePartPerFieldInOrder)
 {
-  EXPECT_EQ(multipartBody({{"login", "merchant"}, {"control", "abc"}}, "XyZ"),
+  EXPECT_EQ(getMultipartBody({{"login", "merchant"}, {"control", "abc"}}, "XyZ"),
             "--XyZ\r\nContent-Disposition: form-data; name=\"control\"\r\n\r\nabc\r\n"
             "--XyZ\r\nContent-Disposition: form-data; name=\"login\"\r\n\r\nmerchant\r\n"
             "--XyZ--\r\n");

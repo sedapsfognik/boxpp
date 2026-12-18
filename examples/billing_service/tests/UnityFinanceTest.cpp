@@ -42,7 +42,7 @@ std::map<std::string, std::string> todaysRequest()
 
 TEST(UnityFinanceTest, signsTodaysVector)
 {
-  EXPECT_EQ(billing::psps::unityfinance::unityFinanceSignature(todaysRequest(), testSecretKey),
+  EXPECT_EQ(billing::psps::unityfinance::getUnityFinanceSignature(todaysRequest(), testSecretKey),
             std::optional<std::string>("XlDYymtdppUR3WOaaGnq9yo3t+OxLdQAba8XsEytNEc="));
 }
 
@@ -52,7 +52,7 @@ TEST(UnityFinanceTest, signsNeitherTheSignatureNorTheTestFlagNorOtherFields)
   fields.insert_or_assign("ik_sign", "anything");
   fields.insert_or_assign("is_test", "true");
   fields.insert_or_assign("platform", "ios");
-  EXPECT_EQ(billing::psps::unityfinance::unityFinanceSignature(fields, testSecretKey),
+  EXPECT_EQ(billing::psps::unityfinance::getUnityFinanceSignature(fields, testSecretKey),
             std::optional<std::string>("XlDYymtdppUR3WOaaGnq9yo3t+OxLdQAba8XsEytNEc="));
 }
 
@@ -82,42 +82,42 @@ TEST(UnityFinanceTest, refusesAWebhookWithAChangedOrMissingSignature)
 
 TEST(UnityFinanceTest, mapsStatusesAsToday)
 {
-  using billing::psps::unityfinance::depositRowTypeOf;
-  EXPECT_EQ(depositRowTypeOf("success").value, std::optional(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider));
-  EXPECT_EQ(depositRowTypeOf("canceled").value, std::optional(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider));
-  EXPECT_EQ(depositRowTypeOf("on_review").value, std::optional(billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider));
-  EXPECT_EQ(depositRowTypeOf("blocked").value, std::optional(billing_api::TransactionType::DepositWebhookDispute));
-  EXPECT_EQ(depositRowTypeOf("wait_accept").value, std::optional(billing_api::TransactionType::DepositWebhookAwaitFiatSent));
-  EXPECT_EQ(depositRowTypeOf("process").value, std::optional(billing_api::TransactionType::DepositWebhookAwaitFiatReceived));
-  EXPECT_EQ(depositRowTypeOf("expired").value, std::optional(billing_api::TransactionType::DepositLinkExpired));
+  using billing::psps::unityfinance::getDepositRowTypeOf;
+  EXPECT_EQ(getDepositRowTypeOf("success").value, std::optional(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider));
+  EXPECT_EQ(getDepositRowTypeOf("canceled").value, std::optional(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider));
+  EXPECT_EQ(getDepositRowTypeOf("on_review").value, std::optional(billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider));
+  EXPECT_EQ(getDepositRowTypeOf("blocked").value, std::optional(billing_api::TransactionType::DepositWebhookDispute));
+  EXPECT_EQ(getDepositRowTypeOf("wait_accept").value, std::optional(billing_api::TransactionType::DepositWebhookAwaitFiatSent));
+  EXPECT_EQ(getDepositRowTypeOf("process").value, std::optional(billing_api::TransactionType::DepositWebhookAwaitFiatReceived));
+  EXPECT_EQ(getDepositRowTypeOf("expired").value, std::optional(billing_api::TransactionType::DepositLinkExpired));
 }
 
 TEST(UnityFinanceTest, refusesTheStatusesTodayRefuses)
 {
-  using billing::psps::unityfinance::depositRowTypeOf;
+  using billing::psps::unityfinance::getDepositRowTypeOf;
   for (const char* const status :
        {"new", "chargeback", "refunded", "chargebacked", "refund", "partial_refunded", "corrected", "", "Success", "SUCCESS", "Invalid"})
   {
-    const boxpp::ServiceResult<billing_api::TransactionType> mapped = depositRowTypeOf(status);
-    ASSERT_FALSE(mapped.ok()) << status;
-    EXPECT_EQ(mapped.error->code(), std::optional<std::string>("IncorrectDepositWebhookStatus")) << status;
+    const boxpp::ServiceResult<billing_api::TransactionType> depositRowTypeOf = getDepositRowTypeOf(status);
+    ASSERT_FALSE(depositRowTypeOf.ok()) << status;
+    EXPECT_EQ(depositRowTypeOf.error->code(), std::optional<std::string>("IncorrectDepositWebhookStatus")) << status;
   }
 }
 
 TEST(UnityFinanceTest, paysWithApplePayOnlyFromApplePlatforms)
 {
-  using billing::psps::unityfinance::paymentMethodOf;
+  using billing::psps::unityfinance::getPaymentMethodOf;
   for (const char* const platform : {"ios", "macos", "osx", "apple computer, inc."})
   {
-    EXPECT_EQ(paymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::ApplePay) << platform;
+    EXPECT_EQ(getPaymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::ApplePay) << platform;
   }
 
   for (const char* const platform : {"android", "windows", "IOS", "Ios", "MacOS", ""})
   {
-    EXPECT_EQ(paymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::GooglePay) << platform;
+    EXPECT_EQ(getPaymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::GooglePay) << platform;
   }
 
-  EXPECT_EQ(paymentMethodOf(std::nullopt), billing_api::UnityFinancePaymentMethod::GooglePay);
+  EXPECT_EQ(getPaymentMethodOf(std::nullopt), billing_api::UnityFinancePaymentMethod::GooglePay);
 }
 
 TEST(UnityFinanceTest, buildsTodaysMultipartBodyWithoutAClosingLine)

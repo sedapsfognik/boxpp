@@ -16,7 +16,7 @@ class InternalIntegration : public PspIntegration
 public:
   explicit InternalIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's InternalPp::requestDeposit (InternalPp.cpp:158-222): the link-generated row, no link.
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;

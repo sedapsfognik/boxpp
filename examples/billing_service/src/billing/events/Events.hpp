@@ -13,7 +13,7 @@
 namespace billing::events
 {
 
-// billing's events, published on RabbitMQ `events` at least once (tx.eventsAtLeastOnce(),
+// billing's events, published on RabbitMQ `events` at least once (tx.getEventsAtLeastOnce(),
 // docs/proposals/OUTBOX.md): written in the caller's transaction, published by boxpp right after it
 // commits and again until RabbitMQ takes them (today's event_outbox and its in-memory notifications).
 

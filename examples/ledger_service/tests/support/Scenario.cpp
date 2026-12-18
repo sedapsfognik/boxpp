@@ -149,7 +149,7 @@ std::string Scenario::jsonObject(const std::string& fields) noexcept
   return "{" + fields + "}";
 }
 
-std::string Scenario::jsonText(const char* name, const std::string& value) noexcept
+std::string Scenario::getJsonText(const char* name, const std::string& value) noexcept
 {
   return std::string("\"") + name + "\":\"" + value + "\"";
 }
@@ -171,20 +171,20 @@ std::string Scenario::paymentFields(const std::uint64_t player,
                                     const std::string& transactionId) noexcept
 {
   return jsonNumber("player_id", player) + "," + jsonFunds("funds", moneyConfig, amount) + "," + jsonNumber("provider", ledger_api::toInt(provider)) + "," +
-         jsonText("transaction_id", transactionId);
+         getJsonText("transaction_id", transactionId);
 }
 
 std::string Scenario::operationFields(const std::uint64_t player, const std::string& key, const UpdateBalanceReason reason) noexcept
 {
-  return jsonNumber("player_id", player) + "," + jsonText("idempotency_key", key) + "," + jsonNumber("reason_id", ledger_api::toInt(reason));
+  return jsonNumber("player_id", player) + "," + getJsonText("idempotency_key", key) + "," + jsonNumber("reason_id", ledger_api::toInt(reason));
 }
 
 std::string
 Scenario::casinoRoundFields(const std::uint64_t player, const std::string& roundId, const std::string& txId, const UpdateBalanceReason reason) const noexcept
 {
   const std::optional<std::string> bonus = bonusOf(player);
-  return jsonNumber("player_id", player) + "," + jsonText("aggregator_id", "slotegrator") + "," + jsonText("round_id", roundId) + "," +
-         jsonText("aggregator_tx_id", txId) + (bonus ? "," + jsonText("bonus_id", *bonus) : std::string()) + "," +
+  return jsonNumber("player_id", player) + "," + getJsonText("aggregator_id", "slotegrator") + "," + getJsonText("round_id", roundId) + "," +
+         getJsonText("aggregator_tx_id", txId) + (bonus ? "," + getJsonText("bonus_id", *bonus) : std::string()) + "," +
          jsonNumber("reason_id", ledger_api::toInt(reason));
 }
 
@@ -277,7 +277,7 @@ PostingResult Scenario::chargeBackDeposit(const std::uint64_t stepNumber) noexce
   const MoneyConfig moneyConfig = randomMoneyConfig();
   const std::int64_t amount     = randomAmount(100);
   return post(LedgerService::planDepositChargedBack(request<DepositChargedBackValidator>(jsonObject(
-    paymentFields(player, moneyConfig, amount, ledger_api::PspId::MuchBetter, uuid(3000000 + stepNumber)) + "," + jsonText("provider_status", "cb")))));
+    paymentFields(player, moneyConfig, amount, ledger_api::PspId::MuchBetter, uuid(3000000 + stepNumber)) + "," + getJsonText("provider_status", "cb")))));
 }
 
 PostingResult Scenario::transferP2p(const std::uint64_t stepNumber) noexcept
@@ -288,7 +288,7 @@ PostingResult Scenario::transferP2p(const std::uint64_t stepNumber) noexcept
   const std::int64_t amount     = randomAmount(100);
   return post(LedgerService::planP2pTransferred(
     request<P2pTransferredValidator>(jsonObject(jsonNumber("from_player_id", from) + "," + jsonNumber("to_player_id", to) + "," +
-                                                jsonFunds("funds", moneyConfig, amount) + "," + jsonText("idempotency_key", stepId("p2p", stepNumber))))));
+                                                jsonFunds("funds", moneyConfig, amount) + "," + getJsonText("idempotency_key", stepId("p2p", stepNumber))))));
 }
 
 PostingResult Scenario::creditPromo(const std::uint64_t stepNumber) noexcept
@@ -298,7 +298,7 @@ PostingResult Scenario::creditPromo(const std::uint64_t stepNumber) noexcept
   const std::int64_t amount     = randomAmount(50);
   return post(LedgerService::planPromoCredited(
     request<PromoCreditedValidator>(jsonObject(operationFields(player, stepId("promo", stepNumber), UpdateBalanceReason::ReferralBonus) + "," +
-                                               jsonText("campaign_id", "camp") + "," + jsonFunds("funds", moneyConfig, amount)))));
+                                               getJsonText("campaign_id", "camp") + "," + jsonFunds("funds", moneyConfig, amount)))));
 }
 
 PostingResult Scenario::buyIntoPoker(const std::uint64_t stepNumber) noexcept
@@ -307,9 +307,9 @@ PostingResult Scenario::buyIntoPoker(const std::uint64_t stepNumber) noexcept
   const std::string table    = "tbl" + std::to_string(random_() % 3);
   const std::int64_t chips   = randomAmount(200);
 
-  const PostingResult result = post(
-    LedgerService::planPokerBoughtIn(request<PokerBoughtInValidator>(jsonObject(operationFields(player, stepId("bi", stepNumber), UpdateBalanceReason::Rebuy) +
-                                                                                "," + jsonText("table_id", table) + "," + jsonFunds("funds", kEur, chips)))));
+  const PostingResult result = post(LedgerService::planPokerBoughtIn(
+    request<PokerBoughtInValidator>(jsonObject(operationFields(player, stepId("bi", stepNumber), UpdateBalanceReason::Rebuy) + "," +
+                                               getJsonText("table_id", table) + "," + jsonFunds("funds", kEur, chips)))));
 
   if (result == PostingResult::Posted)
   {
@@ -372,7 +372,7 @@ PostingResult Scenario::cashOutOfPoker(const std::uint64_t stepNumber) noexcept
 
   const PostingResult result = post(LedgerService::planPokerCashedOut(
     request<PokerCashedOutValidator>(jsonObject(operationFields(player, stepId("co", stepNumber), UpdateBalanceReason::Cashout) + "," +
-                                                jsonText("table_id", table) + ",\"money_config\":" + moneyJson(kEur)))));
+                                                getJsonText("table_id", table) + ",\"money_config\":" + moneyJson(kEur)))));
 
   tables_.erase(seat);
   return result;
@@ -386,7 +386,7 @@ PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
   const std::int64_t reserve  = randomAmount(20);
 
   const PostingResult reserved = post(LedgerService::planCasinoDepositReserved(request<CasinoDepositReservedValidator>(
-    jsonObject(jsonNumber("player_id", player) + "," + jsonText("deposit_id", depositId) + "," + jsonFunds("funds", kEur, reserve)))));
+    jsonObject(jsonNumber("player_id", player) + "," + getJsonText("deposit_id", depositId) + "," + jsonFunds("funds", kEur, reserve)))));
 
   if (reserved != PostingResult::Posted)
   {
@@ -396,7 +396,7 @@ PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
   const std::int64_t cap = randomAmount(100);
 
   const PostingResult activated = post(LedgerService::planCasinoBonusActivated(request<CasinoBonusActivatedValidator>(
-    jsonObject(jsonNumber("player_id", player) + "," + jsonText("bonus_id", bonusId) + "," + jsonText("deposit_id", depositId) +
+    jsonObject(jsonNumber("player_id", player) + "," + getJsonText("bonus_id", bonusId) + "," + getJsonText("deposit_id", depositId) +
                ",\"money_config\":" + moneyJson(kEur) + "," + jsonFunds("cashout_cap", kEur, cap)))));
 
   if (activated == PostingResult::Posted)

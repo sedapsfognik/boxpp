@@ -10,10 +10,10 @@
 namespace billing::transactions
 {
 
-std::vector<PaymentTransactionData> latestOfPayments(const std::vector<PaymentTransactionData>& rows,
-                                                     const std::optional<std::chrono::system_clock::time_point>& from,
-                                                     const std::optional<std::chrono::system_clock::time_point>& to,
-                                                     const std::vector<billing_api::TransactionType>& statuses) noexcept
+std::vector<PaymentTransactionData> getLatestOfPayments(const std::vector<PaymentTransactionData>& rows,
+                                                        const std::optional<std::chrono::system_clock::time_point>& from,
+                                                        const std::optional<std::chrono::system_clock::time_point>& to,
+                                                        const std::vector<billing_api::TransactionType>& statuses) noexcept
 {
   // uuid → (its first row, its latest row)
   std::map<std::string, std::pair<const PaymentTransactionData*, const PaymentTransactionData*>> payments;
@@ -59,28 +59,28 @@ std::vector<PaymentTransactionData> latestOfPayments(const std::vector<PaymentTr
   return latest;
 }
 
-std::vector<billing_api::TransactionType> searchedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept
+std::vector<billing_api::TransactionType> getSearchedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept
 {
-  const std::vector<billing_api::TransactionType> reportable = reportableTypes();
+  const std::vector<billing_api::TransactionType> reportableTypes = getReportableTypes();
   std::vector<billing_api::TransactionType> kept;
   for (const billing_api::TransactionType type : asked)
   {
-    if (isOneOf(type, reportable))
+    if (isOneOf(type, reportableTypes))
     {
       kept.push_back(type);
     }
   }
 
-  return kept.empty() ? reportable : kept;
+  return kept.empty() ? reportableTypes : kept;
 }
 
-std::vector<billing_api::TransactionType> droppedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept
+std::vector<billing_api::TransactionType> getDroppedStatuses(const std::vector<billing_api::TransactionType>& asked) noexcept
 {
-  const std::vector<billing_api::TransactionType> reportable = reportableTypes();
+  const std::vector<billing_api::TransactionType> reportableTypes = getReportableTypes();
   std::vector<billing_api::TransactionType> dropped;
   for (const billing_api::TransactionType type : asked)
   {
-    if (!isOneOf(type, reportable))
+    if (!isOneOf(type, reportableTypes))
     {
       dropped.push_back(type);
     }

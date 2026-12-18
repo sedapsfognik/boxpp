@@ -12,27 +12,27 @@
 // that failed 503. TODO(billing): today anyone may read any payment by its uuid, with no authentication (bug B14);
 // the public server's API key is the only check here, the path names no player to compare with.
 
-boxpp::ServiceResult<TransactionView> BillingService::transaction(const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<TransactionView> BillingService::getTransaction(const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = storage().history(uuid);
-  if (!rows.ok())
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = getStorage().getHistory(uuid);
+  if (!history.ok())
   {
-    return boxpp::ServiceResult<TransactionView>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(rows))));
+    return boxpp::ServiceResult<TransactionView>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(history))));
   }
 
-  const boxpp::ServiceResult<TransactionView> view = transactionOf(uuid, *rows.value);
-  return view.ok() ? view : boxpp::ServiceResult<TransactionView>::ofError(as404Or503(*view.error));
+  const boxpp::ServiceResult<TransactionView> transactionOf = getTransactionOf(uuid, *history.value);
+  return transactionOf.ok() ? transactionOf : boxpp::ServiceResult<TransactionView>::ofError(as404Or503(*transactionOf.error));
 }
 
-boxpp::ServiceResult<TransactionView> BillingService::transactionOf(const boxpp::Uuid& uuid,
-                                                                    const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept
+boxpp::ServiceResult<TransactionView> BillingService::getTransactionOf(const boxpp::Uuid& uuid,
+                                                                       const std::vector<PaymentTransactionData>& historyOldestFirst) noexcept
 {
   // The last row that isn't a bonus (GE:543-558).
   for (auto row = historyOldestFirst.rbegin(); row != historyOldestFirst.rend(); ++row)
   {
     if (row->type_id() != billing_api::TransactionType::InstantFixedDepositBonus)
     {
-      return boxpp::ServiceResult<TransactionView>::of(billing::transactions::transactionView(*row, true));
+      return boxpp::ServiceResult<TransactionView>::of(billing::transactions::getTransactionView(*row, true));
     }
   }
 

@@ -52,7 +52,7 @@ TEST(Reconcile, DetectsABalanceEditedBehindTheEnginesBack)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
-  const std::optional<AccountData> account = memoryLedger.account(test::availableAccount(1));
+  const std::optional<AccountData> account = memoryLedger.getAccount(test::availableAccount(1));
   ASSERT_TRUE(account.has_value());
   memoryLedger.storage->tamperBalance(account->id(), asCents(1000));
   const ReconcileReport report = memoryLedger.reconcile();

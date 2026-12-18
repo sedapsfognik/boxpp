@@ -41,7 +41,7 @@ std::string withSpaces(std::string_view key, const std::string& value) noexcept
 
 } // namespace
 
-std::optional<std::string> interkassaSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept
+std::optional<std::string> getInterkassaSignature(const std::map<std::string, std::string>& fields, std::string_view secretKey) noexcept
 {
   std::string signedText;
   for (const auto& [key, value] : fields)

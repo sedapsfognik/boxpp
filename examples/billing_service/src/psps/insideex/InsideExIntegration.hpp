@@ -26,7 +26,7 @@ class InsideExIntegration : public billing::PspIntegration
 public:
   explicit InsideExIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's InsideExPp::requestDeposit (InsideExPp.cpp:75-268).
   boxpp::ServiceResult<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;

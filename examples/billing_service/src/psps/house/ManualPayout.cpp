@@ -21,21 +21,21 @@ namespace billing::psps::house
 
 std::optional<boxpp::ServiceError> checkPspCurrency(BillingTx& tx, billing_api::PspId psp, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
-  const boxpp::StorageResult<std::vector<PspHintsData>> hints = tx.hintsOf(psp);
-  if (!hints.ok())
+  const boxpp::StorageResult<std::vector<PspHintsData>> hintsOf = tx.getHintsOf(psp);
+  if (!hintsOf.ok())
   {
-    return boxpp::asServiceError(boxpp::errorOf(hints));
+    return boxpp::asServiceError(boxpp::errorOf(hintsOf));
   }
 
   // TODO(billing): today's code throws InternalErrorException(FundsInvalidCurrency) and its own catch-all
   // turns it into code 0, so the approval answers a bare 500; here an Internal failure without a code.
   // Today: InternalPp.cpp:71-82, 143-150; InternalCryptoPp.cpp:31-42, 88-97.
-  if (hints.value->empty())
+  if (hintsOf.value->empty())
   {
     return billing::internal("failed to determine payment provider currencies");
   }
 
-  for (const PspHintsData& row : *hints.value)
+  for (const PspHintsData& row : *hintsOf.value)
   {
     if (row.currency_id() == currency)
     {
@@ -54,38 +54,38 @@ boxpp::ServiceResult<PspAnswer> recordManualPayout(
   // TODO(billing): the card holder, phone and crypto wallet today's code passes along aren't kept on the rows
   // (only today's PlayerTransaction observer event carried them, BalanceController.cpp:845-869); the event
   // billing records for a row doesn't carry them either. Today: InternalCryptoPp.cpp:56, 77.
-  const boxpp::ServiceResult<NewPaymentTransactionData> accepted = internalRow(psp,
-                                                                               original.uuid(),
-                                                                               original.player_id(),
-                                                                               billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
-                                                                               original.money_type_id(),
-                                                                               original.currency_id(),
-                                                                               original.amount().value(),
-                                                                               original.player_payment_method_id(),
-                                                                               request,
-                                                                               std::string());
+  const boxpp::ServiceResult<NewPaymentTransactionData> internalRow = getInternalRow(psp,
+                                                                                     original.uuid(),
+                                                                                     original.player_id(),
+                                                                                     billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider,
+                                                                                     original.money_type_id(),
+                                                                                     original.currency_id(),
+                                                                                     original.amount().value(),
+                                                                                     original.player_payment_method_id(),
+                                                                                     request,
+                                                                                     std::string());
 
-  if (!accepted.ok())
+  if (!internalRow.ok())
   {
-    return boxpp::ServiceResult<PspAnswer>::ofError(*accepted.error);
+    return boxpp::ServiceResult<PspAnswer>::ofError(*internalRow.error);
   }
 
-  const boxpp::ServiceResult<PaymentTransactionData> acceptedRow = payments::record(tx, settings, *accepted.value);
+  const boxpp::ServiceResult<PaymentTransactionData> acceptedRow = payments::record(tx, settings, *internalRow.value);
   if (!acceptedRow.ok())
   {
     return boxpp::ServiceResult<PspAnswer>::ofError(*acceptedRow.error);
   }
 
-  const boxpp::ServiceResult<NewPaymentTransactionData> paid = internalRow(psp,
-                                                                           original.uuid(),
-                                                                           original.player_id(),
-                                                                           billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
-                                                                           original.money_type_id(),
-                                                                           original.currency_id(),
-                                                                           original.amount().value(),
-                                                                           original.player_payment_method_id(),
-                                                                           std::nullopt,
-                                                                           std::string());
+  const boxpp::ServiceResult<NewPaymentTransactionData> paid = getInternalRow(psp,
+                                                                              original.uuid(),
+                                                                              original.player_id(),
+                                                                              billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
+                                                                              original.money_type_id(),
+                                                                              original.currency_id(),
+                                                                              original.amount().value(),
+                                                                              original.player_payment_method_id(),
+                                                                              std::nullopt,
+                                                                              std::string());
 
   if (!paid.ok())
   {

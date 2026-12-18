@@ -19,9 +19,9 @@ namespace billing::psps::payplay
 /// \uXXXX escape, a float printed differently ("9.910000" stays a string, but 9.910000 as a number would be
 /// 9.91) or a duplicate key breaks it. Kept as today; the raw body is request.body() when Payplay confirms
 /// it signs exactly those bytes.
-std::optional<std::string> callbackSignature(const nlohmann::ordered_json& payload, std::string_view key) noexcept;
+std::optional<std::string> getCallbackSignature(const nlohmann::ordered_json& payload, std::string_view key) noexcept;
 
-/// The text callbackSignature() signs, for the tests and for a support engineer comparing signatures.
-std::string signedText(const nlohmann::ordered_json& payload) noexcept;
+/// The text getCallbackSignature() signs, for the tests and for a support engineer comparing signatures.
+std::string getSignedText(const nlohmann::ordered_json& payload) noexcept;
 
 } // namespace billing::psps::payplay

@@ -23,7 +23,7 @@ class KvitumIntegration : public PspIntegration
 public:
   explicit KvitumIntegration(BillingService& billing) noexcept;
 
-  billing_api::PspId psp() const noexcept override;
+  billing_api::PspId getPsp() const noexcept override;
 
   /// Today's KvitumPp::requestDeposit (KvitumPp.cpp:210-348): converts the request to UAH, adds the fee,
   /// signs the page URL and records DepositLinkGeneratedByPaymentProvider with the URL as the request and

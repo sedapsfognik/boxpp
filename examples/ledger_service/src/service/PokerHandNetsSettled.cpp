@@ -26,7 +26,7 @@
 
 Receipt LedgerService::pokerHandNetsSettled(const PokerHandNetsSettled& request) noexcept
 {
-  return receiptOfPosting(planPokerHandNetsSettled(request));
+  return getReceiptOfPosting(planPokerHandNetsSettled(request));
 }
 
 namespace ledger::operations::poker
@@ -52,7 +52,7 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
       return "player " + player + " listed twice";
     }
 
-    if (moneyConfigOf(handPlayer.net()) != moneyConfig)
+    if (getMoneyConfig(handPlayer.net()) != moneyConfig)
     {
       return "the net of player " + player + " isn't in the rake's money type and currency";
     }
@@ -125,11 +125,11 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
         return Result<std::vector<TransferLine>>::fail("the losers owe more than the winners and the rake take");
       }
 
-      auto& [winner, due]             = *next;
-      const Cents moved               = std::min(owes, due);
-      const Account fromAccount       = playerInPlayAccount(loser, moneyConfig, tableId);
-      const Account toAccount         = winner ? playerInPlayAccount(*winner, moneyConfig, tableId) : rakeAccount;
-      const Result<TransferLine> line = transfer(fromAccount, toAccount, moved);
+      auto& [winner, due]               = *next;
+      const Cents moved                 = std::min(owes, due);
+      const Account playerInPlayAccount = getPlayerInPlayAccount(loser, moneyConfig, tableId);
+      const Account toAccount           = winner ? getPlayerInPlayAccount(*winner, moneyConfig, tableId) : rakeAccount;
+      const Result<TransferLine> line   = transfer(playerInPlayAccount, toAccount, moved);
       if (!line.value)
       {
         return Result<std::vector<TransferLine>>::fail(line.error);
@@ -150,10 +150,10 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
 
 // Participation rake, exact, in points: from the hand's house_rake_points_issuer to each player
 // with a share of the rake.
-Result<std::vector<TransferLine>> rakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rakePointsMoneyConfig) noexcept
+Result<std::vector<TransferLine>> getRakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rakePointsMoneyConfig) noexcept
 {
-  const std::vector<Cents> points       = splitRakePoints(asCents(request.rake().amount()), request.players());
-  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, request.hand_id());
+  const std::vector<Cents> points            = splitRakePoints(asCents(request.rake().amount()), request.players());
+  const Account houseRakePointsIssuerAccount = getHouseRakePointsIssuerAccount(rakePointsMoneyConfig, request.hand_id());
   std::vector<TransferLine> transfers;
   std::uint64_t playerIndex = 0;
   for (const HandPlayer& handPlayer : request.players())
@@ -164,7 +164,7 @@ Result<std::vector<TransferLine>> rakePointsTransfers(const PokerHandNetsSettled
       continue;
     }
 
-    const Result<TransferLine> line = transfer(rakePointsIssuerAccount, playerRakePointsAccount(handPlayer.player_id(), rakePointsMoneyConfig), *mine);
+    const Result<TransferLine> line = transfer(houseRakePointsIssuerAccount, getPlayerRakePointsAccount(handPlayer.player_id(), rakePointsMoneyConfig), *mine);
     if (!line.value)
     {
       return Result<std::vector<TransferLine>>::fail(line.error);
@@ -177,14 +177,14 @@ Result<std::vector<TransferLine>> rakePointsTransfers(const PokerHandNetsSettled
 }
 
 // The table account of each player who left with the hand, and that player's net in it.
-std::vector<std::pair<Account, Cents>> leavingPlayers(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig) noexcept
+std::vector<std::pair<Account, Cents>> getLeavingPlayers(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig) noexcept
 {
   std::vector<std::pair<Account, Cents>> leaving;
   for (const HandPlayer& handPlayer : request.players())
   {
     if (handPlayer.left_table())
     {
-      leaving.emplace_back(playerInPlayAccount(handPlayer.player_id(), moneyConfig, request.table_id()), handPlayer.net().amount());
+      leaving.emplace_back(getPlayerInPlayAccount(handPlayer.player_id(), moneyConfig, request.table_id()), handPlayer.net().amount());
     }
   }
 
@@ -192,7 +192,7 @@ std::vector<std::pair<Account, Cents>> leavingPlayers(const PokerHandNetsSettled
 }
 
 // The planner input of the hand: the ids of the players who left, each followed by ';'.
-std::string leavingPlannerInput(const PokerHandNetsSettled& request) noexcept
+std::string getLeavingPlannerInput(const PokerHandNetsSettled& request) noexcept
 {
   std::string plannerInput;
   for (const HandPlayer& handPlayer : request.players())
@@ -220,7 +220,7 @@ Planner closeLeavers(const std::vector<std::pair<Account, Cents>>& leaving) noex
     std::vector<Account> close;
     for (const auto& [inPlayAccount, net] : leaving)
     {
-      if (balances.status(inPlayAccount) == AccountStatus::Open && checked::add(balances.balance(inPlayAccount), net) == std::optional<Cents>(asCents(0)))
+      if (balances.getStatus(inPlayAccount) == AccountStatus::Open && checked::add(balances.getBalance(inPlayAccount), net) == std::optional<Cents>(asCents(0)))
       {
         close.push_back(inPlayAccount);
       }
@@ -241,20 +241,20 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerHandNetsSettled
     return ledger::Result<ledger::JournalEntrySpec>::fail("hand has no players");
   }
 
-  const MoneyConfig moneyConfig = ledger::operations::moneyConfigOf(request.rake());
+  const MoneyConfig moneyConfig = ledger::operations::getMoneyConfig(request.rake());
   if (const std::optional<std::string> error = ledger::operations::poker::checkHand(request, moneyConfig))
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(*error);
   }
 
-  const std::optional<MoneyConfig> rakePointsMoneyConfig = ledger::chart::rakePointsMoneyConfig(moneyConfig);
+  const std::optional<MoneyConfig> rakePointsMoneyConfig = ledger::chart::getRakePointsMoneyConfig(moneyConfig);
   if (request.rake().amount().value() > 0 && !rakePointsMoneyConfig)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
   }
 
   const ledger::Result<std::vector<TransferLine>> payouts =
-    ledger::operations::poker::losersPayWinners(request, moneyConfig, ledger::operations::houseRakeAccount(moneyConfig, request.hand_id()));
+    ledger::operations::poker::losersPayWinners(request, moneyConfig, ledger::operations::getHouseRakeAccount(moneyConfig, request.hand_id()));
 
   if (!payouts.value)
   {
@@ -264,7 +264,7 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerHandNetsSettled
   std::vector<TransferLine> transfers = *payouts.value;
   if (rakePointsMoneyConfig)
   {
-    const ledger::Result<std::vector<TransferLine>> points = ledger::operations::poker::rakePointsTransfers(request, *rakePointsMoneyConfig);
+    const ledger::Result<std::vector<TransferLine>> points = ledger::operations::poker::getRakePointsTransfers(request, *rakePointsMoneyConfig);
     if (!points.value)
     {
       return ledger::Result<ledger::JournalEntrySpec>::fail(points.error);
@@ -278,23 +278,23 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planPokerHandNetsSettled
     return ledger::Result<ledger::JournalEntrySpec>::fail("hand moves no money");
   }
 
-  const std::vector<std::pair<Account, ledger::Cents>> leaving = ledger::operations::poker::leavingPlayers(request, moneyConfig);
+  const std::vector<std::pair<Account, ledger::Cents>> leaving = ledger::operations::poker::getLeavingPlayers(request, moneyConfig);
   std::vector<Account> reads;
   for (const auto& [inPlayAccount, net] : leaving)
   {
     reads.push_back(inPlayAccount);
   }
 
-  return ledger::operations::journalEntrySpec(
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::PokerHandNetsSettled,
       .operation_version = ledger::chart::version1(),
       .reason_id         = request.reason_id(),
       .idempotency_key   = request.idempotency_key(),
-      .links             = {ledger::operations::gameSessionLink(request.table_id()), ledger::operations::gameRoundLink(request.hand_id())},
+      .links             = {ledger::operations::getGameSessionLink(request.table_id()), ledger::operations::getGameRoundLink(request.hand_id())},
       .transfers         = std::move(transfers),
       .reads             = std::move(reads),
-      .planner_input     = ledger::operations::poker::leavingPlannerInput(request),
+      .planner_input     = ledger::operations::poker::getLeavingPlannerInput(request),
     },
     ledger::operations::poker::closeLeavers(leaving));
 }

@@ -16,7 +16,7 @@ namespace billing::ledger
 class LedgerVerdicts final : public billing_api::LedgerServiceAdminVerdicts
 {
 public:
-  boxpp::Delivery verdictOf(const std::vector<Receipt>& answer) const noexcept override;
+  boxpp::Delivery getVerdictOf(const std::vector<Receipt>& answer) const noexcept override;
 };
 
 } // namespace billing::ledger

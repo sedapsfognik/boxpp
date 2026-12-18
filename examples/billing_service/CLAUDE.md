@@ -64,13 +64,13 @@ composed spec).
   enum values marked TODO(billing), Payplace's own resolution names, the ledger's `provider` field.
 - **Billing decides, the ledger books.** No balance lives here. Every balance effect is a ledger posting
   made at least once: written in boxpp's `boxpp_outbox` in the same transaction as the status row that
-  causes it (`payments::record` with a `ledger/LedgerRequests` effect: `tx.ledgerAtLeastOnce(payment)`,
+  causes it (`payments::record` with a `ledger/LedgerRequests` effect: `tx.getLedgerAtLeastOnce(payment)`,
   ordered by the payment's uuid), delivered right after the commit and retried by boxpp until the ledger
-  takes or refuses it. billing's events go the same way (`tx.eventsAtLeastOnce()`). Nothing calls a
+  takes or refuses it. billing's events go the same way (`tx.getEventsAtLeastOnce()`). Nothing calls a
   delivery: the commit does.
 - **A payment is a uuid with append-only status rows** (`payment_transaction`, a trigger refuses updates
   but the receipt id). Its status is its latest row. Anything that acts on a status locks the payment
-  first (`tx.latestRowLocked` inside `storage().write`).
+  first (`tx.getLatestRowLocked` inside `storage().write`).
 - **The storage is the only door to the data**: one class, `BillingStorage` (`src/storage/`), whose
   members are every read, and its transaction, `BillingTx`, whose members are everything done inside
   `storage().write(...)` (locks, appends, at-least-once calls, the reads that must see the transaction). It is

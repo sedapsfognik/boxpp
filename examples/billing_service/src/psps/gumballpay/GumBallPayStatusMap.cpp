@@ -8,7 +8,7 @@
 namespace billing::psps::gumballpay
 {
 
-std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view status) noexcept
+std::optional<billing_api::TransactionType> getTransactionType(std::string_view status) noexcept
 {
   const std::optional<billing_api::GumBallPayOrderStatus> known = boxpp::fromString<billing_api::GumBallPayOrderStatus>(status);
   // Only Paynet's own spelling (fromString also reads the value's name, "Approved").

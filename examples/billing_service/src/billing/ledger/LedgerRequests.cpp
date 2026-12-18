@@ -18,7 +18,7 @@ namespace billing::ledger
 namespace
 {
 
-std::optional<Funds> fundsOf(const PaymentTransactionData& row, std::int64_t cents) noexcept
+std::optional<Funds> getFunds(const PaymentTransactionData& row, std::int64_t cents) noexcept
 {
   const std::optional<billing_api::PositiveCents> amount = billing_api::PositiveCents::create(cents).value;
   if (!amount)
@@ -34,26 +34,26 @@ std::optional<Funds> fundsOf(const PaymentTransactionData& row, std::int64_t cen
                      "Funds");
 }
 
-std::optional<billing_api::ExternalRefId> refOf(const std::string& text) noexcept
+std::optional<billing_api::ExternalRefId> getRef(const std::string& text) noexcept
 {
   return billing_api::ExternalRefId::create(text).value;
 }
 
-std::optional<billing_api::ExternalRefId> pspTxOf(const PaymentTransactionData& row) noexcept
+std::optional<billing_api::ExternalRefId> getPspTx(const PaymentTransactionData& row) noexcept
 {
-  return row.psp_transaction_id() ? refOf(std::string(row.psp_transaction_id()->value())) : std::nullopt;
+  return row.psp_transaction_id() ? getRef(std::string(row.psp_transaction_id()->value())) : std::nullopt;
 }
 
-std::optional<billing_api::ExternalRefId> stateRowOf(const PaymentTransactionData& row) noexcept
+std::optional<billing_api::ExternalRefId> getStateRow(const PaymentTransactionData& row) noexcept
 {
-  return refOf(std::to_string(row.id().value()));
+  return getRef(std::to_string(row.id().value()));
 }
 
 } // namespace
 
 LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t cents) noexcept
 {
-  const std::optional<Funds> funds = fundsOf(row, cents);
+  const std::optional<Funds> funds = getFunds(row, cents);
   if (!funds)
   {
     return LedgerPosting{};
@@ -64,21 +64,21 @@ LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t ce
                                                 .funds              = *funds,
                                                 .provider           = row.psp_id(),
                                                 .transaction_id     = row.uuid(),
-                                                .provider_tx_id     = pspTxOf(row),
-                                                .state_row_id       = stateRowOf(row),
+                                                .provider_tx_id     = getPspTx(row),
+                                                .state_row_id       = getStateRow(row),
                                                 .house_absorbed_fee = std::nullopt,
                                               }),
                                               "DepositApproved");
 
   return [request, payment = row.uuid()](BillingTx& tx)
   {
-    return tx.ledgerAtLeastOnce(payment).httpAdminPostDepositApprove(std::vector<DepositApproved::Fields>{request.fields()});
+    return tx.getLedgerAtLeastOnce(payment).httpAdminPostDepositApprove(std::vector<DepositApproved::Fields>{request.fields()});
   };
 }
 
 LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_t totalCents) noexcept
 {
-  const std::optional<Funds> funds = fundsOf(row, totalCents);
+  const std::optional<Funds> funds = getFunds(row, totalCents);
   if (!funds)
   {
     return LedgerPosting{};
@@ -89,21 +89,21 @@ LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_
                                                     .funds            = *funds,
                                                     .provider         = row.psp_id(),
                                                     .transaction_id   = row.uuid(),
-                                                    .provider_tx_id   = pspTxOf(row),
-                                                    .state_row_id     = stateRowOf(row),
+                                                    .provider_tx_id   = getPspTx(row),
+                                                    .state_row_id     = getStateRow(row),
                                                     .bonus_forfeiture = std::nullopt,
                                                   }),
                                                   "WithdrawalRequested");
 
   return [request, payment = row.uuid()](BillingTx& tx)
   {
-    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalRequest(std::vector<WithdrawalRequested::Fields>{request.fields()});
+    return tx.getLedgerAtLeastOnce(payment).httpAdminPostWithdrawalRequest(std::vector<WithdrawalRequested::Fields>{request.fields()});
   };
 }
 
 LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::int64_t feeCents, std::int64_t taxCents) noexcept
 {
-  const std::optional<Funds> funds = fundsOf(row, totalCents);
+  const std::optional<Funds> funds = getFunds(row, totalCents);
   if (!funds)
   {
     return LedgerPosting{};
@@ -118,9 +118,9 @@ LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t tot
                                                .funds          = *funds,
                                                .provider       = row.psp_id(),
                                                .transaction_id = row.uuid(),
-                                               .provider_tx_id = pspTxOf(row),
-                                               .state_row_id   = stateRowOf(row),
-                                               .fee_to_house   = fundsOf(row, feeCents),
+                                               .provider_tx_id = getPspTx(row),
+                                               .state_row_id   = getStateRow(row),
+                                               .fee_to_house   = getFunds(row, feeCents),
                                                .tax            = std::nullopt,
                                                .tax_country    = std::nullopt,
                                              }),
@@ -128,13 +128,13 @@ LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t tot
 
   return [request, payment = row.uuid()](BillingTx& tx)
   {
-    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalPay(std::vector<WithdrawalPaid::Fields>{request.fields()});
+    return tx.getLedgerAtLeastOnce(payment).httpAdminPostWithdrawalPay(std::vector<WithdrawalPaid::Fields>{request.fields()});
   };
 }
 
 LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, billing_api::UpdateBalanceReason reason) noexcept
 {
-  const std::optional<Funds> funds = fundsOf(row, totalCents);
+  const std::optional<Funds> funds = getFunds(row, totalCents);
   if (!funds)
   {
     return LedgerPosting{};
@@ -145,21 +145,21 @@ LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t
                                                    .funds          = *funds,
                                                    .provider       = row.psp_id(),
                                                    .transaction_id = row.uuid(),
-                                                   .provider_tx_id = pspTxOf(row),
-                                                   .state_row_id   = stateRowOf(row),
+                                                   .provider_tx_id = getPspTx(row),
+                                                   .state_row_id   = getStateRow(row),
                                                    .reason_id      = reason,
                                                  }),
                                                  "WithdrawalReturned");
 
   return [request, payment = row.uuid()](BillingTx& tx)
   {
-    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalReturn(std::vector<WithdrawalReturned::Fields>{request.fields()});
+    return tx.getLedgerAtLeastOnce(payment).httpAdminPostWithdrawalReturn(std::vector<WithdrawalReturned::Fields>{request.fields()});
   };
 }
 
-LedgerPosting withdrawalWithheld(const PaymentTransactionData& row, std::int64_t cents, billing_api::UpdateBalanceReason reason) noexcept
+LedgerPosting getWithdrawalWithheld(const PaymentTransactionData& row, std::int64_t cents, billing_api::UpdateBalanceReason reason) noexcept
 {
-  const std::optional<Funds> funds = fundsOf(row, cents);
+  const std::optional<Funds> funds = getFunds(row, cents);
   if (!funds)
   {
     return LedgerPosting{};
@@ -170,15 +170,15 @@ LedgerPosting withdrawalWithheld(const PaymentTransactionData& row, std::int64_t
                                                    .funds          = *funds,
                                                    .provider       = row.psp_id(),
                                                    .transaction_id = row.uuid(),
-                                                   .provider_tx_id = pspTxOf(row),
-                                                   .state_row_id   = stateRowOf(row),
+                                                   .provider_tx_id = getPspTx(row),
+                                                   .state_row_id   = getStateRow(row),
                                                    .reason_id      = reason,
                                                  }),
                                                  "WithdrawalWithheld");
 
   return [request, payment = row.uuid()](BillingTx& tx)
   {
-    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalWithhold(std::vector<WithdrawalWithheld::Fields>{request.fields()});
+    return tx.getLedgerAtLeastOnce(payment).httpAdminPostWithdrawalWithhold(std::vector<WithdrawalWithheld::Fields>{request.fields()});
   };
 }
 

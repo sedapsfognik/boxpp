@@ -100,7 +100,7 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 {
   JournalEntryDraft::Fields fields = spec.fields();
   change(fields);
-  return must(operations::journalEntrySpec(fields, spec.planner));
+  return must(operations::getJournalEntrySpec(fields, spec.planner));
 }
 
 // Every account a storage holds: its balance and status.
@@ -110,9 +110,9 @@ std::map<Account, std::pair<std::int64_t, AccountStatus>> snapshot(StorageReader
   std::optional<AccountId> after;
   for (;;)
   {
-    const boxpp::StorageResult<std::vector<AccountData>> batch = storage.accountsAfter(after, 500);
-    const std::vector<AccountData>* const rows                 = valueOf(batch);
-    EXPECT_TRUE(rows) << errorOf(batch).message();
+    const boxpp::StorageResult<std::vector<AccountData>> accountsAfter = storage.getAccountsAfter(after, 500);
+    const std::vector<AccountData>* const rows                         = valueOf(accountsAfter);
+    EXPECT_TRUE(rows) << errorOf(accountsAfter).message();
     if (!rows || rows->empty())
     {
       return accounts;
@@ -149,22 +149,22 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
   EXPECT_TRUE(same.value->empty());
   // A chart that changed a type's description no longer matches the seeded tables.
   Catalog changedChart;
-  for (const auto& [id, definition] : catalog_->ownerTypes())
+  for (const auto& [id, definition] : catalog_->getOwnerTypes())
   {
     changedChart.addOwnerType(definition);
   }
 
-  for (const auto& [id, definition] : catalog_->accountRefTypes())
+  for (const auto& [id, definition] : catalog_->getAccountRefTypes())
   {
     changedChart.addAccountRefType(definition);
   }
 
-  for (const auto& [id, definition] : catalog_->linkTypes())
+  for (const auto& [id, definition] : catalog_->getLinkTypes())
   {
     changedChart.addLinkType(definition);
   }
 
-  for (const auto& [id, definition] : catalog_->accountTypes())
+  for (const auto& [id, definition] : catalog_->getAccountTypes())
   {
     AccountTypeDef::Fields fields = definition.fields();
     fields.notes                  = id == AccountType::HouseRake ? strong<ledger_api::CatalogNotes>("changed") : definition.notes();
@@ -180,13 +180,13 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
 TEST_F(PostgresLedgerTest, PostsAndReadsBack)
 {
   fund(1, 100);
-  const JournalEntryLink round = operations::gameRoundLink(strong<ledger_api::ExternalRefId>("r-1"));
+  const JournalEntryLink round = operations::getGameRoundLink(strong<ledger_api::ExternalRefId>("r-1"));
 
   const JournalEntrySpec spec =
     changed(p2pSpec(1, 2, 30, "k1"),
             [&round](JournalEntryDraft::Fields& fields) noexcept
             {
-              fields.links     = {round, operations::gameSessionLink(strong<ledger_api::ExternalRefId>("t-1"))};
+              fields.links     = {round, operations::getGameSessionLink(strong<ledger_api::ExternalRefId>("t-1"))};
               fields.metadata  = R"({"fee": 3})";
               fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(30), strong<ledger_api::GroupRef>("0"))};
             });
@@ -194,31 +194,31 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
   const PostingOutcome posted = ledger_->post(spec);
   ASSERT_EQ(posted.result(), PostingResult::Posted) << test::refusalWords(posted);
   ASSERT_TRUE(posted.journal_entry_id());
-  EXPECT_EQ(reads().balance(availableAccount(1)), 70);
-  EXPECT_EQ(reads().balance(availableAccount(2)), 30);
+  EXPECT_EQ(reads().getBalance(availableAccount(1)), 70);
+  EXPECT_EQ(reads().getBalance(availableAccount(2)), 30);
 
-  const std::optional<JournalEntryData> entry = reads().journalEntry(posted);
-  ASSERT_TRUE(entry);
-  EXPECT_EQ(test::plainValue(entry->idempotency_key()), "k1");
-  EXPECT_EQ(entry->links().size(), 2u);
-  ASSERT_EQ(entry->transfers().size(), 1u);
-  const TransferData* const transfer = test::modelAt(entry->transfers(), 0);
+  const std::optional<JournalEntryData> journalEntry = reads().getJournalEntry(posted);
+  ASSERT_TRUE(journalEntry);
+  EXPECT_EQ(test::plainValue(journalEntry->idempotency_key()), "k1");
+  EXPECT_EQ(journalEntry->links().size(), 2u);
+  ASSERT_EQ(journalEntry->transfers().size(), 1u);
+  const TransferData* const transfer = test::modelAt(journalEntry->transfers(), 0);
   ASSERT_TRUE(transfer);
   EXPECT_EQ(test::plainValue(transfer->group_ref()), "0");
-  ASSERT_EQ(entry->postings().size(), 2u);
-  const PostingData* const posting = test::modelAt(entry->postings(), 0);
+  ASSERT_EQ(journalEntry->postings().size(), 2u);
+  const PostingData* const posting = test::modelAt(journalEntry->postings(), 0);
   ASSERT_TRUE(posting);
   EXPECT_EQ(posting->balance_after().value(), 70);
-  EXPECT_EQ(reads().journalEntriesByLink(round).size(), 1u);
+  EXPECT_EQ(reads().getJournalEntriesByLink(round).size(), 1u);
 
   EXPECT_EQ(ledger_->post(spec).result(), PostingResult::AlreadyPosted);
   EXPECT_EQ(ledger_->post(p2pSpec(1, 2, 31, "k1")).result(), PostingResult::IdempotencyConflict);
   EXPECT_EQ(ledger_->post(p2pSpec(1, 2, 71)).result(), PostingResult::InsufficientFunds);
-  EXPECT_FALSE(reads().account(availableAccount(3)));
+  EXPECT_FALSE(reads().getAccount(availableAccount(3)));
 
   const PostingOutcome reversed = ledger_->reverse(*posted.journal_entry_id(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test"));
   ASSERT_EQ(reversed.result(), PostingResult::Posted) << test::refusalWords(reversed);
-  EXPECT_EQ(reads().balance(availableAccount(1)), 100);
+  EXPECT_EQ(reads().getBalance(availableAccount(1)), 100);
   EXPECT_EQ(ledger_->reverse(*posted.journal_entry_id(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test")).result(),
             PostingResult::AlreadyPosted);
   const ReconcileReport report = reconcile();
@@ -229,12 +229,12 @@ TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
 {
   // PostgreSQL compares text byte-wise: refs differing only by case or trailing space are different accounts.
   fund(1, 10);
-  const Account upperAccount = operations::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("Table"));
-  const Account lowerAccount = operations::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("table"));
+  const Account upperAccount = operations::getPlayerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("Table"));
+  const Account lowerAccount = operations::getPlayerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("table"));
   ASSERT_EQ(ledger_->post(LedgerService::planPokerBoughtIn(buyIn(1, "Table", 4, "x"))).result(), PostingResult::Posted);
   ASSERT_EQ(ledger_->post(LedgerService::planPokerBoughtIn(buyIn(1, "table", 5, "X"))).result(), PostingResult::Posted);
-  EXPECT_EQ(reads().balance(upperAccount), 4);
-  EXPECT_EQ(reads().balance(lowerAccount), 5);
+  EXPECT_EQ(reads().getBalance(upperAccount), 4);
+  EXPECT_EQ(reads().getBalance(lowerAccount), 5);
 }
 
 TEST_F(PostgresLedgerTest, JournalIsAppendOnly)
@@ -287,7 +287,7 @@ TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
   }
 
   pg::execute(caller, "ROLLBACK");
-  EXPECT_EQ(reads().balance(availableAccount(2)), 0);
+  EXPECT_EQ(reads().getBalance(availableAccount(2)), 0);
   EXPECT_EQ(paymentRows(caller), 0);
 
   pg::execute(caller, "BEGIN");
@@ -299,7 +299,7 @@ TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
   }
 
   pg::execute(caller, "COMMIT");
-  EXPECT_EQ(reads().balance(availableAccount(2)), 10);
+  EXPECT_EQ(reads().getBalance(availableAccount(2)), 10);
   EXPECT_EQ(paymentRows(caller), 1);
 }
 
@@ -311,7 +311,7 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
     const test::CreatedTestDb created = test::PostgresTestDb::create();
     ASSERT_TRUE(created.db) << created.unavailable;
     ASSERT_FALSE(created.db->error()) << created.db->error()->message();
-    const std::shared_ptr<pg::PostgresStorage> storage = created.db->storage();
+    const std::shared_ptr<pg::PostgresStorage> storage = created.db->getStorage();
     Ledger onPostgres(catalog_, storage, test::testOptions());
     test::MemoryLedger oracle;
 
@@ -366,7 +366,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
           }
 
           const PostingResult result = ledger_
-                                         ->post(must(operations::journalEntrySpec({
+                                         ->post(must(operations::getJournalEntrySpec({
                                            .operation_id      = LedgerOperation::P2pTransferred,
                                            .operation_version = version1(),
                                            .reason_id         = UpdateBalanceReason::TransferMoneyP2P,
@@ -395,7 +395,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
   std::int64_t total = 0;
   for (std::uint64_t player = 1; player <= kPlayers; ++player)
   {
-    total += reads().balance(availableAccount(player)).value();
+    total += reads().getBalance(availableAccount(player)).value();
   }
 
   EXPECT_EQ(total, static_cast<std::int64_t>(kPlayers) * 10'000);
@@ -436,7 +436,7 @@ TEST_F(PostgresLedgerTest, IdempotencyKeyRaceYieldsExactlyOnePosting)
 
   EXPECT_EQ(posted.load(), 1u);
   EXPECT_EQ(already.load(), 11u);
-  EXPECT_EQ(reads().balance(availableAccount(2)), 7);
+  EXPECT_EQ(reads().getBalance(availableAccount(2)), 7);
 }
 
 // Twelve rollback callbacks of the same bet, each with its own id, at once: the check that the bet
@@ -489,7 +489,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
 
   EXPECT_EQ(posted.load(), 1u);
   EXPECT_EQ(refused.load(), 11u);
-  EXPECT_EQ(reads().balance(availableAccount(1)), 1000);
+  EXPECT_EQ(reads().getBalance(availableAccount(1)), 1000);
   const ReconcileReport report = reconcile();
   EXPECT_TRUE(isClean(report)) << test::findingsText(report);
 }
@@ -529,7 +529,7 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
   }
 
   EXPECT_EQ(posted.load(), 80u);
-  EXPECT_EQ(reads().balance(operations::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("same-new-campaign"))), -80);
+  EXPECT_EQ(reads().getBalance(operations::getHouseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("same-new-campaign"))), -80);
 }
 
 TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
@@ -572,12 +572,13 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
   std::int64_t clearing = 0; // the aggregator's balance: the sum of its shards (every bet here is round r, one shard)
   for (const Account& shardAccount : test::aggregatorClearingAccounts("slotegrator"))
   {
-    clearing += reads().balance(shardAccount).value();
+    clearing += reads().getBalance(shardAccount).value();
   }
 
   EXPECT_EQ(clearing, 300);
-  EXPECT_EQ(reads().balance(operations::playerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("bonus-x"))), 0);
-  EXPECT_EQ(reads().balance(availableAccount(1)), 0);
+  EXPECT_EQ(reads().getBalance(operations::getPlayerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("bonus-x"))),
+            0);
+  EXPECT_EQ(reads().getBalance(availableAccount(1)), 0);
   const ReconcileReport report = reconcile();
   EXPECT_TRUE(isClean(report)) << test::findingsText(report);
 }

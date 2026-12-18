@@ -6,14 +6,14 @@
 
 using billing::withdrawals::cardMaskMatchesCardNumber;
 using billing::withdrawals::cardMaskMatchesPrefixSuffix;
+using billing::withdrawals::getMaskIban;
 using billing::withdrawals::ibanMaskMatchesIban;
-using billing::withdrawals::maskIban;
 
 TEST(RequisiteMasksTest, MaskIban)
 {
-  EXPECT_EQ(maskIban("UA21 3223 1300 0002 6007 2335 6600 1"), "UA213223+6001");
-  EXPECT_EQ(maskIban("UA213223+6001"), "UA213223+6001");
-  EXPECT_EQ(maskIban("UA21 32"), "UA2132");
+  EXPECT_EQ(getMaskIban("UA21 3223 1300 0002 6007 2335 6600 1"), "UA213223+6001");
+  EXPECT_EQ(getMaskIban("UA213223+6001"), "UA213223+6001");
+  EXPECT_EQ(getMaskIban("UA21 32"), "UA2132");
   EXPECT_TRUE(ibanMaskMatchesIban("UA213223+6001", "UA213223130000026007233566001"));
   EXPECT_FALSE(ibanMaskMatchesIban("UA213223+6002", "UA213223130000026007233566001"));
 }

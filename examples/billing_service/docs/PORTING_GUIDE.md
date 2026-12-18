@@ -34,7 +34,7 @@ Only these, each with a "review — changed from today" TODO:
   spec already), any webhook path that accepts a body without checking its signature where today's code
   meant to check it.
 - **Concurrent duplicate webhooks**: every webhook and manager action reads the payment's latest row
-  with `tx.latestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
+  with `tx.getLatestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
   callbacks sees the first one's row. The rest of the idempotency rule (a duplicate success answers 400,
   what counts as final) is kept as today.
 - **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a `boxpp::ServiceError`.
@@ -127,22 +127,22 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | Return a value or a failure | `boxpp::ServiceResult<T>` (`<boxpp/service/ServiceResult.hpp>`); `std::optional<boxpp::ServiceError>` when there is no value (the service's method answers it as an `ServiceResult<void>`) |
 | Make a `boxpp::ServiceError` | `logic/core/ServiceErrors.hpp`: boxpp's builders (`badRequest(text)`, `notFound`, `unavailable`, `badGateway` for a provider's failed payout, `internal(text)`) and billing's with today's error code, `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `internal(code, text)` |
 | Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`logic/core/ExpectValid.hpp`) |
-| A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`logic/core/ModelJson.hpp`) |
+| A model ↔ JSON text | `billing::getJson<M, MValidator>(m)`, `billing::getModelOfJson<M, MValidator>(text)` (`logic/core/ModelJson.hpp`) |
 | The service | `BillingService& billing` (`src/service/BillingService.hpp`), the one object that holds everything: `settings()` (the settings model: every resource's and billing's own, `BillingSettings`), `storage()`, `ledger()`, `players()`, `exchange()`, `clientTransport()` (the one HTTP transport a provider's client wraps), `integration(provider)`. A handler gets it as `service` and calls one of its methods; there is no global |
-| Read data | `billing.storage()` (`storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.kycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
-| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::ServiceResult<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`storage/BillingTx.hpp`), answering a `boxpp::StorageResult` that business code takes as `boxpp::ServiceResult<T>::of(tx.…)`: the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the at-least-once calls (`tx.ledgerAtLeastOnce(payment)`, `tx.eventsAtLeastOnce()`) and the catalog's writes |
+| Read data | `billing.storage()` (`storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.getKycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
+| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::ServiceResult<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`storage/BillingTx.hpp`), answering a `boxpp::StorageResult` that business code takes as `boxpp::ServiceResult<T>::of(tx.…)`: the same reads, the locks (`tx.getLatestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the at-least-once calls (`tx.getLedgerAtLeastOnce(payment)`, `tx.getEventsAtLeastOnce()`) and the catalog's writes |
 | Append a status row | `billing/payments/Recorder.hpp`: `payments::record(tx, billing.settings(), newRow, effect)`: the row, its event and its ledger posting, all in `tx` |
-| Build a row | `logic/payments/Rows.hpp`: `nextRowFields(previous, type)` then change fields, `newRow(fields)`; `cents()`, `centsOrZero()`, `payload(text)`, `pspTxId(text)` |
-| The balance effect of a row | `billing/ledger/LedgerRequests.hpp`: `depositApproved(row, cents)`, `withdrawalRequested(row, total)`, `withdrawalPaid(row, total, fee, tax)`, `withdrawalReturned(row, total, reason)`, `withdrawalWithheld(row, cents, reason)`, passed to `record()` as the effect: `[](const PaymentTransactionData& row) { return billing::ledger::depositApproved(row, row.amount().value()); }` |
+| Build a row | `logic/payments/Rows.hpp`: `getNextRowFields(previous, type)` then change fields, `getNewRow(fields)`; `cents()`, `getCentsOrZero()`, `payload(text)`, `getPspTxId(text)` |
+| The balance effect of a row | `billing/ledger/LedgerRequests.hpp`: `depositApproved(row, cents)`, `withdrawalRequested(row, total)`, `withdrawalPaid(row, total, fee, tax)`, `withdrawalReturned(row, total, reason)`, `getWithdrawalWithheld(row, cents, reason)`, passed to `record()` as the effect: `[](const PaymentTransactionData& row) { return billing::ledger::depositApproved(row, row.amount().value()); }` |
 | Post it after the commit | Nothing to call: the posting is an at-least-once call, delivered by boxpp right after the `write` commits and retried until the ledger takes or refuses it (a refused hold: `BillingService::onRefused`) |
-| The player's balance | `billing.ledger().availableBalance(player, moneyConfig)` |
+| The player's balance | `billing.ledger().getAvailableBalance(player, moneyConfig)` |
 | Notify the player's apps | `logic/events/Events.hpp`: `events::balanceUpdated(tx, settings, BalanceUpdated)`; fiscal receipts `events::fiscalReceiptRequested(tx, settings, json)` |
 | Player data (e-mail, language, country, KYC) | `billing.players().profile(player)` (account_service) |
-| Exchange and fees | `billing.exchange()` (`rate`, `convert`, `fromBaseToPsp`, `toBase`), `logic/money/Fees.hpp` (`pspFee`, `countryTax`), `logic/money/Amounts.hpp` (`decimalText`, `wholeUnitsRoundedUp`, `centsTruncated`, `centsRounded`, `centsOfMajor`) |
+| Exchange and fees | `billing.exchange()` (`rate`, `convert`, `getFromBaseToPsp`, `toBase`), `logic/money/Fees.hpp` (`getPspFee`, `getCountryTax`), `logic/money/Amounts.hpp` (`getDecimalText`, `getWholeUnitsRoundedUp`, `getCentsTruncated`, `getCentsRounded`, `getCentsOfMajor`) |
 | Hashes and MACs | `logic/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
-| Forms | `psps/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `psps/transport/FormModel.hpp` (`formModel<M, MValidator>(fields)`) |
+| Forms | `psps/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `psps/transport/FormModel.hpp` (`getFormModel<M, MValidator>(fields)`) |
 | Provider authentication | `psps/transport/SigningTransport.hpp` (derive), `HeaderTransport.hpp` (static headers) |
-| Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor. Its methods take the request's `Fields` (`client_->findTransaction({.auth = …, .external_transaction_id = …})`) and build the model themselves: never build a request model only to pass it to a client; a refused value is the call's error |
+| Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor. Its methods take the request's `Fields` (`client_->getTransaction({.auth = …, .external_transaction_id = …})`) and build the model themselves: never build a request model only to pass it to a client; a refused value is the call's error |
 
 Generated code: models are in the global namespace (`#include "generated/cpp/models/<folder>/<Model>.hpp"`,
 validators `…Validator.hpp`), enums and strong types in `billing_api` (`generated/cpp/enums/<Enum>.hpp`,
@@ -177,7 +177,7 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
   what it has, privately; one key for both directions implements one check through the other. The check
   does everything today's code did up to and including the signature comparison, in the same order and
   with the same answers; the webhook reads the request again. Inside, one `storage().write(...)`:
-  `latestRowLocked`, the checks today's code makes, the new row with `payments::record`, the balance
+  `getLatestRowLocked`, the checks today's code makes, the new row with `payments::record`, the balance
   event; the commit delivers the posting (boxpp's outbox).
 - **Notifications** (today's `notifyBalanceUpdated` / `notifyBonusesUpdated`): `events::balanceUpdated` in
   the same transaction as the row, with the reason today's handler used.

@@ -6,7 +6,7 @@
 namespace ledger::operations
 {
 
-MoneyConfig moneyConfigOf(const MoneyType moneyType, const Currency currency) noexcept
+MoneyConfig getMoneyConfig(const MoneyType moneyType, const Currency currency) noexcept
 {
   return expectValid(MoneyConfigValidator::create({
                        .money_type_id = moneyType,
@@ -15,34 +15,34 @@ MoneyConfig moneyConfigOf(const MoneyType moneyType, const Currency currency) no
                      "a money config");
 }
 
-MoneyConfig moneyConfigOf(const Funds& funds) noexcept
+MoneyConfig getMoneyConfig(const Funds& funds) noexcept
 {
-  return moneyConfigOf(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
 }
 
-MoneyConfig moneyConfigOf(const FundsOrZero& funds) noexcept
+MoneyConfig getMoneyConfig(const FundsOrZero& funds) noexcept
 {
-  return moneyConfigOf(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
 }
 
-MoneyConfig moneyConfigOf(const FundsChange& funds) noexcept
+MoneyConfig getMoneyConfig(const FundsChange& funds) noexcept
 {
-  return moneyConfigOf(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
 }
 
-MoneyConfig moneyConfigOf(const SignedFunds& funds) noexcept
+MoneyConfig getMoneyConfig(const SignedFunds& funds) noexcept
 {
-  return moneyConfigOf(funds.money_type_id(), funds.currency_id());
+  return getMoneyConfig(funds.money_type_id(), funds.currency_id());
 }
 
-MoneyConfig moneyConfigOf(const Account& account) noexcept
+MoneyConfig getMoneyConfig(const Account& account) noexcept
 {
-  return moneyConfigOf(account.money_type_id(), account.currency_id());
+  return getMoneyConfig(account.money_type_id(), account.currency_id());
 }
 
 bool inMoneyConfig(const std::optional<Funds>& funds, const MoneyConfig& moneyConfig) noexcept
 {
-  return !funds || moneyConfigOf(*funds) == moneyConfig;
+  return !funds || getMoneyConfig(*funds) == moneyConfig;
 }
 
 } // namespace ledger::operations

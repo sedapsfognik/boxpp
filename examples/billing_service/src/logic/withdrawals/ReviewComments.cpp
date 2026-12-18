@@ -20,12 +20,12 @@ namespace billing::withdrawals
 namespace
 {
 
-std::string textOf(const nlohmann::json& value) noexcept
+std::string getTextOf(const nlohmann::json& value) noexcept
 {
   return value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-std::optional<std::uint64_t> tgManagerIdOf(const nlohmann::json& value) noexcept
+std::optional<std::uint64_t> getTgManagerId(const nlohmann::json& value) noexcept
 {
   if (const std::uint64_t* number = value.get_ptr<const std::uint64_t*>())
   {
@@ -39,14 +39,14 @@ std::optional<std::uint64_t> tgManagerIdOf(const nlohmann::json& value) noexcept
 
   if (const std::string* text = value.get_ptr<const std::string*>())
   {
-    return actorTgIdOfText(*text);
+    return getActorTgIdOfText(*text);
   }
 
   return std::nullopt;
 }
 
 // `node.value("text", "")`: today it throws (a 500) when `text` is there and isn't a string.
-std::optional<std::string> textField(const nlohmann::json& node) noexcept
+std::optional<std::string> getTextField(const nlohmann::json& node) noexcept
 {
   const nlohmann::json::const_iterator text = node.find("text");
   if (text == node.end())
@@ -63,12 +63,12 @@ std::optional<std::string> textField(const nlohmann::json& node) noexcept
 }
 
 boxpp::ServiceResult<std::optional<ReviewComment>>
-commentOf(const std::optional<std::uint64_t>& tgManagerId, const std::string& text, const nlohmann::json& canonical) noexcept
+getComment(const std::optional<std::uint64_t>& tgManagerId, const std::string& text, const nlohmann::json& canonical) noexcept
 {
   return boxpp::ServiceResult<std::optional<ReviewComment>>::of(expectValid(ReviewCommentValidator::create({
                                                                               .tg_manager_id = tgManagerId,
                                                                               .text          = text,
-                                                                              .canonical     = textOf(canonical),
+                                                                              .canonical     = getTextOf(canonical),
                                                                             }),
                                                                             "ReviewComment"));
 }
@@ -82,7 +82,7 @@ boxpp::ServiceResult<std::optional<ReviewComment>> notAString() noexcept
 }
 
 // An object with an `entries` array (WithdrawalAPI.cpp:155-183).
-boxpp::ServiceResult<std::optional<ReviewComment>> commentOfEntries(const nlohmann::json& entries, const std::string& operation) noexcept
+boxpp::ServiceResult<std::optional<ReviewComment>> getCommentOfEntries(const nlohmann::json& entries, const std::string& operation) noexcept
 {
   nlohmann::json kept    = entries;
   nlohmann::json* latest = nullptr;
@@ -97,7 +97,7 @@ boxpp::ServiceResult<std::optional<ReviewComment>> commentOfEntries(const nlohma
 
   if (kept.empty())
   {
-    return commentOf(std::nullopt, std::string(), nlohmann::json::object({{"entries", kept}}));
+    return getComment(std::nullopt, std::string(), nlohmann::json::object({{"entries", kept}}));
   }
 
   if (!latest)
@@ -105,25 +105,25 @@ boxpp::ServiceResult<std::optional<ReviewComment>> commentOfEntries(const nlohma
     return boxpp::ServiceResult<std::optional<ReviewComment>>::of(std::nullopt);
   }
 
-  const std::optional<std::string> text = textField(*latest);
-  if (!text)
+  const std::optional<std::string> textField = getTextField(*latest);
+  if (!textField)
   {
     return notAString();
   }
 
   (*latest)["op"]                            = operation; // safe: `latest` is an object
-  const std::optional<std::uint64_t> manager = latest->contains("tg_manager_id") ? tgManagerIdOf(latest->at("tg_manager_id")) : std::nullopt;
+  const std::optional<std::uint64_t> manager = latest->contains("tg_manager_id") ? getTgManagerId(latest->at("tg_manager_id")) : std::nullopt;
   if (manager)
   {
     (*latest)["tg_manager_id"] = *manager; // safe: `latest` is an object
   }
 
-  return commentOf(manager, *text, nlohmann::json::object({{"entries", kept}}));
+  return getComment(manager, *textField, nlohmann::json::object({{"entries", kept}}));
 }
 
 } // namespace
 
-std::string reviewOperation(billing_api::RiskManagerReviewAction action) noexcept
+std::string getReviewOperation(billing_api::RiskManagerReviewAction action) noexcept
 {
   switch (action)
   {
@@ -143,7 +143,7 @@ bool reviewNeedsComment(billing_api::RiskManagerReviewAction action) noexcept
   return action != billing_api::RiskManagerReviewAction::Approved;
 }
 
-std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept
+std::optional<std::uint64_t> getActorTgIdOfText(const std::string& text) noexcept
 {
   std::uint64_t start = 0;
   while (start < text.size() && std::isspace(static_cast<std::uint8_t>(boxpp::charAt(text, start))) != 0)
@@ -180,7 +180,7 @@ std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept
   return value;
 }
 
-std::optional<std::uint64_t> tgManagerIdOfJson(const std::string& json) noexcept
+std::optional<std::uint64_t> getTgManagerIdOfJson(const std::string& json) noexcept
 {
   const nlohmann::json value = nlohmann::json::parse(json, nullptr, false);
   if (value.is_discarded())
@@ -188,7 +188,7 @@ std::optional<std::uint64_t> tgManagerIdOfJson(const std::string& json) noexcept
     return std::nullopt;
   }
 
-  return tgManagerIdOf(value);
+  return getTgManagerId(value);
 }
 
 boxpp::ServiceResult<std::optional<ReviewComment>> parseManagerComment(const std::string& json, const std::string& operation) noexcept
@@ -204,7 +204,7 @@ boxpp::ServiceResult<std::optional<ReviewComment>> parseManagerComment(const std
     const nlohmann::json entries =
       text->empty() ? nlohmann::json::array() : nlohmann::json::array({nlohmann::json::object({{"op", operation}, {"text", *text}})});
 
-    return commentOf(std::nullopt, *text, nlohmann::json::object({{"entries", entries}}));
+    return getComment(std::nullopt, *text, nlohmann::json::object({{"entries", entries}}));
   }
 
   if (!node.is_object())
@@ -215,31 +215,31 @@ boxpp::ServiceResult<std::optional<ReviewComment>> parseManagerComment(const std
   const nlohmann::json::const_iterator entries = node.find("entries");
   if (entries != node.end() && entries->is_array())
   {
-    return commentOfEntries(*entries, operation);
+    return getCommentOfEntries(*entries, operation);
   }
 
-  const std::optional<std::string> text = textField(node);
-  if (!text)
+  const std::optional<std::string> textField = getTextField(node);
+  if (!textField)
   {
     return notAString();
   }
 
-  const std::optional<std::uint64_t> manager = node.contains("tg_manager_id") ? tgManagerIdOf(node.at("tg_manager_id")) : std::nullopt;
-  if (text->empty() && !manager)
+  const std::optional<std::uint64_t> manager = node.contains("tg_manager_id") ? getTgManagerId(node.at("tg_manager_id")) : std::nullopt;
+  if (textField->empty() && !manager)
   {
-    return commentOf(std::nullopt, std::string(), nlohmann::json::object({{"entries", nlohmann::json::array()}}));
+    return getComment(std::nullopt, std::string(), nlohmann::json::object({{"entries", nlohmann::json::array()}}));
   }
 
-  nlohmann::json entry = nlohmann::json::object({{"op", operation}, {"text", *text}});
+  nlohmann::json entry = nlohmann::json::object({{"op", operation}, {"text", *textField}});
   if (manager)
   {
     entry["tg_manager_id"] = *manager; // safe: `entry` is an object
   }
 
-  return commentOf(manager, *text, nlohmann::json::object({{"entries", nlohmann::json::array({entry})}}));
+  return getComment(manager, *textField, nlohmann::json::object({{"entries", nlohmann::json::array({entry})}}));
 }
 
-std::string reviewEnvelope(billing_api::RiskManagerReviewAction action, const ReviewComment& comment, const std::optional<std::uint64_t>& actorTgId) noexcept
+std::string getReviewEnvelope(billing_api::RiskManagerReviewAction action, const ReviewComment& comment, const std::optional<std::uint64_t>& actorTgId) noexcept
 {
   const nlohmann::json canonical = nlohmann::json::parse(comment.canonical(), nullptr, false);
   nlohmann::json payload         = canonical.is_object() ? canonical : nlohmann::json::object({{"entries", nlohmann::json::array()}});
@@ -264,7 +264,7 @@ std::string reviewEnvelope(billing_api::RiskManagerReviewAction action, const Re
     }
   }
 
-  return textOf(payload);
+  return getTextOf(payload);
 }
 
 } // namespace billing::withdrawals

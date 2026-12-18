@@ -20,8 +20,8 @@ namespace billing::psps::interkassa
 /// the failure's text.
 /// TODO(billing): a POST that isn't ok while the GET by paymentNo is may mean Interkassa has the payout: it
 /// is declined and the money returned all the same, a possible double payout (bug B2); kept.
-InterkassaPayoutDecision payoutDecision(const std::optional<InterkassaWithdrawAnswer>& posted,
-                                        const std::string& postFailure,
-                                        const std::optional<InterkassaWithdrawalList>& found) noexcept;
+InterkassaPayoutDecision getPayoutDecision(const std::optional<InterkassaWithdrawAnswer>& posted,
+                                           const std::string& postFailure,
+                                           const std::optional<InterkassaWithdrawalList>& found) noexcept;
 
 } // namespace billing::psps::interkassa

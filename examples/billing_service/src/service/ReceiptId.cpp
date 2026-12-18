@@ -15,19 +15,19 @@
 // the payment's player (403 Forbidden); the path names no player here, so nothing is (the public server's API key
 // aside).
 
-boxpp::ServiceResult<ReceiptRef> BillingService::receiptId(const boxpp::Uuid& uuid) noexcept
+boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptId(const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::StorageResult<std::vector<PaymentTransactionData>> rows = storage().history(uuid);
-  if (!rows.ok())
+  const boxpp::StorageResult<std::vector<PaymentTransactionData>> history = getStorage().getHistory(uuid);
+  if (!history.ok())
   {
-    return boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(rows))));
+    return boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(boxpp::asServiceError(boxpp::errorOf(history))));
   }
 
-  const boxpp::ServiceResult<ReceiptRef> receipt = receiptRefOf(*rows.value);
-  return receipt.ok() ? receipt : boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(*receipt.error));
+  const boxpp::ServiceResult<ReceiptRef> receiptRef = getReceiptRef(*history.value);
+  return receiptRef.ok() ? receiptRef : boxpp::ServiceResult<ReceiptRef>::ofError(as404Or503(*receiptRef.error));
 }
 
-boxpp::ServiceResult<ReceiptRef> BillingService::receiptRefOf(const std::vector<PaymentTransactionData>& history) noexcept
+boxpp::ServiceResult<ReceiptRef> BillingService::getReceiptRef(const std::vector<PaymentTransactionData>& history) noexcept
 {
   // Today's query takes the first row the database returns (GE:776-777); every row of a payment has the same
   // receipt (setReceipt names it on all of them).

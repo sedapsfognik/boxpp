@@ -33,14 +33,14 @@ const std::string vectorSignature = "yNt2Qj0WzBYHrwbGlaxDQYxpOUw=";
 
 TEST(PayplaceSignatureTest, TodaysCallback)
 {
-  EXPECT_EQ(payplace::signatureOf(vectorKey, vectorBody), std::optional<std::string>(vectorSignature));
+  EXPECT_EQ(payplace::getSignature(vectorKey, vectorBody), std::optional<std::string>(vectorSignature));
   EXPECT_TRUE(payplace::signatureMatches(vectorSignature, vectorKey, vectorBody));
 }
 
 TEST(PayplaceSignatureTest, KeyBodyKey)
 {
   // base64(SHA1("k" + "{\"a\":1}" + "k")), computed apart.
-  EXPECT_EQ(payplace::signatureOf("k", R"({"a":1})"), std::optional<std::string>("nYK7j8yDMUrrDLPrCyRsEzp7HOg="));
+  EXPECT_EQ(payplace::getSignature("k", R"({"a":1})"), std::optional<std::string>("nYK7j8yDMUrrDLPrCyRsEzp7HOg="));
 }
 
 TEST(PayplaceSignatureTest, ByteExactAndCaseSensitive)
@@ -55,154 +55,154 @@ TEST(PayplaceSignatureTest, ByteExactAndCaseSensitive)
 
 TEST(PayplaceCodesTest, StatusesByTheirWireStrings)
 {
-  EXPECT_EQ(payplace::statusOf(std::string("processed")), PayplaceTrxStatus::Processed);
-  EXPECT_EQ(payplace::statusOf(std::string("process_failed")), PayplaceTrxStatus::ProcessFailed);
-  EXPECT_EQ(payplace::statusOf(std::string("authorize_pending")), PayplaceTrxStatus::AuthorizePending);
-  EXPECT_EQ(payplace::statusOf(std::string("authorized")), PayplaceTrxStatus::Authorized);
-  EXPECT_EQ(payplace::statusOf(std::string("voided")), PayplaceTrxStatus::Voided);
-  EXPECT_EQ(payplace::statusOf(std::string("partially_refunded")), PayplaceTrxStatus::PartiallyRefunded);
-  EXPECT_FALSE(payplace::statusOf(std::string("Processed")).has_value());
-  EXPECT_FALSE(payplace::statusOf(std::string("")).has_value());
-  EXPECT_FALSE(payplace::statusOf(std::nullopt).has_value());
+  EXPECT_EQ(payplace::getStatusOf(std::string("processed")), PayplaceTrxStatus::Processed);
+  EXPECT_EQ(payplace::getStatusOf(std::string("process_failed")), PayplaceTrxStatus::ProcessFailed);
+  EXPECT_EQ(payplace::getStatusOf(std::string("authorize_pending")), PayplaceTrxStatus::AuthorizePending);
+  EXPECT_EQ(payplace::getStatusOf(std::string("authorized")), PayplaceTrxStatus::Authorized);
+  EXPECT_EQ(payplace::getStatusOf(std::string("voided")), PayplaceTrxStatus::Voided);
+  EXPECT_EQ(payplace::getStatusOf(std::string("partially_refunded")), PayplaceTrxStatus::PartiallyRefunded);
+  EXPECT_FALSE(payplace::getStatusOf(std::string("Processed")).has_value());
+  EXPECT_FALSE(payplace::getStatusOf(std::string("")).has_value());
+  EXPECT_FALSE(payplace::getStatusOf(std::nullopt).has_value());
 }
 
 TEST(PayplaceCodesTest, TerminatedAndPartiallyProcessedStayUnknownAsToday)
 {
   // Bug B3, kept: today's string maps don't have them.
-  EXPECT_FALSE(payplace::statusOf(std::string("terminated")).has_value());
-  EXPECT_FALSE(payplace::statusOf(std::string("partially_processed")).has_value());
+  EXPECT_FALSE(payplace::getStatusOf(std::string("terminated")).has_value());
+  EXPECT_FALSE(payplace::getStatusOf(std::string("partially_processed")).has_value());
 }
 
 TEST(PayplaceCodesTest, ResolutionsMapAsToday)
 {
-  EXPECT_EQ(payplace::resolutionOf(std::string("ok")), PayplaceResolution::Ok);
-  EXPECT_EQ(payplace::resolutionOf(std::string("ACCESS_DENIED")), PayplaceResolution::AccessDenied);
-  EXPECT_FALSE(payplace::resolutionOf(std::string("access_denied")).has_value());
-  EXPECT_EQ(payplace::resolutionOf(std::string("expired")), PayplaceResolution::Expired);
-  EXPECT_FALSE(payplace::resolutionOf(std::nullopt).has_value());
+  EXPECT_EQ(payplace::getResolution(std::string("ok")), PayplaceResolution::Ok);
+  EXPECT_EQ(payplace::getResolution(std::string("ACCESS_DENIED")), PayplaceResolution::AccessDenied);
+  EXPECT_FALSE(payplace::getResolution(std::string("access_denied")).has_value());
+  EXPECT_EQ(payplace::getResolution(std::string("expired")), PayplaceResolution::Expired);
+  EXPECT_FALSE(payplace::getResolution(std::nullopt).has_value());
 
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::Ok), PaymentResolution::Ok);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::AntifraudError), PaymentResolution::DeclinedError);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::BlockedByFirewall), PaymentResolution::DeclinedError);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::CustomerIsBlocked), PaymentResolution::InvalidAccount);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::DuplicatedTransaction), PaymentResolution::InvalidRequest);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::GeneralFatalError), PaymentResolution::ProcessFailed);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::Error), PaymentResolution::ProcessFailed);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::Auth3dsRequired), PaymentResolution::CardVerificationFailed);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::CardBlockedByInvalidPin), PaymentResolution::PinTriesLimitWasReached);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::AuthFatalError), PaymentResolution::AuthorizeFailed);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::InvalidToken), PaymentResolution::InvalidCredentials);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::FatalTimeout), PaymentResolution::Timeout);
-  EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::InvalidExpireDate), PaymentResolution::InvalidExpireDate);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::Ok), PaymentResolution::Ok);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::AntifraudError), PaymentResolution::DeclinedError);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::BlockedByFirewall), PaymentResolution::DeclinedError);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::CustomerIsBlocked), PaymentResolution::InvalidAccount);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::DuplicatedTransaction), PaymentResolution::InvalidRequest);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::GeneralFatalError), PaymentResolution::ProcessFailed);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::Error), PaymentResolution::ProcessFailed);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::Auth3dsRequired), PaymentResolution::CardVerificationFailed);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::CardBlockedByInvalidPin), PaymentResolution::PinTriesLimitWasReached);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::AuthFatalError), PaymentResolution::AuthorizeFailed);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::InvalidToken), PaymentResolution::InvalidCredentials);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::FatalTimeout), PaymentResolution::Timeout);
+  EXPECT_EQ(payplace::getPaymentResolution(PayplaceResolution::InvalidExpireDate), PaymentResolution::InvalidExpireDate);
 
-  EXPECT_EQ(payplace::storedResolutionOf(std::string("insufficient_funds")), std::optional<PaymentResolution>(PaymentResolution::InsufficientFunds));
-  EXPECT_FALSE(payplace::storedResolutionOf(std::string("something new")).has_value());
-  EXPECT_FALSE(payplace::storedResolutionOf(std::string("invalid")).has_value());
+  EXPECT_EQ(payplace::getStoredResolution(std::string("insufficient_funds")), std::optional<PaymentResolution>(PaymentResolution::InsufficientFunds));
+  EXPECT_FALSE(payplace::getStoredResolution(std::string("something new")).has_value());
+  EXPECT_FALSE(payplace::getStoredResolution(std::string("invalid")).has_value());
 }
 
 TEST(PayplaceCodesTest, FailureReasonsAreLenient)
 {
-  EXPECT_EQ(payplace::failureReasonOf(std::nullopt), PayplaceFailureReason::Invalid);
-  EXPECT_EQ(payplace::failureReasonOf(std::string("")), PayplaceFailureReason::Invalid);
-  EXPECT_EQ(payplace::failureReasonOf(std::string("invalid")), PayplaceFailureReason::Invalid);
-  EXPECT_EQ(payplace::failureReasonOf(std::string("foreign_card")), PayplaceFailureReason::ForeignCard);
-  EXPECT_EQ(payplace::failureReasonOf(std::string("visa_blocked")), PayplaceFailureReason::VisaBlocked);
-  EXPECT_EQ(payplace::failureReasonOf(std::string("unknown")), PayplaceFailureReason::Unknown);
-  EXPECT_EQ(payplace::failureReasonOf(std::string("brand new reason")), PayplaceFailureReason::Unknown);
+  EXPECT_EQ(payplace::getFailureReason(std::nullopt), PayplaceFailureReason::Invalid);
+  EXPECT_EQ(payplace::getFailureReason(std::string("")), PayplaceFailureReason::Invalid);
+  EXPECT_EQ(payplace::getFailureReason(std::string("invalid")), PayplaceFailureReason::Invalid);
+  EXPECT_EQ(payplace::getFailureReason(std::string("foreign_card")), PayplaceFailureReason::ForeignCard);
+  EXPECT_EQ(payplace::getFailureReason(std::string("visa_blocked")), PayplaceFailureReason::VisaBlocked);
+  EXPECT_EQ(payplace::getFailureReason(std::string("unknown")), PayplaceFailureReason::Unknown);
+  EXPECT_EQ(payplace::getFailureReason(std::string("brand new reason")), PayplaceFailureReason::Unknown);
 }
 
 TEST(PayplaceCodesTest, ServicesAndNetworks)
 {
-  EXPECT_EQ(payplace::serviceOf("mtb_uah_invoice"), PayplaceService::MtbUahInvoice);
-  EXPECT_EQ(payplace::serviceOf("payment_card_uah_hpp"), PayplaceService::PaymentCardUahHpp);
-  EXPECT_EQ(payplace::serviceOf("applepay_uah_hpp"), PayplaceService::ApplePayUahHpp);
-  EXPECT_EQ(payplace::serviceOf("mtb_uah"), PayplaceService::MtbUahPayout);
-  EXPECT_FALSE(payplace::serviceOf("MtbUahPayout").has_value());
-  EXPECT_EQ(payplace::networkOf(std::string("MasterCard")), PayplacePaymentNetwork::Mastercard);
-  EXPECT_EQ(payplace::networkOf(std::string("visa")), PayplacePaymentNetwork::Visa);
-  EXPECT_EQ(payplace::networkOf(std::string("prostir")), PayplacePaymentNetwork::Unknown);
-  EXPECT_EQ(payplace::networkOf(std::nullopt), PayplacePaymentNetwork::Unknown);
+  EXPECT_EQ(payplace::getService("mtb_uah_invoice"), PayplaceService::MtbUahInvoice);
+  EXPECT_EQ(payplace::getService("payment_card_uah_hpp"), PayplaceService::PaymentCardUahHpp);
+  EXPECT_EQ(payplace::getService("applepay_uah_hpp"), PayplaceService::ApplePayUahHpp);
+  EXPECT_EQ(payplace::getService("mtb_uah"), PayplaceService::MtbUahPayout);
+  EXPECT_FALSE(payplace::getService("MtbUahPayout").has_value());
+  EXPECT_EQ(payplace::getNetwork(std::string("MasterCard")), PayplacePaymentNetwork::Mastercard);
+  EXPECT_EQ(payplace::getNetwork(std::string("visa")), PayplacePaymentNetwork::Visa);
+  EXPECT_EQ(payplace::getNetwork(std::string("prostir")), PayplacePaymentNetwork::Unknown);
+  EXPECT_EQ(payplace::getNetwork(std::nullopt), PayplacePaymentNetwork::Unknown);
 }
 
 TEST(PayplaceVariantsTest, ServicesAndKeys)
 {
-  EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceIban, std::nullopt), PayplaceService::MtbUahInvoice);
-  EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceCard, std::nullopt), PayplaceService::PaymentCardUahHpp);
-  EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceAppleGooglePay, std::string("ios")), PayplaceService::ApplePayUahHpp);
-  EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceAppleGooglePay, std::string("apple computer, inc.")), PayplaceService::ApplePayUahHpp);
-  EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceAppleGooglePay, std::string("IOS")), PayplaceService::GooglePayUahHpp);
-  EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceAppleGooglePay, std::nullopt), PayplaceService::GooglePayUahHpp);
-  EXPECT_EQ(payplace::payoutServiceOf(billing_api::PspId::PayplaceIban), PayplaceService::MtbUahPayout);
-  EXPECT_EQ(payplace::payoutServiceOf(billing_api::PspId::PayplaceCard), PayplaceService::PaymentCardUah);
-  EXPECT_EQ(payplace::depositPspOf(PayplaceService::GooglePayUahHpp), std::optional(billing_api::PspId::PayplaceAppleGooglePay));
-  EXPECT_FALSE(payplace::depositPspOf(PayplaceService::PaymentCardUah).has_value());
-  EXPECT_EQ(payplace::withdrawalPspOf(PayplaceService::MtbUahPayout), std::optional(billing_api::PspId::PayplaceIban));
-  EXPECT_FALSE(payplace::withdrawalPspOf(PayplaceService::MtbUahInvoice).has_value());
+  EXPECT_EQ(payplace::getPayinService(billing_api::PspId::PayplaceIban, std::nullopt), PayplaceService::MtbUahInvoice);
+  EXPECT_EQ(payplace::getPayinService(billing_api::PspId::PayplaceCard, std::nullopt), PayplaceService::PaymentCardUahHpp);
+  EXPECT_EQ(payplace::getPayinService(billing_api::PspId::PayplaceAppleGooglePay, std::string("ios")), PayplaceService::ApplePayUahHpp);
+  EXPECT_EQ(payplace::getPayinService(billing_api::PspId::PayplaceAppleGooglePay, std::string("apple computer, inc.")), PayplaceService::ApplePayUahHpp);
+  EXPECT_EQ(payplace::getPayinService(billing_api::PspId::PayplaceAppleGooglePay, std::string("IOS")), PayplaceService::GooglePayUahHpp);
+  EXPECT_EQ(payplace::getPayinService(billing_api::PspId::PayplaceAppleGooglePay, std::nullopt), PayplaceService::GooglePayUahHpp);
+  EXPECT_EQ(payplace::getPayoutService(billing_api::PspId::PayplaceIban), PayplaceService::MtbUahPayout);
+  EXPECT_EQ(payplace::getPayoutService(billing_api::PspId::PayplaceCard), PayplaceService::PaymentCardUah);
+  EXPECT_EQ(payplace::getDepositPsp(PayplaceService::GooglePayUahHpp), std::optional(billing_api::PspId::PayplaceAppleGooglePay));
+  EXPECT_FALSE(payplace::getDepositPsp(PayplaceService::PaymentCardUah).has_value());
+  EXPECT_EQ(payplace::getWithdrawalPsp(PayplaceService::MtbUahPayout), std::optional(billing_api::PspId::PayplaceIban));
+  EXPECT_FALSE(payplace::getWithdrawalPsp(PayplaceService::MtbUahInvoice).has_value());
 }
 
 TEST(PayplaceAmountsTest, RequestsAreTwoDecimalStrings)
 {
-  EXPECT_EQ(payplace::amountText(123450), "1234.50");
-  EXPECT_EQ(payplace::amountText(85000), "850.00");
-  EXPECT_EQ(payplace::amountText(1), "0.01");
-  EXPECT_EQ(payplace::amountText(0), "0.00");
+  EXPECT_EQ(payplace::getAmountText(123450), "1234.50");
+  EXPECT_EQ(payplace::getAmountText(85000), "850.00");
+  EXPECT_EQ(payplace::getAmountText(1), "0.01");
+  EXPECT_EQ(payplace::getAmountText(0), "0.00");
 }
 
 TEST(PayplaceAmountsTest, AnswersLoseTheirFractionAsToday)
 {
   // Bug B2, kept: the number is read as an int64 before × 100.
-  EXPECT_EQ(payplace::wholeMajorCents(1234.5), std::optional<std::int64_t>(123400));
-  EXPECT_EQ(payplace::wholeMajorCents(200.0), std::optional<std::int64_t>(20000));
-  EXPECT_EQ(payplace::wholeMajorCents(0.99), std::optional<std::int64_t>(0));
-  EXPECT_FALSE(payplace::wholeMajorCents(1e300).has_value());
+  EXPECT_EQ(payplace::getWholeMajorCents(1234.5), std::optional<std::int64_t>(123400));
+  EXPECT_EQ(payplace::getWholeMajorCents(200.0), std::optional<std::int64_t>(20000));
+  EXPECT_EQ(payplace::getWholeMajorCents(0.99), std::optional<std::int64_t>(0));
+  EXPECT_FALSE(payplace::getWholeMajorCents(1e300).has_value());
 }
 
 TEST(PayplaceAmountsTest, PayoutPartsAreDecimalText)
 {
-  EXPECT_EQ(payplace::centsOfDecimalText("850.00"), std::optional<std::int64_t>(85000));
-  EXPECT_EQ(payplace::centsOfDecimalText("850.5"), std::optional<std::int64_t>(85050));
-  EXPECT_EQ(payplace::centsOfDecimalText("850.129"), std::optional<std::int64_t>(85012));
-  EXPECT_EQ(payplace::centsOfDecimalText("850"), std::optional<std::int64_t>(85000));
-  EXPECT_EQ(payplace::centsOfDecimalText(".5"), std::optional<std::int64_t>(50));
-  EXPECT_EQ(payplace::centsOfDecimalText(""), std::optional<std::int64_t>(0));
-  EXPECT_FALSE(payplace::centsOfDecimalText("8,50").has_value());
-  EXPECT_FALSE(payplace::centsOfDecimalText("-1.00").has_value());
+  EXPECT_EQ(payplace::getCentsOfDecimalText("850.00"), std::optional<std::int64_t>(85000));
+  EXPECT_EQ(payplace::getCentsOfDecimalText("850.5"), std::optional<std::int64_t>(85050));
+  EXPECT_EQ(payplace::getCentsOfDecimalText("850.129"), std::optional<std::int64_t>(85012));
+  EXPECT_EQ(payplace::getCentsOfDecimalText("850"), std::optional<std::int64_t>(85000));
+  EXPECT_EQ(payplace::getCentsOfDecimalText(".5"), std::optional<std::int64_t>(50));
+  EXPECT_EQ(payplace::getCentsOfDecimalText(""), std::optional<std::int64_t>(0));
+  EXPECT_FALSE(payplace::getCentsOfDecimalText("8,50").has_value());
+  EXPECT_FALSE(payplace::getCentsOfDecimalText("-1.00").has_value());
 }
 
 TEST(PayplaceCardMasksTest, MasksAsToday)
 {
-  EXPECT_EQ(payplace::normalizedCardMask("512381******0000"), "512381+0000");
-  EXPECT_EQ(payplace::normalizedCardMask("51238112****0000"), "512381+0000");
-  EXPECT_EQ(payplace::normalizedCardMask("5123**0000"), "5123+0000");
-  EXPECT_EQ(payplace::maskPrefix("512381+0000"), "512381");
-  EXPECT_EQ(payplace::maskSuffix("512381+0000"), "0000");
+  EXPECT_EQ(payplace::getNormalizedCardMask("512381******0000"), "512381+0000");
+  EXPECT_EQ(payplace::getNormalizedCardMask("51238112****0000"), "512381+0000");
+  EXPECT_EQ(payplace::getNormalizedCardMask("5123**0000"), "5123+0000");
+  EXPECT_EQ(payplace::getMaskPrefix("512381+0000"), "512381");
+  EXPECT_EQ(payplace::getMaskSuffix("512381+0000"), "0000");
   EXPECT_TRUE(payplace::cardMaskMatches("512381+0000", "512381", "0000"));
   EXPECT_FALSE(payplace::cardMaskMatches("512381+0001", "512381", "0000"));
   EXPECT_FALSE(payplace::cardMaskMatches("512381******0000", "512381", "0000"));
   EXPECT_FALSE(payplace::cardMaskMatches("5123810000", "512381", "0000"));
   EXPECT_TRUE(payplace::cardMaskMatchesCardNumber("512381+0000", "5123810000000000"));
-  EXPECT_EQ(payplace::maskedIban("UA21 3223 1300 0002 6007 2335 6600 1"), "UA213223+6001");
-  EXPECT_EQ(payplace::maskedIban("UA12"), "UA12");
+  EXPECT_EQ(payplace::getMaskedIban("UA21 3223 1300 0002 6007 2335 6600 1"), "UA213223+6001");
+  EXPECT_EQ(payplace::getMaskedIban("UA12"), "UA12");
 }
 
 TEST(PayplaceCardMasksTest, NoFullCardNumberIsStored)
 {
-  EXPECT_EQ(payplace::maskedCardNumber("5123810000001234"), "512381******1234");
-  EXPECT_EQ(payplace::cardAccountOf("5123810000001234"), "512381+1234");
-  EXPECT_EQ(payplace::cardAccountOf("512381******1234"), "512381+1234");
+  EXPECT_EQ(payplace::getMaskedCardNumber("5123810000001234"), "512381******1234");
+  EXPECT_EQ(payplace::getCardAccount("5123810000001234"), "512381+1234");
+  EXPECT_EQ(payplace::getCardAccount("512381******1234"), "512381+1234");
 }
 
 TEST(PayplacePurposeTextTest, PayerInThePurpose)
 {
   const std::string purpose = "Платник Іваненко Іван Іванович ІПН 1234567890 / рахунок UA213223130000026007233566001 поповнення";
-  EXPECT_EQ(payplace::ibanInPurpose(purpose), "UA213223130000026007233566001");
-  EXPECT_EQ(payplace::taxIdInPurpose(purpose), "1234567890");
-  EXPECT_EQ(payplace::fullNameInPurpose(purpose, ""), "Іваненко Іван Іванович");
-  EXPECT_EQ(payplace::fullNameInPurpose("Петренко Петро / поповнення", ""), "Петренко Петро");
-  EXPECT_EQ(payplace::fullNameInPurpose("поповнення від Петренко Петро", "Петренко Петро"), "Петренко Петро");
-  EXPECT_EQ(payplace::fullNameInPurpose("поповнення", "Петренко Петро"), "");
-  EXPECT_EQ(payplace::taxIdInPurpose("12345678901 1234"), "");
-  EXPECT_EQ(payplace::ibanInPurpose("UA12345"), "");
+  EXPECT_EQ(payplace::getIbanInPurpose(purpose), "UA213223130000026007233566001");
+  EXPECT_EQ(payplace::getTaxIdInPurpose(purpose), "1234567890");
+  EXPECT_EQ(payplace::getFullNameInPurpose(purpose, ""), "Іваненко Іван Іванович");
+  EXPECT_EQ(payplace::getFullNameInPurpose("Петренко Петро / поповнення", ""), "Петренко Петро");
+  EXPECT_EQ(payplace::getFullNameInPurpose("поповнення від Петренко Петро", "Петренко Петро"), "Петренко Петро");
+  EXPECT_EQ(payplace::getFullNameInPurpose("поповнення", "Петренко Петро"), "");
+  EXPECT_EQ(payplace::getTaxIdInPurpose("12345678901 1234"), "");
+  EXPECT_EQ(payplace::getIbanInPurpose("UA12345"), "");
   EXPECT_TRUE(payplace::isUkrainianIban("UA213223130000026007233566001"));
   EXPECT_FALSE(payplace::isUkrainianIban("UA2132231300 00026007233566001"));
   EXPECT_FALSE(payplace::isUkrainianIban("UA1234"));

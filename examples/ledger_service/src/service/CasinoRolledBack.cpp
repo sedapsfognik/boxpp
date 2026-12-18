@@ -31,7 +31,7 @@ namespace
 
 // The journal entry a casino callback posted, among the journal entries linked to its id: the one
 // keyed by the callback (a rollback links its targets too); nullptr when none is.
-const JournalEntryData* callbackJournalEntry(const std::vector<JournalEntryData>& linked, const std::string& callbackId) noexcept
+const JournalEntryData* getCallbackJournalEntry(const std::vector<JournalEntryData>& linked, const std::string& callbackId) noexcept
 {
   const std::string key = "casino:" + callbackId;
   for (const JournalEntryData& journalEntry : linked)
@@ -53,27 +53,29 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
   std::vector<ledger::JournalEntryId> journalEntries;
   for (const ledger::ExternalRefId& callbackId : request.target_tx_ids())
   {
-    const boxpp::StorageResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::operations::aggregatorTxLink(callbackId));
-    const std::vector<JournalEntryData>* const linked              = boxpp::valueOf(read);
+    const boxpp::StorageResult<std::vector<JournalEntryData>> journalEntriesByLink =
+      getEngine().getJournalEntriesByLink(ledger::operations::getAggregatorTxLink(callbackId));
+
+    const std::vector<JournalEntryData>* const linked = boxpp::valueOf(journalEntriesByLink);
     if (!linked)
     {
-      return refusedReceipt(ledger::PostingResult::Unavailable, storageErrorText(boxpp::errorOf(read)));
+      return refusedReceipt(ledger::PostingResult::Unavailable, getStorageErrorText(boxpp::errorOf(journalEntriesByLink)));
     }
 
-    const JournalEntryData* const callback = callbackJournalEntry(*linked, callbackId.value());
-    if (!callback)
+    const JournalEntryData* const callbackJournalEntry = getCallbackJournalEntry(*linked, callbackId.value());
+    if (!callbackJournalEntry)
     {
       return refusedReceipt(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + callbackId.value());
     }
 
-    // The first account read that failed inside legsOf, which asks for the accounts it needs.
+    // The first account read that failed inside getLegs, which asks for the accounts it needs.
     std::optional<std::string> firstReadFailure;
 
-    const std::vector<RolledBack> callbackLegs = ledger::operations::casino::legsOf(*callback,
-                                                                                    [this, &firstReadFailure](const ledger::AccountId& accountId) noexcept
-                                                                                    {
-                                                                                      return accountForLegs(accountId, firstReadFailure);
-                                                                                    });
+    const std::vector<RolledBack> callbackLegs = ledger::operations::casino::getLegs(*callbackJournalEntry,
+                                                                                     [this, &firstReadFailure](const ledger::AccountId& accountId) noexcept
+                                                                                     {
+                                                                                       return getAccountForLegs(accountId, firstReadFailure);
+                                                                                     });
 
     if (firstReadFailure)
     {
@@ -81,21 +83,21 @@ Receipt LedgerService::casinoRolledBack(const CasinoRolledBack& request) noexcep
     }
 
     legs.insert(legs.end(), callbackLegs.begin(), callbackLegs.end());
-    journalEntries.push_back(callback->id());
+    journalEntries.push_back(callbackJournalEntry->id());
   }
 
-  return receiptOfPosting(planCasinoRolledBack(request, legs, journalEntries));
+  return getReceiptOfPosting(planCasinoRolledBack(request, legs, journalEntries));
 }
 
-std::optional<Account> LedgerService::accountForLegs(const ledger::AccountId& id, std::optional<std::string>& firstReadFailure) noexcept
+std::optional<Account> LedgerService::getAccountForLegs(const ledger::AccountId& id, std::optional<std::string>& firstReadFailure) noexcept
 {
-  const boxpp::StorageResult<std::optional<AccountData>> read = storedAccount(id);
-  const std::optional<AccountData>* const account             = boxpp::valueOf(read);
+  const boxpp::StorageResult<std::optional<AccountData>> storedAccount = getStoredAccount(id);
+  const std::optional<AccountData>* const account                      = boxpp::valueOf(storedAccount);
   if (!account)
   {
     if (!firstReadFailure)
     {
-      firstReadFailure = storageErrorText(boxpp::errorOf(read));
+      firstReadFailure = getStorageErrorText(boxpp::errorOf(storedAccount));
     }
 
     return std::nullopt;
@@ -113,7 +115,7 @@ namespace
 // The first player-side account type of `sums` a rollback can't return: a stake comes back to
 // available, the bonus's deposit or held winnings (or the forfeit); a win goes back from available,
 // held winnings or the forfeit.
-std::optional<AccountType> unknownLeg(const std::map<AccountType, Cents>& sums, const bool stakes) noexcept
+std::optional<AccountType> getUnknownLeg(const std::map<AccountType, Cents>& sums, const bool stakes) noexcept
 {
   for (const std::pair<const AccountType, Cents>& sum : sums)
   {
@@ -139,7 +141,7 @@ Cents sumOf(const std::map<AccountType, Cents>& sums, const AccountType type) no
 
 // The amounts of the legs on one side, as positive sums per player-side account type: the stakes
 // (money that left the player, `stakes`) or the wins. nullopt when a sum doesn't fit a Cents.
-std::optional<std::map<AccountType, Cents>> legSums(const std::vector<RolledBack>& legs, const bool stakes) noexcept
+std::optional<std::map<AccountType, Cents>> getLegSums(const std::vector<RolledBack>& legs, const bool stakes) noexcept
 {
   std::map<AccountType, Cents> sums;
   for (const RolledBack& leg : legs)
@@ -165,7 +167,7 @@ std::optional<std::map<AccountType, Cents>> legSums(const std::vector<RolledBack
 }
 
 // The planner input of a rollback: every leg's account type and amount to the player, in order.
-std::string legsPlannerInput(const std::vector<RolledBack>& legs) noexcept
+std::string getLegsPlannerInput(const std::vector<RolledBack>& legs) noexcept
 {
   std::string plannerInput;
   for (const RolledBack& leg : legs)
@@ -179,7 +181,7 @@ std::string legsPlannerInput(const std::vector<RolledBack>& legs) noexcept
 // The round's links, and one to each target callback other than the rollback's own.
 std::vector<JournalEntryLink> rollbackLinks(const CasinoRound& round, const CasinoRolledBack& request) noexcept
 {
-  std::vector<JournalEntryLink> links = roundLinks(round);
+  std::vector<JournalEntryLink> roundLinks = getRoundLinks(round);
   for (const ExternalRefId& target : request.target_tx_ids())
   {
     if (target == round.aggregator_tx_id())
@@ -187,10 +189,10 @@ std::vector<JournalEntryLink> rollbackLinks(const CasinoRound& round, const Casi
       continue;
     }
 
-    links.push_back(aggregatorTxLink(target));
+    roundLinks.push_back(getAggregatorTxLink(target));
   }
 
-  return links;
+  return roundLinks;
 }
 
 // The rollback on the locked balances: stakes come back and wins go back, as rolledBack
@@ -204,7 +206,7 @@ Plan rollBack(const BalanceView& balances,
               const Account& clearingAccount,
               const Account& forfeitAccount) noexcept
 {
-  for (const std::optional<AccountType>& unknown : {unknownLeg(stakes, true), unknownLeg(wins, false)})
+  for (const std::optional<AccountType>& unknown : {getUnknownLeg(stakes, true), getUnknownLeg(wins, false)})
   {
     if (unknown)
     {
@@ -221,7 +223,7 @@ Plan rollBack(const BalanceView& balances,
     return rejected("the targets belong to a casino bonus: name it");
   }
 
-  const CasinoBonusState state = wallet ? bonusStateOf(balances, *wallet) : CasinoBonusState::NotActive;
+  const CasinoBonusState state = wallet ? getBonusState(balances, *wallet) : CasinoBonusState::NotActive;
   if (walletLegs && state == CasinoBonusState::NotActive)
   {
     return rejected("the bonus is not active");
@@ -237,13 +239,13 @@ Plan rollBack(const BalanceView& balances,
   // Once the bonus settled, its principal comes back free, and what stakes took from held winnings
   // is paid within the allowance after a completion (the rest forfeited).
   const Cents paid =
-    wallet && heldStakes > 0 && state == CasinoBonusState::Completed ? std::min(heldStakes, balances.balance(wallet->allowance())) : asCents(0);
+    wallet && heldStakes > 0 && state == CasinoBonusState::Completed ? std::min(heldStakes, balances.getBalance(wallet->allowance())) : asCents(0);
 
   const Cents toAvailable =
     asCents(sumOf(stakes, AccountType::PlayerAvailable) - sumOf(wins, AccountType::PlayerAvailable) + (active ? 0 : depositStakes + paid));
 
   const Cents owed  = toAvailable < 0 ? asCents(-toAvailable) : asCents(0);
-  const Cents taken = std::min(owed, std::max(asCents(0), balances.balance(availableAccount)));
+  const Cents taken = std::min(owed, std::max(asCents(0), balances.getBalance(availableAccount)));
   // A wallet's transfer without a wallet: its amounts are 0.
   const Result<std::optional<TransferLine>> none = Result<std::optional<TransferLine>>::of(std::nullopt);
   return moves({
@@ -289,36 +291,36 @@ ledger::Result<ledger::JournalEntrySpec> LedgerService::planCasinoRolledBack(con
                                                                              const std::vector<ledger::JournalEntryId>& targetEntries) noexcept
 {
   const CasinoRound round                          = CasinoRolledBackValidator::toCasinoRound(request);
-  const ledger::Result<ledger::IdempotencyKey> key = ledger::operations::casino::roundKey(round);
+  const ledger::Result<ledger::IdempotencyKey> key = ledger::operations::casino::getRoundKey(round);
   if (!key.value)
   {
     return ledger::Result<ledger::JournalEntrySpec>::fail(key.error);
   }
 
   const MoneyConfig& moneyConfig = request.money_config();
-  const Account availableAccount = ledger::operations::playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account debtAccount      = ledger::operations::playerDebtAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = ledger::operations::casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const Account forfeitAccount   = ledger::operations::houseBonusForfeitAccount(moneyConfig, round.player_id());
+  const Account availableAccount = ledger::operations::getPlayerAvailableAccount(round.player_id(), moneyConfig);
+  const Account debtAccount      = ledger::operations::getPlayerDebtAccount(round.player_id(), moneyConfig);
+  const Account clearingAccount  = ledger::operations::getCasinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
+  const Account forfeitAccount   = ledger::operations::getHouseBonusForfeitAccount(moneyConfig, round.player_id());
 
   // The wallet of the bonus the round names, if it names one.
   const std::optional<CasinoWallet> wallet =
-    round.bonus_id() ? std::optional<CasinoWallet>(ledger::operations::casino::walletOf(round.player_id(), moneyConfig, *round.bonus_id())) : std::nullopt;
+    round.bonus_id() ? std::optional<CasinoWallet>(ledger::operations::casino::getWallet(round.player_id(), moneyConfig, *round.bonus_id())) : std::nullopt;
 
-  return ledger::operations::journalEntrySpec(
+  return ledger::operations::getJournalEntrySpec(
     {
       .operation_id      = ledger::LedgerOperation::CasinoRolledBack,
       .operation_version = ledger::chart::version1(),
       .reason_id         = round.reason_id(),
       .idempotency_key   = *key.value,
       .links             = ledger::operations::casino::rollbackLinks(round, request),
-      .reads             = wallet ? ledger::operations::casino::walletReads(*wallet, {availableAccount, debtAccount, clearingAccount, forfeitAccount})
+      .reads             = wallet ? ledger::operations::casino::getWalletReads(*wallet, {availableAccount, debtAccount, clearingAccount, forfeitAccount})
                                   : std::vector<Account>{availableAccount, debtAccount, clearingAccount, forfeitAccount},
-      .planner_input     = ledger::operations::casino::legsPlannerInput(legs),
+      .planner_input     = ledger::operations::casino::getLegsPlannerInput(legs),
       .acts_on           = targetEntries,
     },
-    ledger::operations::casino::rollBackOnLockedBalances(ledger::operations::casino::legSums(legs, true),
-                                                         ledger::operations::casino::legSums(legs, false),
+    ledger::operations::casino::rollBackOnLockedBalances(ledger::operations::casino::getLegSums(legs, true),
+                                                         ledger::operations::casino::getLegSums(legs, false),
                                                          wallet,
                                                          availableAccount,
                                                          debtAccount,

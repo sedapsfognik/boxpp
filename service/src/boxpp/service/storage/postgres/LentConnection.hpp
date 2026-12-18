@@ -4,7 +4,7 @@
 // onLentConnection() runs one read or statement on it, outside a transaction (a transaction is a
 // SqlTransaction, begun on a lent connection; SqlTransaction::outside() is the same without BEGIN).
 //
-//   const boxpp::PostgresConnectionGuard::Lender notes = [&service] { return service.notesPostgres().acquireConnection(); };
+//   const boxpp::PostgresConnectionGuard::Lender notes = [&service] { return service.getNotesPostgres().acquireConnection(); };
 //   return boxpp::onLentConnection<std::optional<NoteData>>("postgres 'notes'", notes,
 //     [&](sqlpp::postgresql::connection& connection) { return boxpp::firstModel<NoteDataValidator>(connection(select(…)), "notes"); });
 

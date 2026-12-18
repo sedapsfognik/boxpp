@@ -70,16 +70,16 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
       preparationFailed("Interkassa deposit preparation error: the answer is not JSON: " + response.body));
   }
 
-  const boxpp::CreateResult<InterkassaPaymentAnswer> answer = modelOfJson<InterkassaPaymentAnswer, InterkassaPaymentAnswerValidator>(response.body);
-  if (!answer.model)
+  const boxpp::CreateResult<InterkassaPaymentAnswer> modelOfJson = getModelOfJson<InterkassaPaymentAnswer, InterkassaPaymentAnswerValidator>(response.body);
+  if (!modelOfJson.model)
   {
     // TODO(billing): today a field of another JSON type threw nlohmann's type_error (still a 500
     // DepositPreparationFailed, with nlohmann's text).
-    return boxpp::ServiceResult<InterkassaRedirect>::ofError(preparationFailed("Interkassa deposit preparation error: " + answer.error.value_or("")));
+    return boxpp::ServiceResult<InterkassaRedirect>::ofError(preparationFailed("Interkassa deposit preparation error: " + modelOfJson.error.value_or("")));
   }
 
-  const std::int64_t code   = answer.model->resultCode().value_or(-1);
-  const std::string message = answer.model->resultMsg().value_or("");
+  const std::int64_t code   = modelOfJson.model->resultCode().value_or(-1);
+  const std::string message = modelOfJson.model->resultMsg().value_or("");
 
   const bool succeeded = message == billing_api::toStringStd(billing_api::InterkassaResultMessage::Success) &&
                          code == static_cast<std::int64_t>(billing_api::toInt(billing_api::InterkassaResultCode::Success));
@@ -90,7 +90,7 @@ boxpp::ServiceResult<InterkassaRedirect> requestPaymentForm(const std::shared_pt
       preparationFailed("Failed to generate payment redirect URL. Code: " + std::to_string(code) + ". Message: " + message));
   }
 
-  const std::optional<InterkassaPaymentResult>& result = answer.model->resultData();
+  const std::optional<InterkassaPaymentResult>& result = modelOfJson.model->resultData();
   const std::optional<std::string> action              = result && result->paymentForm() ? result->paymentForm()->action() : std::nullopt;
   if (!action)
   {
@@ -130,13 +130,13 @@ boxpp::ServiceResult<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_
       internal("error calling requestInterkassaWithdrawal: HTTP " + std::to_string(response.statusCode) + " " + response.body));
   }
 
-  const boxpp::CreateResult<InterkassaWithdrawAnswer> answer = modelOfJson<InterkassaWithdrawAnswer, InterkassaWithdrawAnswerValidator>(response.body);
-  if (!answer.model)
+  const boxpp::CreateResult<InterkassaWithdrawAnswer> modelOfJson = getModelOfJson<InterkassaWithdrawAnswer, InterkassaWithdrawAnswerValidator>(response.body);
+  if (!modelOfJson.model)
   {
-    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::ofError(internal("error calling requestInterkassaWithdrawal: " + answer.error.value_or("")));
+    return boxpp::ServiceResult<InterkassaWithdrawAnswer>::ofError(internal("error calling requestInterkassaWithdrawal: " + modelOfJson.error.value_or("")));
   }
 
-  return boxpp::ServiceResult<InterkassaWithdrawAnswer>::of(*answer.model);
+  return boxpp::ServiceResult<InterkassaWithdrawAnswer>::of(*modelOfJson.model);
 }
 
 } // namespace billing::psps::interkassa
